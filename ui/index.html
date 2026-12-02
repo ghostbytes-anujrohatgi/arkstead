@@ -365,6 +365,27 @@ details.buy>summary::-webkit-details-marker{display:none}
 .buytag{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
 .buytag.ex{color:var(--accent)}
 .cxgrid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px}
+.shpick{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.shopt{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:14px;border:1.5px solid var(--line);cursor:pointer}
+.shopt:has(input:checked){border-color:var(--accent);background:var(--sunk)}
+.shopt input{position:absolute;opacity:0}
+.shopt:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.shopt img,.shtxt{width:100%;aspect-ratio:1/1;border-radius:10px;background:var(--bg);object-fit:cover}
+.shtxt{display:flex;align-items:center;justify-content:center;font-family:var(--mono,monospace);color:var(--muted);font-size:14px;line-height:1.8}
+.rddrop{display:flex;align-items:center;justify-content:center;min-height:120px;border:2px dashed var(--line);border-radius:14px;cursor:pointer;text-align:center;padding:16px}
+.rddrop.over{border-color:var(--accent);background:var(--sunk)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.cxbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.cxbar #cxQ{flex:1;min-width:240px}
+.cxtagbar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.cxtagbar .chip.on{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+#cxTable th button{background:none;border:0;padding:0;min-height:0;font:inherit;color:inherit;cursor:pointer}
+#cxTable tr.on td{background:var(--sunk)}
+#cxTable td{vertical-align:middle}
+.cxsw{width:14px;height:14px;border-radius:4px;display:inline-block;vertical-align:-2px;margin-right:8px}
+.cxhit{display:block;font-size:12px;color:var(--accent);margin-top:2px}
+.ccsum{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.ccrow td:first-child{font-weight:700;width:24px;text-align:center}
 @media (max-width:900px){.cxgrid{grid-template-columns:1fr}}
 .cxside{display:flex;flex-direction:column;gap:12px}
 .cxlist{display:flex;flex-direction:column;gap:4px}
@@ -568,10 +589,51 @@ dialog.panel .f>span{font-size:13px;color:var(--muted)}
 .aring.spin{background:conic-gradient(var(--c) 0 25%,var(--line) 0);animation:aspin 1.2s linear infinite}
 @keyframes aspin{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:reduce){.aring.spin{animation:none}}
-.actpop{position:fixed;z-index:60;width:min(380px,calc(100vw - 32px));background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 16px 44px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:10px}
+.actpop{position:fixed;z-index:60;width:min(380px,calc(100vw - 32px));background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 16px 44px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:10px}
 .actpop[hidden]{display:none}
-.btnlink{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);color:var(--text);text-decoration:none;font-weight:600;font-size:13px}
+.btnlink{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:13px}
 .btnlink:hover{border-color:var(--accent)}
+.cxsearch{flex:1;min-width:260px;position:relative;display:flex}
+.cxsearch svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:2.2;stroke-linecap:round}
+.cxsearch input{flex:1;padding-left:40px}
+.cxtagbar .sep{width:1.5px;align-self:stretch;background:var(--line);margin:0 4px}
+.cxtagbar .chip b{color:var(--muted);font-weight:600;margin-left:4px}
+.cxmatch{border:1.5px solid var(--line);border-radius:16px;padding:12px 16px;margin-bottom:14px;background:var(--sunk);display:flex;flex-direction:column;gap:6px}
+.cxmrow{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:14px}
+.cxmrow .on{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.cxmrow .on button{min-height:0;padding:2px 10px;font-size:12px}
+.cxcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.cxcardb{display:flex;flex-direction:column;gap:6px;text-align:left;padding:12px;border-radius:18px;border:1.5px solid var(--line);background:var(--panel);color:inherit;font:inherit;cursor:pointer;min-height:0}
+.cxcardb:hover,.cxcardb:focus-visible{border-color:var(--accent)}
+.cxcardb img{width:100%;aspect-ratio:1;border-radius:12px;object-fit:cover;background:var(--sunk);display:block;margin-bottom:4px}
+.cxcardb .nm{font-weight:700;font-size:16px}
+.cxcardb .tg{display:flex;gap:4px;flex-wrap:wrap}
+.cxcardb .tg span{font-size:12px;padding:1px 8px;border-radius:6px;background:var(--sunk);color:var(--muted)}
+.cxdots{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.cxdots i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--good);margin-right:5px;font-style:normal}
+.cxdots i.w{background:var(--warn)}
+.cxback{background:none;border:0;color:var(--accent);padding:0;min-height:32px;font-weight:600;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.cxhead2{display:grid;grid-template-columns:180px minmax(0,1fr) auto;gap:22px;align-items:center;margin:6px 0 16px}
+.cxhead2 .cxcover{width:180px;height:180px}
+@media (max-width:900px){.cxhead2{grid-template-columns:1fr}}
+.cxacts{display:flex;gap:10px;align-items:center;align-self:start;position:relative}
+.cxmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:var(--panel);border:1.5px solid var(--line-strong);border-radius:14px;padding:6px;box-shadow:0 16px 44px rgba(0,0,0,.35);display:flex;flex-direction:column;min-width:250px}
+.cxmenu button{background:none;border:0;text-align:left;padding:9px 12px;border-radius:10px;min-height:0;font-weight:500;color:var(--ink)}
+.cxmenu button:hover,.cxmenu button:focus-visible{background:var(--sunk)}
+.cxmenu .bad{color:var(--bad)}
+.cxtabs{display:flex;gap:4px;border-bottom:1.5px solid var(--line);margin-bottom:14px;overflow-x:auto}
+.cxtabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 16px;min-height:0;font-weight:600;color:var(--muted);white-space:nowrap}
+.cxtabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.cxtabs button span{font-size:12px;color:var(--muted);margin-left:6px;font-weight:600}
+.cxst td{vertical-align:middle}
+.cxst .pd{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--sunk);margin:1px 4px 1px 0;white-space:nowrap}
+.cxshare3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media (max-width:900px){.cxshare3{grid-template-columns:1fr}}
+.cxshopt{border:1.5px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.cxshopt img,.cxshopt pre{width:100%;aspect-ratio:1;object-fit:contain;border-radius:10px;background:var(--sunk);margin:0}
+.cxshopt pre{overflow:hidden;font-size:11px;padding:10px;white-space:pre-wrap;color:var(--muted)}
+.cxtart{background:none;border:0;padding:0;min-height:0;cursor:pointer;display:block;width:64px}
+.cxtart svg{width:64px;height:auto;display:block}
 .cxcoverbtn{position:relative;padding:0;border:0;background:none;border-radius:14px;min-height:0;cursor:zoom-in;line-height:0}
 .cxcoverbtn .cxzoom{position:absolute;right:8px;bottom:8px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1;opacity:.85}
 .cxcoverbtn:hover .cxzoom,.cxcoverbtn:focus-visible .cxzoom{opacity:1}
@@ -668,16 +730,23 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
     <div class="dcards" id="dList" style="margin-top:14px"></div>
   </section>
   <section class="card span12" data-page="cassettes">
-    <div class="cxgrid">
-      <aside class="cxside">
-        <input type="search" id="cxQ" placeholder="Find a cassette: name, tag or song" aria-label="Find a cassette">
-        <div id="cxTags" style="display:flex;gap:6px;flex-wrap:wrap"></div>
-        <div id="cxList" class="cxlist"></div>
-        <button class="primary" id="cxNew">+ New cassette</button>
-        <p class="small muted" style="margin:0">Or tick songs on <a href="#/search">Find &amp; select</a> and press “Make a cassette”.</p>
-      </aside>
-      <div id="cxDetail" style="min-width:0"></div>
+   <div id="cxShelfView">
+    <div class="row" style="margin-bottom:12px"><h2 style="margin:0">Your cassettes</h2><span style="flex:1"></span><button data-cxread="1">Open a shared cassette…</button><button class="primary" id="cxNew">+ New cassette</button></div>
+    <div class="cxbar">
+      <label class="cxsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><input type="search" id="cxQ" placeholder="Find a cassette, or which cassette has a song: name, song, artist, #tag" aria-label="Find a cassette or a song on one"></label>
+      <select id="cxDev" aria-label="Player"></select>
+      <select id="cxSort" aria-label="Sort"><option value="name">Name</option><option value="updated">Changed lately</option><option value="used">Used lately</option><option value="count">Most songs</option><option value="bytes">Biggest</option></select>
+      <div class="seg" id="cxMode" role="group" aria-label="Layout"><button data-cxmode="shelf" aria-label="Covers" title="Covers"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg></button><button data-cxmode="list" aria-label="List and details" title="List + details"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="6" height="16" rx="1.5"/><rect x="11" y="4" width="10" height="16" rx="1.5"/></svg></button><button data-cxmode="table" aria-label="Table" title="Table"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div>
     </div>
+    <div id="cxTags" class="cxtagbar" role="group" aria-label="Show"></div>
+    <p class="small muted" id="cxHits" aria-live="polite" style="margin:0 0 10px"></p>
+    <div id="cxMatch" class="cxmatch" hidden></div>
+    <div id="cxCards" class="cxcards"></div>
+    <div id="cxSplit" class="cxgrid" hidden><aside class="cxside"><div id="cxList" class="cxlist"></div></aside><div id="cxSplitHost" style="min-width:0"></div></div>
+    <div id="cxTableWrap" hidden><div class="tablewrap" style="max-height:none"><table id="cxTable"></table></div>
+      <div class="actions" style="justify-content:flex-start"><button id="cxExportAll">Export this list…</button></div></div>
+   </div>
+   <div id="cxPage" hidden></div>
   </section>
   <section class="card span12" data-page="devices-old" hidden data-old-cassettes>
     <div class="row"><div><h2 style="margin:0">Cassettes · swappable SD cards</h2>
@@ -774,7 +843,7 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   </section>
   <section class="card span12" data-page="search">
     <div class="qbar">
-      <input type="search" id="sQ" placeholder="Find by artist, album, title or path…" aria-label="Find">
+      <input type="search" id="sQ" placeholder="Find by artist, album, title, path or #tag (-#tag leaves it out)…" aria-label="Find">
       <div class="tabs" id="sType" role="group" aria-label="What to search"><button data-t="music">Music</button><button data-t="photo">Photos</button><button data-t="video">Videos</button><button data-t="">Everything</button><button data-t="nsfw" title="Only your NSFW folder">NSFW</button></div>
       <div class="tabs" id="sGroup" role="group" aria-label="Show as"><button data-g="album" class="on">Albums</button><button data-g="track">Songs</button></div>
       <button id="sFiltBtn" aria-expanded="false" title="Show the filters">⚲ Filters</button>
@@ -960,7 +1029,7 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <aside class="card dhside" id="plSide" aria-label="Sources"></aside>
   <div class="card" id="planCard" style="min-width:0">
     <div class="row" style="align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px">
-      <div style="min-width:0"><div class="small muted mono" id="plRoot"></div><h2 id="plName" style="margin:0;font-size:22px;text-transform:none;letter-spacing:0;color:var(--text)"></h2></div>
+      <div style="min-width:0"><div class="small muted mono" id="plRoot"></div><h2 id="plName" style="margin:0;font-size:22px;text-transform:none;letter-spacing:0;color:var(--ink)"></h2></div>
       <span style="flex:1"></span><span id="plGo"></span></div>
     <div class="sum2" id="plSum"></div>
     <div id="plGroups" style="margin:12px 0 16px"></div>
@@ -1140,7 +1209,7 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <div class="actions" style="justify-content:flex-end;gap:10px"><button id="keepCancel">Cancel</button><button class="primary" id="keepSave">Use this folder</button></div>
 </dialog>
 <dialog class="panel" id="gtDlg" aria-label="Go to">
-  <div class="gtq"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="stroke:currentColor;fill:none;stroke-width:2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><input id="gtQ" placeholder="Go to a page, cassette, view, album or action…" aria-label="Go to" autocomplete="off"><kbd class="small muted">esc</kbd></div>
+  <div class="gtq"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="stroke:currentColor;fill:none;stroke-width:2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><input id="gtQ" placeholder="Go to a page, cassette, view, album, #tag or action…" aria-label="Go to" autocomplete="off"><kbd class="small muted">esc</kbd></div>
   <div id="gtList" role="listbox"></div>
 </dialog>
 <dialog class="panel" id="tgDlg" aria-labelledby="tgTitle" style="width:min(860px,96vw)">
@@ -1195,6 +1264,39 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <div class="tabs" id="cvF" role="group" aria-label="Show" style="margin-bottom:8px"></div>
   <p class="small muted" id="cvN" aria-live="polite" style="margin:0 0 6px"></p>
   <div id="cvList" style="max-height:60vh;overflow:auto"></div>
+</dialog>
+<dialog class="panel" id="ccDlg" aria-labelledby="ccTitle" style="width:min(820px,96vw)">
+  <div class="row"><h2 id="ccTitle" style="margin:0;color:var(--accent)">Compare</h2><button id="ccClose">Close</button></div>
+  <p class="small muted" id="ccSub" style="margin:4px 0 0"></p>
+  <div class="tabs ccsum" id="ccF" role="group" aria-label="Show"></div>
+  <input type="search" id="ccQ" placeholder="Search these changes" style="width:100%;margin-bottom:8px" aria-label="Search these changes">
+  <div id="ccList" style="max-height:56vh;overflow:auto"></div>
+  <p class="small muted">Songs no longer in the archive keep their names from the old version, so you can find them again (re-rip, re-buy, or check Lost &amp; damaged).</p>
+  <div class="actions" style="justify-content:flex-start"><button class="primary" id="ccExport">Take the difference with you…</button></div>
+</dialog>
+<dialog class="panel" id="cxeDlg" aria-labelledby="cxeTitle" style="width:min(520px,96vw)">
+  <div class="row"><h2 id="cxeTitle" style="margin:0;color:var(--accent)">Export</h2><button id="cxeClose">Close</button></div>
+  <fieldset id="cxeScope" style="display:flex;flex-direction:column;gap:6px;border:0;padding:0;margin:14px 0"></fieldset>
+  <p class="small muted" style="margin:10px 0">CSV for a spreadsheet, a text list to read or send, or a playlist (.m3u8) of the songs still in the archive. Each line has the title, artist and album; the playlist also has where each song is in the archive. NSFW items are never on a cassette.</p>
+  <div class="actions" style="justify-content:flex-start;flex-wrap:wrap"><button class="primary" data-cxe="csv">CSV</button><button data-cxe="txt">Text list</button><button data-cxe="m3u8">Playlist (.m3u8)</button></div>
+</dialog>
+<dialog class="panel" id="shDlg" aria-labelledby="shTitle" style="width:min(760px,96vw)">
+  <div class="row"><h2 id="shTitle" style="margin:0;color:var(--accent)">Share</h2><button id="shClose">Close</button></div>
+  <p class="small muted" style="margin:6px 0 12px">Pick what goes out. The song list always goes along as text, for whoever can't scan.</p>
+  <div class="shpick" role="radiogroup" aria-label="What to share">
+    <label class="shopt"><input type="radio" name="shk" value="qr" checked><img alt="" data-shimg="qr"><b>Cover with a code</b><span class="small muted">Good for social media. Anyone with Arkstead scans it and gets the cassette, made from the songs they have.</span></label>
+    <label class="shopt"><input type="radio" name="shk" value="card"><img alt="" data-shimg="card"><b>Full card</b><span class="small muted">Every song, its tags and who made it, to read.</span></label>
+    <label class="shopt"><input type="radio" name="shk" value="text"><span class="shtxt" aria-hidden="true">1. …<br>2. …<br>3. …</span><b>Just the list</b><span class="small muted">Text only: a message or an e-mail.</span></label>
+  </div>
+  <div class="actions" style="justify-content:flex-start;flex-wrap:wrap"><button class="primary" id="shGo">Share…</button><a class="btnlink" id="shSave" download>Save the picture</a><button id="shCopy">Copy the list</button></div>
+</dialog>
+<dialog class="panel" id="rdDlg" aria-labelledby="rdTitle" style="width:min(760px,96vw)">
+  <div class="row"><h2 id="rdTitle" style="margin:0;color:var(--accent)">Open a shared cassette</h2><button id="rdClose">Close</button></div>
+  <p class="small muted" style="margin:6px 0 12px">Drop the picture someone shared (or pick it), or paste the text a phone camera shows (it starts with ARK1:). Arkstead finds the songs in your archive. Nothing is downloaded.</p>
+  <label class="rddrop" id="rdDrop"><input type="file" id="rdFile" accept="image/*" hidden><span><b>Drop the picture here</b> or click to pick it</span></label>
+  <textarea id="rdText" rows="3" placeholder="…or paste ARK1:… here" style="width:100%;margin-top:10px;font-family:var(--mono,monospace);font-size:12px"></textarea>
+  <div class="actions" style="justify-content:flex-start;margin-top:8px"><button id="rdGo">Read it</button><span class="small err" id="rdErr"></span></div>
+  <div id="rdOut"></div>
 </dialog>
 <dialog class="panel" id="cardDlg" aria-labelledby="cardTitle" style="width:min(900px,96vw)">
   <div class="row"><h2 id="cardTitle" style="margin:0;color:var(--accent)">Cassette card</h2><button id="cardClose">Close</button></div>
@@ -2103,13 +2205,20 @@ async function openGoto() {
   $("#gtQ").value = ""; gtSel = 0; renderGoto([]);
   if (!$("#gtDlg").open) $("#gtDlg").showModal();
   $("#gtQ").focus();
-  if (!gtCache) { try { const [d, v] = await Promise.all([get("/api/devices"), get("/api/views")]); gtCache = { cassettes: d.cassettes || [], views: v.views || [] }; } catch (e) { gtCache = { cassettes: [], views: [] }; } renderGoto([]); }
+  if (!gtCache) { try { const [d, v, t] = await Promise.all([get("/api/devices"), get("/api/views"), post("/api/tags", { action: "counts" }).catch(() => ({ tags: {} }))]); gtCache = { cassettes: d.cassettes || [], views: v.views || [], tags: t.tags || {} }; } catch (e) { gtCache = { cassettes: [], views: [], tags: {} }; } renderGoto([]); }
 }
 function gotoBase(q) {
   const m = s => !q || String(s || "").toLowerCase().includes(q);
   const out = [];
   Object.entries(PAGE).forEach(([r, [t]]) => { const h = hubOf(r); const name = (h && h.pages.find(p => p.r === r)?.t.replace(/&amp;/g, "&")) || t; if (m(name) || m(t)) out.push({ k: "page", t: name, w: h ? h.name.replace(/&amp;/g, "&") : "", go: () => location.hash = "#/" + r }); });
-  (gtCache?.cassettes || []).forEach(c => { if (m(c.name) || (c.tags || []).some(m)) out.push({ k: "cassette", t: c.name, w: `${num(c.count || 0)} songs`, go: () => { cxSel = c.id; location.hash = "#/cassettes"; if (curPage === "cassettes") loadCassettes(); } }); });
+  (gtCache?.cassettes || []).forEach(c => { if (m(c.name) || (c.tags || []).some(m)) out.push({ k: "cassette", t: c.name, w: `${num(c.count || 0)} songs`, go: () => cxGo(c.id) }); });
+  // tags across the app: songs carrying a tag, cassettes carrying one ("#" alone lists them all)
+  const tq = q.replace(/^#|^tag:/, ""), tagMode = /^#|^tag:/.test(q);
+  if (q && (tq || tagMode)) {
+    Object.entries(gtCache?.tags || {}).forEach(([t, n]) => { if (!tq || t.includes(tq)) out.push({ k: "tag", t: `#${t} · songs`, w: `${num(n)} songs`, go: () => { sq = { type: ["music"], group: "track", sort: "name", tags: [t] }; sEditView = null; location.hash = "#/search"; if (curPage === "search") loadSearch(); } }); });
+    const ct = {}; (gtCache?.cassettes || []).forEach(c => (c.tags || []).forEach(t => ct[t] = (ct[t] || 0) + 1));
+    Object.entries(ct).forEach(([t, n]) => { if (!tq || t.includes(tq)) out.push({ k: "tag", t: `#${t} · cassettes`, w: `${num(n)} cassette${n > 1 ? "s" : ""}`, go: () => { cxTag = t; cxGo(null); } }); });
+  }
   (gtCache?.views || []).forEach(v => { if (!v.query?.nsfw && m(v.name)) out.push({ k: "view", t: v.name, w: `${num(v.count || 0)} links`, go: () => { location.hash = "#/views"; setTimeout(() => openView(v), 300); } }); });
   GT_ACTIONS.forEach(([t, f]) => { if (m(t)) out.push({ k: "action", t, go: f }); });
   return out;
@@ -2484,20 +2593,27 @@ document.addEventListener("click", e => {
 });
 
 // ---------- Library · Recently added (each disc rip and copy run, newest first) ----------
-let recent = null, recentDays = 30, recentSeq = 0;
+let recent = null, recentDays = 30, recentSeq = 0, recentAt = 0, recentKind = "";
+const RK = [["", "Everything"], ["songs", "Music"], ["photos", "Photos"], ["videos", "Home videos"], ["other", "Other"]];
 async function renderRecent() {
   const seq = ++recentSeq;
   $("#libQ").placeholder = "Search what came in (name, artist, disc)";
   $("#libMode").hidden = true; $("#libSelect").hidden = true;
   $("#libGrid").classList.add("tableview");
-  $("#libShelves").innerHTML = [[7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 3 months"], [365, "Last year"]].map(([d, t]) => `<button class="chip ${recentDays === d ? "on" : ""}" data-rdays="${d}">${t}</button>`).join("");
-  if (!recent || recent.days !== recentDays) {
+  $("#libShelves").innerHTML = [[7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 3 months"], [365, "Last year"]].map(([d, t]) => `<button class="chip ${recentDays === d ? "on" : ""}" data-rdays="${d}">${t}</button>`).join("") +
+    `<span style="width:1px;align-self:stretch;background:var(--line);margin:0 4px"></span>` + RK.map(([k, t]) => `<button class="chip ${recentKind === k ? "on" : ""}" data-rkind="${k}" aria-pressed="${recentKind === k}">${t}</button>`).join("");
+  if (!recent || recent.days !== recentDays || Date.now() - recentAt > 20000) {      // always fresh: new rips and copies show up
+    recentAt = Date.now();
     $("#libGrid").innerHTML = `<p class="muted">Loading…</p>`;
     try { recent = await get("/api/recent?days=" + recentDays); } catch (err) { $("#libGrid").innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
     if (seq !== recentSeq) return;
   }
   const q = $("#libQ").value.trim().toLowerCase();
-  const gs = recent.groups.filter(g => !q || (g.title + " " + g.source + " " + g.albums.map(a => a.artist + " " + a.album).join(" ") + " " + g.items.map(x => x.name).join(" ")).toLowerCase().includes(q));
+  const isOther = k => !/^(songs|photos|videos)$/.test(k);
+  const kindOk = g => !recentKind || Object.entries(g.counts).some(([k, n]) => n && (recentKind === "other" ? isOther(k) : k === recentKind));
+  const gs = recent.groups.filter(kindOk).map(g => !recentKind ? g : Object.assign({}, g, {
+    albums: recentKind === "songs" ? g.albums : [], items: g.items.filter(x => recentKind === (x.kind === "video" ? "videos" : "photos")),
+    counts: Object.fromEntries(Object.entries(g.counts).filter(([k]) => recentKind === "other" ? isOther(k) : k === recentKind)) })).filter(g => !q || (g.title + " " + g.source + " " + g.albums.map(a => a.artist + " " + a.album).join(" ") + " " + g.items.map(x => x.name).join(" ")).toLowerCase().includes(q));
   const ago = w => { const t = new Date(w), d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? "Today " + t.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d === 1 ? "Yesterday" : t.toLocaleDateString(undefined, { day: "numeric", month: "short", year: t.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }); };
   const cnt = c => Object.entries(c).filter(([, n]) => n).map(([k, n]) => `${num(n)} ${n === 1 ? k.replace(/s$/, "") : k}`).join(" · ");
   const hideN = !showNsfw();
@@ -2506,14 +2622,15 @@ async function renderRecent() {
     const albs = g.albums.length ? `<div class="ralbs">${g.albums.map(a => `<button class="ralb" data-ralb="${esc(a.path)}" title="Show in Finder"><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`}</span><b class="small">${esc(a.album)}</b><span class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""}</span></button>`).join("")}</div>` : "";
     const tiles = g.items.length ? `<div class="rtiles">${g.items.map((x, i) => `<button class="gtile" data-rlb="${gi}:${i}" aria-label="${esc(x.name)}"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}">${x.kind === "video" ? `<span class="gdur">▶</span>` : ""}</button>`).join("")}</div>` : "";
     const total = Object.values(g.counts).reduce((a, b) => a + b, 0), shown = g.items.length + g.albums.length;
-    return `<div class="rgrp"><div class="rhead"><b>${esc(g.title)}</b><span class="chip">${g.how === "ripped" ? "ripped from CD" : "copied in"}</span><span class="small muted">${esc(ago(g.when))} · ${cnt(g.counts)} · ${fmt(g.bytes)}</span></div>${albs}${tiles}
+    return `<div class="rgrp"><div class="rhead"><b>${esc(g.title)}</b><span class="chip">${g.how === "ripped" ? "ripped from CD" : "copied in"}</span>${g.partial ? `<a class="chip warn" href="#/history/${esc(g.source)}" data-dhgo="${esc(g.source)}" title="Some tracks couldn't be read yet">partly read</a>` : ""}<span class="small muted">${esc(ago(g.when))} · ${cnt(g.counts)}${recentKind ? "" : " · " + fmt(g.bytes)}</span></div>${albs}${tiles}
       ${g.items.length >= 48 ? `<span class="small muted">Showing the first 48 photos and videos of ${num(total)} items.</span>` : ""}</div>`;
   }).join("");
   const n = recent.nsfw.files ? `<p class="small" style="color:#c9a3ff">Plus ${num(recent.nsfw.files)} NSFW item${recent.nsfw.files === 1 ? "" : "s"}${recent.nsfw.bytes ? " (" + fmt(recent.nsfw.bytes) + ")" : ""}, not shown here. They're in the NSFW tab.</p>` : "";
-  $("#libGrid").innerHTML = (gs.length ? `<div style="display:flex;flex-direction:column;gap:12px">${body}</div>` : `<p class="muted">${q ? "Nothing matches." : "Nothing came in during this time."}</p>`) + n;
+  $("#libGrid").innerHTML = (gs.length ? `<div style="display:flex;flex-direction:column;gap:12px">${body}</div>` : `<p class="muted">${q ? "Nothing matches." : recentKind ? "Nothing of that kind came in during this time." : "Nothing came in during this time."}</p>`) + n;
 }
 document.addEventListener("click", e => {
   const d = e.target.closest("[data-rdays]"); if (d) { recentDays = +d.dataset.rdays; return renderRecent(); }
+  const rk = e.target.closest("[data-rkind]"); if (rk) { recentKind = rk.dataset.rkind; return renderRecent(); }
   const t = e.target.closest("[data-rlb]"); if (t) { const [gi, i] = t.dataset.rlb.split(":").map(Number); return openLightbox(window._recent[gi].items, i); }
   const a = e.target.closest("[data-ralb]"); if (a) return post("/api/reveal", { path: ARCHIVE_PATH + "/" + a.dataset.ralb }).catch(err => alert(err.message));
 });
@@ -3478,84 +3595,253 @@ async function loadDevices() {
   if (running && curPage === "devices") dPoll = setTimeout(loadDevices, 1200);
   else if (curPage === "devices") dPoll = setTimeout(loadDevices, 15000);     // notice plug-ins
 }
-// ---------------- Cassettes page
-let cxSel = null, cxTag = "", cxHist = {}, cxFit = {};
-async function loadCassettes() {
-  try { dev = await get("/api/devices"); } catch (e) { $("#cxDetail").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
-  if (cPending) { const p = cPending; cPending = null; openCassette(p.edit || null, null, p.query); cRestoreDraft(p); }
-  const cs = dev.cassettes || [];
-  if (!cs.find(c => c.id === cxSel)) cxSel = cs[0] ? cs[0].id : null;
-  renderCxList();
-  renderCxDetail();
+// ---------------- Cassettes page: a shelf of covers, then one cassette at a time (#/cassettes/<id>)
+let cxSel = null, cxTag = "", cxHist = {}, cxFit = {}, cxShowF = "", cxTab = "songs", cxSongs = {}, cxSongF = "all", cxSongQ = "", cxLeft = {};
+const cxIdFromHash = () => decodeURIComponent((location.hash.match(/^#\/cassettes\/([^/?#]+)/) || [])[1] || "") || null;
+const cxImgKey = c => encodeURIComponent((c.updated || "") + c.count + c.versions + (c.made_by || ""));
+const mmss = s => s ? `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}` : "";
+function cxGo(id, tab, q) {
+  if (id && id !== cxSel) { cxSongF = "all"; cxSongQ = ""; }
+  cxTab = tab || "songs"; if (q != null) cxSongQ = q;
+  const h = id ? "#/cassettes/" + encodeURIComponent(id) : "#/cassettes";
+  if (location.hash !== h) location.hash = h; else loadCassettes();
 }
+async function loadCassettes() {
+  try { dev = await get("/api/devices"); } catch (e) { $("#cxCards").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  if (cPending) { const p = cPending; cPending = null; openCassette(p.edit || null, null, p.query); cRestoreDraft(p); }
+  const cs = dev.cassettes || [], id = cxIdFromHash(), c = id && cs.find(x => x.id === id);
+  if (id && !c) { location.hash = "#/cassettes"; return; }
+  const pg = $("#cxPage");
+  if (c && pg.parentElement.id === "cxSplitHost") $("#cxShelfView").after(pg);     // opened on its own page
+  if (!c) pg.dataset.for = "";
+  $("#cxShelfView").hidden = !!c; pg.hidden = !c;
+  if (c) { if (cxSel !== c.id) { cxSongF = "all"; } cxSel = c.id; renderCxPage(); }
+  else renderCxList();
+}
+// ---- cassette search: words match the name, tags, source, maker and every song; #tag picks a tag
+let cxMode = (() => { try { return localStorage.getItem("cxMode") || "shelf"; } catch (_) { return "shelf"; } })(), cxSortK = null, cxSortDir = 1;
+const cxLastUse = c => { const l = (c.stats || {}).last || {}; return [l.plugin, l.write].filter(Boolean).sort().pop() || ""; };
+function cxFiltered() {
+  const cs = dev.cassettes || [], raw = $("#cxQ").value.trim().toLowerCase();
+  const toks = raw.split(/\s+/).filter(Boolean), tagT = toks.filter(t => /^#|^tag:/.test(t)).map(t => t.replace(/^#|^tag:/, "")), words = toks.filter(t => !/^#|^tag:/.test(t));
+  const show = cxShowF, devF = $("#cxDev").value;
+  const out = [];
+  for (const c of cs) {
+    const tg = c.tags || [];
+    if (cxTag && !tg.includes(cxTag)) continue;
+    if (tagT.length && !tagT.every(t => tg.some(x => x.includes(t)))) continue;
+    const trim = (c.devices || []).some(d => d.fit && d.fit.trimmed), kind = (c.source || {}).kind;
+    if (show === "on" && !(c.devices || []).length) continue;
+    if (show === "off" && (c.devices || []).length) continue;
+    if (show === "trim" && !trim) continue;
+    if (/^(view|search)$/.test(show) && kind !== show) continue;
+    if (show === "fixed" && /^(view|search)$/.test(kind)) continue;
+    if (devF && !(c.devices || []).some(d => d.id === devF)) continue;
+    const meta = [c.name, tg.join(" "), (c.source || {}).name, c.made_by, c.note].join(" ").toLowerCase();
+    let hits = 0;
+    if (words.length) {
+      const metaOk = words.every(w => meta.includes(w));
+      const lines = (c.songs_text || "").toLowerCase().split("\n");
+      hits = lines.filter(l => words.every(w => l.includes(w))).length;
+      if (!metaOk && !hits) continue;
+    }
+    out.push(Object.assign({}, c, { _hits: hits, _trim: trim }));
+  }
+  const k = cxSortK || $("#cxSort").value, dir = cxSortK ? cxSortDir : (k === "name" ? 1 : -1);
+  const val = c => k === "name" ? c.name.toLowerCase() : k === "used" ? cxLastUse(c) : k === "updated" ? c.updated || "" : k === "devices" ? (c.devices || []).length : k === "tags" ? (c.tags || []).join(",") : k === "made_by" ? (c.made_by || "").toLowerCase() : +c[k] || 0;
+  out.sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * dir || a.name.localeCompare(b.name); });
+  return { out, words, all: cs.length };
+}
+function renderCxTable(list) {
+  const H = [["name", "Cassette"], ["tags", "Tags"], ["count", "Songs"], ["duration", "Length"], ["bytes", "Size"], ["source", "Fills from"], ["devices", "On players"], ["used", "Last used"], ["versions", "Versions"], ["made_by", "Made by"]];
+  const arrow = k => cxSortK === k ? (cxSortDir > 0 ? " ▴" : " ▾") : "";
+  $("#cxTable").innerHTML = `<thead><tr><th style="width:72px"><span class="sr-only">Cassette picture</span></th>${H.map(([k, l]) => `<th ${/count|duration|bytes|versions/.test(k) ? 'class="num"' : ""} aria-sort="${cxSortK === k ? (cxSortDir > 0 ? "ascending" : "descending") : "none"}">${k === "source" ? l : `<button data-cxsort="${k}">${l}${arrow(k)}</button>`}</th>`).join("")}<th><span class="sr-only">Actions</span></th></tr></thead><tbody>${list.map(c => {
+    const src = c.source || {}, lu = cxLastUse(c);
+    return `<tr class="${c.id === cxSel ? "on" : ""}"><td><button class="cxtart" data-cxopen2="${esc(c.id)}" aria-label="Open ${esc(c.name)}" tabindex="-1">${cassetteSvg(c.color || "#5cc8ff")}</button></td><td><button class="linkish" data-cxopen2="${esc(c.id)}" style="background:none;border:0;padding:0;min-height:0;font-weight:700;color:inherit;text-align:left"><span class="cxsw" style="background:${esc(c.color || "#5cc8ff")}"></span>${esc(c.name)}</button>${c._hits ? `<button class="cxhit" data-cxhits="${esc(c.id)}" style="background:none;border:0;padding:0;min-height:0">♪ ${num(c._hits)} matching song${c._hits > 1 ? "s" : ""}</button>` : ""}</td>
+      <td>${(c.tags || []).map(t => `<button class="chip" data-cxtag="${esc(t)}" style="min-height:0">${esc(t)}</button>`).join(" ")}</td>
+      <td class="num">${num(c.count)}</td><td class="num">${c.duration ? fmtDurL(c.duration) : ""}</td><td class="num">${fmt(c.bytes)}</td>
+      <td class="small">${src.kind === "view" ? "view · " : src.kind === "search" ? "search · " : "fixed · "}${esc(src.name || "")}</td>
+      <td class="small">${(c.devices || []).map(d => `${esc(d.name)}${d.fit && d.fit.trimmed ? ` <span style="color:var(--warn)">(trimmed)</span>` : ""}`).join(", ") || `<span class="muted">—</span>`}</td>
+      <td class="small">${lu ? when(lu) : `<span class="muted">not yet</span>`}</td><td class="num">${num(c.versions)}</td><td class="small">${esc(c.made_by || "")}</td>
+      <td><div class="rowact" style="display:flex;gap:4px"><button class="small" data-cxsongs2="${esc(c.id)}" title="See and search its songs">Songs</button><button class="small" data-cxshare="${esc(c.id)}" title="Share it">Share</button></div></td></tr>`;
+  }).join("") || `<tr><td colspan="12" class="muted">No cassette matches.</td></tr>`}</tbody>`;
+}
+const CX_SHOW = [["on", "On a player"], ["trim", "Trimmed"], ["off", "Not on a player"]];
 function renderCxList() {
-  const cs = dev.cassettes || [], q = $("#cxQ").value.trim().toLowerCase();
-  const tags = [...new Set(cs.flatMap(c => c.tags || []))].sort();
-  $("#cxTags").innerHTML = tags.length ? [`<button class="chip ${!cxTag ? "on" : ""}" data-cxtag="">All · ${cs.length}</button>`].concat(tags.map(t => `<button class="chip ${cxTag === t ? "on" : ""}" data-cxtag="${esc(t)}">${esc(t)}</button>`)).join("") : "";
-  const shown = cs.filter(c => (!cxTag || (c.tags || []).includes(cxTag)) && (!q || (c.name + " " + (c.tags || []).join(" ") + " " + (c.source || {}).name).toLowerCase().includes(q)));
-  $("#cxList").innerHTML = shown.map(c => {
-    const trim = (c.devices || []).some(d => d.fit && d.fit.trimmed);
-    return `<button class="cxli ${c.id === cxSel ? "on" : ""}" data-cxsel="${esc(c.id)}"><span class="cart">${cassetteSvg(c.color || "#5cc8ff")}</span>
-      <span style="min-width:0"><b>${esc(c.name)}</b><span class="small muted" style="display:block">${num(c.count)} songs · ${c.devices.length ? `on ${c.devices.length} device${c.devices.length > 1 ? "s" : ""}` : "not on a device"}${trim ? ` · <span style="color:var(--warn)">trimmed on one</span>` : ""}</span></span></button>`;
-  }).join("") || `<p class="small muted">${cs.length ? "No cassette matches." : "No cassettes yet."}</p>`;
+  const cs = dev.cassettes || [];
+  const tc = {}; cs.forEach(c => (c.tags || []).forEach(t => tc[t] = (tc[t] || 0) + 1));
+  const n = k => cs.filter(c => { const d = c.devices || []; return k === "on" ? d.length : k === "off" ? !d.length : d.some(x => x.fit && x.fit.trimmed); }).length;
+  $("#cxTags").innerHTML = cs.length ? [`<button class="chip ${!cxShowF && !cxTag ? "on" : ""}" data-cxshow="" aria-pressed="${!cxShowF && !cxTag}">All <b>${cs.length}</b></button>`]
+    .concat(CX_SHOW.filter(([k]) => k !== "trim" || n(k) || cxShowF === k).map(([k, l]) => `<button class="chip ${cxShowF === k ? "on" : ""}" data-cxshow="${k}" aria-pressed="${cxShowF === k}">${l} <b>${n(k)}</b></button>`))
+    .concat(Object.keys(tc).length ? [`<span class="sep" aria-hidden="true"></span>`] : [])
+    .concat(Object.keys(tc).sort().map(t => `<button class="chip ${cxTag === t ? "on" : ""}" data-cxtag="${esc(t)}" aria-pressed="${cxTag === t}">#${esc(t)} <b>${tc[t]}</b></button>`)).join("") : "";
+  const dv = $("#cxDev"), devs = (dev.devices || []).map(d => [d.id, d.name]), cur = dv.value;
+  dv.innerHTML = `<option value="">Any player</option>` + devs.map(([i, n]) => `<option value="${esc(i)}">On ${esc(n)}</option>`).join(""); dv.value = devs.some(d => d[0] === cur) ? cur : "";
+  dv.hidden = !devs.length;
+  document.querySelectorAll("#cxMode button").forEach(b => { b.classList.toggle("on", b.dataset.cxmode === cxMode); b.setAttribute("aria-pressed", b.dataset.cxmode === cxMode); });
+  if (!/^(shelf|list|table)$/.test(cxMode)) cxMode = "shelf";
+  $("#cxCards").hidden = cxMode !== "shelf"; $("#cxSplit").hidden = cxMode !== "list"; $("#cxTableWrap").hidden = cxMode !== "table";
+  const { out: shown, words, all } = cxFiltered();
+  const filtered = words.length || cxTag || cxShowF || $("#cxDev").value || /#|tag:/.test($("#cxQ").value);
+  // songs that match: which cassettes hold each one
+  const mm = new Map();
+  if (words.length) for (const c of shown) for (const l of (c.songs_text || "").split("\n")) {
+    if (!l) continue; const ll = l.toLowerCase();
+    if (words.every(w => ll.includes(w))) { if (!mm.has(l)) mm.set(l, []); mm.get(l).push(c); }
+  }
+  const q = words.join(" ");
+  $("#cxHits").textContent = filtered ? `${num(shown.length)} of ${num(all)} cassettes${words.length ? mm.size ? ` · ${num(mm.size)} song${mm.size > 1 ? "s" : ""} match` : " · no song on a cassette matches" : ""}` : "";
+  $("#cxMatch").hidden = !mm.size;
+  $("#cxMatch").innerHTML = mm.size ? `<b class="h2" style="margin:0">Songs that match</b>` + [...mm.entries()].slice(0, 6).map(([l, cl]) => { const [t, ...rest] = l.split(" · ");
+      return `<div class="cxmrow"><span>♪ <b>${esc(t)}</b> <span class="muted small">${esc(rest.join(" · "))}</span></span><span class="on"><span class="small muted">on</span>${cl.map(c => `<button data-cxhits="${esc(c.id)}">${esc(c.name)}</button>`).join("")}</span></div>`; }).join("")
+    + (mm.size > 6 ? `<span class="small muted">and ${num(mm.size - 6)} more songs — add a word to narrow it</span>` : "") : "";
+  if (cxMode === "table") { renderCxTable(shown); return; }
+  if (cxMode === "list") {        // the original layout: the list on the left, the open cassette beside it
+    if (!shown.some(c => c.id === cxSel)) { cxSel = shown[0] ? shown[0].id : null; cxSongF = "all"; }
+    $("#cxList").innerHTML = shown.map(c => { const ds = c.devices || [], trim = c._trim;
+      return `<button class="cxli ${c.id === cxSel ? "on" : ""}" data-cxpick="${esc(c.id)}" aria-pressed="${c.id === cxSel}"><span class="cart">${cassetteSvg(c.color || "#5cc8ff")}</span>
+      <span style="min-width:0"><b>${esc(c.name)}</b><span class="small muted" style="display:block">${num(c.count)} songs · ${ds.length ? `on ${ds.length} player${ds.length > 1 ? "s" : ""}` : "not on a player"}${trim ? ` · <span style="color:var(--warn)">trimmed</span>` : ""}</span>${c._hits ? `<span class="cxhit">♪ ${num(c._hits)} matching song${c._hits > 1 ? "s" : ""}</span>` : ""}</span></button>`; }).join("") || `<p class="small muted">${cs.length ? "No cassette matches." : "No cassettes yet."}</p>`;
+    const pg = $("#cxPage");
+    if (!cxSel) { pg.hidden = true; return; }
+    if (pg.parentElement.id !== "cxSplitHost") $("#cxSplitHost").appendChild(pg);
+    pg.hidden = false;
+    if (pg.dataset.for !== cxSel) renderCxPage();
+    return;
+  }
+  $("#cxCards").innerHTML = shown.map(c => {
+    const ds = c.devices || [];
+    let hit = "";
+    if (c._hits && words.length) { const l = (c.songs_text || "").split("\n").find(x => words.every(w => x.toLowerCase().includes(w))) || ""; hit = `<span class="cxhit">♪ has ${esc(l.split(" · ")[0])}${c._hits > 1 ? ` +${num(c._hits - 1)}` : ""}</span>`; }
+    return `<button class="cxcardb" data-cxopen2="${esc(c.id)}"${hit ? ` data-cxq="${esc(q)}"` : ""} aria-label="Open ${esc(c.name)}"><img alt="" loading="lazy" src="/api/cassette-image?id=${encodeURIComponent(c.id)}&k=${cxImgKey(c)}">
+      <span class="nm">${esc(c.name)}</span><span class="small muted">${num(c.count)} songs${c.duration ? " · " + fmtDurL(c.duration) : ""}</span>
+      ${(c.tags || []).length ? `<span class="tg">${c.tags.map(t => `<span>#${esc(t)}</span>`).join("")}</span>` : ""}
+      <span class="cxdots">${ds.length ? ds.map(d => `<span><i class="${d.fit && d.fit.trimmed ? "w" : ""}"></i>${esc(d.name)}${d.fit && d.fit.trimmed ? " · trimmed" : ""}</span>`).join("") : "not on a player"}</span>${hit}</button>`;
+  }).join("") || `<div class="tile" style="grid-column:1/-1"><b>${cs.length ? "No cassette matches" : "Make your first cassette"}</b><span>${cs.length ? "Try fewer words, or press All." : "A cassette is a playlist you can hold: from a view, a search or songs you tick. It updates itself, keeps every version, and can go on any player."}</span></div>`;
 }
 const fmtDurL = s => { const m = Math.round((s || 0) / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
-async function renderCxDetail() {
-  const c = (dev.cassettes || []).find(x => x.id === cxSel);
-  if (!c) { $("#cxDetail").innerHTML = `<div class="tile"><b>Make your first cassette</b><span>A cassette is a playlist from a view or a search. It updates itself when that changes, keeps every version, and can go on any device.</span></div>`; return; }
-  const st = c.stats || {}, last = st.last || {};
-  const lastUse = Object.entries(last).filter(([k]) => k === "plugin" || k === "write").map(([, v]) => v).sort().pop();
-  const src = c.source || {};
-  const srcTxt = src.kind === "view" ? `Follows the view <b>${esc(src.name)}</b>, and changes when it does.` : src.kind === "search" ? `Follows the search <b>${esc(src.name)}</b>, and changes when new songs match.` : `A fixed list: <b>${esc(src.name)}</b>.`;
-  const others = dev.devices.filter(d => !(c.devices || []).some(x => x.id === d.id));
-  $("#cxDetail").innerHTML = `<div style="display:flex;flex-direction:column;gap:16px">
-    <div class="cxhead"><button class="cxcoverbtn" data-cxcard="${esc(c.id)}" aria-label="See the card for ${esc(c.name)} (every song, tags, who made it)" title="See the card"><img class="cxcover" alt="" src="/api/cassette-image?id=${encodeURIComponent(c.id)}&k=${encodeURIComponent((c.updated || "") + c.count + c.versions + (c.made_by || ""))}"><span class="cxzoom" aria-hidden="true">⤢</span></button>
-      <div style="display:flex;flex-direction:column;gap:8px;min-width:0"><div style="font-size:24px;font-weight:700">${esc(c.name)}</div>
-        <div class="small muted">${srcTxt}${c.previous_source ? ` <button class="small" data-cxfollow="${esc(c.id)}">Follow it again</button>` : ""}</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${(c.tags || []).map(t => `<span class="cxtag">${esc(t)}<button data-cxuntag="${esc(t)}" aria-label="Remove tag ${esc(t)}">×</button></span>`).join("")}
-          <input id="cxAddTag" placeholder="+ tag" style="width:110px;min-height:30px" aria-label="Add a tag"></div>
-        <div class="small muted">${num(c.count)} songs${c.duration ? " · " + fmtDurL(c.duration) : ""} · ${fmt(c.bytes)} · version ${num(c.versions)}${c.made_by ? ` · made by ${esc(c.made_by)}` : ""}</div>
-        ${c.note ? `<div class="small" style="font-style:italic">${esc(c.note)}</div>` : ""}
-        <div><button class="small" data-cxsongs="${esc(c.id)}">See &amp; search its ${num(c.count)} songs</button></div></div>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <button class="primary" data-cxshare="${esc(c.id)}">Share…</button>
-        <span class="small" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">Save card <a class="chip" download="${esc(c.name)} - card.jpg" href="/api/cassette-image?id=${encodeURIComponent(c.id)}&kind=card&fmt=jpg">JPEG</a><a class="chip" download="${esc(c.name)} - card.heic" href="/api/cassette-image?id=${encodeURIComponent(c.id)}&kind=card&fmt=heic">HEIC</a></span>
-        <button class="small" data-cxcard="${esc(c.id)}">See the card</button>
-        <button data-cedit="${esc(c.id)}">Change songs</button></div></div>
-    <div class="cxtiles">
-      <div class="tile"><b>${num(st.plugins || 0)}</b><span>times plugged in</span></div>
-      <div class="tile"><b>${num(st.writes || 0)}</b><span>times written</span></div>
-      <div class="tile"><b>${num(st.songs_written || 0)}</b><span>songs copied in all</span></div>
-      <div class="tile"><b>${num(st.shares || 0)}</b><span>times shared</span></div>
-      <div class="tile"><b style="font-size:16px">${lastUse ? when(lastUse) : "Not yet"}</b><span>last used on a device</span></div></div>
-    <div class="cx2">
-      <section style="display:flex;flex-direction:column;gap:10px"><h3 class="h2" style="margin:0">On these devices</h3>
-        ${(c.devices || []).map(d => { const f = cxFit[c.id + "|" + d.id] || d.fit; const dv = dev.devices.find(x => x.id === d.id) || {}; const sl = (dv.cassettes || []).find(x => x.id === c.id) || {};
-          const rules = [sl.order === "newest" ? "newest first" : sl.order === "list" ? "list order" : "favorites first", sl.favorites_only ? "favorites only" : "", sl.leave_off && sl.leave_off.length ? `${sl.leave_off.length} on the leave-off list` : "", sl.smaller ? "shrink to fit" : ""].filter(Boolean).join(" · ");
-          return `<div class="cxdev ${f && f.trimmed ? "trim" : ""}"><div class="row"><b>${esc(d.name)}</b>${f ? `<span class="chip ${f.trimmed ? "warn" : "ok"}">${f.trimmed ? `trimmed to fit · ${num(f.kept)} of ${num(f.total)}` : "the whole cassette"}</span>` : `<span class="chip">working it out…</span>`}</div>
-            ${f && f.trimmed ? `<span class="small muted">${f.by_rule ? `${num(f.by_rule)} left off by your rules · ` : ""}${f.cant_play ? `${num(f.cant_play)} it can't play · ` : ""}${f.left_space ? `${num(f.left_space)} for space${f.estimated ? " (space as of last plug-in)" : ""}` : ""}. The cassette itself doesn't change.</span>` : ""}
-            <span class="small muted">If it doesn't fit: ${esc(rules)}</span>
-            <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="small" data-dcass="${esc(d.id)}">Change rules</button><button class="small" data-cxoff="${esc(d.id)}">Take off this device</button></span></div>`; }).join("") || `<p class="small muted" style="margin:0">Not on a device yet.</p>`}
-        ${others.length ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="cxAddDev" aria-label="Device">${others.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</select><button class="small" data-cxadd="${esc(c.id)}">Put on this device</button></div>` : dev.devices.length ? "" : `<p class="small muted">Set up a device on the <a href="#/devices">Devices</a> page first.</p>`}
-        <p class="small muted" style="margin:0">Every device gets the whole cassette unless it's short on space or too small; then it gets a trimmed copy by its own rules. Songs go on at the device's next sync.</p>
-      </section>
-      <section style="display:flex;flex-direction:column"><div class="row"><h3 class="h2" style="margin:0">Versions</h3><span class="small muted">kept automatically</span></div><div id="cxVers"><p class="small muted">Loading…</p></div></section>
-    </div></div>`;
+const renderCxDetail = () => { if (!$("#cxPage").hidden) renderCxPage(); };
+function cxEnsureFit(c) {
   for (const d of c.devices || []) {
     if (cxFit[c.id + "|" + d.id]) continue;
+    cxFit[c.id + "|" + d.id] = "loading";
     post("/api/devices", { action: "fit-report", id: d.id }).then(r => {
       (r.cassettes || []).forEach(x => cxFit[x.id + "|" + d.id] = Object.assign({}, x, { estimated: r.estimated }));
-      if (cxSel === c.id && curPage === "cassettes") renderCxDetail();
-    }).catch(() => {});
+      const by = {}; (r.left_out || []).forEach(x => { if (x.cassette) (by[x.cassette] = by[x.cassette] || new Set()).add(x.group); });
+      (r.cassettes || []).forEach(x => cxLeft[x.id + "|" + d.id] = by[x.id] || new Set());
+      if (cxSel === c.id && curPage === "cassettes" && !$("#cxPage").hidden && cxTab !== "history") renderCxPanel();
+    }).catch(() => { delete cxFit[c.id + "|" + d.id]; });
   }
+}
+function renderCxPage() {
+  const c = (dev.cassettes || []).find(x => x.id === cxSel); if (!c) return;
+  const st = c.stats || {}, last = st.last || {};
+  const lastUse = [last.plugin, last.write].filter(Boolean).sort().pop();
+  const src = c.source || {};
+  const srcTxt = src.kind === "view" ? `Fills itself from the view <b>${esc(src.name)}</b> and updates when it changes.` : src.kind === "search" ? `Fills itself from the search <b>${esc(src.name)}</b> and adds new songs that match.` : `A fixed list: <b>${esc(src.name || "songs you picked")}</b>.`;
+  const pl = (n, w) => `${num(n)} ${w}${n === 1 ? "" : "s"}`;
+  const usage = [st.plugins ? `Plugged in ${pl(st.plugins, "time")}` : "Not plugged in yet", lastUse ? `last ${when(lastUse)}` : "", st.shares ? `shared ${pl(st.shares, "time")}` : "", st.songs_written ? `${num(st.songs_written)} songs copied to players` : ""].filter(Boolean).join(" · ");
+  const nd = (c.devices || []).length;
+  const inSplit = $("#cxPage").parentElement.id === "cxSplitHost";
+  $("#cxPage").dataset.for = c.id;
+  $("#cxPage").innerHTML = `${inSplit ? "" : `<button class="cxback" data-cxback="1"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>All cassettes</button>`}
+    <div class="cxhead2"><button class="cxcoverbtn" data-cxcard="${esc(c.id)}" aria-label="See the card for ${esc(c.name)}" title="See the card"><img class="cxcover" alt="" src="/api/cassette-image?id=${encodeURIComponent(c.id)}&k=${cxImgKey(c)}"><span class="cxzoom" aria-hidden="true">⤢</span></button>
+      <div style="display:flex;flex-direction:column;gap:9px;min-width:0"><h1 class="cxname" style="margin:0;font-size:30px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--ink)">${esc(c.name)}</h1>
+        <div class="small">${srcTxt} <button class="linkish small" data-cedit="${esc(c.id)}" style="background:none;border:0;padding:0;min-height:0;color:var(--accent);text-decoration:underline">Change</button>${c.previous_source ? ` · <button class="linkish small" data-cxfollow="${esc(c.id)}" style="background:none;border:0;padding:0;min-height:0;color:var(--accent);text-decoration:underline">Follow it again</button>` : ""}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${(c.tags || []).map(t => `<span class="cxtag">${esc(t)}<button data-cxuntag="${esc(t)}" aria-label="Remove tag ${esc(t)}">×</button></span>`).join("")}
+          <input id="cxAddTag" placeholder="+ tag" style="width:100px;min-height:30px" aria-label="Add a tag"></div>
+        <div class="small muted">${num(c.count)} songs${c.duration ? " · " + fmtDurL(c.duration) : ""} · ${fmt(c.bytes)}${c.made_by ? ` · made by ${esc(c.made_by)}` : ""} · version ${num(c.versions)}${c.updated ? `, changed ${when(c.updated)}` : ""}</div>
+        ${c.note ? `<div class="small" style="font-style:italic">${esc(c.note)}</div>` : ""}
+        <div class="small muted">${usage}</div></div>
+      <div class="cxacts"><button data-cxtab="players">Put on a player</button><button class="primary" data-cxshare="${esc(c.id)}">Share…</button>
+        <button data-cxmenu="1" aria-label="More" aria-haspopup="menu" aria-expanded="false" style="width:44px;padding:0;justify-content:center">⋯</button>
+        <div class="cxmenu" id="cxMenu" role="menu" hidden>
+          <button role="menuitem" data-cedit="${esc(c.id)}">Rename, tags, colour, made by</button>
+          <button role="menuitem" data-cedit="${esc(c.id)}">Change what fills it</button>
+          <button role="menuitem" data-cxcard="${esc(c.id)}">See the card</button>
+          <button role="menuitem" data-cxexp="1">Export the songs…</button>
+          <button role="menuitem" data-cxtab="history">Compare versions</button>
+          <button role="menuitem" class="bad" data-cxdel="1">Take it off the shelf…</button></div></div></div>
+    <nav class="cxtabs" role="tablist" aria-label="${esc(c.name)}">${[["songs", "Songs", num(c.count)], ["players", "Players", nd ? num(nd) : ""], ["history", "History", pl(c.versions || 1, "version")], ["share", "Share", ""]]
+      .map(([k, l, n]) => `<button role="tab" data-cxtab="${k}" aria-selected="${cxTab === k}">${l}${n ? `<span>${n}</span>` : ""}</button>`).join("")}</nav>
+    <div id="cxPanel" role="tabpanel"></div>`;
+  cxEnsureFit(c);
+  renderCxPanel();
+}
+function renderCxPanel() {
+  const c = (dev.cassettes || []).find(x => x.id === cxSel); if (!c) return;
+  document.querySelectorAll(".cxtabs [data-cxtab]").forEach(b => b.setAttribute("aria-selected", b.dataset.cxtab === cxTab));
+  const P = $("#cxPanel");
+  if (cxTab === "songs") {
+    if (!$("#cxsQ")) P.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+        <label class="cxsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><input type="search" id="cxsQ" placeholder="Is it on here? Title, artist or album" aria-label="Search the songs on this cassette"></label>
+        <select id="cxsSort" aria-label="Sort"><option value="">Cassette order</option><option value="title">Title</option><option value="artist">Artist</option><option value="album">Album</option><option value="secs">Length</option></select></div>
+      <div class="cxtagbar" id="cxsF" role="group" aria-label="Show"></div><p class="small muted" id="cxsN" aria-live="polite" style="margin:0 0 6px"></p>
+      <div class="tablewrap" style="max-height:none"><table class="cxst" id="cxsT"></table></div>`;
+    $("#cxsQ").value = cxSongQ;
+    if (!cxSongs[c.id]) {
+      $("#cxsT").innerHTML = `<tbody><tr><td class="muted">Loading the songs…</td></tr></tbody>`;
+      post("/api/devices", { action: "cassette-version", id: c.id, v: "current" }).then(v => { cxSongs[c.id] = v.items.map((x, i) => Object.assign({ n: i + 1 }, x)); if (cxSel === c.id && cxTab === "songs") renderCxSongs(); })
+        .catch(e => $("#cxsT").innerHTML = `<tbody><tr><td class="muted">${esc(e.message)}</td></tr></tbody>`);
+    } else renderCxSongs();
+    return;
+  }
+  if (cxTab === "players") {
+    const others = dev.devices.filter(d => !(c.devices || []).some(x => x.id === d.id));
+    P.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px">${(c.devices || []).map(d => { const f0 = cxFit[c.id + "|" + d.id], f = f0 && f0 !== "loading" ? f0 : d.fit; const dv = dev.devices.find(x => x.id === d.id) || {}; const sl = (dv.cassettes || []).find(x => x.id === c.id) || {};
+          const rules = [sl.order === "newest" ? "newest first" : sl.order === "list" ? "list order" : "favorites first", sl.favorites_only ? "favorites only" : "", sl.leave_off && sl.leave_off.length ? `${sl.leave_off.length} on your leave-off list` : "", sl.smaller ? "shrink to fit" : ""].filter(Boolean).join(", then ");
+          const off = f && f.trimmed ? f.total - f.kept : 0;
+          return `<div class="cxdev ${f && f.trimmed ? "trim" : ""}"><div class="row"><b>${esc(d.name)}</b>${f ? `<span class="chip ${f.trimmed ? "warn" : "ok"}">${f.trimmed ? `${num(f.kept)} of ${num(f.total)} fit` : `all ${num(f.total)} fit`}</span>` : `<span class="chip">working it out…</span>`}</div>
+            ${f && f.trimmed ? `<span class="small muted">${f.by_rule ? `${num(f.by_rule)} left off by your rules · ` : ""}${f.cant_play ? `${num(f.cant_play)} it can't play · ` : ""}${f.left_space ? `${num(f.left_space)} for space${f.estimated ? " (space as of its last plug-in)" : ""}` : ""}. The cassette itself doesn't change.</span>` : ""}
+            <span class="small muted">When it doesn't fit: ${esc(rules)}.</span>
+            <span style="display:flex;gap:8px;flex-wrap:wrap">${off ? `<button class="small" data-cxleft="${esc(d.id)}">See the ${num(off)} left off</button>` : ""}<button class="small" data-dcass="${esc(d.id)}">Change rules</button><button class="small" data-cxoff="${esc(d.id)}">Take off this player</button></span></div>`; }).join("") || `<p class="small muted" style="margin:0">Not on a player yet.</p>`}</div>
+      ${others.length ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px"><select id="cxAddDev" aria-label="Player">${others.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</select><button class="primary" data-cxadd="${esc(c.id)}">Put on this player</button></div>` : dev.devices.length ? "" : `<p class="small muted">Set up a player on the <a href="#/devices">Devices</a> page first.</p>`}
+      <p class="small muted">Every player gets the whole cassette unless it's short on space; then it gets a trimmed copy by its own rules. Songs go on at the player's next sync.</p>`;
+    return;
+  }
+  if (cxTab === "share") {
+    const u = k => `/api/cassette-image?id=${encodeURIComponent(c.id)}&kind=${k}`;
+    const lines = (c.songs_text || "").split("\n").slice(0, 14).map((l, i) => `${i + 1}. ${l}`).join("\n");
+    P.innerHTML = `<div class="cxshare3">
+      <div class="cxshopt"><img alt="Cover with a code" src="${u("qr")}&k=${cxImgKey(c)}"><b>Cover + code</b><span class="small muted">For social media. The code holds the song list, so a friend with Arkstead can scan it and find the songs in their own archive.</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary small" data-cxshgo="qr">Share</button><a class="btnlink" download="${esc(c.name)} - cover.jpg" href="${u("qr")}&fmt=jpg">Save JPEG</a></div></div>
+      <div class="cxshopt"><img alt="Full card" src="${u("card")}&k=${cxImgKey(c)}"><b>Full card</b><span class="small muted">Every song, the tags and who made it, in one picture anyone can read.</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary small" data-cxshgo="card">Share</button><a class="btnlink" download="${esc(c.name)} - card.jpg" href="${u("card")}&fmt=jpg">Save JPEG</a><a class="btnlink" download="${esc(c.name)} - card.heic" href="${u("card")}&fmt=heic">HEIC</a></div></div>
+      <div class="cxshopt"><pre>${esc(lines)}${c.count > 14 ? "\n…" : ""}</pre><b>Just the list</b><span class="small muted">Plain text for a message or e-mail.</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary small" data-cxshgo="text">Share</button><button class="small" data-cxcopy="1">Copy</button></div></div></div>`;
+    return;
+  }
+  // history
+  P.innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:6px"><span class="small muted">Every change is kept automatically. Tick two to compare.</span><span style="flex:1"></span><button class="small" id="cxCmp" data-cxcmp="1" disabled>Compare 2 ticked</button><button class="small" data-cxexp="1">Export…</button></div><div id="cxVers"><p class="small muted">Loading…</p></div>`;
+  cxRenderVersions(c);
+}
+function renderCxSongs() {
+  const c = (dev.cassettes || []).find(x => x.id === cxSel), it = cxSongs[cxSel]; if (!c || !it || !$("#cxsT")) return;
+  const ds = c.devices || [], L = d => cxLeft[c.id + "|" + d.id];
+  const favs = it.filter(x => x.fav).length, miss = it.filter(x => x.missing).length;
+  const F = [["all", "All", it.length]].concat(favs ? [["fav", "Favorites", favs]] : [], ds.filter(d => L(d) && L(d).size).map(d => ["left:" + d.id, `Left off ${d.name}`, it.filter(x => L(d).has(x.path)).length]), miss ? [["missing", "Not in the archive", miss]] : []);
+  if (!F.some(f => f[0] === cxSongF)) cxSongF = "all";
+  $("#cxsF").innerHTML = F.length > 1 ? F.map(([k, l, n]) => `<button class="chip ${cxSongF === k ? "on" : ""}" data-cxsf="${esc(k)}" aria-pressed="${cxSongF === k}">${esc(l)} <b>${num(n)}</b></button>`).join("") : "";
+  const q = $("#cxsQ").value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean), so = $("#cxsSort").value;
+  const lf = cxSongF.startsWith("left:") ? L({ id: cxSongF.slice(5) }) : null;
+  let rows = it.filter(x => (cxSongF === "all" || (cxSongF === "fav" ? x.fav : cxSongF === "missing" ? x.missing : lf && lf.has(x.path))) && words.every(w => [x.title, x.artist, x.album].join(" ").toLowerCase().includes(w)));
+  if (so) rows = rows.slice().sort((a, b) => so === "secs" ? (b.secs || 0) - (a.secs || 0) : String(a[so] || "").localeCompare(String(b[so] || ""), undefined, { sensitivity: "base" }) || a.n - b.n);
+  const hl = t => { let h = esc(t || ""); for (const w of words) h = h.replace(new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/&/g, "&amp;") + ")", "ig"), "<mark>$1</mark>"); return h; };
+  $("#cxsN").textContent = q || cxSongF !== "all" ? (rows.length ? `${num(rows.length)} of ${num(it.length)} songs` : q ? `No — nothing on this cassette matches “${$("#cxsQ").value.trim()}”.` : "None.") : "";
+  const CAP = 600, shown = rows.slice(0, CAP);
+  $("#cxsT").innerHTML = rows.length ? `<thead><tr><th style="width:44px">#</th><th>Title</th><th>Artist</th><th>Album</th><th class="num">Length</th>${ds.length ? "<th>On players</th>" : ""}<th style="width:44px"><span class="sr-only">Play</span></th></tr></thead><tbody>${shown.map(x => `<tr style="${x.missing ? "background:color-mix(in srgb,var(--warn) 9%,transparent)" : ""}"><td class="mono small muted">${x.n}</td>
+      <td><b>${hl(x.title)}</b>${x.fav ? ` <span style="color:var(--warn)" title="Favorite">★</span>` : ""}${x.missing ? ` <span class="chip warn">not in the archive</span>` : ""}</td><td>${hl(x.artist)}</td><td class="muted">${hl(x.album)}</td><td class="num mono small">${mmss(x.secs)}</td>
+      ${ds.length ? `<td>${ds.map(d => { const l = L(d); return l && l.has(x.path) ? `<span class="pd"><span style="color:var(--warn)">○</span>left off ${esc(d.name)}</span>` : `<span class="pd"><span style="color:var(--good)">●</span>${esc(d.name)}</span>`; }).join("")}</td>` : ""}
+      <td>${x.path && !x.missing ? playBtn(x.path, x.title) : ""}</td></tr>`).join("")}${rows.length > CAP ? `<tr><td colspan="7" class="small muted">Showing the first ${CAP} of ${num(rows.length)}. Search to narrow it.</td></tr>` : ""}</tbody>` : "";
+}
+async function cxRenderVersions(c) {
   try {
     const h = cxHist[c.id] || (cxHist[c.id] = await post("/api/devices", { action: "cassette-history", id: c.id }));
-    if (cxSel !== c.id) return;
-    $("#cxVers").innerHTML = h.versions.map(v => {
-      const warn = v.missing_now || (!v.current && v.not_in_current);
-      return `<div class="cxver ${v.missing_now ? "old" : ""}"><b class="mono">v${v.v}</b><div><b class="small">${v.current ? "Now" : when(v.ts)}</b>
-        <div class="small ${warn && v.missing_now ? "" : "muted"}" style="${v.missing_now ? "color:var(--warn)" : ""}">${v.current ? "" : `+${num(v.added)} −${num(v.removed)} · `}${esc(v.reason || "")} · ${num(v.count)} songs${v.missing_now ? ` · ${num(v.missing_now)} no longer in the archive` : ""}${!v.current && v.not_in_current ? ` · ${num(v.not_in_current)} not on today's list` : ""}</div></div>
-        <span style="display:flex;gap:6px">${`<button class="small" data-cxv="${v.v}">Songs</button>`}${v.current ? `<span class="chip act">current</span>` : `<button class="small" data-cxrestore="${v.v}">${v.missing_now ? `Restore ${num(v.count - v.missing_now)}` : "Restore"}</button>`}</span></div>`;
+    if (cxSel !== c.id || !$("#cxVers")) return;
+    $("#cxVers").innerHTML = h.versions.map((v, vi) => {
+      const prev = h.versions[vi + 1];
+      return `<div class="cxver ${v.missing_now ? "old" : ""}"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="cxvck" value="${v.v}" aria-label="Tick version ${v.v} to compare"><b class="mono">v${v.v}</b></label><div><b class="small">${v.current ? "Now" : when(v.ts)}</b>
+        <div class="small ${v.missing_now ? "" : "muted"}" style="${v.missing_now ? "color:var(--warn)" : ""}">${prev ? `+${num(v.added)} −${num(v.removed)} · <button class="linkish small" data-cxdiff="${prev.v}:${v.v}" style="background:none;border:0;padding:0;min-height:0;color:var(--accent);text-decoration:underline">see changes</button> · ` : ""}${esc(v.reason || "")} · ${num(v.count)} songs${v.missing_now ? ` · ${num(v.missing_now)} no longer in the archive` : ""}${!v.current && v.not_in_current ? ` · ${num(v.not_in_current)} not on today's list` : ""}</div></div>
+        <span style="display:flex;gap:6px"><button class="small" data-cxv="${v.v}">Songs</button>${v.current ? `<span class="chip act">current</span>` : `<button class="small" data-cxrestore="${v.v}">${v.missing_now ? `Restore ${num(v.count - v.missing_now)}` : "Restore"}</button>`}</span></div>`;
     }).join("") + `<p class="small muted">Restoring fixes the list to that version, so it stops following its view or search until you say “Follow it again”. The version you replace is kept, so a restore can be undone.</p>`;
   } catch (e) { $("#cxVers").innerHTML = `<p class="small muted">${esc(e.message)}</p>`; }
 }
@@ -3563,22 +3849,42 @@ async function cxSetDeviceCassettes(did, slots) {
   await post("/api/devices", { action: "device-cassettes", id: did, cassettes: slots });
   Object.keys(cxFit).forEach(k => { if (k.endsWith("|" + did)) delete cxFit[k]; });
 }
-async function cxShare(id) {
+let shFor = null;
+function cxShare(id) {
+  const c = (dev.cassettes || []).find(x => x.id === id); if (!c) return;
+  shFor = id; $("#shTitle").textContent = `Share ${c.name}`;
+  const k = encodeURIComponent((c.updated || "") + c.count + c.versions + (c.made_by || ""));
+  document.querySelectorAll("[data-shimg]").forEach(im => im.src = `/api/cassette-image?id=${encodeURIComponent(id)}&kind=${im.dataset.shimg}&k=${k}`);
+  shSync(); $("#shDlg").showModal();
+}
+function shKind() { return (document.querySelector('input[name="shk"]:checked') || {}).value || "qr"; }
+function shSync() {
+  const c = (dev.cassettes || []).find(x => x.id === shFor), k = shKind();
+  $("#shSave").hidden = k === "text";
+  if (c) { $("#shSave").href = `/api/cassette-image?id=${encodeURIComponent(c.id)}&kind=${k}&fmt=jpg`; $("#shSave").download = `${c.name} - ${k === "qr" ? "cover" : "card"}.jpg`; }
+}
+document.addEventListener("change", e => { if (e.target.name === "shk") shSync(); });
+$("#shClose").onclick = () => $("#shDlg").close();
+$("#shGo").onclick = () => cxShareGo(shFor, shKind());
+$("#shCopy").onclick = async () => { try { const r = await post("/api/devices", { action: "cassette-share", id: shFor, kind: "text" }); await navigator.clipboard.writeText(r.text); toast("Song list copied"); } catch (e) { alert(e.message); } };
+async function cxShareGo(id, kind) {
   try {
-    const r = await post("/api/devices", { action: "cassette-share", id });
+    const r = await post("/api/devices", { action: "cassette-share", id, kind });
     let shared = false;
     try {
-      const blob = await (await fetch(`/api/cassette-image?id=${encodeURIComponent(id)}&fmt=jpg&t=${Date.now()}`)).blob();
-      const file = new File([blob], r.file, { type: "image/jpeg" });
+      if (!r.image) { if (navigator.share) { await navigator.share({ title: r.title, text: r.text }); shared = true; } else throw 0; }
+      const blob = !shared && await (await fetch(r.image + `&t=${Date.now()}`)).blob();
+      const file = !shared && new File([blob], r.file, { type: "image/jpeg" });
+      if (shared) {} else
       if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ title: r.title, text: r.text, files: [file] }); shared = true; }
       else if (navigator.share) { await navigator.share({ title: r.title, text: r.text }); shared = true; }
     } catch (err) { if (err && err.name === "AbortError") return; }
     if (!shared) {
       try { await navigator.clipboard.writeText(r.text); } catch (_) {}
       await post("/api/devices", { action: "cassette-reveal-share", id });
-      toast("Song list copied. The cover and list are open in Finder: use its Share button for AirDrop, Messages or Mail.");
+      toast(r.image ? "Song list copied. The picture and list are open in Finder: use its Share button for AirDrop, Messages or Mail." : "Song list copied.");
     }
-    delete cxHist[id]; loadCassettes();
+    $("#shDlg").close(); delete cxHist[id]; loadCassettes();
   } catch (e) { alert(e.message); }
 }
 // ---- which cassettes a device carries, and its rules for when they don't fit
@@ -3639,8 +3945,97 @@ $("#lvClose").onclick = $("#lvCancel").onclick = () => $("#lvDlg").close();
 $("#lvSave").onclick = () => { const sl = dcSlots.find(x => x.id === loFor); if (sl) sl.leave_off = [...loSel]; $("#lvDlg").close(); renderDcRows(); };
 $("#cvClose").onclick = () => $("#cvDlg").close();
 $("#cardClose").onclick = () => $("#cardDlg").close();
+$("#ccClose").onclick = () => $("#ccDlg").close(); $("#cxeClose").onclick = () => $("#cxeDlg").close();
+$("#ccQ").oninput = () => renderCc();
+$("#ccF").onclick = e => { const b = e.target.closest("[data-ccf]"); if (b) { ccState.f = b.dataset.ccf; renderCc(); } };
+$("#ccExport").onclick = () => { const { c, A, B, rows } = ccState; cxExportOpen(c, true, rows, `${c.name} v${A.v} to v${B.v}`); };
+$("#cxeDlg").onclick = e => { const b = e.target.closest("[data-cxe]"); if (b) cxExportGo(b.dataset.cxe); };
 $("#cardDlg").addEventListener("click", e => { if (e.target.closest("[data-cedit]")) $("#cardDlg").close(); }, true);
-let cvState = { items: [], f: "all" };
+let cvState = { items: [], f: "all" }, cvPrefill = "";
+document.addEventListener("change", e => { if (e.target.classList && e.target.classList.contains("cxvck")) { const n = document.querySelectorAll(".cxvck:checked").length; const b = $("#cxCmp"); if (b) { b.disabled = n !== 2; b.textContent = n === 2 ? "Compare 2 ticked" : n > 2 ? "Tick only 2" : `Compare 2 ticked${n ? " (1 ticked)" : ""}`; } } });
+$("#cxDev").onchange = () => renderCxList();
+$("#cxSort").onchange = () => { cxSortK = null; renderCxList(); };
+let rdRes = null;
+function openRead() { $("#rdText").value = ""; $("#rdErr").textContent = ""; $("#rdOut").innerHTML = ""; rdRes = null; $("#rdDlg").showModal(); }
+$("#rdClose").onclick = () => $("#rdDlg").close();
+$("#rdDrop").addEventListener("dragover", e => { e.preventDefault(); $("#rdDrop").classList.add("over"); });
+$("#rdDrop").addEventListener("dragleave", () => $("#rdDrop").classList.remove("over"));
+$("#rdDrop").addEventListener("drop", e => { e.preventDefault(); $("#rdDrop").classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) rdImage(f); });
+$("#rdFile").onchange = e => { const f = e.target.files[0]; if (f) rdImage(f); e.target.value = ""; };
+function rdImage(f) { const fr = new FileReader(); fr.onload = () => rdRead({ image: fr.result }); fr.readAsDataURL(f); }
+$("#rdGo").onclick = () => rdRead({ text: $("#rdText").value });
+async function rdRead(body) {
+  $("#rdErr").textContent = ""; $("#rdOut").innerHTML = `<p class="muted">Reading…</p>`;
+  try { rdRes = await post("/api/devices", Object.assign({ action: "cassette-read" }, body)); } catch (e) { $("#rdOut").innerHTML = ""; $("#rdErr").textContent = e.message; return; }
+  const r = rdRes, miss = r.songs.length - r.found;
+  $("#rdOut").innerHTML = `<section style="display:flex;flex-direction:column;gap:10px;margin-top:14px">
+    <div><h3 style="margin:0;font-size:20px">${esc(r.name)}</h3><div class="small muted">${r.made_by ? "made by " + esc(r.made_by) + " · " : ""}${num(r.count)} songs${r.songs.length < r.count ? ` (the code holds the first ${num(r.songs.length)})` : ""}${r.tags.length ? " · " + r.tags.map(t => "#" + esc(t)).join(" ") : ""}</div>${r.note ? `<div class="small" style="font-style:italic">${esc(r.note)}</div>` : ""}</div>
+    <div class="sum2"><span><b style="color:var(--good)">${num(r.found)}</b>in your archive</span>${miss ? `<span><b style="color:var(--warn)">${num(miss)}</b>you don't have</span>` : ""}</div>
+    <div style="max-height:40vh;overflow:auto"><table><tbody>${r.songs.map((x, i) => `<tr><td class="mono small muted">${i + 1}</td><td><b class="small">${esc(x.title)}</b><div class="small muted">${esc(x.artist)}${x.album ? " · " + esc(x.album) : ""}${x.year ? " (" + esc(x.year) + ")" : ""}</div></td><td>${x.path ? `<span class="chip ok" title="${esc(x.how)}">have it</span>` : `<span class="chip warn">not here</span>`}</td><td style="width:44px">${x.path ? playBtn(x.path, x.title) : ""}</td></tr>`).join("")}</tbody></table></div>
+    <div class="actions" style="justify-content:flex-start;flex-wrap:wrap">${r.found ? `<button class="primary" id="rdMake">Make it a cassette (${num(r.found)} song${r.found > 1 ? "s" : ""})</button>` : ""}${miss ? `<button id="rdMissing">Copy the ${num(miss)} missing</button>` : ""}</div></section>`;
+}
+$("#rdOut").addEventListener("click", async e => {
+  if (e.target.id === "rdMake") {
+    const r = rdRes;
+    try { const c = await post("/api/devices", { action: "cassette-save", name: r.name, tags: r.tags.join(", "), made_by: r.made_by, note: r.note, query: { paths: r.songs.filter(x => x.path).map(x => x.path), type: ["music"], group: "track" }, source_name: "Shared" + (r.made_by ? " by " + r.made_by : "") });
+      $("#rdDlg").close(); toast(`Made “${r.name}” from ${r.found} of your songs`); cxGo(c.id); } catch (err) { alert(err.message); }
+  }
+  if (e.target.id === "rdMissing") { try { await navigator.clipboard.writeText(rdRes.songs.filter(x => !x.path).map(x => `${x.title} — ${x.artist}${x.album ? " (" + x.album + ")" : ""}`).join("\n")); toast("Missing songs copied"); } catch (_) {} }
+});
+$("#cxExportAll").onclick = () => {
+  const { out } = cxFiltered();
+  const rows = [["Cassette", "Tags", "Songs", "Minutes", "MB", "Fills from", "Devices", "Last used", "Versions", "Made by"]].concat(out.map(c => [c.name, (c.tags || []).join(", "), c.count, Math.round((c.duration || 0) / 60), Math.round((c.bytes || 0) / 1e6), (c.source || {}).name || "", (c.devices || []).map(d => d.name).join(", "), cxLastUse(c).slice(0, 10), c.versions, c.made_by || ""]));
+  dlFile("Cassettes.csv", rows.map(r => r.map(csvCell).join(",")).join("\n"), "text/csv");
+};
+// ---- compare two lists, and take the difference with you
+const csvCell = v => { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+function dlFile(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: type + ";charset=utf-8" })); a.download = name.replace(/[\\/:*?"<>|]+/g, "-"); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+let ccState = null;
+async function cxCompare(c, va, vb) {
+  const [A, B] = await Promise.all([va, vb].map(v => post("/api/devices", { action: "cassette-version", id: c.id, v })));
+  const ia = new Map(A.items.map((x, i) => [x.path, i])), ib = new Map(B.items.map((x, i) => [x.path, i]));
+  const both = B.items.filter(x => ia.has(x.path)).map(x => x.path), orderA = A.items.filter(x => ib.has(x.path)).map(x => x.path);
+  const posA = new Map(orderA.map((p, i) => [p, i]));
+  const rows = [];
+  B.items.forEach((x, i) => { if (!ia.has(x.path)) rows.push(Object.assign({ st: x.missing ? "missing" : "added", pos: i + 1 }, x)); });
+  A.items.forEach((x, i) => { if (!ib.has(x.path)) rows.push(Object.assign({ st: x.missing ? "missing" : "removed", pos: i + 1 }, x)); });
+  both.forEach((p, i) => { const x = B.items[ib.get(p)]; const moved = posA.get(p) !== i; rows.push(Object.assign({ st: x.missing ? "missing" : moved ? "moved" : "same", from: ia.get(p) + 1, pos: ib.get(p) + 1 }, x)); });
+  ccState = { c, A, B, rows, f: "changes" };
+  $("#ccTitle").textContent = `${c.name}: v${A.v} → v${B.v}`;
+  $("#ccSub").textContent = `${when(A.ts)} → ${when(B.ts)} · ${num(A.count)} → ${num(B.count)} songs`;
+  renderCc(); $("#ccDlg").showModal();
+}
+const CC = { added: ["+", "added", "var(--good)"], removed: ["−", "removed", "var(--bad)"], missing: ["!", "no longer in the archive", "var(--warn)"], moved: ["↕", "moved", "var(--accent)"], same: ["", "in both", "var(--muted)"] };
+function renderCc() {
+  const { rows, f } = ccState, n = k => rows.filter(r => r.st === k).length, ch = rows.filter(r => r.st !== "same").length;
+  const F = [["changes", `All changes · ${num(ch)}`], ["added", `+ ${num(n("added"))} added`], ["removed", `− ${num(n("removed"))} removed`], ["missing", `${num(n("missing"))} no longer in the archive`], ["moved", `${num(n("moved"))} moved`], ["same", `${num(n("same"))} in both`]];
+  $("#ccF").innerHTML = F.filter(([k], i) => i === 0 || n(k)).map(([k, l]) => `<button data-ccf="${k}" class="${f === k ? "on" : ""}">${l}</button>`).join("");
+  const q = $("#ccQ").value.trim().toLowerCase();
+  const shown = rows.filter(r => (f === "changes" ? r.st !== "same" : r.st === f) && (!q || [r.title, r.artist, r.album].join(" ").toLowerCase().includes(q)));
+  $("#ccList").innerHTML = shown.length ? `<table><thead><tr><th></th><th>Song</th><th>What happened</th><th class="num">Size</th></tr></thead><tbody>${shown.map(r => { const [ic, lab, col] = CC[r.st];
+    return `<tr class="ccrow"><td style="color:${col}">${ic}</td><td><b class="small">${esc(r.title)}</b><div class="small muted">${esc(r.artist)}${r.album ? " · " + esc(r.album) : ""}</div></td><td class="small" style="color:${col}">${r.st === "moved" ? `#${r.from} → #${r.pos}` : esc(lab)}</td><td class="num small">${r.st === "missing" ? "—" : fmt(r.size)}</td></tr>`; }).join("")}</tbody></table>` : `<p class="muted">${ch ? "Nothing matches." : "These two lists are the same."}</p>`;
+}
+function cxExportOpen(c, cmp, items, title) {
+  ccExport = { c, cmp, items, title };
+  $("#cxeTitle").textContent = `Export ${title}`;
+  $("#cxeScope").hidden = !cmp;
+  if (cmp) { const ch = items.filter(r => r.st !== "same").length, miss = items.filter(r => r.st === "missing").length;
+    $("#cxeScope").innerHTML = `<legend class="small muted">What to take</legend><label class="small"><input type="radio" name="cxes" value="changes" checked> Only the changes (${num(ch)})</label><label class="small"><input type="radio" name="cxes" value="all"> Everything, marked added / removed / same</label>${miss ? `<label class="small"><input type="radio" name="cxes" value="missing"> Just the songs that went missing (${num(miss)})</label>` : ""}`; }
+  $("#cxeDlg").showModal();
+}
+let ccExport = null;
+function cxExportGo(fmtK) {
+  const { c, cmp, items, title } = ccExport;
+  const scope = cmp ? (document.querySelector('input[name="cxes"]:checked') || {}).value || "changes" : "all";
+  let rows = items.filter(r => scope === "all" || (scope === "missing" ? r.st === "missing" : r.st !== "same"));
+  const base = `${title}${cmp ? " - " + (scope === "all" ? "compared" : scope) : ""}`;
+  const what = r => cmp ? (r.st === "moved" ? `moved #${r.from} → #${r.pos}` : CC[r.st][1]) : "";
+  if (fmtK === "csv") dlFile(base + ".csv", [["#", "Title", "Artist", "Album"].concat(cmp ? ["What happened"] : [])].concat(rows.map((r, i) => [r.pos || i + 1, r.title, r.artist, r.album].concat(cmp ? [what(r)] : []))).map(r => r.map(csvCell).join(",")).join("\n"), "text/csv");
+  else if (fmtK === "txt") dlFile(base + ".txt", [`${title}${c.made_by ? " — made by " + c.made_by : ""}`, ""].concat(rows.map((r, i) => `${cmp ? (CC[r.st][0] || "=") + " " : (i + 1) + ". "}${r.title}${r.artist ? " — " + r.artist : ""}${r.album ? " (" + r.album + ")" : ""}${cmp && r.st === "moved" ? "  [" + what(r) + "]" : ""}`)).concat(["", "Made with Arkstead"]).join("\n"), "text/plain");
+  else { rows = rows.filter(r => r.st !== "missing" && r.st !== "removed" && !r.missing);
+    dlFile(base + ".m3u8", ["#EXTM3U", `#PLAYLIST:${title}`].concat(rows.flatMap(r => [`#EXTINF:-1,${r.artist ? r.artist + " - " : ""}${r.title}`, r.path])).join("\n") + "\n", "audio/x-mpegurl"); }
+  toast(`Saved ${num(fmtK === "m3u8" ? rows.length : rows.length)} songs`); $("#cxeDlg").close();
+}
 function renderCv() {
   const it = cvState.items, q = $("#cvQ").value.trim().toLowerCase(), so = $("#cvSort").value;
   const miss = it.filter(x => x.missing).length, notc = it.filter(x => x.not_in_current).length;
@@ -3659,26 +4054,52 @@ function renderCv() {
 $("#cvQ").oninput = renderCv; $("#cvSort").onchange = renderCv;
 $("#cvF").onclick = e => { const b = e.target.closest("[data-cvf]"); if (b) { cvState.f = b.dataset.cvf; renderCv(); } };
 $("#cxQ").oninput = renderCxList;
+document.addEventListener("input", e => { if (e.target.id === "cxsQ") { cxSongQ = e.target.value; renderCxSongs(); } });
+document.addEventListener("change", e => { if (e.target.id === "cxsSort") renderCxSongs(); });
+document.addEventListener("click", e => { const m = $("#cxMenu"); if (m && !m.hidden && !e.target.closest(".cxacts")) m.hidden = true; });
+document.addEventListener("keydown", e => { const m = $("#cxMenu"); if (e.key === "Escape" && m && !m.hidden) { m.hidden = true; $("[data-cxmenu]").focus(); } });
 $("#cxNew").onclick = () => openCassette(null);
+document.addEventListener("click", e => { if (e.target.closest("[data-cxread]")) openRead(); });
 document.addEventListener("keydown", async e => {
   if (e.target.id !== "cxAddTag" || e.key !== "Enter" || !e.target.value.trim()) return;
   const c = (dev.cassettes || []).find(x => x.id === cxSel); if (!c) return;
   try { await post("/api/devices", { action: "cassette-tags", id: c.id, tags: (c.tags || []).concat(e.target.value.split(",")) }); loadCassettes(); } catch (err) { alert(err.message); }
 });
 document.addEventListener("click", async e => {
-  const t = e.target.closest("[data-cxsel],[data-cxtag],[data-cxuntag],[data-cxshare],[data-cxfollow],[data-cxadd],[data-cxoff],[data-cxv],[data-cxsongs],[data-cxcard],[data-cxrestore],[data-dcass],[data-dcleave],[data-cxopen]");
+  let t = e.target.closest("[data-cxpick],[data-cxback],[data-cxtab],[data-cxmenu],[data-cxdel],[data-cxshow],[data-cxsf],[data-cxleft],[data-cxshgo],[data-cxcopy],[data-cxsel],[data-cxtag],[data-cxuntag],[data-cxshare],[data-cxfollow],[data-cxadd],[data-cxoff],[data-cxv],[data-cxsongs],[data-cxcard],[data-cxrestore],[data-dcass],[data-dcleave],[data-cxopen],[data-cxopen2],[data-cxsongs2],[data-cxcard2],[data-cxhits],[data-cxsort],[data-cxmode],[data-cxdiff],[data-cxcmp],[data-cxexp]");
   if (!t) return;
+  if (!t.dataset.cxmenu && $("#cxMenu")) { $("#cxMenu").hidden = true; }
+  if (t.dataset.cxpick) { if (cxSel !== t.dataset.cxpick) { cxSel = t.dataset.cxpick; cxSongF = "all"; cxSongQ = ""; } return renderCxList(); }
+  if (t.dataset.cxback) return cxGo(null);
+  if (t.dataset.cxtab) { cxTab = t.dataset.cxtab; return renderCxPanel(); }
+  if (t.dataset.cxmenu) { const m = $("#cxMenu"); m.hidden = !m.hidden; t.setAttribute("aria-expanded", !m.hidden); if (!m.hidden) m.querySelector("button").focus(); return; }
+  if (t.dataset.cxshow !== undefined) { if (t.dataset.cxshow === "") { cxShowF = ""; cxTag = ""; } else cxShowF = cxShowF === t.dataset.cxshow ? "" : t.dataset.cxshow; return renderCxList(); }
+  if (t.dataset.cxsf) { cxSongF = t.dataset.cxsf; return renderCxSongs(); }
+  if (t.dataset.cxleft) { cxSongF = "left:" + t.dataset.cxleft; cxTab = "songs"; return renderCxPanel(); }
+  if (t.dataset.cxshgo) return cxShareGo(cxSel, t.dataset.cxshgo);
+  if (t.dataset.cxcopy) { try { const r = await post("/api/devices", { action: "cassette-share", id: cxSel, kind: "text" }); await navigator.clipboard.writeText(r.text); toast("Song list copied"); } catch (err) { alert(err.message); } return; }
+  if (t.dataset.cxdel) { const c = (dev.cassettes || []).find(x => x.id === cxSel); if (!c || !confirm(`Take “${c.name}” off the shelf?\n\nPlayers carrying it drop its songs at their next sync. Its history is kept.`)) return;
+    try { await post("/api/devices", { action: "cassette-delete", id: c.id }); toast(`“${c.name}” taken off the shelf`); cxSel = null; return cxGo(null); } catch (err) { return alert(err.message); } }
+  if (t.dataset.cxmode) { cxMode = t.dataset.cxmode; try { localStorage.setItem("cxMode", cxMode); } catch (_) {} return renderCxList(); }
+  if (t.dataset.cxsort) { const k = t.dataset.cxsort; cxSortDir = cxSortK === k ? -cxSortDir : (/name|tags|made_by/.test(k) ? 1 : -1); cxSortK = k; return renderCxList(); }
+  if (t.dataset.cxopen2) return cxGo(t.dataset.cxopen2, "songs", t.dataset.cxq || "");
+  cvPrefill = "";
+  if (t.dataset.cxsongs2 || t.dataset.cxhits) return cxGo(t.dataset.cxsongs2 || t.dataset.cxhits, "songs", t.dataset.cxhits ? $("#cxQ").value.split(/\s+/).filter(w => w && !/^#|^tag:/.test(w)).join(" ") : "");
+  else if (t.dataset.cxcard2) { cxSel = t.dataset.cxcard2; t = { dataset: { cxcard: cxSel } }; }
   const c = (dev && dev.cassettes || []).find(x => x.id === cxSel);
   try {
     if (t.dataset.cxopen) { cxSel = t.dataset.cxopen; return; }
-    if (t.dataset.cxsel) { cxSel = t.dataset.cxsel; renderCxList(); return renderCxDetail(); }
-    if (t.dataset.cxtag !== undefined) { cxTag = t.dataset.cxtag; return renderCxList(); }
+    if (t.dataset.cxsel) return cxGo(t.dataset.cxsel);
+    if (t.dataset.cxtag !== undefined) { cxTag = cxTag === t.dataset.cxtag ? "" : t.dataset.cxtag; return renderCxList(); }
+    if (t.dataset.cxdiff) { const [a, b] = t.dataset.cxdiff.split(":"); return cxCompare(c, +a, +b); }
+    if (t.dataset.cxcmp) { const v = [...document.querySelectorAll(".cxvck:checked")].map(x => +x.value).sort((x, y) => x - y); if (v.length === 2) return cxCompare(c, v[0], v[1]); return; }
+    if (t.dataset.cxexp) { const v = await post("/api/devices", { action: "cassette-version", id: c.id, v: "current" }); return cxExportOpen(c, null, v.items.map(x => Object.assign({ st: "same" }, x)), `${c.name}`); }
     if (t.dataset.dcass) return openDeviceCassettes(t.dataset.dcass);
     if (t.dataset.dcleave) return openLeaveOff(t.dataset.dcleave);
     if (!c) return;
     if (t.dataset.cxuntag) { await post("/api/devices", { action: "cassette-tags", id: c.id, tags: (c.tags || []).filter(x => x !== t.dataset.cxuntag) }); return loadCassettes(); }
     if (t.dataset.cxshare) return cxShare(c.id);
-    if (t.dataset.cxfollow) { await post("/api/devices", { action: "cassette-follow", id: c.id }); delete cxHist[c.id]; toast("Following its view or search again"); return loadCassettes(); }
+    if (t.dataset.cxfollow) { await post("/api/devices", { action: "cassette-follow", id: c.id }); delete cxHist[c.id]; delete cxSongs[c.id]; toast("Following its view or search again"); return loadCassettes(); }
     if (t.dataset.cxadd) { const did = $("#cxAddDev").value, d = dev.devices.find(x => x.id === did);
       await cxSetDeviceCassettes(did, (d.cassettes || []).concat([{ id: c.id, order: "favorites", favorites_only: false, smaller: false, leave_off: [] }]));
       toast(`On ${d.name} from its next sync`); return loadCassettes(); }
@@ -3699,14 +4120,14 @@ document.addEventListener("click", async e => {
       $("#cvTitle").textContent = cur ? `Songs on ${c.name}` : `${c.name} · version ${v.v}`;
       $("#cvSub").textContent = `${cur ? "Today's list" : when(v.ts) + " · " + (v.reason || "")} · ${num(v.count)} songs${miss ? ` · ${num(miss)} no longer in the archive` : ""}${notcur && !cur ? ` · ${num(notcur)} not on today's list` : ""}`;
       cvState = { items: v.items.map((x, i) => Object.assign({ n: i + 1 }, x)), f: "all" };
-      $("#cvQ").value = ""; $("#cvSort").value = ""; renderCv();
+      $("#cvQ").value = cvPrefill || ""; $("#cvSort").value = ""; renderCv();
       $("#cvDlg").showModal(); setTimeout(() => $("#cvQ").focus(), 50); return;
     }
     if (t.dataset.cxrestore) {
       const n = +t.dataset.cxrestore;
       if (!confirm(`Restore version ${n} of “${c.name}”?\n\nThe list becomes exactly that version (songs no longer in the archive can't come back). It stops following its view or search until you choose “Follow it again”. Today's list is kept as a version.`)) return;
       const r = await post("/api/devices", { action: "cassette-restore", id: c.id, v: n });
-      delete cxHist[c.id]; toast(`Restored: ${num(r.songs)} songs${r.missing ? `, ${num(r.missing)} no longer in the archive` : ""}. Devices get it at their next sync.`); return loadCassettes();
+      delete cxHist[c.id]; delete cxSongs[c.id]; toast(`Restored: ${num(r.songs)} songs${r.missing ? `, ${num(r.missing)} no longer in the archive` : ""}. Devices get it at their next sync.`); return loadCassettes();
     }
   } catch (err) { alert(err.message); }
 });
@@ -3797,12 +4218,12 @@ $("#cSave").onclick = async () => {
     try { if ($("#cMadeBy").value.trim()) localStorage.setItem("madeBy", $("#cMadeBy").value.trim()); } catch (_) {}
     const r = await post("/api/devices", { action: "cassette-save", id: cEdit?.id, name: $("#cLabel").value, color: cColor, tags: $("#cTags").value, made_by: $("#cMadeBy").value, note: $("#cNote").value,
       view: search ? null : $("#cView").value, query: search ? cQuery : null, source_name: $("#cSearchName").value });
-    $("#cDlg").close(); toast(cEdit ? `${r.name} updated` : `Cassette “${r.name}” made. Put it on a device from here or from Devices.`); cxSel = r.id; loadCassettes();
+    $("#cDlg").close(); toast(cEdit ? `${r.name} updated` : `Cassette “${r.name}” made. Put it on a device from here or from Devices.`); delete cxSongs[r.id]; delete cxHist[r.id]; cxGo(r.id);
   } catch (e) { $("#cErr").textContent = e.message; }
 };
 $("#cForget").onclick = async () => {
   if (!cEdit || !confirm(`Take “${cEdit.name}” off the shelf?\n\nDevices carrying it drop its songs at their next sync. Its history is kept.`)) return;
-  try { await post("/api/devices", { action: "cassette-delete", id: cEdit.id }); $("#cDlg").close(); cxSel = null; loadCassettes(); } catch (e) { $("#cErr").textContent = e.message; }
+  try { await post("/api/devices", { action: "cassette-delete", id: cEdit.id }); $("#cDlg").close(); cxSel = null; cxGo(null); } catch (e) { $("#cErr").textContent = e.message; }
 };
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-cedit],[data-cmake],[data-cadopt]"); if (!b) return;

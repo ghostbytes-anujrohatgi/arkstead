@@ -11,7 +11,7 @@ It never deletes or moves your originals. It only ever copies, and every action 
 - **Library and search.** Browse, play and view everything. Filter by quality, format, year, tags or favorites. Export or copy what you pick.
 - **Song tags.** Free genre look-ups, plus your own tags (for example "instrumental"). You review them, and your choices always win.
 - **Views.** Folder layouts built from links (for example `{artist}/{year} - {album}`). They take no extra space and update themselves.
-- **Cassettes and devices.** Playlists that follow a view or a search, with version history. Put them on any music player, SD card or USB stick. A player that's short on space gets a trimmed copy, converted lossless-to-lossless only if you allow it.
+- **Cassettes and devices.** Playlists that follow a view or a search, with version history. Share one as a cover with a QR code: another Arkstead scans it and rebuilds the cassette from the songs it has. Put them on any music player, SD card or USB stick. A player that's short on space gets a trimmed copy, converted lossless-to-lossless only if you allow it.
 - **Media servers.** Jellyfin and Plex see the parts of the archive you choose. NSFW material is always kept out.
 - **Backups.** A verified mirror of the whole archive on a second drive. Nothing is ever deleted from it.
 - **AI & MCP.** An MCP server so an assistant like Claude can search the archive, build views and sync devices, under the same guardrails, with every call audited.
@@ -43,10 +43,10 @@ Open http://127.0.0.1:8787. Arkstead keeps its own records (catalog, disc record
 
 You can also keep the code at `<archive>/_system/archiver`, and it finds the archive by itself.
 
-The cover-cleanup helper is written in Swift. Build it with:
+The cover-cleanup helper and the QR code reader are written in Swift. Build them with:
 
 ```bash
-mkdir -p bin && swiftc -O tools/covertool.swift -o bin/covertool
+mkdir -p bin && swiftc -O tools/covertool.swift -o bin/covertool && swiftc -O tools/qrread.swift -o bin/qrread
 ```
 
 ### MCP server (optional)

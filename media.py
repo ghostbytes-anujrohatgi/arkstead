@@ -57,6 +57,8 @@ def init():
     c = sqlite3.connect(IDX, timeout=30)
     c.executescript("""
     PRAGMA journal_mode=WAL;
+    CREATE TABLE IF NOT EXISTS song_tags(path TEXT, tag TEXT, source TEXT, state TEXT DEFAULT 'on', note TEXT, ts TEXT,
+        PRIMARY KEY(path, tag));
     CREATE TABLE IF NOT EXISTS items(path TEXT PRIMARY KEY, top TEXT, type TEXT, shelf TEXT, folder TEXT, name TEXT,
         ext TEXT, size INT, mtime REAL, duration REAL, codec TEXT, bits INT, rate INT, kbps INT, width INT, height INT,
         quality TEXT, artist TEXT, album TEXT, title TEXT, track INT, year TEXT, date TEXT, nsfw INT);
@@ -230,10 +232,15 @@ def where(p, skip=None):
             w.append("%s IN (%s)" % (col, ",".join("?" * len(vals)))); a += vals
     if p.get("fav"): w.append("i.path IN (SELECT path FROM favorites)")
     tg = [str(x).strip().lower() for x in _list(p.get("tags")) if str(x).strip()]
+    words, not_tg = [], []
+    for t in str(p.get("q") or "").split():       # "#instrumental" / "tag:instrumental" / "-#live" in the search box
+        m = re.match(r"^(-?)(?:#|tag:)(.+)$", t, re.I)
+        if m: (not_tg if m.group(1) else tg).append(m.group(2).lower().replace("_", " "))
+        else: words.append(t)
     if tg and skip != "tags":
         for t in tg:                                              # every picked tag must be on the song
             w.append("i.path IN (SELECT path FROM song_tags WHERE tag=? AND state='on')"); a.append(t)
-    for t in [str(x).strip().lower() for x in _list(p.get("not_tags")) if str(x).strip()]:
+    for t in [str(x).strip().lower() for x in _list(p.get("not_tags")) if str(x).strip()] + not_tg:
         w.append("i.path NOT IN (SELECT path FROM song_tags WHERE tag=? AND state='on')"); a.append(t)
     if isinstance(p.get("paths"), list) and p["paths"]:          # a fixed list (e.g. a restored cassette version)
         ps = [str(x) for x in p["paths"]][:30000]
@@ -249,9 +256,9 @@ def where(p, skip=None):
                 if op == "<": t += dt.timedelta(days=1)            # "to" date includes that whole day
                 w.append("i.mtime %s ?" % op); a.append(t.timestamp())
             except ValueError: pass
-    if p.get("q"):
-        for t in str(p["q"]).split():
-            w.append("(i.path LIKE ? OR i.artist LIKE ? OR i.album LIKE ? OR i.title LIKE ?)"); a += ["%" + t + "%"] * 4
+    for t in words:     # a plain word also finds songs carrying a tag of that name
+        w.append("(i.path LIKE ? OR i.artist LIKE ? OR i.album LIKE ? OR i.title LIKE ? OR "
+                 "i.path IN (SELECT path FROM song_tags WHERE tag=? AND state='on'))"); a += ["%" + t + "%"] * 4 + [t.lower()]
     if p.get("group", "album") == "track":
         if _num(p.get("len_min")) is not None: w.append("i.duration >= ?"); a.append(_num(p["len_min"]) * 60)
         if _num(p.get("len_max")) is not None: w.append("i.duration <= ?"); a.append(_num(p["len_max"]) * 60)

@@ -157,7 +157,10 @@ def summary_all():
               if any(x.get("id") == c["id"] for x in d.get("cassettes", []))]
         st = stats(c["id"]); st.pop("recent", None)
         out.append(dict(c, source=source_info(c), count=last["count"] if last else 0, bytes=last["bytes"] if last else 0,
-                        duration=last.get("duration", 0) if last else 0, versions=len(vs), stats=st, devices=on))
+                        duration=last.get("duration", 0) if last else 0, versions=len(vs), stats=st, devices=on,
+                        last_v=last["v"] if last else 0,
+                        # for "is this song on a cassette?" searches on the Cassettes page (titles, artists, albums only)
+                        songs_text="\n".join(" · ".join(x[1:4]) for x in (last["items"] if last else []))))
     return out
 
 
@@ -238,6 +241,19 @@ def version(cid, n):
     cur = set(x[0] for x in vs[-1]["items"]) if vs else set()
     items = [{"path": p, "title": t, "artist": a, "album": al, "size": sz,
               "missing": not os.path.exists(os.path.join(ARCHIVE, p)), "not_in_current": p not in cur} for p, t, a, al, sz in v["items"]]
+    try:                                 # length and favorite for each song, from the catalog
+        c = media.db(ro=True)
+        ps = [x["path"] for x in items]
+        info, favs = {}, set()
+        for i in range(0, len(ps), 500):
+            ch = ps[i:i + 500]; q = ",".join("?" * len(ch))
+            info.update({r[0]: r[1] for r in c.execute("SELECT path, duration FROM items WHERE path IN (%s)" % q, ch)})
+            favs.update(r[0] for r in c.execute("SELECT path FROM favorites WHERE path IN (%s)" % q, ch))
+        c.close()
+        for x in items:
+            x["secs"] = int(round(info.get(x["path"]) or 0)); x["fav"] = x["path"] in favs
+    except Exception:
+        pass
     return {k: v[k] for k in ("v", "ts", "reason", "name", "source", "count", "bytes")} | {"items": items}
 
 
@@ -406,15 +422,202 @@ def _card_svg(d, items):
     return "".join(out), W, H
 
 
+QR_ECL, QR_MAX_VERSION = "L", 27     # about 100-120 songs of whole albums: still scans off a phone screen at 1080 px
+CODE_PREFIX = "ARK1:"
+
+
+_ZDICT = ("Intro Outro Interlude Prelude Theme Symphony Concerto Movement No. Op. Piano Suite Version Remaster Live "
+          "Mix Edit Remix Acoustic Instrumental Original Soundtrack Deluxe Edition Bonus Track Disc Part Love Night Day "
+          "Heart Song feat. (Live) (Remastered) The the of and You Me My Your In On - ").encode()
+_US, _RS, _GS = "\x1f", "\x1e", "\x1d"
+
+
+def _clean(t): return re.sub(r"[\x00-\x1f]+", " ", str(t or "")).strip()
+
+
+def _pack(d, items, rows, total, secs=True):
+    """The cassette as compact text: a header, the artists once, then each album once with its songs under it
+    (track numbers left out when they simply count up, lengths only when asked)."""
+    arts, ai, lines, prev, exp = [], {}, [], None, None
+    for x, r in zip(items, rows):
+        a = _clean(x["artist"])
+        if a not in ai: ai[a] = len(arts); arts.append(a)
+        k = (_clean(x["album"]), a)
+        if k != prev:
+            lines.append(_GS + _US.join([k[0], str(ai[a]), str(r.get("year") or "")[:4]]))
+            prev, exp = k, None
+        tr = int(r.get("track") or 0)
+        trs = "" if tr == (exp if exp is not None else 1) else str(tr)
+        exp = tr + 1
+        lines.append(_US.join([_clean(x["title"]), trs] + ([str(int(round(x["duration"] or 0)))] if secs else [])))
+    head = _US.join([_clean(d.get("name") or d["id"]), _clean(d.get("made_by")), _clean(d.get("note")),
+                     _GS.join(_clean(t) for t in d.get("tags") or []), str(total)])
+    return (head + _RS + _US.join(arts) + _RS + _RS.join(lines)).encode("utf-8")
+
+
+def _compress(raw):
+    """The smallest of deflate (with a small word list), LZMA and bzip2; the first byte says which."""
+    import zlib, lzma, bz2
+    z = zlib.compressobj(9, zlib.DEFLATED, -15, 9, zlib.Z_DEFAULT_STRATEGY, _ZDICT)
+    outs = [(0, z.compress(raw) + z.flush()),
+            (1, lzma.compress(raw, format=lzma.FORMAT_RAW, filters=[{"id": lzma.FILTER_LZMA2, "preset": 9, "lc": 3, "lp": 0, "pb": 0}])),
+            (2, bz2.compress(raw, 9))]
+    return min(outs, key=lambda o: len(o[1]))
+
+
+def _decompress(codec, data):
+    import zlib, lzma, bz2
+    if codec == 0:
+        z = zlib.decompressobj(-15, _ZDICT); return z.decompress(data) + z.flush()
+    if codec == 1: return lzma.decompress(data, format=lzma.FORMAT_RAW, filters=[{"id": lzma.FILTER_LZMA2, "lc": 3, "lp": 0, "pb": 0}])
+    if codec == 2: return bz2.decompress(data)
+    raise ValueError("this code was made by a newer Arkstead")
+
+
+def cassette_code(d, items=None):
+    """What the cassette's QR code carries: "ARK1:" then digits (QR numeric mode packs them tightest) standing for
+    one flag byte + the compressed list. Any Arkstead reads it back and finds the songs in its own library by
+    artist, album, title, track number and length. Returns (code, how many songs it holds)."""
+    import qr
+    rows = rows_of(d)
+    items = items if items is not None else songs(d)
+    total = len(items)
+    def make(n, secs):
+        codec, z = _compress(_pack(d, items[:n], rows[:n], total, secs))
+        return CODE_PREFIX + qr.bytes_to_digits(bytes([codec | (4 if secs else 0)]) + z)
+    def most(secs):
+        if qr.fits(make(total, secs), QR_MAX_VERSION, QR_ECL): return total
+        lo, hi = 0, total
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if qr.fits(make(mid, secs), QR_MAX_VERSION, QR_ECL): lo = mid
+            else: hi = mid - 1
+        return lo
+    n = most(True)
+    if n < total:                   # lengths help matching, but more songs matter more
+        n2 = most(False)
+        if n2 > n: return make(n2, False), n2
+    return make(n, True), n
+
+
+def read_code(text):
+    """An Arkstead cassette code back into its list, each song matched against this archive."""
+    import qr
+    text = (text or "").strip()
+    i = text.upper().find(CODE_PREFIX)
+    if i < 0: raise ValueError("that isn't an Arkstead cassette code (it starts with ARK1:)")
+    digits = re.match(r"\d+", text[i + len(CODE_PREFIX):].strip())
+    if not digits: raise ValueError("the code is damaged or cut short")
+    try:
+        b = qr.digits_to_bytes(digits.group(0))
+        flag = b[0]
+        raw = _decompress(flag & 3, b[1:]).decode("utf-8")
+        head, arts, *lines = raw.split(_RS)
+        name, by, note, tags, total = (head.split(_US) + [""] * 5)[:5]
+        arts = arts.split(_US)
+    except ValueError: raise
+    except Exception:
+        raise ValueError("the code is damaged or cut short")
+    c = media.db(ro=True); out = []
+    try:
+        album, artist, year, exp = "", "", "", 1
+        for ln in lines:
+            if ln.startswith(_GS):
+                f = ln[1:].split(_US) + ["", "", ""]
+                album, year = f[0], f[2]
+                artist = arts[int(f[1])] if f[1].isdigit() and int(f[1]) < len(arts) else ""
+                exp = 1; continue
+            f = ln.split(_US) + ["", ""]
+            tr = int(f[1]) if f[1].isdigit() else exp
+            exp = tr + 1
+            song = {"title": f[0], "track": tr, "secs": int(f[2]) if f[2].isdigit() else 0, "album": album, "artist": artist, "year": year}
+            song["path"], song["how"] = _match(c, song)
+            out.append(song)
+    finally:
+        c.close()
+    return {"name": name or "Shared cassette", "made_by": by, "note": note, "tags": [t for t in tags.split(_GS) if t],
+            "count": int(total) if total.isdigit() else len(out), "songs": out, "found": sum(1 for x in out if x["path"]),
+            "lengths": bool(flag & 4)}
+
+
+def _key(t):
+    t = re.sub(r"^\s*\d{1,3}\s*[-.)]\s*", "", t or "")          # "02 - Summer" → "Summer"
+    t = re.sub(r"[\(\[].*?[\)\]]", "", t)                        # "(Remastered)", "[MP3 192]"
+    return re.sub(r"[^0-9a-z]+", "", t.lower())
+
+
+def _match(c, s):
+    """The best file here for a shared song: same artist and title, nearest album / track / length."""
+    rows = c.execute("SELECT path, artist, album, title, track, duration FROM items WHERE type='music' AND nsfw=0 AND lower(artist)=lower(?)",
+                     (s["artist"],)).fetchall() if s["artist"] else []
+    k = _key(s["title"])
+    cands = [r for r in rows if _key(r[3] or os.path.splitext(os.path.basename(r[0]))[0]) == k] if k else []
+    if not cands and k and len(k) >= 4:      # artist spelled differently: title + length
+        cands = [r for r in c.execute("SELECT path, artist, album, title, track, duration FROM items WHERE type='music' AND nsfw=0 AND title LIKE ?",
+                                      ("%" + s["title"][:40] + "%",)).fetchall()
+                 if _key(r[3]) == k and (not s["secs"] or abs((r[5] or 0) - s["secs"]) <= 3)]
+        if cands: return cands[0][0], "title and length"
+    if not cands: return None, ""
+    def score(r):
+        return ((_key(r[2]) == _key(s["album"])) * 4 + (bool(s["track"]) and r[4] == s["track"]) * 2 +
+                (bool(s["secs"]) and abs((r[5] or 0) - s["secs"]) <= 3) * 2)
+    best = max(cands, key=score)
+    return best[0], "same album" if _key(best[2]) == _key(s["album"]) else "same song, another album"
+
+
+def _qr_svg(d, items):
+    """The cover with a QR code: the basics to look at, and the song list for a phone camera."""
+    import qr
+    color = d.get("color") or "#5cc8ff"
+    text, n_in = cassette_code(d, items)
+    m = qr.encode(text, QR_ECL, QR_MAX_VERSION)
+    dur = sum(x["duration"] or 0 for x in items)
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" font-family="Helvetica Neue, Helvetica, Arial">',
+           '<rect width="1080" height="1080" fill="#0b1220"/>',
+           '<g transform="translate(70 70) scale(.5)">'
+           '<rect width="800" height="512" rx="48" fill="%s"/>'
+           '<rect x="56" y="48" width="688" height="136" rx="20" fill="#f4f1e8"/>'
+           '<rect x="160" y="216" width="480" height="200" rx="100" fill="#0b1220"/>'
+           '<circle cx="288" cy="316" r="72" fill="#3b2b24"/><circle cx="512" cy="316" r="60" fill="#3b2b24"/>'
+           '<circle cx="288" cy="316" r="40" fill="#eef3fa"/><circle cx="512" cy="316" r="40" fill="#eef3fa"/>'
+           '<circle cx="288" cy="316" r="12" fill="#0b1220"/><circle cx="512" cy="316" r="12" fill="#0b1220"/>'
+           '<path d="M184 512 L224 448 H576 L616 512 Z" fill="#000" opacity=".18"/></g>' % color]
+    name = d.get("name") or d["id"]
+    out.append('<text x="510" y="130" font-size="%d" font-weight="700" fill="#eef3fa">%s</text>' % (56 if len(name) <= 16 else 42, escape(_fit(name, 22))))
+    y = 180
+    if d.get("made_by"):
+        out.append('<text x="510" y="%d" font-size="28" fill="#a3b3c9">made by %s</text>' % (y, escape(_fit(d["made_by"], 28)))); y += 44
+    out.append('<text x="510" y="%d" font-size="26" fill="#7f90a8">%s</text>' % (y, escape("%d songs%s" % (len(items), " · " + _fmt_dur(dur) if dur else "")))); y += 50
+    x = 510
+    for t in (d.get("tags") or [])[:4]:
+        w = len(t) * 14 + 36
+        if x + w > 1010: break
+        out.append('<rect x="%d" y="%d" width="%d" height="40" rx="20" fill="none" stroke="%s" stroke-width="2"/>'
+                   '<text x="%d" y="%d" font-size="22" font-weight="600" fill="%s" text-anchor="middle">%s</text>' % (x, y - 6, w, color, x + w / 2, y + 21, color, escape(t)))
+        x += w + 10
+    # first songs, left; QR right
+    out.append('<text x="70" y="420" font-size="20" font-weight="700" letter-spacing="2" fill="#7f90a8">ON IT</text>')
+    for i, it in enumerate(items[:10]):
+        out.append('<text x="70" y="%d" font-size="25" fill="#e2e9f3"><tspan fill="#7f90a8">%02d</tspan>  %s</text>' % (466 + i * 42, i + 1, escape(_fit(it["title"], 26))))
+    if len(items) > 10:
+        out.append('<text x="70" y="%d" font-size="24" fill="#7f90a8">+ %d more</text>' % (466 + 10 * 42, len(items) - 10))
+    out.append(qr.svg_rects(m, 560, 390, 450, dark="#0b1220", light="#ffffff", quiet=3))
+    cap = "Scan it into Arkstead" if n_in == len(items) else "Holds the first %d of %d songs" % (n_in, len(items))
+    out.append('<text x="785" y="880" font-size="24" font-weight="600" fill="#c9d4e3" text-anchor="middle">%s</text>' % escape(cap))
+    out.append('<text x="785" y="914" font-size="20" fill="#5f7391" text-anchor="middle">it finds these songs in your own archive</text>')
+    out.append('<text x="1010" y="1040" font-size="22" fill="#5f7391" text-anchor="end">a cassette from Arkstead</text></svg>')
+    return "".join(out)
+
+
 def image(cid, fmt="jpg", kind="cover"):
     """The cassette's square cover (1080 px), or its card ("card": the full song list, tags and who made it),
     as JPEG or HEIC. Made with macOS's own tools (Quick Look + sips)."""
     if fmt not in ("jpg", "heic"): raise ValueError("jpg or heic")
-    if kind not in ("cover", "card"): raise ValueError("cover or card")
+    if kind not in ("cover", "card", "qr"): raise ValueError("cover, card or qr")
     d = _cassette(cid)
     items = songs(d)
     out = os.path.join(_dir(cid), "%s.%s" % (kind, fmt))
-    key = _hash([kind, "layout2", d.get("name") or "", d.get("color") or "", d.get("made_by") or "", d.get("note") or "", ",".join(d.get("tags") or []),
+    key = _hash([kind, "layout3", d.get("name") or "", d.get("color") or "", d.get("made_by") or "", d.get("note") or "", ",".join(d.get("tags") or []),
                  str(len(_read(cid, "versions.json", [])))] + [x["path"] for x in items])
     stamp = out + ".key"
     if os.path.exists(out) and os.path.exists(stamp) and open(stamp).read() == key:
@@ -422,6 +625,7 @@ def image(cid, fmt="jpg", kind="cover"):
     with tempfile.TemporaryDirectory(dir=_dir(cid)) as td:
         svg = os.path.join(td, "cover.svg")
         if kind == "card": body, w, h = _card_svg(d, items)
+        elif kind == "qr": body, w, h = _qr_svg(d, items), 1080, 1080
         else: body, w, h = _svg(d, items), 1080, 1080
         with open(svg, "w", encoding="utf-8") as f: f.write(body)
         subprocess.run(["qlmanage", "-t", "-s", str(max(w, h)), "-o", td, svg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
@@ -449,13 +653,14 @@ def song_list_text(d, items):
     return "\n".join(lines)
 
 
-def share(cid, fmt="jpg"):
+def share(cid, fmt="jpg", kind="card"):
     """Make the share bundle: the song list as text plus the cover image. The page hands both to the system share
     sheet (AirDrop, Messages, Mail…); the files are also kept in share/ for Finder's Share button."""
     d = _cassette(cid)
     items = songs(d)
     text = song_list_text(d, items)
-    img = image(cid, fmt, "card")
+    if kind not in ("card", "qr", "text"): raise ValueError("card, qr or text")
+    img = image(cid, fmt, kind) if kind != "text" else None
     sd = os.path.join(_dir(cid), "share")
     os.makedirs(sd, exist_ok=True)
     safe = re.sub(r'[\\/:*?"<>|]+', "-", d.get("name") or cid).strip() or cid
@@ -463,10 +668,11 @@ def share(cid, fmt="jpg"):
         try: os.unlink(os.path.join(sd, f))
         except OSError: pass
     with open(os.path.join(sd, "%s - songs.txt" % safe), "w", encoding="utf-8") as f: f.write(text)
-    shutil.copyfile(img, os.path.join(sd, "%s.%s" % (safe, fmt)))
-    bump(cid, "share", songs=len(items))
+    if img: shutil.copyfile(img, os.path.join(sd, "%s.%s" % (safe, fmt)))
+    bump(cid, "share", songs=len(items), kind=kind)
     media.audit("cassette-shared", source=cid, reason="%d songs · list + cover made for sharing" % len(items))
-    return {"title": d.get("name"), "text": text, "count": len(items), "folder": sd, "file": "%s.%s" % (safe, fmt)}
+    return {"title": d.get("name"), "text": text, "count": len(items), "folder": sd, "kind": kind,
+            "file": "%s.%s" % (safe, fmt) if img else None, "image": "/api/cassette-image?id=%s&kind=%s&fmt=%s" % (cid, kind, fmt) if img else None}
 
 
 def reveal_share(cid):

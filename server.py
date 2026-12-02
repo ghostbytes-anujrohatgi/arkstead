@@ -240,7 +240,8 @@ def api_recent(qs):
         return os.path.join(rel, c) if c else ""
 
     for d in discs.values():
-        if d["state"] != "done" or d["kind"] != "audio-cd" or not d["dest"] or (d["finished"] or "") < since: continue
+        # partly read CDs count too: their filed tracks are in the archive (the rest comes on a re-insert)
+        if d["state"] not in ("done", "partial", "review", "error") or d["kind"] != "audio-cd" or not d["dest"] or (d["finished"] or "") < since: continue
         if d["dest"].lower().startswith("nsfw/"): nsfw["files"] += 1; continue
         n = b = 0
         try:
@@ -249,7 +250,8 @@ def api_recent(qs):
                     n += 1; b += e.stat().st_size
         except OSError:
             continue        # folder gone or drive away: nothing to show
-        groups.append({"when": d["finished"], "source": d["id"], "how": "ripped",
+        if not n: continue
+        groups.append({"when": d["finished"], "source": d["id"], "how": "ripped", "partial": d["state"] != "done",
                        "title": " — ".join(x for x in (d["artist"], d["album"]) if x) or d["id"],
                        "counts": {"songs": n}, "bytes": b, "albums": [{"path": d["dest"], "cover": cover_of(d["dest"]),
                        "artist": d["artist"] or "", "album": d["album"] or "", "year": d["year"] or ""}], "items": []})
@@ -920,6 +922,23 @@ def api_devices_post(body):
     if a == "swap": return devices.swap_view(body["id"], body["view"], bool(body.get("sync")))
     if a == "sync": return devices.start_sync(body["id"], allow_risky=bool(body.get("allow_risky")))
     if a == "eject": return devices.eject(body["id"])
+    if a == "cassette-read":            # someone's shared cassette: an ARK1: code, pasted or in a picture
+        import cassettes
+        text = str(body.get("text") or "")
+        if not text and body.get("image"):
+            import base64, tempfile
+            raw = base64.b64decode(str(body["image"]).split(",", 1)[-1])
+            if len(raw) > 30_000_000: raise ValueError("that picture is too big")
+            tool = os.path.join(HERE, "bin", "qrread")
+            if not os.path.exists(tool):
+                raise ValueError("reading codes from pictures needs the small qrread helper: run  swiftc -O tools/qrread.swift -o bin/qrread  (or paste the code's text instead)")
+            with tempfile.NamedTemporaryFile(suffix=".img", dir=os.path.join(SYSTEM, "status")) as f:
+                f.write(raw); f.flush()
+                r = subprocess.run([tool, f.name], capture_output=True, text=True, timeout=30)
+            codes = [ln for ln in r.stdout.splitlines() if "ARK1:" in ln.upper()]
+            if not codes: raise ValueError("no Arkstead cassette code in that picture" + (" (it has a different QR code)" if r.stdout.strip() else ""))
+            text = codes[0]
+        return cassettes.read_code(text)
     if a == "cassette-save":
         import cassettes; return cassettes.save_cassette(body)
     if a == "cassette-delete":
@@ -939,7 +958,7 @@ def api_devices_post(body):
         if a == "cassette-history": return cassettes.history(cid)
         if a == "cassette-version": return cassettes.version(cid, body.get("v"))
         if a == "cassette-restore": return cassettes.restore(cid, body.get("v"))
-        if a == "cassette-share": return cassettes.share(cid, body.get("fmt") or "jpg")
+        if a == "cassette-share": return cassettes.share(cid, body.get("fmt") or "jpg", body.get("kind") or "card")
         cassettes.image(cid, body.get("fmt") or "jpg"); return {"ok": True}
     raise ValueError("unknown action")
 
