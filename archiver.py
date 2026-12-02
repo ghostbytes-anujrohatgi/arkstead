@@ -558,6 +558,7 @@ def cmd_plan(a):
 
     plan, used = [], {}
     seen_hash = {}
+    import tidy; _known = tidy.known_artists(); hh = None
     ovs = {r["prefix"]: dict(r) for r in c.execute("SELECT * FROM plan_overrides WHERE source_id=?", (sid,))}
     for r in sorted(rows, key=lambda r: r["relpath"]):
         is_done = r["id"] in done_ids      # already copied: work out where it *should* live now
@@ -602,9 +603,14 @@ def cmd_plan(a):
                     name = clean(base, 150)
                 reason = "%s: %s / %s" % ("fingerprint match" if m.get("_fp") else "tags", alb["info"]["artist"], alb["info"]["album"])
             else:
-                name, conf = clean(base, 150), "low"
-                reason = "no artist/album tags -> needs fingerprint ID"
-            dest = alb["dest"] + "/" + name
+                hh = tidy.song_home(first(m, "Artist"), first(m, "Title"), os.path.basename(rel), _known)
+                if hh:      # a song on its own (dump folder, mixed albums): under its artist, Loose songs
+                    name, conf = "%s.%s" % (clean(hh[1], 120), r["ext"]), "medium"
+                    reason = "loose song: artist from %s" % hh[2]
+                else:
+                    name, conf = clean(base, 150), "low"
+                    reason = "no artist/album tags -> needs fingerprint ID"
+            dest = ("%s/%s/%s/%s" % (alb["q"]["top"], clean(hh[0]), tidy.LOOSE, name)) if not alb["ok"] and hh else alb["dest"] + "/" + name
         elif album_for(rel)[0] and r["ext"] in SIDECAR:
             alb, sub = album_for(rel)
             cat = "music-sidecar"

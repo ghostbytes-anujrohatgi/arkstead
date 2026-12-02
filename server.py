@@ -827,7 +827,12 @@ def api_search_fit(qs):
 
 
 def api_search(qs):
-    return media.search(_p(qs), int(qs.get("offset", ["0"])[0]), min(int(qs.get("limit", ["100"])[0]), 500))
+    r = media.search(_p(qs), int(qs.get("offset", ["0"])[0]), min(int(qs.get("limit", ["100"])[0]), 500))
+    gone = [x for x in r["rows"] if not os.path.exists(os.path.join(ARCHIVE, x.get("folder") if x.get("key") == x.get("folder") else x.get("path") or ""))]
+    if gone:                                            # deleted in Finder since the last index pass
+        r["rows"] = [x for x in r["rows"] if x not in gone]; r["matched"] = max(0, r["matched"] - len(gone))
+        media.forget([x["key"] for x in gone]); uiapi.library_forget()
+    return r
 
 
 def api_views(_):
@@ -1160,6 +1165,8 @@ def api_album(qs):
     rows = [dict(r) for r in c.execute(
         "SELECT path, name, ext, size, duration, codec, bits, rate, kbps, quality, artist, album, title, track, year, nsfw "
         "FROM items WHERE type='music' AND (folder=? OR folder LIKE ?) ORDER BY folder, track, path", (rel, rel + "/%"))]
+    favs = {r[0] for r in c.execute("SELECT path FROM favorites WHERE path LIKE ?", (rel + "/%",))} if rows else set()
+    for r in rows: r["fav"] = r["path"] in favs
     c.close()
     disc = None
     try:
@@ -1204,7 +1211,7 @@ GET.update({"/api/servers": api_servers})
 def api_gallery(qs):
     import gallery
     g = lambda k, d="": (qs.get(k) or [d])[0]
-    return gallery.listing(g("type"), g("q"), g("year"), g("month"), g("ext"), g("sort", "new"), int(g("offset", "0") or 0), min(500, int(g("limit", "200") or 200)), g("nsfw") == "1")
+    return gallery.listing(g("type"), g("q"), g("year"), g("month"), g("ext"), g("sort", "new"), int(g("offset", "0") or 0), min(500, int(g("limit", "200") or 200)), g("nsfw") == "1", g("fav") == "1")
 
 
 GET.update({"/api/gallery": api_gallery})
@@ -1732,11 +1739,13 @@ def api_unknown_songs(qs):
     Grouped by folder, with any earlier listening results, so they can be identified later (AcoustID now, more services later).
     Discs still waiting to be named are left to Needs you. NSFW is never listed."""
     rows = []
+    want = str((qs.get("folder") or [""])[0] or "").strip("/")      # "Identify songs…" on any album: list all of its songs
+    if want: _arch_path(want)
     try:
         c = sqlite3.connect("file:%s?mode=ro" % os.path.join(SYSTEM, "index.db"), uri=True, timeout=10); c.row_factory = sqlite3.Row
         rows = [dict(r) for r in c.execute("""SELECT path, folder, name, title, artist, album, track, duration FROM items
             WHERE type='music' AND COALESCE(nsfw,0)=0 AND (artist IS NULL OR TRIM(artist)='' OR LOWER(TRIM(artist)) IN ('unknown','unknown artist','[unknown]','?')
-              OR title IS NULL OR TRIM(title)='' OR title GLOB 'Track [0-9]*') ORDER BY folder, track, name""")]
+              OR title IS NULL OR TRIM(title)='' OR title GLOB 'Track [0-9]*' OR folder LIKE 'Music/%/_Unidentified/%' OR folder = ?) ORDER BY folder, track, name""", (want,))]
         c.close()
     except sqlite3.Error:
         pass
@@ -1746,14 +1755,16 @@ def api_unknown_songs(qs):
         except sqlite3.OperationalError: pass
     groups = {}
     for r in rows:
-        if r["folder"] in waiting or not r["folder"].startswith("Music/"): continue
+        if (r["folder"] in waiting and r["folder"] != want) or not r["folder"].startswith("Music/"): continue
         groups.setdefault(r["folder"], []).append(r)
     out = []
     for folder, songs in groups.items():
         heard = {}
         try: heard = {t["file"]: t for t in json.load(open(_ident_cache(folder))).get("tracks") or []}
         except Exception: pass
-        out.append({"folder": folder, "album": songs[0].get("album") or folder.split("/")[-1],
+        un = "/_Unidentified/" in folder + "/"
+        out.append({"folder": folder, "album": (" / ".join(folder.split("/_Unidentified/", 1)[1].split("/")) if un else songs[0].get("album") or folder.split("/")[-1]),
+                    "why": "came in unidentified" if un else "picked to identify" if folder == want else "no name yet",
                     "songs": [dict(file=os.path.basename(x["path"]), path=x["path"], title=x["title"] or "", artist=x["artist"] or "", track=x["track"],
                                    seconds=round(x["duration"] or 0), heard=(heard.get(os.path.basename(x["path"])) or {}).get("heard"), tried=os.path.basename(x["path"]) in heard) for x in songs]})
     return {"groups": out, "count": sum(len(g["songs"]) for g in out), "key_set": _acoustid_key_set()}
@@ -1950,6 +1961,116 @@ def _data_missing_server():
             self.send_response(403); self.end_headers()
     print("data folder missing: %s" % paths.SYSTEM, flush=True)
     ThreadingHTTPServer(("127.0.0.1", PORT), M).serve_forever()
+
+
+# ---------------------------------------------------------------- trash, favorites, data-disc tidy
+TOPS_LOCKED = {"Music", "Music/CD", "Music/Hi-Res", "Music/MP3", "Videos", "Photos", "NSFW", "Movies", "TV", "Books", "Software", "Documents"}
+
+
+def api_trash(body):
+    """Move our own archive copies (files or album folders) to the Mac's Trash, where they can be put back.
+    Source discs and drives are never touched; top-level library folders can't be trashed."""
+    root = os.path.realpath(ARCHIVE); done = []
+    for rel in (body.get("paths") or [])[:500]:
+        rel = str(rel or "").strip("/")
+        full = os.path.realpath(os.path.join(ARCHIVE, rel))
+        if not full.startswith(root + os.sep) or rel in TOPS_LOCKED or rel.startswith(("_", ".")) or "/_system" in "/" + rel:
+            raise ValueError("can only move archive files or album folders to the Trash")
+        if os.path.exists(full):
+            r = subprocess.run(["/usr/bin/trash", full], capture_output=True, text=True, timeout=60)
+            if r.returncode: raise RuntimeError("Trash refused %s: %s" % (os.path.basename(full), (r.stderr or r.stdout).strip()[:200]))
+        done.append(rel)
+        media.audit("trashed", dest_abs=full, reason="owner moved it to the Trash (web UI)")
+    media.forget(done); uiapi.library_forget()
+    return {"trashed": len(done)}
+
+
+def api_favorites(qs):
+    return {"paths": media.favorites((qs.get("prefix") or [""])[0])}
+
+
+def _tidy_rows(source):
+    import tidy
+    rows = [dict(r) for r in q("""SELECT p.id, p.dest, p.new_dest FROM plan p JOIN sources s ON s.id=p.source_id
+                                  WHERE s.name=? AND p.status='done' AND p.new_dest IS NOT NULL ORDER BY p.dest""", source)]
+    tags = {}
+    try:
+        c = media.db(ro=True)
+        for r in rows:
+            t = c.execute("SELECT artist, title FROM items WHERE path=?", (r["dest"],)).fetchone()
+            if t: tags[r["dest"]] = (tidy.good_artist(t["artist"]), t["title"] or "")
+        c.close()
+    except sqlite3.Error: pass
+    out = []
+    for r in rows:
+        parts = r["new_dest"].split("/")
+        ta, tt = tags.get(r["dest"], ("", ""))
+        artist, title = parts[-3], os.path.splitext(parts[-1])[0]
+        out.append(dict(id=r["id"], dest=r["dest"], new_dest=r["new_dest"], file=os.path.basename(r["dest"]),
+                        from_folder="/".join(r["dest"].split("/")[3:-1]), artist=artist, title=title,
+                        how="tags" if ta and ta.lower() == artist.lower() else "file name"))
+    return out
+
+
+def api_tidy(qs):
+    """Loose songs on data discs, waiting to be filed under their artists: what would move where (nothing moves yet)."""
+    source = (qs.get("source") or [""])[0]
+    if not source:
+        return {"sources": [dict(r) for r in q("""SELECT s.name source, COUNT(*) n FROM plan p JOIN sources s ON s.id=p.source_id
+                                                 WHERE p.status='done' AND p.new_dest IS NOT NULL AND p.new_dest LIKE 'Music/%' GROUP BY s.name""")]}
+    rows = _tidy_rows(source)
+    stays = [dict(r) for r in q("""SELECT p.dest FROM plan p JOIN sources s ON s.id=p.source_id WHERE s.name=? AND p.status='done'
+                                   AND p.new_dest IS NULL AND p.dest LIKE 'Music/%/_Unidentified/%' ORDER BY p.dest""", source)]
+    return {"source": source, "rows": rows, "stays": [os.path.basename(x["dest"]) for x in stays]}
+
+
+def api_tidy_post(body):
+    """File the ticked loose songs under their artists (archive copies only), then write Artist/Title tags to match."""
+    import archiver as _ar, retag
+    source = str(body.get("source") or "")
+    rows = {r["id"]: r for r in _tidy_rows(source)}
+    if not rows: raise ValueError("nothing to sort for %s" % source)
+    keep = {int(i) for i in body.get("ids") or []}
+    edits = {int(k): v for k, v in (body.get("edits") or {}).items()}
+    c = sqlite3.connect(DB, timeout=30)
+    want = {}
+    for i, r in rows.items():
+        if i not in keep:
+            c.execute("UPDATE plan SET new_dest=NULL WHERE id=?", (i,)); continue
+        e = edits.get(i) or {}
+        artist = _ar.clean(e.get("artist") or r["artist"], 120); title = _ar.clean(e.get("title") or r["title"], 120)
+        parts = r["new_dest"].split("/")
+        nd = "/".join(parts[:2] + [artist, parts[-2], "%s%s" % (title, os.path.splitext(parts[-1])[1])])
+        if nd != r["new_dest"]: c.execute("UPDATE plan SET new_dest=? WHERE id=?", (nd, i))
+        want[i] = (r["dest"], nd, artist, title)
+    c.commit(); c.close()
+    out = subprocess.run([sys.executable, "-I", os.path.join(HERE, "archiver.py"), "relayout", source], capture_output=True, text=True, timeout=900)
+    moved, tagged, failed = [], 0, []
+    for i, (old, new, artist, title) in want.items():
+        full = os.path.join(ARCHIVE, new)
+        if not os.path.isfile(full) or os.path.exists(os.path.join(ARCHIVE, old)):
+            failed.append({"file": os.path.basename(old), "error": "not moved"}); continue
+        moved.append((old, new))
+        try:
+            h = retag.write_tags(full, {"Title": title, "Artist": artist}); tagged += 1
+            media.audit("tidy-tagged", source=source, dest_abs=full, sha256=h, tags={"Title": title, "Artist": artist}, by="owner (web UI)")
+        except Exception as e:
+            failed.append({"file": os.path.basename(new), "error": "moved, tags not written: %s" % str(e)[:160]})
+    if moved:
+        media.forget([o for o, _ in moved])
+        _reindex([n for _, n in moved])
+        try:
+            fc = media.db()
+            for o, n in moved: fc.execute("UPDATE OR IGNORE favorites SET path=? WHERE path=?", (n, o))
+            fc.commit(); fc.close()
+        except sqlite3.Error: pass
+    uiapi.library_forget(); _review_cache["v"] = None
+    media.audit("tidy", source=source, reason="filed %d loose songs under their artists" % len(moved))
+    return {"moved": len(moved), "tagged": tagged, "failed": failed, "log": out.stdout[-1500:], "error": out.stderr[-800:] if out.returncode else ""}
+
+
+GET.update({"/api/tidy": api_tidy, "/api/favorites": api_favorites})
+POST.update({"/api/tidy": api_tidy_post, "/api/trash": api_trash})
 
 
 if __name__ == "__main__":

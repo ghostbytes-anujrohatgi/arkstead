@@ -19,7 +19,7 @@ def _db():
     return sqlite3.connect("file:%s?mode=ro" % IDX, uri=True, timeout=5)
 
 
-def listing(kind, q="", year="", month="", ext="", sort="new", offset=0, limit=200, nsfw=False):
+def listing(kind, q="", year="", month="", ext="", sort="new", offset=0, limit=200, nsfw=False, fav=False):
     """nsfw=True lists only the NSFW folder (the owner opened that tab; it's never mixed into the normal lists)."""
     if kind not in ("photo", "video"): raise ValueError("photos or videos")
     priv = "(nsfw=1 OR top LIKE 'NSFW%')" if nsfw else "nsfw=0 AND top NOT LIKE 'NSFW%'"
@@ -27,6 +27,7 @@ def listing(kind, q="", year="", month="", ext="", sort="new", offset=0, limit=2
     if year: w.append("COALESCE(substr(date,1,4), year)=?"); a.append(str(year))
     if month: w.append("substr(date,6,2)=?"); a.append("%02d" % int(month))
     if ext: w.append("ext=?"); a.append(ext.lower())
+    if fav: w.append("path IN (SELECT path FROM favorites)")
     for t in (q or "").split():
         w.append("(path LIKE ? OR name LIKE ? OR date LIKE ?)"); a += ["%" + t + "%"] * 3
     where = " WHERE " + " AND ".join(w)
