@@ -2753,18 +2753,16 @@ function shellRoute() {
   closePeek();
 }
 let peekFor = null, peekT = null;
-function closePeek() { const p = $(".navpeek"); if (p) p.remove(); peekFor = null; }
+function closePeek() { const p = $(".navpeek"); if (p) p.remove(); peekFor = null; HUBS.forEach(x => x.el.removeAttribute("aria-expanded")); }
 function showPeek(h, focus) {
   if (peekFor === h.id && !focus) return;
-  closePeek(); peekFor = h.id;
+  closePeek(); peekFor = h.id; h.el.setAttribute("aria-expanded", "true");
   const p = document.createElement("div"); p.className = "navpeek"; p.setAttribute("role", "menu");
   p.innerHTML = `<div class="pt">${h.name}</div>` + h.pages.map(x => `<a role="menuitem" href="#/${x.r}" class="${x.r === curPage ? "on" : ""}">${x.svg}${x.t}${nbHtml(x.r)}</a>`).join("");
   document.body.appendChild(p);
   const r = h.el.getBoundingClientRect(), bottom = innerWidth <= 640;
   if (bottom) { p.style.left = Math.max(8, Math.min(r.left, innerWidth - p.offsetWidth - 8)) + "px"; p.style.top = (r.top - p.offsetHeight - 8) + "px"; }
   else { p.style.left = (r.right + 8) + "px"; p.style.top = Math.max(8, Math.min(r.top, innerHeight - p.offsetHeight - 12)) + "px"; }
-  p.addEventListener("mouseenter", () => clearTimeout(peekT));
-  p.addEventListener("mouseleave", () => { peekT = setTimeout(closePeek, 200); });
   p.addEventListener("click", e => { if (e.target.closest("a")) closePeek(); });
   p.addEventListener("keydown", e => {
     const items = [...p.querySelectorAll("a")], i = items.indexOf(document.activeElement);
@@ -2775,8 +2773,6 @@ function showPeek(h, focus) {
   if (focus) (p.querySelector("a.on") || p.querySelector("a")).focus();
 }
 HUBS.forEach(h => {
-  h.el.addEventListener("mouseenter", () => { if (!sideMini() || innerWidth <= 640) return; clearTimeout(peekT); peekT = setTimeout(() => showPeek(h), 120); });
-  h.el.addEventListener("mouseleave", () => { clearTimeout(peekT); peekT = setTimeout(() => { if (!$(".navpeek:hover")) closePeek(); }, 200); });
   h.el.addEventListener("click", e => { if (!sideMini() && innerWidth > 640) return; e.preventDefault(); peekFor === h.id ? closePeek() : showPeek(h, true); });
   h.el.addEventListener("keydown", e => { if (sideMini() && (e.key === "ArrowRight" || e.key === "ArrowDown")) { e.preventDefault(); showPeek(h, true); } });
 });
