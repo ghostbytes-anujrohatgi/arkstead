@@ -416,7 +416,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{box-shadow:0 0 0
 .dnmixbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
 .dnmixt{display:flex;gap:8px;align-items:center;flex:1;min-width:240px}
 .dnkey{border:1.5px dashed var(--warn);border-radius:12px;padding:8px 10px;margin:0 0 8px}
-#dnDlg:not(.mix) .mixcol{display:none}#dnDlg.mix .cmpcol{display:none}
+#dnDlg:not(.mix) .mixcol,#dnDlg:not(.mix) .mixnote{display:none}
+.unkg{border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:12px}
+.unkh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.unkh b{font-size:15px}
+.unkt td{vertical-align:middle}.unkt .heard{font-size:13px}.unkt .heard small{color:var(--muted)}#dnDlg.mix .cmpcol{display:none}
 /* ---- Top bar A: one app bar that never moves */
 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .abar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 28px;background:color-mix(in srgb,var(--panel) 94%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1.5px solid var(--line)}
@@ -1885,6 +1888,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
     <label class="f"><span id="dnArtistL">Artist</span><input id="dnArtist"></label><label class="f"><span id="dnAlbumL">Album</span><input id="dnAlbum"></label><label class="f"><span>Year</span><input id="dnYear" inputmode="numeric" maxlength="4"></label></div>
   <label class="f"><span>Conductor (classical, optional)</span><input id="dnCond"></label>
   <div class="tablewrap" style="max-height:300px"><table><tbody id="dnTracks"></tbody></table></div>
+  <p class="small muted mixnote" style="margin:6px 0 0">Can't name a song? Leave its artist blank: it's saved as <b>Unknown</b> and listed in Library › Unknown songs, so you can identify it later.</p>
   <div class="small" style="margin-top:10px"><span class="muted">Files to</span> <span class="mono" id="dnDest"></span></div>
   <div class="small" id="dnErr" style="color:var(--bad);margin-top:6px"></div>
   <div class="actions"><button id="dnCancel">Cancel</button><button class="primary" id="dnSave">Save and file</button></div>
@@ -3032,16 +3036,20 @@ function renderLibrary() {
     $("#libShelves").innerHTML = ""; $("#libGrid").innerHTML = `<div class="tile" style="grid-column:1/-1"><span>${libTab === "photos" ? "Photos" : "Home videos"}</span><b>${num(x.files)} files · ${fmt(x.bytes)}</b><span>Filed by capture date in ${libTab === "photos" ? "Photos/Year/Year-Month-Day" : "Videos/Home/Year/Year-Month-Day"}. A photo browser comes later; open the folder in Finder for now.</span></div>`;
     return;
   }
-  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["unid", "Unidentified"], ["nocover", "No cover"], ["twice", "On two shelves"], ["virtual", "Virtual CDs"]];
+  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["unid", "Unidentified"], ["unknown", "Unknown songs"], ["nocover", "No cover"], ["twice", "On two shelves"], ["virtual", "Virtual CDs"]];
   const twin = libTwins(lib.albums), special = { nocover: a => !a.cover && !unid(a) && !/^_/.test(a.artist || ""), twice: a => twin.has(a.path) };
   const unid = a => !a.artist || /^(unknown|various unknown|untitled|audio cd|track \d)/i.test(a.artist) || /^(unknown|untitled|audio cd|cd-\d{3,})/i.test(a.album || "");
   const vc = (lib.virtual || []).filter(d => !q || (d.artist + " " + d.title + " " + (d.year || "")).toLowerCase().includes(q));
-  const n = k => k === "virtual" ? (lib.virtual || []).length : k === "" ? lib.albums.length : k === "rebuy" ? lib.albums.filter(a => a.rebuy).length : k === "unid" ? lib.albums.filter(unid).length : special[k] ? lib.albums.filter(special[k]).length : lib.albums.filter(a => a.shelf === k).length;
+  if (unk === null) { unk = false; loadUnknown().then(() => { if (libTab === "music") renderLibrary(); }); }
+  special.unknown = () => false;
+  const n = k => k === "unknown" ? (unk ? unk.count : 0) : k === "virtual" ? (lib.virtual || []).length : k === "" ? lib.albums.length : k === "rebuy" ? lib.albums.filter(a => a.rebuy).length : k === "unid" ? lib.albums.filter(unid).length : special[k] ? lib.albums.filter(special[k]).length : lib.albums.filter(a => a.shelf === k).length;
   $("#libShelves").innerHTML = shelves.filter(([k]) => !special[k] || n(k) || libShelf === k).map(([k, t]) => `<button class="chip ${libShelf === k ? "on" : ""}" data-shelf="${k}">${t} · ${n(k)}</button>`).join("");
   $("#libShelfNote").hidden = !special[libShelf];
   $("#libShelfNote").innerHTML = libShelf === "nocover" ? `<div class="banner busy" style="margin:0"><b>${n("nocover")} album${n("nocover") === 1 ? "" : "s"} without a cover.</b> <span class="small">“Find cover” searches Deezer and iTunes by artist and album name only, and you pick the picture. Or use Edit cover… in the album to photograph the sleeve.</span></div>`
     : libShelf === "twice" ? `<div class="banner busy" style="margin:0"><b>The same album in more than one place</b> <span class="small">(for example your CD rip and an old MP3). Nothing is deleted. A low-quality copy that has a lossless twin already counts as replaced in Re-buy.</span></div>` : "";
   if ($("#libUnidBar")) $("#libUnidBar").hidden = libShelf !== "unid";
+  $("#libMode").hidden = libShelf === "unknown";
+  if (libShelf === "unknown") { $("#libFiltBar").hidden = $("#libFilt").hidden = true; $("#libGrid").classList.add("tableview"); return renderUnknown(); }
   let al = libShelf === "virtual" ? [] : lib.albums.filter(a => !libShelf || (libShelf === "rebuy" ? a.rebuy : libShelf === "unid" ? unid(a) : special[libShelf] ? special[libShelf](a) : a.shelf === libShelf));
   if (libShelf === "twice") al.sort((a, b) => libKey(a).localeCompare(libKey(b)));
   if (q) al = al.filter(a => (a.artist + " " + a.album + " " + a.year).toLowerCase().includes(q));
@@ -3302,6 +3310,43 @@ $("#lfReset").onclick = () => { lsF = {}; lfChanged(); };
 $("#lfChips").addEventListener("click", e => { const b = e.target.closest("[data-lfrm]"); if (!b) return; b.dataset.lfrm.split(",").forEach(k => delete lsF[k]); lfChanged(); });
 lfSync();
 const LS_SHELF = { CD: { shelf: ["Music/CD"] }, "Hi-Res": { shelf: ["Music/Hi-Res"] }, MP3: { shelf: ["Music/MP3"] }, rebuy: { quality: ["low"] } };
+// ---------- Library · Unknown songs: everything nobody could name yet (artist Unknown, or a "Track 7" title)
+let unk = null;
+async function loadUnknown() { try { unk = await get("/api/unknown-songs"); } catch (e) { unk = { groups: [], count: 0, error: e.message }; } return unk; }
+function renderUnknown() {
+  const g = $("#libGrid"), q = $("#libQ").value.trim().toLowerCase();
+  if (!unk) { g.innerHTML = `<p class="muted">Loading…</p>`; return; }
+  const mmss = s => s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "";
+  const groups = unk.groups.map(x => Object.assign({}, x, { songs: x.songs.filter(t => !q || (x.folder + " " + t.title + " " + t.file).toLowerCase().includes(q)) })).filter(x => x.songs.length);
+  const intro = `<div class="libunid" style="margin-top:0"><span><b>${num(unk.count)} song${unk.count === 1 ? "" : "s"} nobody has named yet.</b> They're tagged artist <b>Unknown</b> (or have a “Track 7” title). Listen identifies them by sound with AcoustID; you pick which names to keep. ${unk.key_set ? "" : "Identifying needs a free AcoustID key: add it in Needs you."}</span></div>`;
+  if (!groups.length) { g.innerHTML = intro.replace(/<div class="libunid"[^>]*>/, '<div class="libunid" style="margin-top:0;border-style:solid">') + `<p class="muted">${unk.count ? "Nothing matches." : "✓ Every song has a name."}</p>`; return; }
+  g.innerHTML = intro + groups.map(x => {
+    const sure = x.songs.filter(t => t.heard && t.heard.score >= 0.9).length, left = x.songs.filter(t => !t.tried).length;
+    return `<div class="unkg"><div class="unkh"><div style="min-width:0;flex:1"><b>${esc(x.album)}</b><div class="small muted">${esc(x.folder)} · ${num(x.songs.length)} unknown</div></div>
+      ${sure ? `<button class="small" data-unkall="${esc(x.folder)}">Use ${num(sure)} sure name${sure === 1 ? "" : "s"}</button>` : ""}
+      <button class="small ${left ? "primary" : ""}" data-unkhear="${esc(x.folder)}">${left ? `Listen to ${num(left)}` : "Listen again"}</button></div>
+      <div class="tablewrap" style="max-height:none"><table class="unkt"><tbody>${x.songs.map(t => `<tr><td style="width:44px">${playBtn(t.path, t.title || t.file)}</td><td class="mono muted small" style="width:34px">${t.track || ""}</td>
+        <td><b>${esc(t.title || t.file)}</b><div class="xs muted">${esc(t.artist || "no artist")}</div></td><td class="num mono small muted" style="width:56px">${mmss(t.seconds)}</td>
+        <td class="heard">${t.heard ? `${esc(t.heard.title)} <small>— ${esc(t.heard.artist || "")} · ${Math.round(t.heard.score * 100)}%</small> <button class="small" data-unkuse="${esc(x.folder)}" data-file="${esc(t.file)}">Use</button>` : t.tried ? `<small class="muted">not recognised</small>` : ""}</td></tr>`).join("")}</tbody></table></div></div>`; }).join("");
+}
+document.addEventListener("click", async e => {
+  const h = e.target.closest("[data-unkhear]");
+  if (h) { const x = unk.groups.find(y => y.folder === h.dataset.unkhear); if (!x) return;
+    if (!unk.key_set) return alert("Identifying by sound needs a free AcoustID key. Add it in Needs you (open any song to identify), then try again.");
+    const files = x.songs.filter(t => !t.tried).map(t => t.file); h.disabled = true; h.textContent = `Listening… about ${Math.max(5, Math.round((files.length || x.songs.length) * 1.5))} s`;
+    try { const r = await post("/api/identify", { action: "listen", path: x.folder, files: files.length ? files : x.songs.map(t => t.file) });
+      if (r.state === "no-key" || r.state === "bad-key") alert(r.error || "The AcoustID key is missing or wrong. Fix it in Needs you."); else toast(`${num(r.heard)} of ${num(r.total)} recognised`); }
+    catch (err) { alert(err.message); }
+    await loadUnknown(); return renderLibrary(); }
+  const u = e.target.closest("[data-unkuse],[data-unkall]");
+  if (u) { const folder = u.dataset.unkuse || u.dataset.unkall, x = unk.groups.find(y => y.folder === folder); if (!x) return;
+    const its = x.songs.filter(t => t.heard && (u.dataset.file ? t.file === u.dataset.file : t.heard.score >= 0.9)).map(t => ({ file: t.file, title: t.heard.title, artist: t.heard.artist }));
+    u.disabled = true; u.textContent = "Saving…";
+    try { const r = await post("/api/identify", { action: "apply", path: folder, items: its, song_only: true });
+      toast(`Named ${num(r.applied)} song${r.applied === 1 ? "" : "s"}. Album and track numbers left as they are${r.failed.length ? `; ${num(r.failed.length)} couldn't be changed: ${r.failed[0].error}` : ""}`); }
+    catch (err) { alert(err.message); }
+    await loadUnknown(); return renderLibrary(); }
+});
 async function renderLibSongs(more) {
   const seq = ++lsSeq;
   if (libShelf === "virtual") { $("#libGrid").innerHTML = `<p class="muted">Virtual CDs are listed on the Lost &amp; damaged page.</p>`; return; }
@@ -6867,7 +6912,7 @@ async function openName(id, opts) {
   const dnF = dnInfo.folder; if (dnF) discItems(dnF).then(discMark).catch(() => {});
   $("#dnTracks").innerHTML = dnInfo.tracks.map((t, i) => `<tr>${dnF ? `<td style="width:38px"><button type="button" class="plib" data-discplay="${esc(dnF)}|${i}" aria-label="Play track ${t.n}" title="Listen">▶</button></td>` : ""}<td class="mono muted" style="width:34px">${t.n}</td><td class="mono muted small" style="width:52px">${mmss(t.seconds)}</td>
     <td><input data-dnt="${t.n}" value="${esc(t.title)}" placeholder="Track ${t.n} title" style="width:100%"></td><td class="cmpcol" style="width:34%"><input data-dnc="${t.n}" placeholder="composer (optional)" style="width:100%"></td>
-    <td class="mixcol" style="width:24%"><input data-dna="${t.n}" placeholder="artist" style="width:100%"></td><td class="mixcol" style="width:24%"><input data-dnf="${t.n}" placeholder="from album" style="width:100%"></td>
+    <td class="mixcol" style="width:24%"><input data-dna="${t.n}" placeholder="Unknown" aria-label="Track ${t.n} artist" style="width:100%"></td><td class="mixcol" style="width:24%"><input data-dnf="${t.n}" placeholder="from album" style="width:100%"></td>
     <td class="mixcol mono xs" data-dnh="${t.n}" style="width:44px"></td></tr>`).join("");
   dnSetMix(false); $("#dnKeyRow").hidden = true; $("#dnHearMsg").textContent = "";
   if (dnInfo.heard) dnApplyHeard(dnInfo.heard, false);
