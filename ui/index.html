@@ -1081,6 +1081,43 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .dkc.dkspin .hub{animation:reel 1.8s linear infinite}
 .dkc circle.dkl,.dkc circle.dkr,.dkc circle.dkli,.dkc circle.dkri,.dkc line.dkt{transition:r .6s linear,y1 .6s linear,y2 .6s linear}
 .deckpop{width:min(400px,calc(100vw - 24px))}
+.deckpp{display:none!important}
+.deckpill .mc{overflow:hidden;border-radius:4px}
+.deck.clunk{animation:dkClunk .42s cubic-bezier(.3,1.6,.5,1)}
+@keyframes dkClunk{0%{transform:scale(1)}35%{transform:scale(.93)}70%{transform:scale(1.03)}100%{transform:scale(1)}}
+.dkc.dkin{animation:dkIn .5s cubic-bezier(.2,1.25,.4,1)}
+.dkc.dkflip{animation:dkFlip .5s cubic-bezier(.4,0,.2,1)}
+@keyframes dkFlip{50%{transform:scaleY(.06)}}
+.deckpop .dkwin{height:150px}
+.deckpop .dkslot{border:0;background:none;padding:0;min-height:0;width:200px;height:128px;cursor:pointer;transform:none!important}
+.deckpop .dkslot:disabled{cursor:default}
+.deckpop .dknow{text-align:center}
+.dksides{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.dksides:empty{display:none}
+.dkside{min-height:30px;padding:0 12px;border-radius:99px;font-size:12px;font-weight:600;border:1.5px solid var(--line);background:none;color:var(--muted);transform:none!important}
+.dkside.on{border-color:var(--accent);color:var(--ink);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.dkrow:disabled{opacity:1;cursor:default}
+.dkrow .dkmini{transition:transform .22s cubic-bezier(.3,1.4,.5,1)}
+.dkrow:not(:disabled):hover .dkmini{transform:translateY(-3px) rotate(-3deg)}
+.dkrow.lift .dkmini{transform:translateY(-14px) rotate(-8deg)!important;opacity:.4;transition:transform .3s,opacity .3s}
+#player.docked{display:none!important}
+.abpl{flex:0 0 auto;position:relative;display:flex;align-items:center;gap:2px;padding:3px 8px 5px 4px;border-radius:14px;background:var(--sunk);border:1.5px solid var(--accent);min-height:42px;width:min(380px,30vw);min-width:0;overflow:hidden;animation:abplIn .42s cubic-bezier(.2,1.2,.4,1)}
+.abpl[hidden]{display:none}
+@keyframes abplIn{from{transform:translateY(-130%);opacity:0}}
+.abpl .ib{width:30px;height:30px;min-height:30px;flex:0 0 30px;padding:0;border:0;background:none;color:var(--muted);transform:none!important}
+.abpl .ib:hover{color:var(--ink)}.abpl .ib:disabled{opacity:.35}
+.abpl .ib svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+.abpl .ib.eqon{color:var(--accent)}
+.abpp{width:32px;height:32px;min-height:32px;flex:0 0 32px;padding:0;border-radius:50%;background:var(--accent);border-color:var(--accent);color:#04202e;display:inline-flex;align-items:center;justify-content:center;transform:none!important}
+.abpp svg{width:14px;height:14px}
+.abplt{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.2;padding:0 8px}
+.abplt b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.abplt small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.abplbar{position:absolute;left:0;right:0;bottom:0;height:6px;cursor:pointer;display:flex;align-items:flex-end}
+.abplbar i{display:block;height:3px;width:0;background:var(--accent);transition:width .25s linear}
+@media (max-width:1180px){.abpl{width:min(300px,30vw)}.abplx{display:none}}
+@media (max-width:1100px){.abpl{width:240px}}
+@media (max-width:900px){.abpl .abplt{display:none}.abpl{width:auto}}
+@media (max-width:640px){#abPlPrev,#abPlNext{display:none}}
+@media (prefers-reduced-motion:reduce){.abpl,.deck.clunk,.dkc.dkflip,.dkrow .dkmini{animation:none;transition:none}}
 .dkwin{background:var(--sunk);border:1.5px solid var(--line);border-radius:14px;height:150px;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative}
 .dkslot{width:200px;height:128px;display:flex;align-items:center;justify-content:center}
 .dkslot svg{width:200px;height:128px;display:block}
@@ -1134,6 +1171,12 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   <button type="button" class="actpill" id="actPill" hidden aria-expanded="false" aria-controls="actPop" aria-live="polite"><span class="aring" aria-hidden="true"></span><span id="actTxt"></span></button>
   <button type="button" class="devpill" id="devPill" hidden aria-expanded="false" aria-controls="devPop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><circle cx="12" cy="15" r="2.6"/><path d="M9.5 6.5h5"/></svg><span id="devTxt"></span><span class="dvring" id="devRing" hidden aria-hidden="true"></span></button>
   <span class="absep" aria-hidden="true"></span>
+  <div class="abpl" id="abPl" role="region" aria-label="Player, docked" hidden>
+    <button class="ib" id="abPlPrev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5.5v13L9 12z" fill="currentColor"/></svg></button><button class="abpp" id="abPlPP" aria-label="Play"></button><button class="ib" id="abPlNext" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button>
+    <div class="abplt"><b id="abPlT"></b><small id="abPlS"></small></div>
+    <button class="ib abplx" id="abPlEq" aria-label="Ear adjustment" title="Ear adjustment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.6"/><path d="M10 9.5a2 2 0 0 1 4 0"/></svg></button><button class="ib" id="abPlUndock" aria-label="Undock: back to the floating player" title="Undock: back to the floating player (share, Finder, AirPlay, speed…)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/><path d="M12 9v11M7.5 15.5 12 20l4.5-4.5"/></svg></button>
+    <span class="abplbar" id="abPlBar" title="Position in the song: click to jump"><i></i></span>
+  </div>
   <div class="deck" id="deck" hidden><button type="button" class="deckpill" id="deckBtn" aria-expanded="false" aria-controls="deckPop" aria-label="Cassette player"><span class="mc" id="deckArt"></span><span class="dt"><b id="deckT">Play a cassette</b><small id="deckS"></small></span></button><button type="button" class="deckpp" id="deckPP" aria-label="Play" hidden></button></div>
   <span class="absep" aria-hidden="true"></span>
   <label class="abico nsfwt" title="Hide the names of NSFW folders and files everywhere in the app"><input type="checkbox" id="hidensfw"><svg class="ey" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><svg class="eo" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A10 10 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.6M6.6 6.6A17 17 0 0 0 2.5 12S6 18 12 18a9.6 9.6 0 0 0 4.4-1"/></svg><span class="vh">Hide NSFW names</span></label>
@@ -1147,9 +1190,10 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 <div class="actpop" id="actPop" role="dialog" aria-label="What's running" hidden></div>
 <div class="actpop devpop" id="devPop" role="dialog" aria-label="Plugged-in players" hidden></div>
 <div class="actpop deckpop" id="deckPop" role="dialog" aria-label="Cassette player" hidden>
-  <div class="dknowrow"><div class="dkslot" id="dkSlot"></div><div class="dknow"><b id="dkTitle">Nothing playing</b><small class="muted" id="dkSub"></small></div></div>
-  <div class="dkctl"><button class="ib" id="dkPrev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5.5v13L9 12z" fill="currentColor"/></svg></button><button class="dkbig" id="dkPlay" aria-label="Play"></button><button class="ib" id="dkNext" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button><span style="flex:1"></span><select id="dkList" aria-label="What to play from this cassette"></select></div>
-  <div class="dkseek"><input type="range" id="dkSeek" min="0" max="1" step="1" value="0" aria-label="Position in the song"><span class="mono small muted" id="dkTime">0:00</span></div>
+  <div class="dkwin"><button type="button" class="dkslot" id="dkSlot" aria-label="The cassette in the deck"></button></div>
+  <div class="dknow"><b id="dkTitle">Nothing in the deck</b><small class="muted" id="dkSub"></small></div>
+  <div class="dksides" id="dkSides" role="group" aria-label="Sides: playlists on this cassette"></div>
+  <div hidden><button id="dkPrev"></button><button id="dkPlay"></button><button id="dkNext"></button><select id="dkList"></select><input type="range" id="dkSeek" min="0" max="1"><span id="dkTime"></span></div>
   <input type="search" id="dkQ" class="dkq" placeholder="Find a cassette" aria-label="Find a cassette by its name, or a song or artist on it" autocomplete="off">
   <div class="row"><b class="xs muted" id="dkShelfH" style="letter-spacing:.06em">PLAYED LATELY</b><span style="flex:1"></span><a class="small" href="#/cassettes" id="dkAll">All cassettes →</a></div>
   <div class="dkshelf dklist" id="dkShelf" role="list" aria-label="Cassettes"></div>
@@ -1828,6 +1872,8 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
     <button class="ib" id="plOpen" title="Open in your default player (Music, QuickTime, VLC…)" aria-label="Open in default player"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button>
     <button class="ib" id="plBig" title="Bigger / smaller" aria-label="Make the docked video bigger" hidden><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
     <button class="ib" id="plUndock" title="Back to the large viewer" aria-label="Open in the large viewer" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M8 9h8v6H8z" fill="currentColor" stroke="none"/></svg></button>
+    <button class="ib" id="plAir" title="AirPlay" aria-label="Play on an AirPlay speaker or TV" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17H4.5A2.5 2.5 0 0 1 2 14.5v-8A2.5 2.5 0 0 1 4.5 4h15A2.5 2.5 0 0 1 22 6.5v8a2.5 2.5 0 0 1-2.5 2.5H18"/><path d="M12 14l5 6H7z" fill="currentColor"/></svg></button>
+    <button class="ib" id="plDock" title="Dock in the top bar" aria-label="Dock the player in the top bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/><path d="M12 20V9M7.5 13.5 12 9l4.5 4.5"/></svg></button>
     <button class="ib" id="plClose" title="Close player" aria-label="Close player"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <video id="plMedia" controls playsinline preload="metadata"></video>
@@ -5859,12 +5905,32 @@ document.addEventListener("click", e => {
 $("#alShare").onclick = () => alCur && openShare("album", alCur.path, alCur.cover);
 let plQ = [], plI = 0;
 const plEl = () => $("#plMedia");
+// Player listeners are kept in a list so the media element can be swapped for a fresh one (see plFreshEl)
+const plL = [], plOn = (ev, fn) => { plL.push([ev, fn]); plEl().addEventListener(ev, fn); };
+function plFreshEl() {     // Web Audio holds an element for good; AirPlay needs one that plays its own sound, so swap in a clean copy
+  const old = plEl(), n = old.cloneNode(false), t = old.currentTime || 0, was = !old.paused, rate = old.playbackRate;
+  n.removeAttribute("src"); n.disableRemotePlayback = false; n.hidden = old.hidden;
+  const src = old.getAttribute("src"); old.pause(); old.removeAttribute("src"); old.load(); old.replaceWith(n);
+  plL.forEach(([ev, fn]) => n.addEventListener(ev, fn));
+  if (eqA) { try { eqA.src && eqA.src.disconnect(); } catch (e) {} eqA.src = null; }
+  if (src) { n.src = src; n.playbackRate = rate; n.addEventListener("loadedmetadata", () => { try { n.currentTime = t; } catch (e) {} if (was) n.play().catch(() => {}); }, { once: true }); }
+  return n;
+}
 async function playPath(path) {
   try {
     const r = await get("/api/playlist?path=" + encodeURIComponent(path));
     if (!r.items.length) return toast("Nothing playable in that folder");
     dkPark(); plQ = r.items; plI = 0; plStart();
   } catch (e) { alert(e.message); }
+}
+// Fade the player's sound (the gain stage after the media element; the element volume if Web Audio isn't there)
+let plFadeIn = false, plFadeT = null;
+function plFade(to, ms) {
+  const g = eqA && eqA.src && eqA.fade, v = plEl();
+  if (g) { const t = g.context.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(to, t + ms / 1000); }
+  else if (document.hidden) { clearInterval(plFadeT); v.volume = to; return Promise.resolve(); }   // background tabs slow timers to 1 s: no stepped fade
+  else { clearInterval(plFadeT); const from = v.volume, t0 = performance.now(); plFadeT = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); try { v.volume = from + (to - from) * k; } catch (e) {} if (k >= 1) clearInterval(plFadeT); }, 25); }
+  return new Promise(r => setTimeout(r, ms));
 }
 function plStart() {
   const it = plQ[plI], v = plEl();
@@ -5876,20 +5942,23 @@ function plStart() {
   $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${it.ext.toUpperCase()} · ${it.path.split("/").slice(-3, -1).join(" / ")}`;
   if (plCx && it.artist) $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, (dkCass() || {}).name].filter((v, i, a) => v && a.indexOf(v) === i).join(" · ")}`;
   $("#plPrev").disabled = plI === 0; $("#plNext").disabled = plI >= plQ.length - 1;
-  setTimeout(deckRender);
+  setTimeout(() => { deckRender(); plDockApply(); });
+  $("#plDock").hidden = it.kind === "video";
   const ok = !!it.type;          // try it; formats the browser can't decode fall back to "Open in your player"
   $("#plNo").hidden = ok;
   v.hidden = !ok;
   if (!ok) { v.pause(); v.removeAttribute("src"); v.load(); return; }
   v.src = "/api/play?path=" + encodeURIComponent(it.path);
   eqAttach();
+  if (plFadeIn) { plFadeIn = false; const g = eqA && eqA.src && eqA.fade; clearInterval(plFadeT); if (g) g.gain.value = 0; else v.volume = 0; v.addEventListener("playing", () => plFade(1, 700), { once: true }); }
+  else { clearInterval(plFadeT); const g = eqA && eqA.fade; if (g) { g.gain.cancelScheduledValues(0); g.gain.value = 1; } v.volume = 1; }
   v.play().catch(() => {});
 }
-$("#plMedia").addEventListener("ended", () => { if (plI < plQ.length - 1) { plI++; plStart(); } });
-$("#plMedia").addEventListener("error", () => { if (plEl().getAttribute("src")) { $("#plNo").hidden = false; plEl().hidden = true; } });
+plOn("ended", () => { if (plI < plQ.length - 1) { plI++; plStart(); } });
+plOn("error", () => { if (plEl().getAttribute("src")) { $("#plNo").hidden = false; plEl().hidden = true; } });
 $("#plPrev").onclick = () => { if (plI > 0) { plI--; plStart(); } };
 $("#plNext").onclick = () => { if (plI < plQ.length - 1) { plI++; plStart(); } };
-$("#plClose").onclick = () => { dkPark(); const v = plEl(); v.pause(); v.removeAttribute("src"); v.load(); $("#player").hidden = true; deckRender(); };
+$("#plClose").onclick = () => { dkPark(); const v = plEl(); v.pause(); v.removeAttribute("src"); v.load(); $("#player").hidden = true; deckRender(); plDockApply(); };
 $("#plOpen").onclick = () => post("/api/open", { path: plQ[plI].path }).then(() => { plEl().pause(); toast("Opened in your default player"); }).catch(e => alert(e.message));
 $("#plShare").onclick = () => { const it = plQ[plI]; if (it) openShare(it.kind === "video" ? "movie" : "track", it.path); };
 $("#plFinder").onclick = () => post("/api/reveal", { path: ARCHIVE_PATH + "/" + plQ[plI].path }).catch(e => alert(e.message));
@@ -5905,7 +5974,7 @@ document.addEventListener("keydown", e => {
 });
 
 // ================= Deck: the mini player in the top bar. Play a cassette, see it turn, swap it for another
-let plCx = null, dkSwapIn = false, dkSeeking = false;
+let plCx = null, dkSwapIn = false, dkSeeking = false, dkPillIn = "";
 const DK_PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>`, DK_PAUSE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>`;
 const dkReduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function deckSvg(color, label, prog, spin, cls) {   // the cassette as on the canvas: tape moves from the left reel to the right as the cassette plays
@@ -5966,9 +6035,11 @@ function deckRender() {
   const deck = $("#deck"); if (!deck) return;
   deck.hidden = !cs.length;
   $("#deckBtn").classList.toggle("on", active);
-  $("#deckArt").innerHTML = c ? deckSvg(c.color, "", active ? dkProg() : (dkResume || {}).prog || 0, playing, active ? "live" : "") : deckSvg("#2a3850", "", 0, false);
-  $("#deckT").textContent = active ? it.name : park ? `Resume ${park.name}` : "Play a cassette";
-  $("#deckS").textContent = active ? [it.artist, c && c.name !== it.artist ? c.name : null].filter(Boolean).join(" · ") : park ? `paused at ${dkResume.name}` : `${num(cs.length)} on the shelf`;
+  $("#deckArt").innerHTML = c ? deckSvg(c.color, "", active ? dkProg() : (dkResume || {}).prog || 0, playing, (active ? "live" : "") + (dkPillIn && !dkReduce() ? " " + dkPillIn : "")) : deckSvg("#2a3850", "", 0, false);
+  if (dkPillIn) { dkPillIn = ""; if (!dkReduce()) { deck.classList.remove("clunk"); void deck.offsetWidth; deck.classList.add("clunk"); } }
+  const side = c && (c.playlists || []).find(x => x.id === (plCx || dkResume || {}).pl);
+  $("#deckT").textContent = c ? c.name : "Pick a cassette";
+  $("#deckS").textContent = active ? `${playing ? "playing" : "paused"}${side ? " · " + side.name : ""}` : park ? "paused · tap to resume" : `${num(cs.length)} on the shelf`;
   $("#deckPP").hidden = !active && !park; $("#deckPP").innerHTML = playing ? DK_PAUSE : DK_PLAY; $("#deckPP").setAttribute("aria-label", playing ? "Pause" : "Play");
   $("#deckBtn").setAttribute("aria-label", active ? `Cassette player: ${it.name}${c ? ", from " + c.name : ""}` : "Cassette player: pick a cassette to play");
   if (!$("#deckPop").hidden) dkPopRender();
@@ -5991,13 +6062,16 @@ function dkPopRender() {
   const cs = (dev && dev.cassettes) || [], park = dkParked(), c = dkCass() || park, it = plQ[plI], v = plEl(), active = !!plCx && !!it && !$("#player").hidden, playing = active && !v.paused;
   const slot = $("#dkSlot"), want = c ? c.id + "|" + (playing ? 1 : 0) : "";
   if (slot.dataset.k !== want || dkSwapIn) {
-    slot.innerHTML = c ? deckSvg(c.color, c.name, dkProg(), playing, "live" + (dkSwapIn && !dkReduce() ? " dkin" : "")) : deckSvg("#2a3850", "", 0, false);
+    slot.innerHTML = c ? deckSvg(c.color, c.name, dkProg(), playing, "live" + (dkSwapIn && !dkReduce() ? " " + (dkSwapIn === "flip" ? "dkflip" : "dkin") : "")) : deckSvg("#2a3850", "", 0, false);
     slot.dataset.k = want; dkSwapIn = false;
   }
   $("#deckPop").classList.toggle("idle", !active && !park);
-  $("#dkTitle").textContent = active ? it.name : park ? `Paused at ${dkResume.name}` : "Nothing playing";
+  $("#dkTitle").textContent = c ? c.name : "Nothing in the deck";
+  slot.disabled = !c; slot.setAttribute("aria-label", !c ? "The deck is empty" : playing ? `Pause ${c.name}` : `Play ${c.name}`); slot.title = c ? (playing ? "Tap to pause" : "Tap to play") : "";
+  $("#dkSides").innerHTML = c && (c.playlists || []).length ? [{ id: "", name: "All songs", n: c.count }].concat(c.playlists.map(p => ({ id: p.id, name: p.name, n: p.paths.length }))).map(p => { const on = ((plCx || dkResume || {}).pl || "") === p.id;
+    return `<button type="button" class="dkside ${on ? "on" : ""}" data-dkside="${esc(p.id)}" aria-pressed="${on}">${esc(p.name)} · ${num(p.n)}</button>`; }).join("") : "";
   const pl = c && plCx && plCx.pl && (c.playlists || []).find(x => x.id === plCx.pl);
-  $("#dkSub").textContent = active ? [it.artist, c && c.name !== it.artist ? c.name + (pl ? " · " + pl.name : "") : pl ? pl.name : null, plQ.length > 1 ? `${plI + 1} of ${plQ.length}` : ""].filter(Boolean).join(" · ") : park ? `${park.name} is paused while other music plays in the player. Press play to go back to it, where you left off.` : cs.length ? "Pick a cassette to play it here." : "Make a cassette first, on Cassettes.";
+  $("#dkSub").textContent = active ? `${playing ? "Playing" : "Paused"}: ${it.name}${plQ.length > 1 ? ` · ${plI + 1} of ${plQ.length}` : ""}` : park ? `Paused while other music plays. Tap the cassette to go back to ${dkResume.name}.` : cs.length ? "Pick a cassette to put it in the deck." : "Make a cassette first, on Cassettes.";
   $("#dkPlay").innerHTML = playing ? DK_PAUSE : DK_PLAY; $("#dkPlay").setAttribute("aria-label", playing ? "Pause" : "Play"); $("#dkPlay").disabled = !active && !park;
   $("#dkPrev").disabled = !active || plI === 0; $("#dkNext").disabled = !active || plI >= plQ.length - 1;
   $("#dkSeek").disabled = !active;
@@ -6014,17 +6088,30 @@ function dkPopRender() {
   $("#dkAll").textContent = cs.length === 1 ? "Cassettes →" : `All ${num(cs.length)} cassettes →`;
   $("#dkShelf").innerHTML = q && !list.length ? `<p class="small muted" style="margin:4px 8px">No cassette matches “${esc(q)}”. Try a song or an artist.</p>` : cs.length ? list.map(x => {
     const on = c && x.id === c.id, sub = hits[x.id] ? `${num(x.count)} songs · ${num(hits[x.id])} match` : `${num(x.count)} songs · ${on ? (playing ? "playing now" : park ? "paused" : "in the deck") : lately[x.id] ? "played " + dkAgo(lately[x.id]) : "not played here yet"}`;
-    return `<button type="button" class="dkrow ${on ? "on" : ""}" data-dkswap="${esc(x.id)}" role="listitem" aria-current="${on}" title="${on ? "In the deck" : "Play " + esc(x.name)}"><span class="dkmini">${deckSvg(x.color, "", 0, on && playing)}</span><span class="dkcn"><b>${esc(x.name)}</b><small>${sub}</small></span>${on ? `<span class="xs" style="color:var(--accent);margin-left:auto;white-space:nowrap">in the deck</span>` : ""}</button>`; }).join("")
+    return `<button type="button" class="dkrow ${on ? "on" : ""}" ${on ? "disabled" : `data-dkswap="${esc(x.id)}"`} role="listitem" aria-current="${on}" title="${on ? "Already in the deck: swap sides above" : "Put " + esc(x.name) + " in the deck"}"><span class="dkmini">${deckSvg(x.color, "", 0, on && playing)}</span><span class="dkcn"><b>${esc(x.name)}</b><small>${sub}</small></span>${on ? `<span class="xs" style="color:var(--accent);margin-left:auto;white-space:nowrap">in the deck</span>` : ""}</button>`; }).join("")
     : `<p class="small muted" style="margin:0">No cassettes yet. <a href="#/cassettes">Make one</a>.</p>`;
   if (false) $("#dkShelf").innerHTML = cs.length ? cs.map(x => { const on = c && x.id === c.id; return `<button type="button" class="dkcas ${on ? "on" : ""}" data-dkswap="${esc(x.id)}" role="listitem" aria-current="${on}" title="${esc(x.name)}">
       <span class="dkmini">${deckSvg(x.color, "", 0, false)}</span><span class="dkcn"><b>${esc(x.name)}</b><small>${on ? (playing ? "playing" : "in the deck") : num(x.count) + " songs"}</small></span></button>`; }).join("")
     : `<p class="small muted" style="margin:0">No cassettes yet. <a href="#/cassettes">Make one</a>.</p>`;
   dkTick();
 }
-async function dkSwap(id, plId) {
-  const old = $("#dkSlot").querySelector("svg");
-  if (old && !dkReduce() && (!plCx || plCx.id !== id)) { old.classList.add("dkout"); await new Promise(r => setTimeout(r, 300)); }
-  dkSwapIn = true; await cxPlay(id, plId || null); deckRender();
+async function dkSwap(id, plId, row) {
+  const same = plCx && plCx.id === id, v = plEl(), sounding = !!plQ.length && !$("#player").hidden && !v.paused;
+  const waits = [];
+  if (!dkReduce()) {
+    if (row) row.classList.add("lift");
+    const old = $("#dkSlot").querySelector("svg"), pill = $("#deckArt svg");
+    if (old) old.classList.add(same ? "dkflip" : "dkout");
+    if (pill && !same) pill.classList.add("dkout");
+    waits.push(new Promise(r => setTimeout(r, same ? 250 : 320)));
+  }
+  if (sounding) waits.push(plFade(0, 450));
+  await Promise.all(waits);
+  if (sounding) plFadeIn = true;
+  dkSwapIn = same ? "flip" : "in"; dkPillIn = same ? "" : "dkin";
+  await cxPlay(id, plId || null);
+  if (plFadeIn) { plFadeIn = false; plFade(1, 300); }       // the swap didn't happen (nothing to play): bring the sound back
+  deckRender();
 }
 function dkPlace() { const r = $("#deckBtn").getBoundingClientRect(), p = $("#deckPop"); p.style.top = (r.bottom + 8) + "px"; p.style.left = Math.max(12, Math.min(r.left, innerWidth - p.offsetWidth - 12)) + "px"; }
 function dkToggle(open) {
@@ -6034,20 +6121,53 @@ function dkToggle(open) {
 }
 $("#deckBtn").onclick = () => dkToggle();
 $("#deckPP").onclick = () => { if (!plCx && dkParked()) return dkResumeGo(); const v = plEl(); if (!plQ.length || !plCx) return; v.paused ? v.play().catch(() => {}) : v.pause(); };
-$("#dkPlay").onclick = $("#deckPP").onclick;
+$("#dkPlay").onclick = $("#dkSlot").onclick = $("#deckPP").onclick;
+// ================= Docked player: the floating player moves into the top bar (music only; video needs its screen)
+let plDocked = false; try { plDocked = localStorage.getItem("plDocked") === "1"; } catch (e) {}
+function plDockSet(on) { plDocked = on; try { localStorage.setItem("plDocked", on ? "1" : "0"); } catch (e) {} plDockApply(); if (!on) $("#plDock").focus(); }
+function plDockApply() {
+  const it = plQ[plI], active = !!it && !$("#player").hidden, dock = plDocked && active && it.kind !== "video";
+  $("#player").classList.toggle("docked", dock); $("#abPl").hidden = !dock; if (dock) abPlRender();
+}
+function abPlRender() {
+  if ($("#abPl").hidden) return;
+  const it = plQ[plI], v = plEl(); if (!it) return;
+  $("#abPlT").textContent = it.name; $("#abPlS").textContent = $("#plSub").textContent;
+  $("#abPlPP").innerHTML = v.paused ? DK_PLAY : DK_PAUSE; $("#abPlPP").setAttribute("aria-label", v.paused ? "Play" : "Pause");
+  $("#abPlPrev").disabled = plI === 0; $("#abPlNext").disabled = plI >= plQ.length - 1;
+  $("#abPlEq").classList.toggle("eqon", $("#plEq").classList.contains("eqon"));
+  abPlTick();
+}
+function abPlTick() { if ($("#abPl").hidden) return; const v = plEl(); $("#abPlBar i").style.width = ((v.currentTime || 0) / (v.duration || 1) * 100).toFixed(2) + "%"; }
+$("#plDock").onclick = () => plDockSet(true);
+if (window.WebKitPlaybackTargetAvailabilityEvent) {
+  plOn("webkitplaybacktargetavailabilitychanged", e => { $("#plAir").hidden = e.availability !== "available"; });
+  plOn("webkitcurrentplaybacktargetiswirelesschanged", () => { const on = plEl().webkitCurrentPlaybackTargetIsWireless; $("#plAir").classList.toggle("eqon", on);
+    toast(on ? "Playing on AirPlay. Ear adjustment stays on this Mac only" : "Back to this Mac's speakers"); });
+  $("#plAir").onclick = () => { let v = plEl(); if (eqA && eqA.src) v = plFreshEl(); v.webkitShowPlaybackTargetPicker(); };
+}
+$("#abPlUndock").onclick = () => plDockSet(false);
+$("#abPlPP").onclick = () => { const v = plEl(); v.paused ? v.play().catch(() => {}) : v.pause(); };
+$("#abPlPrev").onclick = () => $("#plPrev").onclick();
+$("#abPlNext").onclick = () => $("#plNext").onclick();
+$("#abPlEq").onclick = () => $("#plEq").click();
+$("#abPlBar").onclick = e => { const v = plEl(), r = e.currentTarget.getBoundingClientRect(); if (v.duration) v.currentTime = v.duration * Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+["play", "pause", "loadedmetadata", "emptied"].forEach(ev => plOn(ev, abPlRender));
+plOn("timeupdate", abPlTick);
 $("#dkPrev").onclick = () => $("#plPrev").onclick();
 $("#dkNext").onclick = () => $("#plNext").onclick();
 $("#dkList").onchange = e => { const c = dkCass(); if (c) cxPlay(c.id, e.target.value || null); };
 $("#dkSeek").addEventListener("input", e => { dkSeeking = true; const v = plEl(); $("#dkTime").textContent = `${dkT(+e.target.value)} / ${v.duration ? dkT(v.duration) : "–"}`; });
 $("#dkSeek").addEventListener("change", e => { const v = plEl(); if (v.duration) v.currentTime = +e.target.value; dkSeeking = false; });
 document.addEventListener("click", e => {
-  const s = e.target.closest("[data-dkswap]"); if (s) { e.preventDefault(); return dkSwap(s.dataset.dkswap); }
+  const s = e.target.closest("[data-dkswap]"); if (s) { e.preventDefault(); return dkSwap(s.dataset.dkswap, null, s); }
+  const sd = e.target.closest("[data-dkside]"); if (sd) { e.preventDefault(); const c = dkCass() || dkParked(); if (c && !sd.classList.contains("on")) dkSwap(c.id, sd.dataset.dkside || null); return; }
   const p = $("#deckPop"); if (!p.hidden && !e.target.closest("#deckPop,#deck")) dkToggle(false);
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#deckPop").hidden) { dkToggle(false); $("#deckBtn").focus(); } });
 addEventListener("resize", () => { if (!$("#deckPop").hidden) dkPlace(); });
-["play", "pause", "ended", "loadedmetadata", "emptied"].forEach(ev => $("#plMedia").addEventListener(ev, deckRender));
-$("#plMedia").addEventListener("timeupdate", dkTick);
+["play", "pause", "ended", "loadedmetadata", "emptied"].forEach(ev => plOn(ev, deckRender));
+plOn("timeupdate", dkTick);
 if (!dev) get("/api/devices").then(d => { if (!dev) dev = d; deckRender(); }).catch(() => {});
 // when the top of the page scrolls away, the deck floats in the top corner so it's always one click away
 $("#abGo").onclick = () => openGoto();
@@ -6083,17 +6203,22 @@ function eqGraph() {
   eqA = g; eqApply(); return g;
 }
 function eqAttach() {
+  const v = plEl();
+  if (!(eqA && eqA.src) && (!eqActive() || v.webkitCurrentPlaybackTargetIsWireless)) return;   // plain element: AirPlay and the Mac get the sound untouched
   const g = eqGraph(); if (!g) return;
   if (g.ctx.state === "suspended") g.ctx.resume();
-  if (!g.src) { try { g.src = g.ctx.createMediaElementSource(plEl()); } catch (e) { return; } }
+  if (!g.src) { try { g.src = g.ctx.createMediaElementSource(v); v.disableRemotePlayback = true; } catch (e) { return; } }
   eqRoute();
 }
 function eqRoute() {
   const g = eqA; if (!g || !g.src) return;
   try { g.src.disconnect(); } catch (e) {}
-  g.src.connect(eqS.on ? g.pre : g.ctx.destination);
+  if (!g.fade) g.fade = g.ctx.createGain();
+  try { g.fade.disconnect(); } catch (e) {}
+  g.src.connect(g.fade); g.fade.connect(eqS.on ? g.pre : g.ctx.destination);
 }
 function eqApply() {
+  if (eqActive() && !(eqA && eqA.src) && plQ.length && !$("#player").hidden) eqAttach();
   const g = eqA, s = eqS;
   $("#plEq")?.classList.toggle("eqon", eqActive());
   try { localStorage.setItem("eqS", JSON.stringify(s)); } catch (e) {}
@@ -6619,7 +6744,7 @@ document.addEventListener("click", e => {
   if (b.dataset.whole) { const it = discPl[f], v = plEl(); if (it && it.includes(plQ[plI]) && !$("#player").hidden) { v.paused ? v.play().catch(() => {}) : v.pause(); return; } }
   discPlay(f, +i);
 });
-["play", "pause", "ended", "emptied"].forEach(ev => $("#plMedia").addEventListener(ev, discMark));
+["play", "pause", "ended", "emptied"].forEach(ev => plOn(ev, discMark));
 function rvGuess(rows) {             // a plain-words guess at what a data disc was, from its file names
   const top = new Set(rows.map(r => r.relpath.split("/")[0].toUpperCase())), has = p => rows.some(r => r.relpath.toUpperCase() === p);
   const nfo = rows.map(r => r.relpath.split("/").pop()).find(n => /^(WINDOWS|WIN|OFFICE|MS)[\w ]*\.(NFO|TXT)$/i.test(n)) || "";
