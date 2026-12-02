@@ -144,8 +144,57 @@ def _tidy(days=2):
     except OSError: pass
 
 
+# ------------------------------------------------------------------ online covers for albums that have none
+ONLINE_HOSTS = ("dzcdn.net", "mzstatic.com")      # Deezer and Apple artwork CDNs; anything else is refused
+
+
+def online(album, artist=None, title=None):
+    """Cover candidates from Deezer and iTunes by artist and album name (nothing else is sent)."""
+    import onlinelookup
+    _album_dir(album)
+    if not title:
+        parts = (album or "").strip("/").split("/")
+        title = re.sub(r"^\d{4} - ", "", parts[-1]); artist = artist or (parts[-2] if len(parts) > 1 else "")
+    title = re.sub(r"\s*\[[^\]]*\]$", "", title or "")
+    out = []
+    for c in onlinelookup.deezer(artist or "", title, limit=3) + onlinelookup.itunes(artist or "", title, limit=3):
+        if not c.get("cover"): continue
+        thumb = c["cover"][-1].replace("1000x1000", "250x250").replace("600x600bb", "250x250bb")
+        out.append({"source": c["source"], "artist": c.get("artist"), "title": c.get("title"), "date": (c.get("date") or "")[:4],
+                    "tracks": len(c.get("tracks") or []), "url": c["cover"][-2] if len(c["cover"]) > 1 else c["cover"][0], "thumb": thumb})
+    return {"candidates": out, "sent": "%s — %s" % (artist or "", title)}
+
+
+def save_online(album, url):
+    import urllib.parse, onlinelookup
+    folder = _album_dir(album)
+    host = urllib.parse.urlparse(url or "").hostname or ""
+    if not any(host == h or host.endswith("." + h) for h in ONLINE_HOSTS): raise ValueError("that picture isn't from Deezer or Apple")
+    data = onlinelookup._get(url, raw=True, timeout=30)
+    if not (data[:3] == b"\xff\xd8\xff" or data[:8] == b"\x89PNG\r\n\x1a\n"): raise ValueError("that download isn't a picture")
+    tmp = os.path.join(folder, ".cover-online-%d.jpg" % int(time.time() * 1000))
+    with open(tmp, "wb") as f: f.write(data)
+    if data[:3] != b"\xff\xd8\xff":
+        subprocess.run(["sips", "-s", "format", "jpeg", tmp, "--out", tmp], capture_output=True)
+    kept = []
+    old = _existing_cover(folder)
+    if old:
+        keep = os.path.join(folder, "cover-original" + os.path.splitext(old)[1].lower())
+        if not os.path.exists(keep): shutil.copy2(old, keep); kept.append(os.path.basename(keep))
+    dest = os.path.join(folder, "cover.jpg")
+    os.replace(tmp, dest)
+    rel = os.path.relpath(dest, ARCHIVE)
+    media.audit("cover-added", dest=rel, reason="online cover from " + host + (" · kept " + ", ".join(kept) if kept else ""), size=os.path.getsize(dest))
+    try:
+        import uiapi; uiapi.library_forget()
+    except Exception: pass
+    return {"ok": True, "cover": rel, "kept": kept}
+
+
 def api(body):
     act = body.get("action")
+    if act == "online": return online(body.get("album"), body.get("artist"), body.get("title"))
+    if act == "save-online": return save_online(body.get("album"), body.get("url"))
     if act == "upload": return upload(body.get("name"), body.get("data") or "")
     if act == "detect": return detect(body.get("src"))
     if act == "preview": return render(body.get("src"), body.get("corners"), body.get("opts"))
