@@ -105,13 +105,22 @@ def save_cassette(body):
         n = max([int(x["id"][3:]) for x in cs if re.match(r"^CS-\d{4}$", x["id"])] + [0]) + 1
         old = {"id": "CS-%04d" % n, "created": _now()}
     c = dict(old, name=name, color=body.get("color") if body.get("color") in COLORS else old.get("color") or COLORS[len(cs) % len(COLORS)],
-             tags=clean_tags(body["tags"]) if "tags" in body else old.get("tags", []), updated=_now())
+             tags=clean_tags(body["tags"]) if "tags" in body else old.get("tags", []), updated=_now(),
+             made_by=_clean_name(body["made_by"]) if "made_by" in body else old.get("made_by", ""),
+             note=re.sub(r"\s+", " ", str(body["note"] or "")).strip()[:160] if "note" in body else old.get("note", ""))
     if q: c["query"] = q; c["source_name"] = (body.get("source_name") or "Search").strip()[:60]; c.pop("view", None)
     elif view: c["view"] = view; c.pop("query", None); c.pop("source_name", None)
     save_all([x for x in cs if x["id"] != c["id"]] + [c])
     media.audit("cassette-saved", source=c["id"], reason="%s · %s" % (name, source_info(c)["name"]))
     snapshot(c, "changed by you" if body.get("id") else "made")
     return c
+
+
+def _clean_name(v):
+    """The "made by" name printed on a cassette's card: a name, never an e-mail address."""
+    v = re.sub(r"\s+", " ", str(v or "")).strip()[:40]
+    if re.search(r"\S+@\S+", v): raise ValueError("use a name for “made by”, not an e-mail address")
+    return v
 
 
 def set_tags(cid, tags):
@@ -218,8 +227,13 @@ def history(cid):
 
 def version(cid, n):
     """One version's full list, each item flagged: gone from the archive, or no longer on the cassette's list today."""
-    vs = _read(cid, "versions.json", [])
-    v = next((x for x in vs if x["v"] == int(n)), None)
+    if n in (None, "", "current"):
+        snapshot(_cassette(cid), "looked at")      # today's list
+        vs = _read(cid, "versions.json", [])
+        v = vs[-1] if vs else None
+    else:
+        vs = _read(cid, "versions.json", [])
+        v = next((x for x in vs if x["v"] == int(n)), None)
     if not v: raise ValueError("no such version")
     cur = set(x[0] for x in vs[-1]["items"]) if vs else set()
     items = [{"path": p, "title": t, "artist": a, "album": al, "size": sz,
@@ -317,37 +331,117 @@ def _svg(d, items):
             '<circle cx="288" cy="316" r="12" fill="#0b1220"/><circle cx="512" cy="316" r="12" fill="#0b1220"/>'
             '<path d="M184 512 L224 448 H576 L616 512 Z" fill="#000" opacity=".18"/>'
             '</g>%s'
-            '<text x="940" y="1040" font-size="22" fill="#5f7391" text-anchor="end">a cassette from Arkstead</text></svg>') % (
-        color, name, escape(sub), "".join(lines))
+            '%s<text x="940" y="1040" font-size="22" fill="#5f7391" text-anchor="end">a cassette from Arkstead</text></svg>') % (
+        color, name, escape(sub), "".join(lines),
+        '<text x="140" y="1040" font-size="22" fill="#7f90a8">made by %s</text>' % escape(d["made_by"]) if d.get("made_by") else "")
 
 
-def image(cid, fmt="jpg"):
-    """A small square cover (1080 px) for the cassette, as JPEG or HEIC. Made with macOS's own tools (Quick Look + sips)."""
+def _fit(t, n):
+    t = t or ""
+    return t if len(t) <= n else t[:n - 1].rstrip() + "…"
+
+
+def _card_svg(d, items):
+    """The cassette's card: the cassette, its name, who made it, its tags and details, and every song on it."""
+    color = d.get("color") or "#5cc8ff"
+    dur = sum(x["duration"] or 0 for x in items)
+    size = sum(x["size"] or 0 for x in items)
+    vs = _read(d["id"], "versions.json", [])
+    n = len(items)
+    cols = 1 if n <= 12 else 2 if n <= 60 else 3      # Quick Look only draws squares, so the card stays square and grows
+    row, fs = {1: (48, 28), 2: (40, 24), 3: (36, 22)}[cols]
+    per_col = -(-n // cols) if n else 1
+    top = 660
+    tags = d.get("tags") or []
+    if tags: top += 64
+    if d.get("note"): top += 50
+    W = H = max(1080, top + per_col * row + 110)
+    M = W / 2
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="Helvetica Neue, Helvetica, Arial">' % (W, H, W, H),
+           '<rect width="%d" height="%d" fill="#0b1220"/>' % (W, H),
+           '<g transform="translate(%d 70) scale(.55)">' % (M - 220) +
+           '<rect width="800" height="512" rx="48" fill="%s"/>'
+           '<rect x="56" y="48" width="688" height="136" rx="20" fill="#f4f1e8"/>'
+           '<rect x="160" y="216" width="480" height="200" rx="100" fill="#0b1220"/>'
+           '<circle cx="288" cy="316" r="72" fill="#3b2b24"/><circle cx="512" cy="316" r="60" fill="#3b2b24"/>'
+           '<circle cx="288" cy="316" r="40" fill="#eef3fa"/><circle cx="512" cy="316" r="40" fill="#eef3fa"/>'
+           '<circle cx="288" cy="316" r="12" fill="#0b1220"/><circle cx="512" cy="316" r="12" fill="#0b1220"/>'
+           '<path d="M184 512 L224 448 H576 L616 512 Z" fill="#000" opacity=".18"/></g>' % color]
+    out.append('<text x="%d" y="420" font-size="64" font-weight="700" fill="#eef3fa" text-anchor="middle">%s</text>' % (M, escape(_fit(d.get("name") or d["id"], 28))))
+    by = d.get("made_by")
+    made = (d.get("created") or "")[:10]
+    out.append('<text x="%d" y="470" font-size="28" fill="#a3b3c9" text-anchor="middle">%s</text>' % (M, escape(
+        " · ".join(b for b in ["made by " + by if by else "", "made " + made if made else ""] if b))))
+    det = ["%d song%s" % (len(items), "" if len(items) == 1 else "s")]
+    if dur: det.append(_fmt_dur(dur))
+    if size: det.append("%.1f GB" % (size / 1e9) if size >= 1e9 else "%d MB" % round(size / 1e6))
+    if vs: det.append("version %d" % vs[-1]["v"])
+    out.append('<text x="%d" y="520" font-size="26" fill="#7f90a8" text-anchor="middle">%s</text>' % (M, escape(" · ".join(det))))
+    out.append('<text x="%d" y="560" font-size="24" fill="#5f7391" text-anchor="middle">from %s</text>' % (M, escape(_fit(source_info(d)["name"], 50))))
+    y = 610
+    if d.get("note"):
+        out.append('<text x="%d" y="%d" font-size="26" font-style="italic" fill="#c9d4e3" text-anchor="middle">%s</text>' % (M, y, escape(_fit(d["note"], 70))))
+        y += 50
+    if tags:
+        widths = [len(t) * 15 + 40 for t in tags[:8]]
+        x = M - (sum(widths) + 12 * (len(widths) - 1)) / 2
+        for t, w in zip(tags[:8], widths):
+            out.append('<rect x="%d" y="%d" width="%d" height="44" rx="22" fill="none" stroke="%s" stroke-width="2"/>'
+                       '<text x="%d" y="%d" font-size="24" font-weight="600" fill="%s" text-anchor="middle">%s</text>' % (x, y - 8, w, color, x + w / 2, y + 22, color, escape(t)))
+            x += w + 12
+        y += 64
+    out.append('<line x1="90" x2="%d" y1="%d" y2="%d" stroke="#2a3850" stroke-width="2"/>' % (W - 90, y, y))
+    y += 50
+    colw = (W - 180) / cols
+    chars = int((colw - 130) / (fs * .5))
+    for i, x in enumerate(items):
+        c, r = i // per_col, i % per_col
+        tx, ty = 90 + c * colw, y + r * row
+        t = x["title"] + (" — " + x["artist"] if x["artist"] else "")
+        dd = "%d:%02d" % divmod(int(x["duration"] or 0), 60) if x["duration"] else ""
+        out.append('<text x="%d" y="%d" font-size="%d" fill="#7f90a8">%02d</text>' % (tx, ty, fs - 2, i + 1))
+        out.append('<text x="%d" y="%d" font-size="%d" fill="#e2e9f3">%s</text>' % (tx + 50, ty, fs, escape(_fit(t, chars - (8 if dd else 0)))))
+        if dd: out.append('<text x="%d" y="%d" font-size="%d" fill="#7f90a8" text-anchor="end">%s</text>' % (tx + colw - 20, ty, fs - 2, dd))
+    out.append('<text x="%d" y="%d" font-size="22" fill="#5f7391" text-anchor="end">a cassette from Arkstead</text></svg>' % (W - 90, H - 40))
+    return "".join(out), W, H
+
+
+def image(cid, fmt="jpg", kind="cover"):
+    """The cassette's square cover (1080 px), or its card ("card": the full song list, tags and who made it),
+    as JPEG or HEIC. Made with macOS's own tools (Quick Look + sips)."""
     if fmt not in ("jpg", "heic"): raise ValueError("jpg or heic")
+    if kind not in ("cover", "card"): raise ValueError("cover or card")
     d = _cassette(cid)
     items = songs(d)
-    out = os.path.join(_dir(cid), "cover.%s" % fmt)
-    key = _hash([d.get("name") or "", d.get("color") or ""] + [x["path"] for x in items])
+    out = os.path.join(_dir(cid), "%s.%s" % (kind, fmt))
+    key = _hash([kind, "layout2", d.get("name") or "", d.get("color") or "", d.get("made_by") or "", d.get("note") or "", ",".join(d.get("tags") or []),
+                 str(len(_read(cid, "versions.json", [])))] + [x["path"] for x in items])
     stamp = out + ".key"
     if os.path.exists(out) and os.path.exists(stamp) and open(stamp).read() == key:
         return out
     with tempfile.TemporaryDirectory(dir=_dir(cid)) as td:
         svg = os.path.join(td, "cover.svg")
-        with open(svg, "w", encoding="utf-8") as f: f.write(_svg(d, items))
-        subprocess.run(["qlmanage", "-t", "-s", "1080", "-o", td, svg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        if kind == "card": body, w, h = _card_svg(d, items)
+        else: body, w, h = _svg(d, items), 1080, 1080
+        with open(svg, "w", encoding="utf-8") as f: f.write(body)
+        subprocess.run(["qlmanage", "-t", "-s", str(max(w, h)), "-o", td, svg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
         png = svg + ".png"
         if not os.path.exists(png): raise ValueError("macOS couldn't draw the cover")
         args = ["sips", "-s", "format", "jpeg" if fmt == "jpg" else "heic"] + (["-s", "formatOptions", "84"] if fmt == "jpg" else [])
         r = subprocess.run(args + [png, "--out", out], capture_output=True, text=True, timeout=60)
         if r.returncode or not os.path.exists(out): raise ValueError("couldn't save the %s: %s" % (fmt.upper(), r.stderr.strip()[-200:]))
     with open(stamp, "w") as f: f.write(key)
-    bump(cid, "image", fmt=fmt)
+    bump(cid, "image", fmt=fmt, kind=kind)
     return out
 
 
 # ---------------------------------------------------------------- share
 def song_list_text(d, items):
-    lines = ["%s — a cassette (%d songs)" % (d.get("name") or d["id"], len(items)), ""]
+    lines = ["%s — a cassette (%d songs)" % (d.get("name") or d["id"], len(items))]
+    if d.get("made_by"): lines.append("Made by %s" % d["made_by"])
+    if d.get("note"): lines.append(d["note"])
+    if d.get("tags"): lines.append("Tags: " + ", ".join(d["tags"]))
+    lines.append("")
     for i, x in enumerate(items, 1):
         bits = [x["title"]] + ([x["artist"]] if x["artist"] else [])
         lines.append("%d. %s%s" % (i, " — ".join(bits), " (%s)" % x["album"] if x["album"] else ""))
@@ -361,7 +455,7 @@ def share(cid, fmt="jpg"):
     d = _cassette(cid)
     items = songs(d)
     text = song_list_text(d, items)
-    img = image(cid, fmt)
+    img = image(cid, fmt, "card")
     sd = os.path.join(_dir(cid), "share")
     os.makedirs(sd, exist_ok=True)
     safe = re.sub(r'[\\/:*?"<>|]+', "-", d.get("name") or cid).strip() or cid

@@ -170,6 +170,33 @@ def api_plan(qs):
     return {"total": total, "rows": rows}
 
 
+def api_plan_groups(qs):
+    """A plan grouped by where its files go, for the grouped Plan page: copies by destination folder,
+    the low-confidence guesses on their own, and what isn't copied (duplicates, skipped) in one group."""
+    name = qs.get("source", [""])[0]
+    rows = q("SELECT p.action, p.status, p.confidence, p.dest, COALESCE(p.category,'') category, f.size "
+             "FROM plan p JOIN files f ON f.id=p.file_id JOIN sources s ON s.id=p.source_id WHERE s.name=?", name)
+    groups, low, notc = {}, {"key": "", "kind": "low", "n": 0, "bytes": 0, "st": {}}, {"key": "", "kind": "not", "n": 0, "bytes": 0, "dup": 0, "skip": 0}
+    for r in rows:
+        if r["action"] != "copy":
+            notc["n"] += 1; notc["bytes"] += r["size"] or 0
+            notc["dup" if r["action"] == "dup" else "skip"] += 1
+            continue
+        if r["confidence"] == "low" and r["status"] in ("pending", "approved"):
+            g = low
+        else:
+            parts = (r["dest"] or "").split("/")[:-1]
+            depth = 3 if parts and parts[0] in ("Music", "Videos", "NSFW") else 2
+            key = "/".join(parts[:depth]) or "(top level)"
+            g = groups.setdefault(key, {"key": key, "kind": "dest", "n": 0, "bytes": 0, "st": {}, "nsfw": key.startswith("NSFW") or r["category"].startswith("nsfw")})
+        g["n"] += 1; g["bytes"] += r["size"] or 0
+        g["st"][r["status"]] = g["st"].get(r["status"], 0) + 1
+    out = sorted(groups.values(), key=lambda g: (-sum(v for k, v in g["st"].items() if k != "done"), -g["n"]))
+    if low["n"]: out.append(low)
+    if notc["n"]: out.append(notc)
+    return {"groups": out}
+
+
 def api_plan_edit(body):
     """The owner's changes to a plan: NSFW / not NSFW, skip, keep with a destination, treat as another type,
     back to automatic. Stored as rules per file or folder, then the plan is rebuilt (pending rows only;
@@ -376,6 +403,58 @@ def station_pid():
         return pid
     except Exception:
         return None
+
+
+def api_disc_history(qs):
+    """One disc's outcome: tracks filed / unreadable (audio) or what its plan did (data), what you decided, how to finish."""
+    did = (qs.get("id") or [""])[0]
+    if not DISC_RX.match(did): raise ValueError("bad disc id")
+    rows = dq("SELECT * FROM discs WHERE id=?", did)
+    if not rows: raise ValueError("unknown disc")
+    d = dict(rows[0]); d.pop("toc", None)
+    out = {"disc": {k: d.get(k) for k in ("id", "kind", "inserted", "finished", "state", "label", "volume", "artist", "album",
+                                            "year", "tracks", "dest", "image", "notes", "nsfw")}}
+    notes = d.get("notes") or ""
+    m = re.search(r"UNREADABLE track\(s\) ([\d, ]+)", notes) or re.search(r"unreadable: ([\d, ]+)", notes)
+    bad = {int(x) for x in re.findall(r"\d+", m.group(1))} if m else set()
+    # what you decided in Needs you
+    try:
+        with open(REVIEW_DISMISSED) as f: cl = json.load(f)
+        dec = [dict(v, key=k) for k, v in cl.items() if k.split(":")[1:2] == [did]]
+        out["decisions"] = sorted(dec, key=lambda v: v.get("at") or "")
+    except Exception:
+        out["decisions"] = []
+    out["log"] = os.path.exists(os.path.join(SYSTEM, "discs", did, "rip.log"))
+    if d.get("nsfw"):                       # special handling: counts only, no names or tracks
+        out["disc"].update(artist=None, album=None, volume=None, dest=None)
+        return out
+    if (d.get("kind") or "") == "audio-cd":
+        meta, files = [], {}
+        folder = os.path.join(ARCHIVE, d["dest"]) if d.get("dest") else None
+        for src in ([os.path.join(folder, "musicbrainz.json")] if folder else []) + [os.path.join(SYSTEM, "discs", did, "musicbrainz.json")]:
+            try:
+                with open(src) as f: mj = json.load(f)
+                if isinstance(mj, list) and mj: meta = mj[0].get("tracks") or []; break
+            except Exception: pass
+        if folder and os.path.isdir(folder):
+            for n in os.listdir(folder):
+                mm = re.match(r"^(\d{1,3}) - .+\.(flac|wav|aiff?|m4a|mp3)$", n, re.I)
+                if mm: files[int(mm.group(1))] = d["dest"] + "/" + n
+        total = int(d.get("tracks") or len(meta) or (max(files) if files else 0))
+        tl = []
+        for i in range(1, total + 1):
+            t = next((x for x in meta if x.get("n") == i), {})
+            st = "filed" if i in files else "unreadable" if i in bad else ("waiting" if d.get("state") == "working" else "missing")
+            tl.append({"n": i, "title": t.get("title"), "secs": t.get("secs"), "status": st, "path": files.get(i)})
+        out["tracks"] = tl
+        out["filed"] = sum(1 for t in tl if t["status"] == "filed")
+        out["cover"] = bool(folder and os.path.exists(os.path.join(folder, "cover.jpg")))
+    else:
+        out["plan"] = q("SELECT p.action, p.status, COALESCE(p.category,'') category, COUNT(*) n, SUM(f.size) bytes FROM plan p "
+                        "JOIN files f ON f.id=p.file_id JOIN sources s ON s.id=p.source_id WHERE s.name=? GROUP BY 1,2,3", did)
+        m2 = re.search(r"([\d,]+) files not complete", notes)
+        out["waiting"] = int(m2.group(1).replace(",", "")) if m2 else 0
+    return out
 
 
 def api_discs(_):
@@ -635,8 +714,8 @@ import uiapi, media, devices  # noqa: E402  audit / library / re-buy / disc logs
 GET = {"/api/audit": uiapi.api_audit, "/api/retry": uiapi.api_retry, "/api/disclog": uiapi.api_disclog,
        "/api/library": uiapi.api_library, "/api/rebuy": uiapi.api_rebuy, "/api/rules": uiapi.api_rules,
        "/api/plan-areas": api_plan_areas, "/api/recent": api_recent,
-       "/api/lost": lambda qs: lost.status(), "/api/fp": api_fp_get, "/api/overview": api_overview, "/api/summary": api_summary, "/api/plan": api_plan,
-       "/api/report": api_report, "/api/jobs": api_jobs, "/api/discs": api_discs}
+       "/api/lost": lambda qs: lost.status(), "/api/fp": api_fp_get, "/api/overview": api_overview, "/api/summary": api_summary, "/api/plan": api_plan, "/api/plan-groups": api_plan_groups,
+       "/api/report": api_report, "/api/jobs": api_jobs, "/api/discs": api_discs, "/api/disc-history": api_disc_history}
 POST = {"/api/plan-edit": api_plan_edit, "/api/lost": lambda b: api_lost_post(b), "/api/fp": api_fp_post, "/api/run": api_run, "/api/scan": api_scan, "/api/disc": api_disc}
 
 
@@ -1459,7 +1538,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 import cassettes
                 qs = parse_qs(u.query); fmt = (qs.get("fmt") or ["jpg"])[0]
-                full = cassettes.image((qs.get("id") or [""])[0], fmt)
+                full = cassettes.image((qs.get("id") or [""])[0], fmt, (qs.get("kind") or ["cover"])[0])
                 return self._send_file_cached(full, "image/heic" if fmt == "heic" else "image/jpeg", revalidate=True)
             except Exception as e:
                 return self._send_missing(str(e))

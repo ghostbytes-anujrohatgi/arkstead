@@ -543,6 +543,48 @@ dialog.panel .f{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
 dialog.panel .f>span{font-size:13px;color:var(--muted)}
 .explain{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;background:linear-gradient(135deg,var(--panel),#10243a)!important}
 @media (max-width:760px){.explain{grid-template-columns:1fr}}
+/* ---- disc history */
+.dhgrid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:900px){.dhgrid{grid-template-columns:1fr}}
+.dhside{display:flex;flex-direction:column;gap:10px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.dhlist{display:flex;flex-direction:column;gap:4px}
+.dhrow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px;border-radius:12px;border:1.5px solid transparent;background:transparent;text-align:left;width:100%;min-height:0}
+.dhrow.on{border-color:var(--accent);background:var(--sunk)}
+.dhrow b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dhdisc{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle,var(--bg) 0 18%,var(--line) 19% 23%,var(--line-strong,#3b4d6b) 24% 100%);overflow:hidden}
+.dhdisc img{width:100%;height:100%;object-fit:cover;border-radius:6px}
+.dhbar{height:12px;border-radius:99px;background:var(--bg);border:1.5px solid var(--line);display:flex;overflow:hidden}
+.dhtr{display:grid;grid-template-columns:34px minmax(0,1fr) 64px 150px;gap:12px;align-items:center;padding:7px 4px;border-bottom:1.5px solid var(--line);font-size:14px}
+.dhtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.dhtile{background:var(--sunk);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.dhtile b{font-size:22px}
+.dhstep{display:flex;gap:10px;align-items:flex-start;font-size:14px}.dhstep i{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:0 0 auto}
+/* ---- activity pill */
+.actpill{display:inline-flex;align-items:center;gap:10px;padding:5px 14px 5px 7px;border-radius:99px;background:var(--sunk);border:1.5px solid var(--accent);font-size:13px;font-weight:600;min-height:36px;max-width:min(460px,100%)}
+.actpill #actTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actpill.ok{border-color:var(--good)}.actpill.need{border-color:var(--warn)}
+.aring{--p:0;--c:var(--accent);width:22px;height:22px;border-radius:50%;flex:0 0 auto;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--line) 0);display:flex;align-items:center;justify-content:center}
+.aring::after{content:"";width:14px;height:14px;border-radius:50%;background:var(--sunk)}
+.aring.spin{background:conic-gradient(var(--c) 0 25%,var(--line) 0);animation:aspin 1.2s linear infinite}
+@keyframes aspin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.aring.spin{animation:none}}
+.actpop{position:fixed;z-index:60;width:min(380px,calc(100vw - 32px));background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 16px 44px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:10px}
+.actpop[hidden]{display:none}
+.btnlink{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);color:var(--text);text-decoration:none;font-weight:600;font-size:13px}
+.btnlink:hover{border-color:var(--accent)}
+.cxcoverbtn{position:relative;padding:0;border:0;background:none;border-radius:14px;min-height:0;cursor:zoom-in;line-height:0}
+.cxcoverbtn .cxzoom{position:absolute;right:8px;bottom:8px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1;opacity:.85}
+.cxcoverbtn:hover .cxzoom,.cxcoverbtn:focus-visible .cxzoom{opacity:1}
+#cvList mark{background:color-mix(in srgb,var(--accent) 35%,transparent);color:inherit;border-radius:3px}
+/* ---- grouped plan */
+.plsrc{display:flex;flex-direction:column;gap:6px;padding:11px 13px;border-radius:14px;background:var(--sunk);border:1.5px solid transparent;text-align:left;width:100%;min-height:0;font-weight:400}
+.plsrc.on{border-color:var(--accent)}
+.plsrc .bar2{height:7px;border-radius:99px;background:var(--bg);display:flex;overflow:hidden}
+.plgrp{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;display:flex;justify-content:space-between;align-items:center;margin-top:6px;background:none;border:0;padding:2px 0;min-height:0;width:100%}
+.sum2{display:flex;gap:10px;flex-wrap:wrap}.sum2 span{padding:8px 12px;border-radius:12px;background:var(--sunk);font-size:13px}.sum2 b{font-size:16px;margin-right:5px}
+.pgrow{display:grid;grid-template-columns:22px minmax(0,1fr) 120px 80px 90px;gap:12px;align-items:center;padding:10px 8px;border-bottom:1.5px solid var(--line);font-size:14px;background:none;border-left:0;border-right:0;border-top:0;border-radius:0;width:100%;text-align:left;min-height:0;font-weight:400}
+.pgrow:hover{background:var(--sunk)}
+@media (max-width:700px){.pgrow{grid-template-columns:22px minmax(0,1fr) 70px}.pgrow .pgst,.pgrow .pgsz{display:none}}
 /* ---- every dialog is a panel that slides in from the right (the viewer and Go to… stay centred) */
 dialog:not(#gtDlg):not(#lbDlg):not(.sheet){position:fixed;inset:0 0 0 auto;margin:0 0 0 auto;height:100vh;height:100dvh;max-height:none;max-width:100vw;border-radius:20px 0 0 20px;border:0;border-left:1.5px solid var(--line-strong,var(--line));overflow:auto;overscroll-behavior:contain;box-shadow:-24px 0 60px rgba(0,0,0,.4)}
 dialog:not(#gtDlg):not(#lbDlg):not(.sheet):not([style*="width"]){width:min(560px,100vw)}
@@ -598,11 +640,11 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <a href="#/overview" class="hub" data-hub="home" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg><span>Home</span><b class="nb" id="rvBadge" hidden></b></a>
   <div class="hsub" data-hubsub="home"><a href="#/overview" data-route="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg><span>Overview</span></a><a href="#/review" data-route="review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg><span>Needs you</span></a><a href="#/jobs" data-route="jobs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/></svg><span>Running now</span></a></div>
   <a href="#/disc" class="hub" data-hub="bringin" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Bring in</span></a>
-  <div class="hsub" data-hubsub="bringin"><a href="#/disc" data-route="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Disc station</span></a><a href="#/sources" data-route="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.9a1 1 0 0 1-.8-.4L9.9 4.4A1 1 0 0 0 9.1 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"/></svg><span>Sources</span></a><a href="#/plan" data-route="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"/></svg><span>Plan</span></a><a href="#/music" data-route="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4"/></svg><span>Identify music</span></a></div>
+  <div class="hsub" data-hubsub="bringin"><a href="#/disc" data-route="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Disc station</span></a><a href="#/history" data-route="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>Disc history</span></a><a href="#/sources" data-route="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.9a1 1 0 0 1-.8-.4L9.9 4.4A1 1 0 0 0 9.1 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"/></svg><span>Sources</span></a><a href="#/plan" data-route="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"/></svg><span>Plan</span></a><a href="#/music" data-route="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4"/></svg><span>Identify music</span></a></div>
   <a href="#/library" class="hub" data-hub="library" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Library</span></a>
-  <div class="hsub" data-hubsub="library"><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Browse</span></a><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find &amp; select</span></a><a href="#/rebuy" data-route="rebuy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg><span>Re-buy</span></a><a href="#/lost" data-route="lost"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3l-1.5 5 2.5 2-2 4"/></svg><span>Lost &amp; damaged</span></a></div>
+  <div class="hsub" data-hubsub="library"><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Browse</span></a><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find &amp; select</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a><a href="#/rebuy" data-route="rebuy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg><span>Re-buy</span></a><a href="#/lost" data-route="lost"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3l-1.5 5 2.5 2-2 4"/></svg><span>Lost &amp; damaged</span></a></div>
   <a href="#/cassettes" class="hub" data-hub="carry" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Play &amp; carry</span></a>
-  <div class="hsub" data-hubsub="carry"><a href="#/cassettes" data-route="cassettes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Cassettes</span></a><a href="#/devices" data-route="devices"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg><span>Devices</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a><a href="#/servers" data-route="servers"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 8.5v4l3.5-2z" fill="currentColor"/></svg><span>Media servers</span></a></div>
+  <div class="hsub" data-hubsub="carry"><a href="#/cassettes" data-route="cassettes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Cassettes</span></a><a href="#/devices" data-route="devices"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg><span>Devices</span></a><a href="#/servers" data-route="servers"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 8.5v4l3.5-2z" fill="currentColor"/></svg><span>Media servers</span></a></div>
   <div style="flex:1;min-height:12px"></div>
   <a href="#/rules" class="hub" data-hub="system" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>System</span></a>
   <div class="hsub" data-hubsub="system"><a href="#/rules" data-route="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Rules</span></a><a href="#/backups" data-route="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Backups</span></a><a href="#/audit" data-route="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Audit log</span></a><a href="#/mcp" data-route="mcp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></a><a href="#/settings" data-route="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a></div>
@@ -614,8 +656,10 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <div><h1 id="pageTitle">Arkstead</h1>
   <span class="sub" id="sub">loading…</span><p class="muted" id="pageDesc" style="margin:4px 0 0;max-width:70ch"></p><nav class="ptabs" id="pageTabs" aria-label="Pages in this place" hidden></nav></div>
   <span style="flex:1"></span>
+  <button type="button" class="actpill" id="actPill" hidden aria-expanded="false" aria-controls="actPop" aria-live="polite"><span class="aring" aria-hidden="true"></span><span id="actTxt"></span></button>
   <label class="small muted"><input type="checkbox" id="hidensfw"> hide NSFW names</label>
 </header>
+<div class="actpop" id="actPop" role="dialog" aria-label="What's running" hidden></div>
 <main>
 
 
@@ -830,6 +874,11 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
     <h2>Use a view elsewhere</h2>
     <p class="small" style="margin:0">Point Jellyfin, Plex or a music app at a view folder to give it just that slice of the archive. Views that include NSFW live inside <span class="mono">NSFW/_Views</span> and are never offered to media servers. Devices (players, car sticks, phones) need copies rather than links — that comes with the Devices page.</p>
   </section>
+  <section class="span12 dhgrid" data-page="history">
+    <aside class="card dhside"><div class="tabs" id="dhF" role="group" aria-label="Show"></div><div id="dhList" class="dhlist"></div>
+      <p class="small muted" style="margin:auto 0 0">Every disc stays here, finished or not.</p></aside>
+    <div id="dhDetail" style="min-width:0;display:flex;flex-direction:column;gap:16px"></div>
+  </section>
   <section class="card span12" id="discCard" data-page="disc">
     <div class="row">
       <h2>Disc station</h2>
@@ -907,7 +956,15 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   </section>
 
 
-  <section class="card span12" id="planCard" data-page="plan">
+  <section class="span12 dhgrid" data-page="plan">
+  <aside class="card dhside" id="plSide" aria-label="Sources"></aside>
+  <div class="card" id="planCard" style="min-width:0">
+    <div class="row" style="align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <div style="min-width:0"><div class="small muted mono" id="plRoot"></div><h2 id="plName" style="margin:0;font-size:22px;text-transform:none;letter-spacing:0;color:var(--text)"></h2></div>
+      <span style="flex:1"></span><span id="plGo"></span></div>
+    <div class="sum2" id="plSum"></div>
+    <div id="plGroups" style="margin:12px 0 16px"></div>
+    <details id="plAllRows"><summary class="small" style="cursor:pointer;margin-bottom:10px"><b>Every file</b> <span class="muted">· filter, search and change single files</span></summary>
     <div class="row">
       <div class="tabs" id="tabs">
         <button data-tab="plan" class="on">Plan browser</button>
@@ -948,6 +1005,8 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
     </div>
 
     <div data-pane="report" hidden><div class="report" id="report"></div></div>
+    </details>
+  </div>
   </section>
 
   <!-- ======== Overview ======== -->
@@ -1100,6 +1159,8 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <label class="f"><span>Label</span><input id="cLabel" maxlength="60" placeholder="e.g. Road trip, Gym, Ghibli"></label>
   <div class="f"><span>Colour</span><div class="cswatch" id="cColors"></div></div>
   <label class="f"><span>Tags</span><input id="cTags" placeholder="e.g. car, kids, workout (comma between)"></label>
+  <label class="f"><span>Made by <span class="muted" style="font-weight:400">(printed on its card when you share it)</span></span><input id="cMadeBy" maxlength="40" placeholder="Your name or nickname" autocomplete="nickname"></label>
+  <label class="f"><span>A line about it <span class="muted" style="font-weight:400">(optional)</span></span><input id="cNote" maxlength="160" placeholder="e.g. for the drive to Grandma's"></label>
   <div class="f"><span>Songs from</span>
     <div class="csrc"><label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="csrc" value="view" id="cSrcView" checked> A view</label>
       <label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="csrc" value="search" id="cSrcSearch"> A search</label></div>
@@ -1128,7 +1189,18 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
 <dialog class="panel" id="cvDlg" aria-labelledby="cvTitle" style="width:min(760px,94vw)">
   <div class="row"><h2 id="cvTitle" style="margin:0;color:var(--accent)"></h2><button id="cvClose">Close</button></div>
   <p class="small muted" id="cvSub"></p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+    <input type="search" id="cvQ" placeholder="Is it on here? Search title, artist or album" style="flex:1;min-width:220px" aria-label="Search the songs on this cassette">
+    <select id="cvSort" aria-label="Sort"><option value="">List order</option><option value="title">Title</option><option value="artist">Artist</option><option value="album">Album</option></select></div>
+  <div class="tabs" id="cvF" role="group" aria-label="Show" style="margin-bottom:8px"></div>
+  <p class="small muted" id="cvN" aria-live="polite" style="margin:0 0 6px"></p>
   <div id="cvList" style="max-height:60vh;overflow:auto"></div>
+</dialog>
+<dialog class="panel" id="cardDlg" aria-labelledby="cardTitle" style="width:min(900px,96vw)">
+  <div class="row"><h2 id="cardTitle" style="margin:0;color:var(--accent)">Cassette card</h2><button id="cardClose">Close</button></div>
+  <p class="small muted" style="margin:6px 0 10px">What you share or save: every song, its tags and who made it. Change the name, tags or “made by” and it's redrawn.</p>
+  <img id="cardImg" alt="" style="width:100%;border-radius:14px;background:var(--sunk);aspect-ratio:1/1;object-fit:contain">
+  <div class="actions" id="cardActs" style="justify-content:flex-start;flex-wrap:wrap"></div>
 </dialog>
 <dialog class="panel" id="dDlg" aria-labelledby="dTitle" style="width:min(680px,94vw)">
   <div class="row"><h2 id="dTitle" style="margin:0;color:var(--accent)">Set up a device</h2><button id="dClose" aria-label="Close">Close</button></div>
@@ -1545,6 +1617,8 @@ async function refresh() {
     state.overview = o; state.jobs = jobs; state.discs = discs.discs || [];
     if (curPage === "jobs") renderJobDiscs(); if (curPage === "sources") renderDest(o);
     renderSide(o); renderSources(o); renderJobs(jobs); renderDiscs(discs);
+    updateActivity(discs.status || {}, jobs);
+    if (curPage === "plan") { const sig = JSON.stringify(o.sources.map(x => [x.name, x.plan, x.status && x.status.phase])) + state.source; renderPlanSide(); if (sig !== state.plSig) { state.plSig = sig; loadPlanGroups(); } }
   } catch (e) { $("#sub").textContent = "server busy or not reachable: " + e.message; }
   finally { refreshing = false; }
 }
@@ -1570,9 +1644,143 @@ async function loadSummary() {
     `<span class="pill ${k.startsWith("copy") ? (k.includes("nsfw") ? "nsfw" : "ok") : ""}" style="margin:0 4px 4px 0">${esc(k)}: ${num(v.n)} · ${fmt(v.b)}${v.low ? ` · ${num(v.low)} low-conf` : ""}</span>`).join("");
 }
 
+// ---- top-bar activity: a mini status while the disc station or a copy is busy
+let actPrev = null, actFlash = null;
+const JOB_WORD = { apply: "Copying", "approve-apply": "Copying", retry: "Retrying", scan: "Scanning", plan: "Planning", "dry-run": "Dry run", fingerprint: "Identifying", retag: "Tagging" };
+function updateActivity(st, jobs) {
+  const disc = st.running && st.disc && !/^(idle|stopped|no-drive|starting)$/.test(st.state) ? st : null;
+  const run = (jobs || []).filter(j => j.running && j.cmd !== "report" && j.cmd !== "retag-preview");
+  const key = (disc ? disc.disc : "") + "|" + run.map(j => j.id).join(",");
+  if (actPrev && actPrev.busy && !disc && !run.length) {
+    const d = (state.discs || []).find(x => x.id === actPrev.disc);
+    const need = d && /review|error|partial/.test(d.state);
+    actFlash = { until: Date.now() + (need ? 600000 : 10000), need, text: actPrev.disc ? `${actPrev.disc} ${need ? "needs you" : "finished"}` : `${actPrev.what} finished`, disc: actPrev.disc };
+  }
+  if (disc || run.length) actFlash = null;
+  const dRow = disc && (state.discs || []).find(x => x.id === disc.disc);
+  actPrev = { busy: !!(disc || run.length), disc: disc ? disc.disc : "", what: run[0] ? `${JOB_WORD[run[0].cmd] || run[0].cmd} ${run[0].source}` : "" };
+  const pill = $("#actPill"); if (!pill) return;
+  if (actFlash && Date.now() > actFlash.until) actFlash = null;
+  if (!disc && !run.length && !actFlash) { pill.hidden = true; $("#actPop").hidden = true; return; }
+  pill.hidden = false;
+  pill.className = "actpill" + (actFlash ? (actFlash.need ? " need" : " ok") : "");
+  const ring = pill.querySelector(".aring");
+  let txt;
+  if (disc) {
+    const pct = +disc.pct || 0, eta = actEta(disc);
+    ring.className = "aring" + (pct ? "" : " spin"); ring.style.setProperty("--p", pct); ring.style.setProperty("--c", "var(--accent)");
+    txt = `${esc(disc.disc)} · ${disc.tracks && disc.state === "ripping" ? `ripping track ${disc.track || 0} of ${disc.tracks}` : esc(disc.state)}${eta ? ` <span class="muted" style="font-weight:500">· ${eta}</span>` : ""}`;
+    if (run.length) txt += ` <span class="chip">+${run.length} ${run.length > 1 ? "jobs" : (JOB_WORD[run[0].cmd] || "job").toLowerCase()}</span>`;
+  } else if (run.length) {
+    ring.className = "aring spin"; ring.style.setProperty("--c", "var(--accent)");
+    txt = `${esc(JOB_WORD[run[0].cmd] || run[0].cmd)} · ${esc(run[0].source)}${run.length > 1 ? ` <span class="chip">+${run.length - 1}</span>` : ""}`;
+  } else {
+    ring.className = "aring"; ring.style.setProperty("--p", 100); ring.style.setProperty("--c", actFlash.need ? "var(--warn)" : "var(--good)");
+    txt = `${actFlash.need ? "!" : "✓"} ${esc(actFlash.text)}`;
+  }
+  $("#actTxt").innerHTML = txt;
+  pill.setAttribute("aria-label", $("#actTxt").textContent + ". Show details");
+  pill._data = { disc, dRow, run };
+  if (!$("#actPop").hidden) renderActPop();
+}
+function actEta(d) {
+  const pct = +d.pct || 0, t0 = Date.parse(d.since || "");
+  if (!pct || pct >= 100 || !t0) return "";
+  const left = (Date.now() - t0) / pct * (100 - pct) / 60000;
+  return left < 1 ? "under a minute left" : `≈ ${Math.round(left)} min left`;
+}
+function renderActPop() {
+  const { disc, dRow, run } = $("#actPill")._data || {}, pop = $("#actPop");
+  let h = "";
+  if (disc) {
+    const name = dRow && !dRow.nsfw && dRow.artist ? `${esc(dRow.artist)} · ${esc(dRow.album || "")}` : dRow && dRow.nsfw ? "NSFW disc" : esc(disc.volume || disc.disc);
+    h += `<div style="display:flex;gap:12px;align-items:center"><span class="aring${disc.pct ? "" : " spin"}" style="width:40px;height:40px;--p:${+disc.pct || 0}"></span><div style="min-width:0"><b>${name}</b><div class="small muted">${esc(disc.disc)} · ${esc((disc.kind || "").replace("-", " "))} · started ${esc(String(disc.since || "").slice(11, 16))}</div></div></div>
+      <div class="dhbar" style="height:10px"><div style="width:${+disc.pct || 0}%;background:var(--accent)"></div></div>
+      <div class="small" style="display:flex;justify-content:space-between;gap:10px"><span>${esc(disc.note || disc.state)}</span><span class="muted" style="white-space:nowrap">${actEta(disc)}</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btnlink small" href="#/disc">Open disc station</a><button class="small" data-actlog="${esc(disc.disc)}">Live log</button><a class="btnlink small" href="#/history/${esc(disc.disc)}" data-dhgo="${esc(disc.disc)}">Disc history</a></div>`;
+  }
+  if (run && run.length) h += `<div style="${disc ? "border-top:1.5px solid var(--line);padding-top:10px;" : ""}display:flex;flex-direction:column;gap:6px" class="small"><b>${disc ? "Also running" : "Running"}</b>${run.map(j => `<span>${esc(JOB_WORD[j.cmd] || j.cmd)} · ${esc(j.source)} <span class="muted">· since ${esc(String(j.started || "").slice(11, 16))}</span></span>`).join("")}<a class="btnlink small" href="#/jobs" style="align-self:flex-start">Open Running now</a></div>`;
+  if (!disc && !(run && run.length) && actFlash) h += `<b>${esc(actFlash.text)}</b>${actFlash.disc ? `<a class="btnlink small" href="#/history/${esc(actFlash.disc)}" data-dhgo="${esc(actFlash.disc)}" style="align-self:flex-start">See what happened</a>` : ""}`;
+  pop.innerHTML = h;
+  const r = $("#actPill").getBoundingClientRect();
+  pop.style.top = (r.bottom + 8) + "px"; pop.style.left = Math.max(16, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 16)) + "px";
+}
+$("#actPill").addEventListener("click", () => { const pop = $("#actPop"), open = pop.hidden; pop.hidden = !open; $("#actPill").setAttribute("aria-expanded", open); if (open) { renderActPop(); renderActPop(); pop.querySelector("a,button")?.focus(); } });
+document.addEventListener("click", e => {
+  const l = e.target.closest("[data-actlog]"); if (l) { $("#actPop").hidden = true; return openLog(l.dataset.actlog); }
+  if (!$("#actPop").hidden && !e.target.closest("#actPop,#actPill")) { $("#actPop").hidden = true; $("#actPill").setAttribute("aria-expanded", "false"); }
+  else if (e.target.closest("#actPop a")) $("#actPop").hidden = true;
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#actPop").hidden) { $("#actPop").hidden = true; $("#actPill").setAttribute("aria-expanded", "false"); $("#actPill").focus(); } });
+// ---- grouped plan: sources by what they need, files by where they go
+const plOpen = (() => { try { return JSON.parse(localStorage.getItem("plOpen") || "{}"); } catch (_) { return {}; } })();
+function plSrcState(s) {
+  const c = planCounts(s), st = s.status || {};
+  if (["hashing", "metadata", "copying", "scanning"].includes(st.phase) || (state.jobs || []).some(j => j.running && j.source === s.name)) return "busy";
+  if (c.pending || c.approved || c.error) return "needs";
+  if (!c.total) return "new";
+  return "done";
+}
+function renderPlanSide() {
+  const el = $("#plSide"); if (!el || !state.overview) return;
+  const srcs = state.overview.sources || [], audio = (window._discs || []).filter(d => d.kind === "audio-cd" && d.state !== "void");
+  const card = s => {
+    const c = planCounts(s), k = plSrcState(s), tot = c.copy || 1, disc = (window._discs || []).find(x => x.id === s.name);
+    const chip = k === "busy" ? `<span class="chip live">${esc(s.status && s.status.phase || "working")}</span>` : c.pending ? `<span class="chip warn">${num(c.pending)} to approve</span>` : c.approved ? `<span class="chip warn">${num(c.approved)} to copy</span>` : c.error ? `<span class="chip bad">${num(c.error)} failed</span>` : !c.total ? `<span class="chip">no plan yet</span>` : `<span class="chip ok">done</span>`;
+    const label = disc ? (disc.nsfw ? "NSFW disc" : `${s.name} · ${(disc.kind || "").replace("-", " ")}`) : s.name;
+    return `<button class="plsrc ${s.name === state.source ? "on" : ""}" data-plsrc="${esc(s.name)}"><span style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(label)}</b>${chip}</span>
+      ${c.copy ? `<span class="bar2"><i style="width:${c.done / tot * 100}%;background:var(--good)"></i><i style="width:${c.approved / tot * 100}%;background:var(--accent)"></i><i style="width:${c.pending / tot * 100}%;background:var(--warn)"></i><i style="width:${c.error / tot * 100}%;background:var(--bad)"></i></span>` : ""}
+      <span class="small muted">${num(s.files.n)} files · ${c.copy ? Math.round(c.done / tot * 100) + "% copied" : "nothing to copy"}${(() => { const m = disc && (disc.notes || "").match(/([\d,]+) files? (?:were )?not complete/); return m ? ` · <span style="color:var(--warn)">${m[1]} wait for a re-insert</span>` : ""; })()}</span></button>`;
+  };
+  const sec = (key, title, items, fold, html) => {
+    if (!items.length) return "";
+    const open = fold ? (key in plOpen ? !!plOpen[key] : key === "done" && !srcs.some(x => /needs|busy/.test(plSrcState(x)))) : true;
+    return `<button class="plgrp" ${fold ? `data-plfold="${key}" aria-expanded="${open}"` : ""}><span>${title}</span><span>${fold ? (open ? "hide ▴" : `show ${items.length} ▾`) : items.length}</span></button>${open ? items.map(html).join("") : ""}`;
+  };
+  const by = k => srcs.filter(s => plSrcState(s) === k);
+  el.innerHTML = (!by("needs").length && !by("busy").length ? `<div class="small" style="padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--good) 10%,transparent)"><b style="color:var(--good)">Nothing waiting for you.</b> <span class="muted">Every plan is approved and copied.</span></div>` : "") + sec("needs", "Needs your approval", by("needs"), false, card) + sec("busy", "Copying now", by("busy"), false, card) +
+    sec("new", "Not planned yet", by("new"), false, card) + sec("done", "Done", by("done"), true, card) +
+    sec("audio", "Filed straight from a disc", audio, true, d => `<a class="plsrc" href="#/history/${esc(d.id)}" data-dhgo="${esc(d.id)}" style="text-decoration:none;color:inherit"><span style="display:flex;justify-content:space-between;gap:8px"><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${d.nsfw ? "NSFW disc" : esc([d.artist, d.album].filter(Boolean).join(" · ") || d.id)}</b>${dhChip(d, state.discSt)}</span><span class="small muted">${esc(d.id)} · disc history →</span></a>`) +
+    (audio.length ? `<p class="small muted" style="margin:auto 0 0">Audio CDs don't need a plan: they're filed as they're ripped. They're listed here so nothing seems to vanish.</p>` : "");
+}
+async function loadPlanGroups() {
+  const src = state.overview?.sources.find(s => s.name === state.source);
+  if (!src) { $("#plName").textContent = "No sources yet"; $("#plSum").innerHTML = $("#plGroups").innerHTML = $("#plGo").innerHTML = ""; return; }
+  const disc = (window._discs || []).find(x => x.id === src.name), c = planCounts(src), busy = plSrcState(src) === "busy";
+  $("#plName").textContent = disc && disc.nsfw ? "NSFW disc" : disc && disc.label ? `${src.name} · ${disc.label}` : src.name;
+  $("#plRoot").textContent = (disc ? (disc.kind || "").replace("-", " ") : "folder") + " · " + (disc && disc.nsfw ? "" : src.root) + " · read only";
+  const todo = c.pending + c.approved;
+  $("#plGo").innerHTML = busy ? `<span class="chip live">copying…</span>` : todo ? `<button class="primary" data-run="approve-apply" data-src="${esc(src.name)}">Approve &amp; copy ${num(todo)} file${todo > 1 ? "s" : ""}</button>` : c.error ? `<button data-run="retry" data-src="${esc(src.name)}">Retry ${num(c.error)} failed</button>` : disc ? `<a class="small" href="#/history/${esc(disc.id)}">Disc history →</a>` : "";
+  let g = [];
+  try { g = (await get("/api/plan-groups?source=" + encodeURIComponent(src.name))).groups; } catch (_) {}
+  if (state.source !== src.name) return;
+  const notc = g.find(x => x.kind === "not") || { dup: 0, skip: 0 }, low = g.find(x => x.kind === "low");
+  $("#plSum").innerHTML = (todo ? `<span><b style="color:var(--good)">${num(todo)}</b>to copy</span>` : "") + `<span><b>${num(notc.dup)}</b>already in the archive</span><span><b>${num(notc.skip)}</b>skipped (system files)</span>` +
+    (low ? `<span><b style="color:var(--warn)">${num(low.n)}</b>low confidence: check</span>` : "") + `<span><b>${num(c.done)}</b>done</span>` + (c.error ? `<span><b style="color:var(--bad)">${num(c.error)}</b>failed</span>` : "");
+  const stTxt = st => { const left = (st.pending || 0) + (st.approved || 0); return left ? `<span style="color:var(--warn)">${num(left)} to copy</span>` : st.error ? `<span style="color:var(--bad)">${num(st.error)} failed</span>` : `<span style="color:var(--good)">done</span>`; };
+  $("#plGroups").innerHTML = g.length ? `<div class="pgrow" style="border-bottom-color:var(--line);pointer-events:none"><span></span><span class="h2" style="margin:0">Where they go</span><span class="h2 pgst" style="margin:0">State</span><span class="h2" style="margin:0;text-align:right">Files</span><span class="h2 pgsz" style="margin:0;text-align:right">Size</span></div>` +
+    g.map(x => {
+      const name = x.kind === "low" ? `<b>Check these ${num(x.n)}</b> <span class="small" style="color:var(--warn)">· guessed from the file name only</span>` : x.kind === "not" ? `<span class="muted"><b>Not copied</b> · ${num(x.dup)} already there, ${num(x.skip)} system files</span>` : `<b>${x.nsfw ? maskPath(x.key) : esc(x.key)}</b>`;
+      const f = x.kind === "low" ? "conf:low" : x.kind === "not" ? "not" : "dest:" + x.key;
+      return `<button class="pgrow" data-plg="${esc(f)}" style="${x.kind === "low" ? "background:color-mix(in srgb,var(--warn) 6%,transparent)" : ""}"><span aria-hidden="true">▸</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${name}</span><span class="small pgst">${x.st ? stTxt(x.st) : ""}</span><span class="mono" style="text-align:right">${num(x.n)}</span><span class="mono pgsz" style="text-align:right">${x.kind === "not" ? "—" : fmt(x.bytes)}</span></button>`;
+    }).join("") + `<p class="small muted" style="margin:10px 0 0">Open a group to see its files and change where they go. Changes are kept as rules, so a re-plan keeps them.</p>`
+    : `<p class="muted">No plan yet for this source.${src.files.n ? ` <button class="small" data-run="plan" data-src="${esc(src.name)}">Generate plan</button>` : ""}</p>`;
+}
+document.addEventListener("click", e => {
+  const s = e.target.closest("[data-plsrc]"); if (s) { openPlanFor(s.dataset.plsrc); return; }
+  const f = e.target.closest("[data-plfold]"); if (f) { plOpen[f.dataset.plfold] = f.getAttribute("aria-expanded") !== "true"; try { localStorage.setItem("plOpen", JSON.stringify(plOpen)); } catch (_) {} renderPlanSide(); return; }
+  const dg = e.target.closest("[data-dhgo]"); if (dg) { dhSel = dg.dataset.dhgo; }
+  const g = e.target.closest("[data-plg]"); if (g) {
+    const v = g.dataset.plg; $("#fAction").value = ""; $("#fConf").value = ""; $("#fQ").value = "";
+    if (v === "not") $("#fAction").value = "dup";
+    else if (v === "conf:low") $("#fConf").value = "low";
+    else { $("#fAction").value = "copy"; $("#fQ").value = v.slice(5) === "(top level)" ? "" : v.slice(5) + "/"; }
+    $("#plAllRows").open = true; loadPlan(); $("#plAllRows").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+});
 async function loadPlan(append) {
   if (!state.source) return;
-  if (!append) { state.offset = 0; state.rows = []; }
+  if (!append) { state.offset = 0; state.rows = []; renderPlanSide(); loadPlanGroups(); }
   const p = new URLSearchParams({ source: state.source, action: $("#fAction").value, category: $("#fCategory").value,
     confidence: $("#fConf").value, status: $("#fStatus").value, q: $("#fQ").value, offset: state.offset, limit: 300 });
   const res = await get("/api/plan?" + p);
@@ -1798,6 +2006,7 @@ const PAGE = {
   cassettes: ["Cassettes", "Playlists you can hold: dynamic lists from a view or a search. Put them on any device; a device that's short on space gets a trimmed copy, the cassette itself never changes."],
   servers: ["Media servers", "Jellyfin and Plex: which parts of the archive they show, NSFW kept out, and a rescan after every new rip."],
   views: ["Views", "Different ways to see the same archive, built from links: nothing is copied or re-organised, and they update themselves."],
+  history: ["Disc history", "What happened to every disc: what was filed, what was copied, what's still missing and how to finish it. Accepting a disc as is takes it out of Needs you, never out of here."],
   disc: ["Disc station", "Insert a disc: it is identified, ripped or imaged, checked twice, filed and ejected."],
   overview: ["Overview", "What's in the archive and what needs you."],
   review: ["Review", "Everything waiting on you, in one list: discs to name or fix, tracks without titles, matches to check and copies to approve."],
@@ -1826,7 +2035,7 @@ function route() {
   $("#pageDesc").textContent = PAGE[curPage][1];
   document.title = PAGE[curPage][0] + " · Arkstead";
   ({ overview: loadOverview, library: loadLibrary, plan: () => showTab("plan"), music: loadFp, rebuy: loadRebuy,
-     rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
+     history: loadHistory, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
   window.scrollTo(0, 0);
   if (/^#\/disc\/lookup/.test(location.hash)) setTimeout(() => {
     const c = $("#lookupCard"); c.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2892,6 +3101,115 @@ $("#tgList").addEventListener("change", async e => {
   tg.albums.forEach(a => a.tagged = a.tracks.filter(t => t.on).length); renderTags();
 });
 document.addEventListener("click", e => { const a = e.target.closest("[data-tgopen]"); if (!a) return; e.preventDefault(); openTags(a.dataset.tgopen); });
+// ---------------- Disc history
+let dhSel = null, dhFilter = "all", dhCache = {};
+const DH_F = [["all", "All"], ["retry", "Re-insert"], ["done", "Filed"], ["failed", "Couldn't read"]];
+function dhKind(x) {
+  if (x.state === "working") return "live";
+  if (x.state === "done") return "done";
+  if (x.state === "partial") return "retry";
+  if (x.state === "error" && /stopped by user|can resume/.test(x.notes || "")) return "retry";
+  if (x.state === "error") return "failed";
+  return x.state === "review" ? "retry" : "done";
+}
+function dhTitle(x) { return x.nsfw ? "NSFW disc" : x.album || (x.volume && !/^(Audio CD|untitled)$/i.test(x.volume) ? x.volume : (x.kind || "disc").replace("-", " ")); }
+function dhChip(x, st) {
+  const k = dhKind(x);
+  if (k === "live") return `<span class="chip live">${st && st.disc === x.id && st.tracks ? `ripping ${st.track || 0}/${st.tracks}` : "working"}</span>`;
+  const m = (x.notes || "").match(/UNREADABLE track\(s\) ([\d, ]+)/);
+  if (x.kind === "audio-cd" && m && x.tracks) { const n = m[1].split(",").length; return `<span class="chip warn">${x.tracks - n} of ${x.tracks}</span>`; }
+  if (k === "retry") return `<span class="chip warn">${x.read_pct ? Math.round(x.read_pct) + "% read" : "re-insert"}</span>`;
+  if (k === "failed") return `<span class="chip bad">couldn't read</span>`;
+  return `<span class="chip ok">filed</span>`;
+}
+setInterval(async () => {
+  if (document.hidden || !(state.discSt && state.discSt.running)) return;
+  if (location.hash.indexOf("#/history") !== 0) return;
+  try { const d = await get("/api/discs"); state.discs = d.discs || []; state.discSt = d.status || {}; renderHistory(); } catch (_) {}
+}, 5000);
+async function loadHistory() {
+  const d = await get("/api/discs"); state.discs = d.discs || []; state.discSt = d.status || {};
+  renderHistory();
+}
+function renderHistory() {
+  const all = state.discs || [], st = state.discSt || {};
+  const cnt = k => all.filter(x => k === "all" || dhKind(x) === k || (k === "retry" && dhKind(x) === "live")).length;
+  $("#dhF").innerHTML = DH_F.map(([k, l]) => `<button data-dhf="${k}" class="${dhFilter === k ? "on" : ""}">${l} · ${cnt(k)}</button>`).join("");
+  const list = all.filter(x => dhFilter === "all" || dhKind(x) === dhFilter);
+  if (!dhSel || !all.some(x => x.id === dhSel)) {
+    const want = (location.hash.match(/history\/((?:CD|DVD)-\d{4})/) || [])[1];
+    dhSel = want || (list[0] && list[0].id);
+  }
+  $("#dhList").innerHTML = list.map(x => `<button class="dhrow ${x.id === dhSel ? "on" : ""}" data-dh="${esc(x.id)}">
+    <span class="dhdisc">${!x.nsfw && x.kind === "audio-cd" && x.dest ? `<img alt="" loading="lazy" src="/api/thumb?path=${encodeURIComponent(x.dest + "/cover.jpg")}" onerror="this.remove()">` : ""}</span>
+    <span style="min-width:0"><b>${esc(dhTitle(x))}</b><span class="small muted">${esc(x.id)}${x.artist && !x.nsfw ? " · " + esc(x.artist) : x.kind ? " · " + esc(x.kind.replace("-", " ")) : ""}</span></span>${dhChip(x, st)}</button>`).join("") || `<p class="muted">No discs here.</p>`;
+  if (dhSel) dhDetail(dhSel);
+}
+async function dhDetail(id) {
+  let r = dhCache[id];
+  try { r = await get("/api/disc-history?id=" + encodeURIComponent(id)); dhCache[id] = r; } catch (e) { if (!r) { $("#dhDetail").innerHTML = `<div class="card muted">${esc(e.message)}</div>`; return; } }
+  if (id !== dhSel) return;
+  const d = r.disc, x = (state.discs || []).find(y => y.id === id) || d, st = state.discSt || {};
+  const when2 = t => t ? when(t) : "";
+  const dec = (r.decisions || []).filter(v => v.action === "accept").slice(-1)[0];
+  const steps = [];
+  const head = (bar, line) => `<section class="card" style="display:grid;grid-template-columns:${d.kind === "audio-cd" && r.cover ? "140px " : ""}minmax(0,1fr) auto;gap:20px;align-items:center">
+    ${d.kind === "audio-cd" && r.cover ? `<img alt="Cover" src="/api/thumb?path=${encodeURIComponent(d.dest + "/cover.jpg")}" style="width:140px;height:140px;border-radius:12px;object-fit:cover">` : ""}
+    <div style="display:flex;flex-direction:column;gap:8px;min-width:0"><div class="small muted">${esc(d.id)} · ${esc((d.kind || "").replace("-", " "))}${d.inserted ? " · " + when2(d.inserted) + (d.finished ? " – " + esc(String(d.finished).slice(11, 16)) : "") : ""}</div>
+      <h2 style="margin:0;font-size:24px">${d.nsfw ? "NSFW disc" : esc([d.artist, d.album].filter(Boolean).join(" · ") || dhTitle(x))}${d.year && !d.nsfw ? ` <span class="muted" style="font-weight:500">(${esc(d.year)})</span>` : ""}</h2>${bar}${line}</div>
+    <div style="display:flex;flex-direction:column;gap:8px">${d.dest && !d.nsfw ? (d.kind === "audio-cd" ? playBtn(d.dest, d.album) : "") + `<button class="small" data-reveal="${esc(d.dest)}">Show in Finder</button>` : ""}${r.log ? `<button class="small" data-dhlog="${esc(d.id)}">Rip log</button>` : ""}</div></section>`;
+  let body = "";
+  if (d.kind === "audio-cd" && r.tracks) {
+    const live = st.running && st.disc === d.id && st.track;
+    if (live) r.tracks.forEach(t => { if (t.status === "waiting") t.status = t.n < st.track ? "read" : t.n === st.track ? "reading" : "queued"; });
+    const n = r.tracks.length, f = r.filed, bad = r.tracks.filter(t => t.status === "unreadable"), wait = r.tracks.filter(t => /^(waiting|read|reading|queued)$/.test(t.status)).length, done2 = r.tracks.filter(t => t.status === "read").length;
+    const bar = n ? `<div class="dhbar" role="img" aria-label="${f} of ${n} filed"><div style="width:${f / n * 100}%;background:var(--good)"></div><div style="width:${bad.length / n * 100}%;background:var(--warn)"></div><div style="width:${done2 / n * 100}%;background:var(--accent)"></div><div style="width:${(wait - done2) / n * 100}%;background:var(--accent);opacity:.3"></div></div>` : "";
+    const line = `<div class="small" style="display:flex;gap:14px;flex-wrap:wrap"><span><b style="color:var(--good)">${f} filed</b>${d.dest ? ` in <span class="mono">${esc(d.dest)}</span>` : ""}</span>${bad.length ? `<span><b style="color:var(--warn)">${bad.length} waiting</b> · track${bad.length > 1 ? "s" : ""} ${bad.map(t => t.n).join(", ")} couldn't be read</span>` : ""}${live ? `<span><b style="color:var(--accent)">Ripping track ${st.track} of ${st.tracks}</b> · ${esc(st.note || "")}</span>` : wait ? `<span><b style="color:var(--accent)">${wait} still to rip</b></span>` : ""}</div>`;
+    const CH = { filed: `<span class="chip ok">filed · checked</span>`, unreadable: `<span class="chip warn">unreadable · retry</span>`, waiting: `<span class="chip">to rip</span>`, read: `<span class="chip live">read · files when done</span>`, reading: `<span class="chip live">reading now</span>`, queued: `<span class="chip">queued</span>`, missing: `<span class="chip">not filed</span>` };
+    const tracks = `<section class="card"><h3 class="h2" style="margin:0 0 10px">Tracks</h3>${r.tracks.map(t => `<div class="dhtr" style="${t.status === "unreadable" ? "background:color-mix(in srgb,var(--warn) 7%,transparent)" : ""}"><span class="mono">${t.n}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.title || "Track " + t.n)}</span><span class="mono muted">${t.secs ? fmtDur(t.secs) : ""}</span>${CH[t.status]}</div>`).join("")}</section>`;
+    steps.push(["good", d.artist ? "Identified: " + esc(d.artist) + " · " + esc(d.album || "") : "Not identified yet — name it from Needs you"]);
+    if (f) steps.push(["good", `${f} track${f > 1 ? "s" : ""} read, checked and filed as FLAC`]);
+    if (bad.length) steps.push(["warn", `Track${bad.length > 1 ? "s" : ""} ${bad.map(t => t.n).join(", ")} couldn't be read`]);
+    if (live) steps.push(["accent", `Ripping now: track ${st.track} of ${st.tracks}. The album is filed when the last track is read.`]);
+    else if (wait) steps.push(["accent", `${wait} track${wait > 1 ? "s" : ""} not ripped yet`]);
+    body = head(bar, line) + `<div class="dhgrid" style="grid-template-columns:minmax(0,1fr) 340px">${tracks}${dhSteps(steps, dec, bad.length ? `Clean the disc and put it back in any time. Only track${bad.length > 1 ? "s" : ""} ${bad.map(t => t.n).join(", ")} ${bad.length > 1 ? "are" : "is"} read, then filed next to the others automatically.` : "")}</div>`;
+  } else if (r.plan) {
+    const sum = (f2) => r.plan.filter(f2).reduce((a, p) => a + p.n, 0);
+    const copied = sum(p => p.action === "copy" && p.status === "done"), dup = sum(p => p.action === "dup"), skip = sum(p => p.action === "skip"),
+      pend = sum(p => p.action === "copy" && p.status === "pending"), appr = sum(p => p.action === "copy" && p.status === "approved"), err = sum(p => p.status === "error");
+    const byCat = {}; r.plan.filter(p => p.action === "copy" && p.status === "done").forEach(p => byCat[p.category || "other"] = (byCat[p.category || "other"] || 0) + p.n);
+    const catTxt = Object.entries(byCat).map(([k, n]) => `${num(n)} ${k.replace("-", " ")}${n > 1 && !/s$/.test(k) ? "s" : ""}`).join(", ");
+    const line = `<div class="small muted">${x.read_pct ? Math.round(x.read_pct) + "% of the disc read" : ""}${x.read_pct && d.label ? " · " : ""}${d.label && !d.nsfw ? esc(d.label) : ""}</div>`;
+    const tiles = `<section class="card"><div class="dhtiles">
+      <div class="dhtile" style="box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--good) 50%,transparent)"><b style="color:var(--good)">${num(copied)}</b><span class="small muted">copied${catTxt ? ": " + esc(catTxt) : ""}</span></div>
+      <div class="dhtile"><b>${num(dup)}</b><span class="small muted">already in the archive, not copied again</span></div>
+      <div class="dhtile"><b>${num(skip)}</b><span class="small muted">skipped: system and junk files</span></div>
+      <div class="dhtile" style="${r.waiting ? "box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--warn) 50%,transparent)" : ""}"><b style="${r.waiting ? "color:var(--warn)" : ""}">${num(r.waiting || 0)}</b><span class="small muted">not fully read yet: added after a re-insert</span></div>
+      <div class="dhtile"><b style="${pend ? "color:var(--warn)" : ""}">${num(pend + appr)}</b><span class="small muted">${pend ? "waiting for your approval" : appr ? "approved, not copied yet" : "waiting for your approval"}</span></div>
+      ${err ? `<div class="dhtile"><b style="color:var(--bad)">${num(err)}</b><span class="small muted">failed to copy</span></div>` : ""}
+    </div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${r.plan.length ? `<button class="small${pend ? " primary" : ""}" data-dhplan="${esc(d.id)}">${pend ? `Review &amp; approve ${num(pend)}` : "Open its plan"}</button>` : ""}${d.image ? `<button class="small" data-reveal="${esc(d.image)}">Disc image</button>` : ""}</div></section>`;
+    if (copied) steps.push(["good", `${num(copied)} files copied and checked`]);
+    if (!r.plan.length && x.state !== "working") steps.push(["warn", "No files could be listed yet"]);
+    if (r.waiting) steps.push(["warn", `${num(r.waiting)} files weren't fully read`]);
+    body = head("", line) + tiles + dhSteps(steps, dec, (x.state === "partial" || r.waiting || !r.plan.length) && x.state !== "working" ? "Clean the disc and put it back in any time: only the parts that weren't read are read, and the files they complete are added to its plan." : "");
+  } else {
+    steps.push([dhKind(x) === "failed" ? "bad" : "good", esc((d.notes || d.state || "").split("\n")[0].slice(0, 200))]);
+    body = head("", "") + dhSteps(steps, dec, dhKind(x) === "retry" ? "Put the disc back in to carry on where it stopped." : "");
+  }
+  $("#dhDetail").innerHTML = body;
+}
+function dhSteps(steps, dec, finish) {
+  if (dec) steps.push(["accent", `<b>You accepted it as is</b> · ${when(dec.at)}. It's out of Needs you, so nothing will nag you.`]);
+  return `<section class="card" style="display:flex;flex-direction:column;gap:12px"><h3 class="h2" style="margin:0">What happened</h3>
+    ${steps.map(([c, t]) => `<div class="dhstep"><i style="background:var(--${c})"></i><span>${t}</span></div>`).join("")}
+    ${finish ? `<div style="padding:12px 14px;border-radius:14px;background:var(--sunk);display:flex;flex-direction:column;gap:6px"><b class="small">To finish it</b><span class="small muted">${finish}</span></div>` : ""}</section>`;
+}
+document.addEventListener("click", e => {
+  const f = e.target.closest("[data-dhf]"); if (f) { dhFilter = f.dataset.dhf; dhSel = null; return renderHistory(); }
+  const r = e.target.closest("[data-dh]"); if (r) { dhSel = r.dataset.dh; return renderHistory(); }
+  const l = e.target.closest("[data-dhlog]"); if (l) return openLog(l.dataset.dhlog);
+  const pl = e.target.closest("[data-dhplan]"); if (pl) { openPlanFor(pl.dataset.dhplan); }
+});
 function renderFacets() {
   const f = sRes.facets, labels = { type: TLAB, quality: QLAB }, order = { quality: ["hires", "lossless", "good", "ok", "low"] };
   let h = "";
@@ -3191,15 +3509,18 @@ async function renderCxDetail() {
   const srcTxt = src.kind === "view" ? `Follows the view <b>${esc(src.name)}</b>, and changes when it does.` : src.kind === "search" ? `Follows the search <b>${esc(src.name)}</b>, and changes when new songs match.` : `A fixed list: <b>${esc(src.name)}</b>.`;
   const others = dev.devices.filter(d => !(c.devices || []).some(x => x.id === d.id));
   $("#cxDetail").innerHTML = `<div style="display:flex;flex-direction:column;gap:16px">
-    <div class="cxhead"><img class="cxcover" alt="Cover of ${esc(c.name)}" src="/api/cassette-image?id=${encodeURIComponent(c.id)}&k=${encodeURIComponent((c.updated || "") + c.count + c.versions)}">
+    <div class="cxhead"><button class="cxcoverbtn" data-cxcard="${esc(c.id)}" aria-label="See the card for ${esc(c.name)} (every song, tags, who made it)" title="See the card"><img class="cxcover" alt="" src="/api/cassette-image?id=${encodeURIComponent(c.id)}&k=${encodeURIComponent((c.updated || "") + c.count + c.versions + (c.made_by || ""))}"><span class="cxzoom" aria-hidden="true">⤢</span></button>
       <div style="display:flex;flex-direction:column;gap:8px;min-width:0"><div style="font-size:24px;font-weight:700">${esc(c.name)}</div>
         <div class="small muted">${srcTxt}${c.previous_source ? ` <button class="small" data-cxfollow="${esc(c.id)}">Follow it again</button>` : ""}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${(c.tags || []).map(t => `<span class="cxtag">${esc(t)}<button data-cxuntag="${esc(t)}" aria-label="Remove tag ${esc(t)}">×</button></span>`).join("")}
           <input id="cxAddTag" placeholder="+ tag" style="width:110px;min-height:30px" aria-label="Add a tag"></div>
-        <div class="small muted">${num(c.count)} songs${c.duration ? " · " + fmtDurL(c.duration) : ""} · ${fmt(c.bytes)} · version ${num(c.versions)}</div></div>
+        <div class="small muted">${num(c.count)} songs${c.duration ? " · " + fmtDurL(c.duration) : ""} · ${fmt(c.bytes)} · version ${num(c.versions)}${c.made_by ? ` · made by ${esc(c.made_by)}` : ""}</div>
+        ${c.note ? `<div class="small" style="font-style:italic">${esc(c.note)}</div>` : ""}
+        <div><button class="small" data-cxsongs="${esc(c.id)}">See &amp; search its ${num(c.count)} songs</button></div></div>
       <div style="display:flex;flex-direction:column;gap:8px">
         <button class="primary" data-cxshare="${esc(c.id)}">Share…</button>
-        <span class="small" style="display:flex;gap:6px;align-items:center">Save cover <a class="chip" download="${esc(c.name)}.jpg" href="/api/cassette-image?id=${encodeURIComponent(c.id)}&fmt=jpg">JPEG</a><a class="chip" download="${esc(c.name)}.heic" href="/api/cassette-image?id=${encodeURIComponent(c.id)}&fmt=heic">HEIC</a></span>
+        <span class="small" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">Save card <a class="chip" download="${esc(c.name)} - card.jpg" href="/api/cassette-image?id=${encodeURIComponent(c.id)}&kind=card&fmt=jpg">JPEG</a><a class="chip" download="${esc(c.name)} - card.heic" href="/api/cassette-image?id=${encodeURIComponent(c.id)}&kind=card&fmt=heic">HEIC</a></span>
+        <button class="small" data-cxcard="${esc(c.id)}">See the card</button>
         <button data-cedit="${esc(c.id)}">Change songs</button></div></div>
     <div class="cxtiles">
       <div class="tile"><b>${num(st.plugins || 0)}</b><span>times plugged in</span></div>
@@ -3317,6 +3638,26 @@ $("#lvQ").oninput = renderLeaveOff;
 $("#lvClose").onclick = $("#lvCancel").onclick = () => $("#lvDlg").close();
 $("#lvSave").onclick = () => { const sl = dcSlots.find(x => x.id === loFor); if (sl) sl.leave_off = [...loSel]; $("#lvDlg").close(); renderDcRows(); };
 $("#cvClose").onclick = () => $("#cvDlg").close();
+$("#cardClose").onclick = () => $("#cardDlg").close();
+$("#cardDlg").addEventListener("click", e => { if (e.target.closest("[data-cedit]")) $("#cardDlg").close(); }, true);
+let cvState = { items: [], f: "all" };
+function renderCv() {
+  const it = cvState.items, q = $("#cvQ").value.trim().toLowerCase(), so = $("#cvSort").value;
+  const miss = it.filter(x => x.missing).length, notc = it.filter(x => x.not_in_current).length;
+  const F = [["all", "All", it.length]].concat(miss ? [["missing", "Not in the archive", miss]] : [], notc ? [["notcur", "Not on today's list", notc]] : []);
+  $("#cvF").hidden = F.length < 2;
+  $("#cvF").innerHTML = F.map(([k, l, n]) => `<button data-cvf="${k}" class="${cvState.f === k ? "on" : ""}">${l} · ${num(n)}</button>`).join("");
+  const words = q.split(/\s+/).filter(Boolean);
+  let rows = it.filter(x => (cvState.f === "all" || (cvState.f === "missing" ? x.missing : x.not_in_current)) &&
+    words.every(w => [x.title, x.artist, x.album].join(" ").toLowerCase().includes(w)));
+  if (so) rows = rows.slice().sort((a, b) => String(a[so] || "").localeCompare(String(b[so] || ""), undefined, { sensitivity: "base" }) || a.n - b.n);
+  const hl = t => { let h = esc(t || ""); for (const w of words) h = h.replace(new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/&/g, "&amp;") + ")", "ig"), "<mark>$1</mark>"); return h; };
+  $("#cvN").textContent = q || cvState.f !== "all" ? (rows.length ? `${num(rows.length)} of ${num(it.length)} songs match` : `No — nothing on this list matches “${$("#cvQ").value.trim()}”.`) : `${num(it.length)} songs`;
+  $("#cvList").innerHTML = rows.length ? `<table><tbody>${rows.map(x => `<tr style="${x.missing ? "background:color-mix(in srgb,var(--warn) 9%,transparent)" : ""}"><td class="mono small muted">${x.n}</td><td><b class="small">${hl(x.title)}</b><div class="small muted">${hl(x.artist)}${x.album ? " · " + hl(x.album) : ""}</div></td>
+    <td>${x.missing ? `<span class="chip warn">not in the archive</span>` : x.not_in_current ? `<span class="chip">not on today's list</span>` : ""}</td><td style="width:44px">${x.path && !x.missing ? playBtn(x.path, x.title) : ""}</td></tr>`).join("")}</tbody></table>` : "";
+}
+$("#cvQ").oninput = renderCv; $("#cvSort").onchange = renderCv;
+$("#cvF").onclick = e => { const b = e.target.closest("[data-cvf]"); if (b) { cvState.f = b.dataset.cvf; renderCv(); } };
 $("#cxQ").oninput = renderCxList;
 $("#cxNew").onclick = () => openCassette(null);
 document.addEventListener("keydown", async e => {
@@ -3325,7 +3666,7 @@ document.addEventListener("keydown", async e => {
   try { await post("/api/devices", { action: "cassette-tags", id: c.id, tags: (c.tags || []).concat(e.target.value.split(",")) }); loadCassettes(); } catch (err) { alert(err.message); }
 });
 document.addEventListener("click", async e => {
-  const t = e.target.closest("[data-cxsel],[data-cxtag],[data-cxuntag],[data-cxshare],[data-cxfollow],[data-cxadd],[data-cxoff],[data-cxv],[data-cxrestore],[data-dcass],[data-dcleave],[data-cxopen]");
+  const t = e.target.closest("[data-cxsel],[data-cxtag],[data-cxuntag],[data-cxshare],[data-cxfollow],[data-cxadd],[data-cxoff],[data-cxv],[data-cxsongs],[data-cxcard],[data-cxrestore],[data-dcass],[data-dcleave],[data-cxopen]");
   if (!t) return;
   const c = (dev && dev.cassettes || []).find(x => x.id === cxSel);
   try {
@@ -3344,14 +3685,22 @@ document.addEventListener("click", async e => {
     if (t.dataset.cxoff) { const d = dev.devices.find(x => x.id === t.dataset.cxoff);
       if (!confirm(`Take “${c.name}” off ${d.name}? Its songs leave the device at the next sync (only songs Arkstead put there).`)) return;
       await cxSetDeviceCassettes(d.id, (d.cassettes || []).filter(x => x.id !== c.id)); return loadCassettes(); }
-    if (t.dataset.cxv) {
-      const v = await post("/api/devices", { action: "cassette-version", id: c.id, v: +t.dataset.cxv });
+    if (t.dataset.cxcard) {
+      const u = `/api/cassette-image?id=${encodeURIComponent(c.id)}&kind=card`;
+      $("#cardTitle").textContent = c.name; $("#cardImg").alt = `Card for ${c.name}: every song, tags and who made it`;
+      $("#cardImg").src = u + "&k=" + encodeURIComponent((c.updated || "") + c.count + c.versions + (c.made_by || ""));
+      $("#cardActs").innerHTML = `<button class="primary" data-cxshare="${esc(c.id)}">Share…</button><a class="btnlink" download="${esc(c.name)} - card.jpg" href="${u}&fmt=jpg">Save JPEG</a><a class="btnlink" download="${esc(c.name)} - card.heic" href="${u}&fmt=heic">Save HEIC</a><a class="btnlink" download="${esc(c.name)} - cover.jpg" href="/api/cassette-image?id=${encodeURIComponent(c.id)}&fmt=jpg">Square cover only</a><button data-cedit="${esc(c.id)}">Change name, tags or “made by”</button>`;
+      return $("#cardDlg").showModal();
+    }
+    if (t.dataset.cxv || t.dataset.cxsongs) {
+      const cur = !t.dataset.cxv;
+      const v = await post("/api/devices", Object.assign({ action: "cassette-version", id: c.id }, cur ? { v: "current" } : { v: +t.dataset.cxv }));
       const miss = v.items.filter(x => x.missing).length, notcur = v.items.filter(x => x.not_in_current).length;
-      $("#cvTitle").textContent = `${c.name} · version ${v.v}`;
-      $("#cvSub").textContent = `${when(v.ts)} · ${v.reason} · ${num(v.count)} songs${miss ? ` · ${num(miss)} no longer in the archive` : ""}${notcur ? ` · ${num(notcur)} not on today's list` : ""}`;
-      $("#cvList").innerHTML = `<table><tbody>${v.items.map((x, i) => `<tr style="${x.missing ? "background:color-mix(in srgb,var(--warn) 9%,transparent)" : ""}"><td class="mono small muted">${i + 1}</td><td><b class="small">${esc(x.title)}</b><div class="small muted">${esc(x.artist)}${x.album ? " · " + esc(x.album) : ""}</div></td>
-        <td>${x.missing ? `<span class="chip warn">not in the archive</span>` : x.not_in_current ? `<span class="chip">not on today's list</span>` : ""}</td></tr>`).join("")}</tbody></table>`;
-      return $("#cvDlg").showModal();
+      $("#cvTitle").textContent = cur ? `Songs on ${c.name}` : `${c.name} · version ${v.v}`;
+      $("#cvSub").textContent = `${cur ? "Today's list" : when(v.ts) + " · " + (v.reason || "")} · ${num(v.count)} songs${miss ? ` · ${num(miss)} no longer in the archive` : ""}${notcur && !cur ? ` · ${num(notcur)} not on today's list` : ""}`;
+      cvState = { items: v.items.map((x, i) => Object.assign({ n: i + 1 }, x)), f: "all" };
+      $("#cvQ").value = ""; $("#cvSort").value = ""; renderCv();
+      $("#cvDlg").showModal(); setTimeout(() => $("#cvQ").focus(), 50); return;
     }
     if (t.dataset.cxrestore) {
       const n = +t.dataset.cxrestore;
@@ -3410,6 +3759,7 @@ function openCassette(c, uuid, query) {
   $("#cTitle").textContent = c ? `Change ${c.name}` : "New cassette";
   $("#cLabel").value = c ? c.name : "";
   $("#cTags").value = c ? (c.tags || []).join(", ") : "";
+  { let def = ""; try { def = localStorage.getItem("madeBy") || ""; } catch (_) {} $("#cMadeBy").value = c ? (c.made_by != null ? c.made_by : def) : def; $("#cNote").value = c ? c.note || "" : ""; }
   $("#cView").innerHTML = dev.views.map(v => `<option value="${esc(v.id)}" ${c && c.view === v.id ? "selected" : ""}>${esc(v.name)} · ${num(v.count || 0)} links</option>`).join("") || `<option value="">No views yet</option>`;
   const isSearch = !!cQuery;
   $("#cSrcSearch").checked = isSearch; $("#cSrcView").checked = !isSearch;
@@ -3444,7 +3794,8 @@ $("#cSave").onclick = async () => {
   const search = $("#cSrcSearch").checked;
   if (search && !cQuery) { $("#cErr").textContent = "Pick a search first: build it on the Find & select page and press “Make a cassette”."; return; }
   try {
-    const r = await post("/api/devices", { action: "cassette-save", id: cEdit?.id, name: $("#cLabel").value, color: cColor, tags: $("#cTags").value,
+    try { if ($("#cMadeBy").value.trim()) localStorage.setItem("madeBy", $("#cMadeBy").value.trim()); } catch (_) {}
+    const r = await post("/api/devices", { action: "cassette-save", id: cEdit?.id, name: $("#cLabel").value, color: cColor, tags: $("#cTags").value, made_by: $("#cMadeBy").value, note: $("#cNote").value,
       view: search ? null : $("#cView").value, query: search ? cQuery : null, source_name: $("#cSearchName").value });
     $("#cDlg").close(); toast(cEdit ? `${r.name} updated` : `Cassette “${r.name}” made. Put it on a device from here or from Devices.`); cxSel = r.id; loadCassettes();
   } catch (e) { $("#cErr").textContent = e.message; }
