@@ -932,7 +932,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .plt{min-width:0;display:flex;align-items:baseline;gap:8px;overflow:hidden}
 .plt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;min-width:0;flex:0 1 auto}
 .plt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);flex:1 1 0;min-width:0}
-.plh{cursor:grab;color:var(--muted);letter-spacing:-2px;user-select:none;font-size:13px}
+.pldh{cursor:grab;color:var(--muted);letter-spacing:-2px;user-select:none;font-size:13px}
 .pln{color:var(--muted);font-size:12px;text-align:right}
 .plib{width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;transform:none!important;font-size:13px;flex:0 0 auto}
 .plr .plplay{opacity:0;transition:opacity .15s}
@@ -4890,13 +4890,13 @@ function cxPlPool(it, pls, skip) {       // the songs on the cassette that match
 const cxPlWide = P => (P || $("#cxPanel") || {}).clientWidth >= 940;
 const cxTip = x => esc([x.title, x.artist, x.album].filter(Boolean).join(" · "));
 const cxRowPl = (x, i, n) => `<li class="plr ${x.missing ? "miss" : ""} ${cxPlFlash && cxPlFlash.includes(x.path) ? "flash" : ""}" draggable="true" tabindex="0" data-plidx="${i}" aria-label="${esc(x.title)}, ${i + 1} of ${n}. Alt and an arrow key move it; Delete takes it out.">
-  <span class="plh" aria-hidden="true">⋮⋮</span><span class="pln mono">${i + 1}</span>
+  <span class="pldh" aria-hidden="true">⋮⋮</span><span class="pln mono">${i + 1}</span>
   <span class="plt" title="${cxTip(x)}"><b>${esc(x.title)}</b><small>${esc(x.artist || "")}</small></span>
   <span class="mono small muted">${x.secs ? mmss(x.secs) : ""}</span>
   <button class="plib plplay" data-cxplplay="${esc(x.path)}" aria-label="Play from ${esc(x.title)}" title="Play from here" ${x.missing ? "disabled" : ""}>▶</button>
   <button class="plib" data-cxplrm="${i}" aria-label="Take ${esc(x.title)} out" title="Take it out (it stays on the cassette)">×</button></li>`;
 const cxRowF = (x, on, sel) => `<li class="plr f ${on ? "in" : ""}" draggable="true" data-plpath="${esc(x.path)}">
-  <span class="plh" aria-hidden="true">⋮⋮</span>
+  <span class="pldh" aria-hidden="true">⋮⋮</span>
   <span class="plt" title="${cxTip(x)}"><b>${esc(x.title)}</b><small>${esc([x.artist, x.album].filter(Boolean).join(" · "))}</small></span>
   <span class="mono small muted">${x.secs ? mmss(x.secs) : ""}</span>
   <button class="plib ${on ? "in" : "add"}" data-cxpltog="${esc(x.path)}" aria-pressed="${on}" aria-label="${on ? "In" : "Add to"} ${esc(sel.name)}: ${esc(x.title)}" title="${on ? "In the playlist. Press to take it out" : "Add to the end"}">${on ? "✓" : "+"}</button></li>`;
@@ -5733,7 +5733,7 @@ function plStart() {
   $("#plShare").hidden = !canShareItem(it.kind === "video" ? "video" : "music", it.path);
   $("#plBig").hidden = $("#plUndock").hidden = it.kind !== "video"; $("#plEq").hidden = it.kind === "video";
   $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${it.ext.toUpperCase()} · ${it.path.split("/").slice(-3, -1).join(" / ")}`;
-  if (plCx && it.artist) $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${it.artist} · ${(dkCass() || {}).name || ""}`;
+  if (plCx && it.artist) $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, (dkCass() || {}).name].filter((v, i, a) => v && a.indexOf(v) === i).join(" · ")}`;
   $("#plPrev").disabled = plI === 0; $("#plNext").disabled = plI >= plQ.length - 1;
   setTimeout(deckRender);
   const ok = !!it.type;          // try it; formats the browser can't decode fall back to "Open in your player"
@@ -5819,7 +5819,7 @@ function deckRender() {
   $("#deckArt").innerHTML = c ? deckSvg(c.color, "", dkProg(), playing, "live") : deckSvg("#2a3850", "", 0, false);
   const active = !!it && !$("#player").hidden;
   $("#deckT").textContent = active ? it.name : "Play a cassette";
-  $("#deckS").textContent = active ? (c ? [it.artist, c.name].filter(Boolean).join(" · ") : (it.ext || "").toUpperCase()) : `${num(cs.length)} on the shelf`;
+  $("#deckS").textContent = active ? (c ? [it.artist, c.name !== it.artist ? c.name : null].filter(Boolean).join(" · ") : (it.ext || "").toUpperCase()) : `${num(cs.length)} on the shelf`;
   $("#deckPP").hidden = !active; $("#deckPP").innerHTML = playing ? DK_PAUSE : DK_PLAY; $("#deckPP").setAttribute("aria-label", playing ? "Pause" : "Play");
   $("#deckBtn").setAttribute("aria-label", active ? `Cassette player: ${it.name}${c ? ", from " + c.name : ""}` : "Cassette player: pick a cassette to play");
   if (!$("#deckPop").hidden) dkPopRender();
@@ -5833,7 +5833,7 @@ function dkPopRender() {
   }
   $("#dkTitle").textContent = active ? it.name : "Nothing playing";
   const pl = c && plCx.pl && (c.playlists || []).find(x => x.id === plCx.pl);
-  $("#dkSub").textContent = active ? [it.artist, c ? c.name + (pl ? " · " + pl.name : "") : null, plQ.length > 1 ? `${plI + 1} of ${plQ.length}` : ""].filter(Boolean).join(" · ") : cs.length ? "Pick a cassette to play it here." : "Make a cassette first, on Cassettes.";
+  $("#dkSub").textContent = active ? [it.artist, c && c.name !== it.artist ? c.name + (pl ? " · " + pl.name : "") : pl ? pl.name : null, plQ.length > 1 ? `${plI + 1} of ${plQ.length}` : ""].filter(Boolean).join(" · ") : cs.length ? "Pick a cassette to play it here." : "Make a cassette first, on Cassettes.";
   $("#dkPlay").innerHTML = playing ? DK_PAUSE : DK_PLAY; $("#dkPlay").setAttribute("aria-label", playing ? "Pause" : "Play"); $("#dkPlay").disabled = !active;
   $("#dkPrev").disabled = !active || plI === 0; $("#dkNext").disabled = !active || plI >= plQ.length - 1;
   $("#dkSeek").disabled = !active;
