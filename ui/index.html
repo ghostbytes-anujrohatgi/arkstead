@@ -854,17 +854,119 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
 .owp.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
 .ocgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .occ{display:flex;flex-direction:column;gap:4px;text-align:left;white-space:normal;padding:8px;transform:none!important;border-radius:12px;height:auto;justify-content:flex-start}.occ img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--line)}
-.cxpl{display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:16px;align-items:start}
-@media (max-width:860px){.cxpl{grid-template-columns:1fr}}
-.cxpllist{display:flex;flex-direction:column;gap:6px}
-.cxplrow{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;white-space:normal;height:auto;padding:8px 12px;border-radius:12px;transform:none!important}
-.cxplrow.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
-.cxplnew{display:flex;gap:6px;margin-top:4px}.cxplnew input{flex:1;min-width:0}
-.cxplcols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
-@media (max-width:1100px){.cxplcols{grid-template-columns:1fr}}
-.cxplset{list-style:none;margin:6px 0 0;padding:0}.cxplset li{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1.5px solid var(--line)}
-.cxplset li.miss{opacity:.6}.cxplset button{transform:none!important;padding:2px 8px;min-height:28px}
-.cxplpool{max-height:460px;overflow:auto;margin-top:6px}.cxplpool label{display:flex;align-items:center;gap:8px;padding:6px 2px;border-top:1.5px solid var(--line);cursor:pointer}
+.plwrap{display:flex;flex-direction:column;gap:10px;min-width:0}
+.plchips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
+.plchip{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;min-height:36px;max-width:240px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--sunk);color:var(--ink);font-weight:600;font-size:13.5px;white-space:nowrap;transform:none!important;transition:background .15s,border-color .15s}
+.plchip span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.plchip b{font-weight:700;color:var(--muted);font-size:12px}
+.plchip.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}.plchip.on b{color:var(--ink)}
+.plchip.new{border-style:dashed;color:var(--accent)}
+form.plchip{padding:0 3px 0 12px;animation:plGrow .22s var(--ease)}
+form.plchip input{border:0;background:transparent;min-height:30px;padding:0;width:170px;font-weight:600;box-shadow:none}
+@keyframes plGrow{from{max-width:90px;opacity:.5}to{max-width:240px;opacity:1}}
+.plhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:relative}
+.plname{flex:1;min-width:200px;display:flex;flex-direction:column;gap:2px}
+.plname b{font-size:18px}
+.plname input{font-size:18px;font-weight:700;border-color:transparent;background:transparent;padding:2px 6px;margin-left:-6px;min-height:34px;max-width:420px}
+.plname input:hover,.plname input:focus{border-color:var(--line);background:var(--sunk)}
+.plmenu{position:absolute;right:0;top:100%;z-index:20}
+.plrows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.plr{display:grid;grid-template-columns:16px 24px minmax(0,1fr) auto 30px 30px;align-items:center;gap:6px;padding:3px 6px;min-height:42px;border-top:1.5px solid var(--line);border-radius:8px;transition:background .15s,box-shadow .12s,opacity .15s}
+.plr.ro{grid-template-columns:24px minmax(0,1fr) auto 30px}
+.plr.f{grid-template-columns:16px minmax(0,1fr) auto 32px}
+.plr:hover,.plr:focus-visible{background:var(--sunk)}
+.plt{min-width:0;display:flex;align-items:baseline;gap:8px;overflow:hidden}
+.plt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;min-width:0;flex:0 1 auto}
+.plt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);flex:1 1 0;min-width:0}
+.plh{cursor:grab;color:var(--muted);letter-spacing:-2px;user-select:none;font-size:13px}
+.pln{color:var(--muted);font-size:12px;text-align:right}
+.plib{width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;transform:none!important;font-size:13px;flex:0 0 auto}
+.plr .plplay{opacity:0;transition:opacity .15s}
+.plr:hover .plplay,.plr:focus-within .plplay,.plr .plplay:focus-visible{opacity:1}
+@media (hover:none){.plr .plplay{opacity:1}}
+.plib.add{border-color:var(--accent);color:var(--accent)}
+.plib.in{background:var(--accent);border-color:var(--accent);color:#04202e}
+.plr.f.in .plt{opacity:.6}
+.plr.miss{opacity:.55}.plr.dragging{opacity:.35}
+.plr.dropb{box-shadow:inset 0 3px 0 var(--accent)}.plr.dropa{box-shadow:inset 0 -3px 0 var(--accent)}
+.plr.flash{animation:plFlash .9s var(--ease)}
+@keyframes plFlash{0%{background:color-mix(in srgb,var(--accent) 32%,transparent);transform:translateX(-8px)}100%{background:transparent;transform:none}}
+.plcap{color:var(--accent);font-weight:700;letter-spacing:.06em}
+.plcol{min-width:0;display:flex;flex-direction:column;gap:6px;border-radius:14px;transition:box-shadow .15s}
+.plcol.dropin{box-shadow:0 0 0 2px var(--accent)}
+.plsplit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+.plsplit.anim{animation:plFade .24s var(--ease)}
+.plsplit .plcol{background:var(--sunk);border:1.5px solid var(--accent);padding:10px;position:sticky;top:8px}
+@keyframes plFade{from{opacity:0;transform:translateY(6px)}}
+.plempty{border:1.5px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--muted);font-size:13px}
+.plfind{display:flex;flex-direction:column;gap:8px;min-width:0}
+.plsplit .plfind{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:10px}
+.plfind .plrows{max-height:min(62vh,620px);overflow:auto}
+.pldrawer .plfind .plrows{max-height:none;overflow:visible}
+.plsearch{display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:12px;border:1.5px solid var(--accent);background:var(--sunk)}
+.plsearch input{flex:1;min-width:0;border:0;background:transparent;min-height:38px;padding:0;box-shadow:none}
+.plsearch svg{width:16px;height:16px;stroke:var(--accent);fill:none;stroke-width:2.4;stroke-linecap:round;flex:0 0 auto}
+.plchipsf{display:flex;gap:5px;flex-wrap:wrap}
+.plchipsf .chip{min-height:30px;cursor:pointer;transform:none!important}
+.plchipsf .chip.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink)}
+.plpop{background:var(--sunk);border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;animation:plFade .18s var(--ease)}
+.plpopl{display:flex;flex-direction:column;max-height:230px;overflow:auto}
+.plpopl label{display:flex;align-items:center;gap:8px;padding:5px 2px;font-size:13px;cursor:pointer}
+.plpopl .k{margin-left:auto;color:var(--muted);font-size:12px}
+.pltoks{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.tok{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 6px 0 10px;border-radius:99px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--accent) 18%,transparent);border:1.5px solid var(--accent);color:var(--ink);transform:none!important;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tok i{font-style:normal;color:var(--muted);padding:0 3px}
+.pldrawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);z-index:70;background:var(--panel);border-left:1.5px solid var(--line);box-shadow:-18px 0 44px rgba(0,0,0,.45);padding:14px;overflow:auto}
+.pldrawer.anim{animation:plSlide .24s var(--ease)}
+@keyframes plSlide{from{transform:translateX(100%)}}
+.plscrim{position:fixed;inset:0;z-index:69;background:rgba(0,0,0,.28)}
+@media (prefers-reduced-motion:reduce){.plr.flash,.pldrawer.anim,.plsplit.anim,.plpop,form.plchip{animation:none}}
+/* top bar: the deck (mini player), plugged-in players, what's running */
+.tbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
+.tbar .devpill{margin-right:0}
+.nsfwt{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--sunk);font-size:13px;font-weight:600;cursor:pointer;color:var(--muted)}
+.nsfwt:has(input:checked){color:var(--ink);border-color:var(--accent)}
+.deck{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:99px;background:var(--sunk);border:1.5px solid var(--line);min-height:36px;max-width:min(340px,100%)}
+.deck:has(.deckpill.on){border-color:var(--accent)}
+.deck[hidden]{display:none}
+.deck.float{position:fixed;top:12px;right:16px;z-index:65;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:plFade .2s var(--ease)}
+.deckpill{display:inline-flex;align-items:center;gap:9px;min-height:0;height:auto;padding:0 8px 0 2px;border:0;background:none;border-radius:99px;min-width:0;transform:none!important;text-align:left}
+.deckpill .mc{width:44px;height:28px;flex:0 0 auto;display:block}
+.deckpill .mc svg,.dkmini svg{width:100%;height:100%;display:block}
+.deckpill .dt{min-width:0;display:flex;flex-direction:column;line-height:1.15}
+.deckpill .dt b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.deckpill .dt small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.deckpp{width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;background:var(--accent);border-color:var(--accent);color:#04202e;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;transform:none!important}
+.deckpp svg,.dkbig svg{width:15px;height:15px}
+.dkc .hub{transform-box:fill-box;transform-origin:center}
+.dkc.dkspin .hub{animation:reel 1.8s linear infinite}
+.dkc circle.dkl,.dkc circle.dkr,.dkc circle.dkli,.dkc circle.dkri,.dkc line.dkt{transition:r .6s linear,y1 .6s linear,y2 .6s linear}
+.deckpop{width:min(400px,calc(100vw - 24px))}
+.dkwin{background:var(--sunk);border:1.5px solid var(--line);border-radius:14px;height:150px;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative}
+.dkslot{width:200px;height:128px;display:flex;align-items:center;justify-content:center}
+.dkslot svg{width:200px;height:128px;display:block}
+.dkc.dkin{animation:dkIn .42s cubic-bezier(.2,.8,.2,1)}
+.dkc.dkout{animation:dkOut .3s cubic-bezier(.5,0,.3,1) forwards}
+@keyframes dkIn{from{transform:translateY(120%)}}
+@keyframes dkOut{to{transform:translateY(-120%)}}
+.dkempty{text-align:center;color:var(--muted);font-size:13px;border:1.5px dashed var(--line);border-radius:12px;padding:22px 26px}
+.dknow{display:flex;flex-direction:column;min-width:0}
+.dknow b,.dknow small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dkseek{display:flex;align-items:center;gap:10px}
+.dkseek input{flex:1;min-width:0;accent-color:var(--accent)}
+.dkctl{display:flex;align-items:center;gap:8px}
+.dkctl select{max-width:170px;min-height:36px}
+.dkbig{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:var(--accent);border-color:var(--accent);color:#04202e;display:inline-flex;align-items:center;justify-content:center;transform:none!important}
+.dkshelf{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.dkcas{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:112px;padding:8px;border-radius:12px;height:auto;min-height:0;text-align:left;transform:none!important;transition:border-color .15s,transform .15s}
+.dkcas:hover{transform:translateY(-2px)!important}
+.dkcas.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.dkmini{width:96px;height:61px;display:block}
+.dkcn{display:flex;flex-direction:column;min-width:0;width:100%;line-height:1.2}
+.dkcn b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dkcn small{font-size:11px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.dkc.dkspin .hub,.dkc.dkin,.dkc.dkout{animation:none}.dkcas:hover{transform:none!important}}
+@media (max-width:640px){.deckpill .dt{display:none}.tbar{width:100%;justify-content:flex-start}}
 </style>
 </head>
 <body>
@@ -889,12 +991,23 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <div><h1 id="pageTitle">Arkstead</h1>
   <span class="sub" id="sub">loading…</span><p class="muted" id="pageDesc" style="margin:4px 0 0;max-width:70ch"></p><nav class="ptabs" id="pageTabs" aria-label="Pages in this place" hidden></nav></div>
   <span style="flex:1"></span>
+  <div class="tbar">
+  <div class="deck" id="deck" hidden><button type="button" class="deckpill" id="deckBtn" aria-expanded="false" aria-controls="deckPop" aria-label="Cassette player"><span class="mc" id="deckArt"></span><span class="dt"><b id="deckT">Play a cassette</b><small id="deckS"></small></span></button><button type="button" class="deckpp" id="deckPP" aria-label="Play" hidden></button></div>
   <button type="button" class="devpill" id="devPill" hidden aria-expanded="false" aria-controls="devPop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><circle cx="12" cy="15" r="2.6"/><path d="M9.5 6.5h5"/></svg><span id="devTxt"></span><span class="dvring" id="devRing" hidden aria-hidden="true"></span></button>
   <button type="button" class="actpill" id="actPill" hidden aria-expanded="false" aria-controls="actPop" aria-live="polite"><span class="aring" aria-hidden="true"></span><span id="actTxt"></span></button>
-  <label class="small muted"><input type="checkbox" id="hidensfw"> hide NSFW names</label>
+  <label class="nsfwt" title="Hide the names of NSFW folders and files everywhere in the app"><input type="checkbox" id="hidensfw"> Hide NSFW names</label>
+  </div>
 </header>
 <div class="actpop" id="actPop" role="dialog" aria-label="What's running" hidden></div>
 <div class="actpop devpop" id="devPop" role="dialog" aria-label="Plugged-in players" hidden></div>
+<div class="actpop deckpop" id="deckPop" role="dialog" aria-label="Cassette player" hidden>
+  <div class="dkwin"><div class="dkslot" id="dkSlot"></div></div>
+  <div class="dknow"><b id="dkTitle">Nothing playing</b><small class="muted" id="dkSub"></small></div>
+  <div class="dkseek"><input type="range" id="dkSeek" min="0" max="1" step="1" value="0" aria-label="Position in the song"><span class="mono small muted" id="dkTime">0:00</span></div>
+  <div class="dkctl"><button class="ib" id="dkPrev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5.5v13L9 12z" fill="currentColor"/></svg></button><button class="dkbig" id="dkPlay" aria-label="Play"></button><button class="ib" id="dkNext" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button><span style="flex:1"></span><select id="dkList" aria-label="What to play from this cassette"></select></div>
+  <div class="row"><b class="xs muted" style="letter-spacing:.06em">SWAP CASSETTE</b><span style="flex:1"></span><a class="small" href="#/cassettes">All cassettes</a></div>
+  <div class="dkshelf" id="dkShelf" role="list" aria-label="Cassettes"></div>
+</div>
 <main>
 
 
@@ -4347,7 +4460,7 @@ document.addEventListener("click", async e => {
 let dev = null, dEdit = null, dPlanFor = null, dPoll = null;
 const PHONE = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>`;
 async function loadDevices() {
-  dev = await get("/api/devices");
+  dev = await get("/api/devices"); deckRender();
   const running = dev.devices.concat(dev.cassettes || []).some(d => d.job && d.job.running);
   const dOrder = []; dev.devices.filter(d => d.kind !== "card").forEach(d => { dOrder.push(d); dev.devices.filter(c => c.kind === "card" && c.parent === d.id).forEach(c => dOrder.push(c)); });
   dev.devices.filter(c => c.kind === "card" && !dOrder.includes(c)).forEach(c => dOrder.push(c));
@@ -4395,7 +4508,7 @@ function cxGo(id, tab, q) {
   if (location.hash !== h) location.hash = h; else loadCassettes();
 }
 async function loadCassettes() {
-  try { dev = await get("/api/devices"); } catch (e) {
+  try { dev = await get("/api/devices"); deckRender(); } catch (e) {
     if (!loadCassettes.retried) { loadCassettes.retried = true; setTimeout(loadCassettes, 1500); return; }
     $("#cxShelfView").hidden = false; $("#cxPage").hidden = true; $("#cxCards").hidden = false; $("#cxCards").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
   loadCassettes.retried = false;
@@ -4544,7 +4657,7 @@ function renderCxPage() {
         <div class="small muted">${num(c.count)} songs${c.duration ? " · " + fmtDurL(c.duration) : ""} · ${fmt(c.bytes)}${c.made_by ? ` · made by ${esc(c.made_by)}` : ""} · version ${num(c.versions)}${c.updated ? `, changed ${when(c.updated)}` : ""}</div>
         ${c.note ? `<div class="small" style="font-style:italic">${esc(c.note)}</div>` : ""}
         <div class="small muted">${usage}</div></div>
-      <div class="cxacts"><button data-cxtab="players">Put on a player</button><button class="primary" data-cxshare="${esc(c.id)}">Share…</button>
+      <div class="cxacts"><button data-cxplayc="${esc(c.id)}" title="Play it here, in the deck at the top">▶ Play</button><button data-cxtab="players">Put on a player</button><button class="primary" data-cxshare="${esc(c.id)}">Share…</button>
         <button data-cxmenu="1" aria-label="More" aria-haspopup="menu" aria-expanded="false" style="width:44px;padding:0;justify-content:center">⋯</button>
         <div class="cxmenu" id="cxMenu" role="menu" hidden>
           <button role="menuitem" data-cedit="${esc(c.id)}">Rename, tags, colour, made by</button>
@@ -4636,43 +4749,112 @@ function renderCxSongs() {
       <td>${x.path && !x.missing ? playBtn(x.path, x.title) : ""}</td></tr>`).join("")}${rows.length > CAP ? `<tr><td colspan="7" class="small muted">Showing the first ${CAP} of ${num(rows.length)}. Search to narrow it.</td></tr>` : ""}</tbody>` : "";
 }
 // ---- playlists inside a cassette: smaller sets of its own songs that travel with it
-let cxPlSel = null, cxPlQ = "";
+let cxPlSel = null, cxPlQ = "", cxPlAdd = false, cxPlAnim = false, cxPlNaming = false, cxPlFO = null, cxPlFlash = null, cxPlFocus = null;
 const cxPlExt = () => { const on = (dev.devices || []).map(d => d.playlists || "m3u8").filter(x => x !== "off"); return on.includes("m3u") ? "m3u" : "m3u8"; };
+const CXF0 = () => ({ fav: false, notin: false, tags: [], album: [], artist: [], quality: [], ext: [], year: [] });
+let cxPlF = CXF0();
+const CXF_LAB = { tags: "Genre & tags", album: "Album", artist: "Artist", quality: "Quality", ext: "Format", year: "Year" };
+const CXQ_ORDER = ["hires", "lossless", "good", "ok", "low"], CXQ_LAB = { hires: "Hi-Res", lossless: "Lossless (CD)", good: "Good", ok: "OK", low: "Low" };
+const cxFVals = (x, k) => k === "tags" ? (x.tags || []) : x[k] ? [String(x[k])] : [];
+const cxFTxt = (k, v) => k === "quality" ? (CXQ_LAB[v] || v) : k === "ext" ? v.toUpperCase() : v;
+const dkT = s => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+function cxPlPool(it, pls, skip) {       // the songs on the cassette that match the search box and the filters (skip = leave one facet out, for its counts)
+  const words = cxPlQ.toLowerCase().split(/\s+/).filter(Boolean), f = cxPlF;
+  const inAny = f.notin ? new Set(pls.flatMap(p => p.paths)) : null;
+  return it.filter(x => x.path && !x.missing
+    && words.every(w => [x.title, x.artist, x.album, x.year, x.ext, ...(x.tags || [])].join(" ").toLowerCase().includes(w))
+    && (!f.fav || x.fav) && (!inAny || !inAny.has(x.path))
+    && Object.keys(CXF_LAB).every(k => k === skip || !f[k].length || cxFVals(x, k).some(v => f[k].includes(v))));
+}
+const cxPlWide = P => (P || $("#cxPanel") || {}).clientWidth >= 940;
+const cxTip = x => esc([x.title, x.artist, x.album].filter(Boolean).join(" · "));
+const cxRowPl = (x, i, n) => `<li class="plr ${x.missing ? "miss" : ""} ${cxPlFlash && cxPlFlash.includes(x.path) ? "flash" : ""}" draggable="true" tabindex="0" data-plidx="${i}" aria-label="${esc(x.title)}, ${i + 1} of ${n}. Alt and an arrow key move it; Delete takes it out.">
+  <span class="plh" aria-hidden="true">⋮⋮</span><span class="pln mono">${i + 1}</span>
+  <span class="plt" title="${cxTip(x)}"><b>${esc(x.title)}</b><small>${esc(x.artist || "")}</small></span>
+  <span class="mono small muted">${x.secs ? mmss(x.secs) : ""}</span>
+  <button class="plib plplay" data-cxplplay="${esc(x.path)}" aria-label="Play from ${esc(x.title)}" title="Play from here" ${x.missing ? "disabled" : ""}>▶</button>
+  <button class="plib" data-cxplrm="${i}" aria-label="Take ${esc(x.title)} out" title="Take it out (it stays on the cassette)">×</button></li>`;
+const cxRowF = (x, on, sel) => `<li class="plr f ${on ? "in" : ""}" draggable="true" data-plpath="${esc(x.path)}">
+  <span class="plh" aria-hidden="true">⋮⋮</span>
+  <span class="plt" title="${cxTip(x)}"><b>${esc(x.title)}</b><small>${esc([x.artist, x.album].filter(Boolean).join(" · "))}</small></span>
+  <span class="mono small muted">${x.secs ? mmss(x.secs) : ""}</span>
+  <button class="plib ${on ? "in" : "add"}" data-cxpltog="${esc(x.path)}" aria-pressed="${on}" aria-label="${on ? "In" : "Add to"} ${esc(sel.name)}: ${esc(x.title)}" title="${on ? "In the playlist. Press to take it out" : "Add to the end"}">${on ? "✓" : "+"}</button></li>`;
+function cxFinder(it, sel, pls) {
+  const pool = cxPlPool(it, pls), inSet = new Set(sel.paths), f = cxPlF;
+  const active = Object.keys(CXF_LAB).some(k => f[k].length) || f.fav || f.notin || cxPlQ;
+  const chips = `<button class="chip ${f.fav ? "on" : ""}" data-cxfb="fav" aria-pressed="${f.fav}">★ Favorites</button><button class="chip ${f.notin ? "on" : ""}" data-cxfb="notin" aria-pressed="${f.notin}">Not in a playlist</button>`
+    + Object.keys(CXF_LAB).map(k => `<button class="chip ${f[k].length ? "on" : ""}" data-cxfo="${k}" aria-expanded="${cxPlFO === k}">${CXF_LAB[k]}${f[k].length ? " · " + f[k].length : ""} ▾</button>`).join("");
+  let pop = "";
+  if (cxPlFO) {
+    const k = cxPlFO, cnt = {};
+    cxPlPool(it, pls, k).forEach(x => cxFVals(x, k).forEach(v => cnt[v] = (cnt[v] || 0) + 1));
+    f[k].forEach(v => { if (!(v in cnt)) cnt[v] = 0; });
+    const vals = Object.keys(cnt).sort(k === "quality" ? (a, b) => CXQ_ORDER.indexOf(a) - CXQ_ORDER.indexOf(b) : k === "year" ? (a, b) => b.localeCompare(a) : (a, b) => cnt[b] - cnt[a] || a.localeCompare(b));
+    pop = `<div class="plpop" role="group" aria-label="${CXF_LAB[k]}"><div class="row"><b class="xs muted" style="letter-spacing:.06em">${CXF_LAB[k].toUpperCase()} · AS IN THE MAIN SEARCH</b><span style="flex:1"></span>${f[k].length ? `<button class="linkish small" data-cxfclr="${k}">Clear</button>` : ""}</div>
+      ${vals.length ? `<div class="plpopl">${vals.slice(0, 300).map(v => `<label><input type="checkbox" data-cxfv="${k}" value="${esc(v)}" ${f[k].includes(v) ? "checked" : ""}><span>${esc(cxFTxt(k, v))}</span><span class="k">${num(cnt[v])}</span></label>`).join("")}</div>`
+        : `<p class="small muted" style="margin:4px 0">${k === "tags" ? `No genres or tags on these songs yet. <button class="linkish small" data-cxopentags="1">Look up genres</button>` : "Nothing to pick from."}</p>`}</div>`;
+  }
+  const toks = Object.keys(CXF_LAB).filter(k => f[k].length).map(k => `<button class="tok" data-cxfclr="${k}" aria-label="Remove the ${CXF_LAB[k]} filter">${CXF_LAB[k]}: ${esc(f[k].map(v => cxFTxt(k, v)).join(", "))}<i aria-hidden="true">×</i></button>`).join("");
+  const addable = pool.filter(x => !inSet.has(x.path)).length;
+  return `<div class="plfind">
+    <div class="row" style="gap:8px"><b class="xs plcap">FIND SONGS · ALL ${num(it.length)} ON THE CASSETTE</b><span style="flex:1"></span><button class="plib" data-cxpladd="0" aria-label="Done adding" title="Done">×</button></div>
+    <div class="plsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="cxPlQ" value="${esc(cxPlQ)}" placeholder="Search title, artist, album, genre" aria-label="Search the songs on this cassette" autocomplete="off"><span class="small muted" style="white-space:nowrap">${num(pool.length)} of ${num(it.length)}</span></div>
+    <div class="plchipsf">${chips}</div>${pop}
+    ${active ? `<div class="pltoks">${toks}<button class="linkish small" data-cxfreset="1">Clear all</button></div>` : ""}
+    <div class="row small" style="gap:8px"><span class="muted">Drag a song into the playlist, or press +.</span><span style="flex:1"></span>${addable ? `<button class="small" data-cxpladdall="1">Add the ${num(addable)} shown</button>` : ""}</div>
+    <ul class="plrows" id="cxPlPool" aria-label="Songs on the cassette">${pool.slice(0, 400).map(x => cxRowF(x, inSet.has(x.path), sel)).join("")}</ul>
+    ${pool.length > 400 ? `<p class="small muted">Showing 400 of ${num(pool.length)}. Search or filter to narrow it.</p>` : !pool.length ? `<p class="small muted">No songs match. <button class="linkish small" data-cxfreset="1">Clear the search and filters</button></p>` : ""}
+  </div>`;
+}
 function renderCxPlaylists(c, P) {
   const it = cxSongs[c.id], by = Object.fromEntries(it.filter(x => x.path).map(x => [x.path, x]));
   const pls = c.playlists || [], sel = pls.find(p => p.id === cxPlSel) || null, ext = cxPlExt();
+  if (!sel) { cxPlSel = null; cxPlAdd = false; }
   const carriers = (c.devices || []).map(d => dev.devices.find(x => x.id === d.id)).filter(Boolean);
   const plOn = carriers.filter(d => (d.playlists || "m3u8") !== "off");
-  const where = !carriers.length ? "Put the cassette on a player and these playlists go with it."
-    : plOn.length ? `On ${plOn.map(d => esc(d.name)).join(", ")} at the next sync, next to the songs.` + (plOn.length < carriers.length ? ` Not on ${carriers.filter(d => !plOn.includes(d)).map(d => esc(d.name)).join(", ")} (playlists are off in its settings).` : "")
+  const where = !carriers.length ? "Put the cassette on a player and its playlists go with it."
+    : plOn.length ? `Goes to ${plOn.map(d => esc(d.name)).join(", ")} at the next sync.` + (plOn.length < carriers.length ? ` Not to ${carriers.filter(d => !plOn.includes(d)).map(d => esc(d.name)).join(", ")} (playlists are off there).` : "")
     : `Playlists are off on ${carriers.map(d => esc(d.name)).join(", ")}. Turn them on in the player's settings on <a href="#/devices">Devices</a>.`;
   const secs = l => l.reduce((a, p) => a + ((by[p] || {}).secs || 0), 0);
-  let left = `<div class="cxpllist" role="list">
-      <button class="cxplrow ${sel ? "" : "on"}" data-cxpl="" role="listitem"><b>All songs</b><span class="small muted">${num(it.length)} · ${esc(c.name)}.${ext}</span></button>
-      ${pls.map(p => { const n = p.paths.filter(x => by[x]).length; return `<button class="cxplrow ${sel && sel.id === p.id ? "on" : ""}" data-cxpl="${esc(p.id)}" role="listitem"><b>${esc(p.name)}</b><span class="small muted">${num(n)} song${n === 1 ? "" : "s"}${secs(p.paths) ? " · " + fmtDurL(secs(p.paths)) : ""} · ${esc(c.name)} - ${esc(p.name)}.${ext}</span></button>`; }).join("")}
-      <form class="cxplnew" data-cxplnew="1"><input id="cxPlNew" placeholder="New playlist, e.g. Party" aria-label="New playlist name" maxlength="50"><button class="primary small">Add</button></form>
-    </div><p class="small muted">${where}</p>`;
-  let right;
-  if (!sel) right = `<h3 style="margin:0 0 6px">All songs</h3><p class="small muted">The whole cassette, in its own order. It's made for you and follows the cassette as it changes. Add playlists on the left for smaller sets — a party mix, a workout — picked from these songs.</p>`;
-  else {
-    const inSet = new Set(sel.paths), mine = sel.paths.map(p => by[p] || { path: p, title: "(no longer on the cassette)", missing: true });
-    const words = cxPlQ.toLowerCase().split(/\s+/).filter(Boolean);
-    const pool = it.filter(x => x.path && !x.missing && words.every(w => [x.title, x.artist, x.album].join(" ").toLowerCase().includes(w)));
-    right = `<div class="row" style="gap:8px;flex-wrap:wrap"><input id="cxPlName" value="${esc(sel.name)}" aria-label="Playlist name" maxlength="50" style="flex:1;min-width:160px;font-weight:600"><button class="small bad" data-cxpldel="1">Delete playlist</button></div>
-      <div class="cxplcols">
-        <div><div class="row"><b class="small">In “${esc(sel.name)}” · ${num(mine.length)}</b>${mine.length ? `<button class="small" data-cxplclear="1">Empty it</button>` : ""}</div>
-          <ol class="cxplset">${mine.map((x, i) => `<li class="${x.missing ? "miss" : ""}"><span class="mono small muted">${i + 1}</span><span style="flex:1;min-width:0"><b>${esc(x.title)}</b> <span class="small muted">${esc(x.artist || "")}</span></span>
-            <button class="small" data-cxplmv="${i}|-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button class="small" data-cxplmv="${i}|1" ${i < mine.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><button class="small" data-cxplrm="${i}" aria-label="Take ${esc(x.title)} out">×</button></li>`).join("") || `<li class="small muted" style="border:0">Tick songs on the right to add them.</li>`}</ol></div>
-        <div><div class="row" style="gap:6px"><b class="small">From the cassette</b><input type="search" id="cxPlQ" value="${esc(cxPlQ)}" placeholder="Find a song" aria-label="Find a song on the cassette" style="flex:1;min-height:32px">${words.length && pool.length ? `<button class="small" data-cxpladdall="1">Add ${num(pool.filter(x => !inSet.has(x.path)).length)} shown</button>` : ""}</div>
-          <div class="cxplpool">${pool.slice(0, 400).map(x => `<label><input type="checkbox" data-cxplck="${esc(x.path)}" ${inSet.has(x.path) ? "checked" : ""}><span style="flex:1;min-width:0"><b>${esc(x.title)}</b> <span class="small muted">${esc(x.artist || "")}${x.album ? " · " + esc(x.album) : ""}</span></span><span class="mono small muted">${mmss(x.secs)}</span></label>`).join("") || `<p class="small muted">No songs match.</p>`}
-          ${pool.length > 400 ? `<p class="small muted">Showing 400 of ${num(pool.length)}. Search to narrow it.</p>` : ""}</div></div></div>`;
+  const chips = `<div class="plchips" role="tablist" aria-label="Playlists on ${esc(c.name)}">
+    <button role="tab" class="plchip ${sel ? "" : "on"}" data-cxpl="" aria-selected="${!sel}">All songs <b>${num(it.length)}</b></button>
+    ${pls.map(p => { const n = p.paths.filter(x => by[x]).length, on = !!(sel && sel.id === p.id); return `<button role="tab" class="plchip ${on ? "on" : ""}" data-cxpl="${esc(p.id)}" aria-selected="${on}" title="${esc(p.name)}"><span>${esc(p.name)}</span> <b>${num(n)}</b></button>`; }).join("")}
+    ${cxPlNaming ? `<form class="plchip new on" data-cxplnew="1"><input id="cxPlNew" placeholder="Name it, e.g. Party" aria-label="New playlist name" maxlength="50" autocomplete="off"><button class="plib" aria-label="Make the playlist">✓</button></form>` : `<button class="plchip new" data-cxplnaming="1">+ New</button>`}
+  </div>`;
+  let body;
+  if (!sel) {
+    const all = it.filter(x => x.path), tot = all.reduce((a, x) => a + (x.secs || 0), 0);
+    body = `<div class="plhead"><div class="plname"><b>All songs</b><small class="muted">${num(all.length)} songs${tot ? " · " + fmtDurL(tot) : ""} · ${esc(c.name)}.${ext}, made for you and kept up to date</small></div><button class="primary small" data-cxplplayl="" ${all.length ? "" : "disabled"}>▶ Play</button></div>
+      <p class="small muted" style="margin:0">Pick a playlist above, or <b>+ New</b> for a smaller set like a party mix or a workout. Songs come from this cassette. ${where}</p>
+      <ol class="plrows">${all.slice(0, 600).map((x, i) => `<li class="plr ro ${x.missing ? "miss" : ""}"><span class="pln mono">${i + 1}</span><span class="plt" title="${cxTip(x)}"><b>${esc(x.title)}</b><small>${esc(x.artist || "")}</small></span><span class="mono small muted">${x.secs ? mmss(x.secs) : ""}</span><button class="plib plplay" data-cxplplay="${esc(x.path)}" aria-label="Play from ${esc(x.title)}" title="Play from here" ${x.missing ? "disabled" : ""}>▶</button></li>`).join("")}</ol>`;
+  } else {
+    const mine = sel.paths.map(p => by[p] || { path: p, title: "(no longer on the cassette)", missing: true }), tot = secs(sel.paths);
+    const list = `<div class="plcol">
+      ${cxPlAdd ? `<b class="xs plcap">EDITING · ${esc(sel.name).toUpperCase()}</b>` : ""}
+      <ol class="plrows" data-pldrop="1" aria-label="Songs in ${esc(sel.name)}">${mine.map((x, i) => cxRowPl(x, i, mine.length)).join("")}</ol>
+      ${mine.length ? "" : `<div class="plempty">${cxPlAdd ? "Drag songs here, or press + next to them." : `Nothing in it yet. Press <b>+ Add songs</b> to pick from the cassette.`}</div>`}</div>`;
+    body = `<div class="plhead"><div class="plname"><input id="cxPlName" value="${esc(sel.name)}" aria-label="Playlist name" maxlength="50"><small class="muted">${num(mine.length)} song${mine.length === 1 ? "" : "s"}${tot ? " · " + fmtDurL(tot) : ""} · on players as “${esc(c.name)} - ${esc(sel.name)}.${ext}”</small></div>
+      <button class="small" data-cxplplayl="${esc(sel.id)}" ${mine.length ? "" : "disabled"}>▶ Play</button>
+      <button class="small ${cxPlAdd ? "" : "primary"}" data-cxpladd="${cxPlAdd ? 0 : 1}" aria-expanded="${cxPlAdd}">${cxPlAdd ? "Done" : "+ Add songs"}</button>
+      <button class="small" data-cxplmenu="1" aria-haspopup="menu" aria-label="More for this playlist" style="width:40px;padding:0;justify-content:center">⋯</button>
+      <div class="cxmenu plmenu" id="cxPlMenu" role="menu" hidden><button role="menuitem" data-cxplclear="1" ${mine.length ? "" : "disabled"}>Empty it</button><button role="menuitem" class="bad" data-cxpldel="1">Delete the playlist</button></div></div>
+      <p class="small muted" style="margin:0">${where}</p>`;
+    if (cxPlAdd && cxPlWide(P)) body += `<div class="plsplit ${cxPlAnim ? "anim" : ""}">${list}${cxFinder(it, sel, pls)}</div>`;
+    else body += list + (cxPlAdd ? `<div class="plscrim" data-cxpladd="0"></div><aside class="pldrawer ${cxPlAnim ? "anim" : ""}" aria-label="Add songs to ${esc(sel.name)}">${cxFinder(it, sel, pls)}</aside>` : "");
   }
-  const keep = document.activeElement && document.activeElement.id === "cxPlQ" ? document.activeElement.selectionStart : null;
-  P.innerHTML = `<div class="cxpl">${`<div>${left}</div>`}<div class="cxplmain">${right}</div></div>`;
-  if (keep != null && $("#cxPlQ")) { $("#cxPlQ").focus(); $("#cxPlQ").setSelectionRange(keep, keep); }
+  const ae = document.activeElement, keepQ = ae && ae.id === "cxPlQ" ? ae.selectionStart : null;
+  const keepTog = ae && ae.dataset && ae.dataset.cxpltog, poolTop = ($("#cxPlPool") || {}).scrollTop || 0, sy = scrollY;
+  P.innerHTML = `<div class="plwrap">${chips}${body}</div>`;
+  cxPlAnim = false; cxPlFlash = null;
+  if ($("#cxPlPool")) $("#cxPlPool").scrollTop = poolTop;
+  if (keepQ != null && $("#cxPlQ")) { $("#cxPlQ").focus(); $("#cxPlQ").setSelectionRange(keepQ, keepQ); }
+  else if (keepTog) { const b = P.querySelector(`[data-cxpltog="${CSS.escape(keepTog)}"]`); if (b) b.focus({ preventScroll: true }); }
+  else if (cxPlFocus != null) { const r = P.querySelector(`[data-plidx="${cxPlFocus}"]`); if (r) r.focus({ preventScroll: true }); cxPlFocus = null; }
+  if (cxPlNaming && $("#cxPlNew")) $("#cxPlNew").focus();
+  if (Math.abs(scrollY - sy) > 2) scrollTo(0, sy);
 }
 let cxPlTimer = null, cxPlBusy = Promise.resolve();
-function cxPlSave(c, pls) {        // show the change at once; save a moment later (quick ticks become one save)
+function cxPlSave(c, pls) {        // show the change at once; save a moment later (quick changes become one save)
   pls.forEach(p => { if (!p.id) p.id = "p" + Date.now().toString(36) + Math.floor(Math.random() * 36).toString(36); });
   c.playlists = pls;
   if (cxSel === c.id && cxTab === "playlists") { renderCxPanel(); const t = document.querySelector('.cxtabs [data-cxtab="playlists"] span'); if (t) t.textContent = num(1 + pls.length); }
@@ -4684,29 +4866,82 @@ const cxCur = () => (dev.cassettes || []).find(x => x.id === cxSel);
 const cxPlClone = c => (c.playlists || []).map(p => ({ id: p.id, name: p.name, paths: p.paths.slice() }));
 document.addEventListener("submit", e => {
   if (!e.target.matches("[data-cxplnew]")) return; e.preventDefault();
-  const c = cxCur(), name = $("#cxPlNew").value.trim(); if (!c || !name) return;
-  const pls = cxPlClone(c); pls.push({ name, paths: [] });
-  const np = { name, paths: [] }; pls.push(np); cxPlSel = null; cxPlQ = "";
-  cxPlSave(c, pls); cxPlSel = np.id; renderCxPanel();
+  const c = cxCur(), name = $("#cxPlNew").value.trim(); if (!c) return;
+  if (!name) { cxPlNaming = false; return renderCxPanel(); }
+  if ((c.playlists || []).some(p => p.name.toLowerCase() === name.toLowerCase())) return toast("There's already a playlist with that name");
+  const pls = cxPlClone(c), np = { id: "p" + Date.now().toString(36) + Math.floor(Math.random() * 36).toString(36), name, paths: [] }; pls.push(np);
+  cxPlNaming = false; cxPlAdd = true; cxPlAnim = true; cxPlF = CXF0(); cxPlQ = ""; cxPlFO = null; cxPlSel = np.id;
+  cxPlSave(c, pls);
+});
+document.addEventListener("keydown", e => {
+  if (e.target.id === "cxPlNew" && e.key === "Escape") { cxPlNaming = false; return renderCxPanel(); }
+  if (e.key === "Escape" && cxPlAdd && cxTab === "playlists" && document.querySelector(".pldrawer")) { cxPlAdd = false; return renderCxPanel(); }
+  const r = e.target.closest && e.target.closest(".plr[data-plidx]"); if (!r || e.target !== r) return;
+  const c = cxCur(); if (!c) return;
+  const pls = cxPlClone(c), sel = pls.find(p => p.id === cxPlSel); if (!sel) return;
+  const i = +r.dataset.plidx;
+  if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+    const j = i + (e.key === "ArrowUp" ? -1 : 1); if (j < 0 || j >= sel.paths.length) return;
+    e.preventDefault(); [sel.paths[i], sel.paths[j]] = [sel.paths[j], sel.paths[i]]; cxPlFocus = j; return cxPlSave(c, pls);
+  }
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); sel.paths.splice(i, 1); cxPlFocus = Math.min(i, sel.paths.length - 1); return cxPlSave(c, pls); }
 });
 document.addEventListener("click", e => {
-  const c = cxCur(); if (!c || cxTab !== "playlists") return;
-  const pick = e.target.closest("[data-cxpl]"); if (pick) { cxPlSel = pick.dataset.cxpl || null; cxPlQ = ""; return renderCxPanel(); }
+  const c = cxCur(); if (!c || cxTab !== "playlists" || !e.target.closest("#cxPanel")) return;
+  const t = e.target.closest("[data-cxpl],[data-cxplnaming],[data-cxpladd],[data-cxplmenu],[data-cxfb],[data-cxfo],[data-cxfclr],[data-cxfreset],[data-cxpltog],[data-cxplrm],[data-cxplclear],[data-cxpldel],[data-cxpladdall],[data-cxplplay],[data-cxplplayl]");
+  if (!t) { if (!e.target.closest(".plpop") && cxPlFO) { cxPlFO = null; renderCxPanel(); } if (!e.target.closest("#cxPlMenu") && $("#cxPlMenu")) $("#cxPlMenu").hidden = true; return; }
+  const d = t.dataset;
+  if ("cxpl" in d) { cxPlSel = d.cxpl || null; cxPlFO = null; cxPlNaming = false; return renderCxPanel(); }
+  if ("cxplnaming" in d) { cxPlNaming = true; return renderCxPanel(); }
+  if ("cxpladd" in d) { cxPlAdd = d.cxpladd === "1"; cxPlAnim = cxPlAdd; cxPlFO = null; return renderCxPanel(); }
+  if ("cxplmenu" in d) { const m = $("#cxPlMenu"); if (m) m.hidden = !m.hidden; return; }
+  if ("cxfb" in d) { cxPlF[d.cxfb] = !cxPlF[d.cxfb]; return renderCxPanel(); }
+  if ("cxfo" in d) { cxPlFO = cxPlFO === d.cxfo ? null : d.cxfo; return renderCxPanel(); }
+  if ("cxfclr" in d) { cxPlF[d.cxfclr] = []; return renderCxPanel(); }
+  if ("cxfreset" in d) { cxPlF = CXF0(); cxPlQ = ""; cxPlFO = null; return renderCxPanel(); }
+  if ("cxplplay" in d) return cxPlay(c.id, cxPlSel, d.cxplplay);
+  if ("cxplplayl" in d) return cxPlay(c.id, d.cxplplayl || null);
   const pls = cxPlClone(c), sel = pls.find(p => p.id === cxPlSel); if (!sel) return;
-  const mv = e.target.closest("[data-cxplmv]"), rm = e.target.closest("[data-cxplrm]");
-  if (mv) { const [i, d] = mv.dataset.cxplmv.split("|").map(Number); [sel.paths[i], sel.paths[i + d]] = [sel.paths[i + d], sel.paths[i]]; return cxPlSave(c, pls); }
-  if (rm) { sel.paths.splice(+rm.dataset.cxplrm, 1); return cxPlSave(c, pls); }
-  if (e.target.closest("[data-cxplclear]")) { if (!confirm(`Take every song out of “${sel.name}”? The songs stay on the cassette.`)) return; sel.paths = []; return cxPlSave(c, pls); }
-  if (e.target.closest("[data-cxpldel]")) { if (!confirm(`Delete the playlist “${sel.name}”? The songs stay on the cassette; players lose this playlist at their next sync.`)) return; cxPlSel = null; return cxPlSave(c, pls.filter(p => p !== sel)); }
-  if (e.target.closest("[data-cxpladdall]")) { const w = cxPlQ.toLowerCase().split(/\s+/).filter(Boolean); (cxSongs[c.id] || []).filter(x => x.path && !x.missing && w.every(t => [x.title, x.artist, x.album].join(" ").toLowerCase().includes(t))).forEach(x => { if (!sel.paths.includes(x.path)) sel.paths.push(x.path); }); return cxPlSave(c, pls); }
+  if ("cxpltog" in d) { const p = d.cxpltog; if (sel.paths.includes(p)) sel.paths = sel.paths.filter(x => x !== p); else { sel.paths.push(p); cxPlFlash = [p]; } return cxPlSave(c, pls); }
+  if ("cxplrm" in d) { sel.paths.splice(+d.cxplrm, 1); return cxPlSave(c, pls); }
+  if ("cxplclear" in d) { if (!confirm(`Take every song out of “${sel.name}”? The songs stay on the cassette.`)) return; sel.paths = []; return cxPlSave(c, pls); }
+  if ("cxpldel" in d) { if (!confirm(`Delete the playlist “${sel.name}”? The songs stay on the cassette; players lose this playlist at their next sync.`)) return; cxPlSel = null; return cxPlSave(c, pls.filter(p => p !== sel)); }
+  if ("cxpladdall" in d) { const add = cxPlPool(cxSongs[c.id] || [], pls).map(x => x.path).filter(p => !sel.paths.includes(p)); sel.paths.push(...add); cxPlFlash = add; return cxPlSave(c, pls); }
 });
 document.addEventListener("change", e => {
   const c = cxCur(); if (!c || cxTab !== "playlists") return;
+  if (e.target.matches("[data-cxfv]")) { const k = e.target.dataset.cxfv, v = e.target.value; cxPlF[k] = e.target.checked ? cxPlF[k].concat([v]) : cxPlF[k].filter(x => x !== v); return renderCxPanel(); }
   const pls = cxPlClone(c), sel = pls.find(p => p.id === cxPlSel); if (!sel) return;
-  if (e.target.matches("[data-cxplck]")) { const p = e.target.dataset.cxplck; sel.paths = e.target.checked ? sel.paths.concat(sel.paths.includes(p) ? [] : [p]) : sel.paths.filter(x => x !== p); return cxPlSave(c, pls); }
-  if (e.target.id === "cxPlName") { const n = e.target.value.trim(); if (!n || n === sel.name) return; sel.name = n; return cxPlSave(c, pls); }
+  if (e.target.id === "cxPlName") { const n = e.target.value.trim(); if (!n || n === sel.name) { e.target.value = sel.name; return; } if (pls.some(p => p !== sel && p.name.toLowerCase() === n.toLowerCase())) { e.target.value = sel.name; return toast("There's already a playlist with that name"); } sel.name = n; return cxPlSave(c, pls); }
 });
 let cxPlT; document.addEventListener("input", e => { if (e.target.id !== "cxPlQ") return; cxPlQ = e.target.value; clearTimeout(cxPlT); cxPlT = setTimeout(renderCxPanel, 200); });
+// drag songs: within the playlist to reorder, or from the finder into the playlist at a spot
+let cxDrag = null;
+const cxDropAt = (e, sel) => { const r = e.target.closest(".plr[data-plidx]"); if (!r) return sel.paths.length; const b = r.getBoundingClientRect(); return +r.dataset.plidx + (e.clientY < b.top + b.height / 2 ? 0 : 1); };
+document.addEventListener("dragstart", e => {
+  const r = e.target.closest && e.target.closest(".plr[data-plidx],.plr[data-plpath]"); if (!r || !r.closest("#cxPanel")) return;
+  cxDrag = r.dataset.plidx != null ? { from: +r.dataset.plidx } : { path: r.dataset.plpath };
+  e.dataTransfer.effectAllowed = cxDrag.path ? "copyMove" : "move"; e.dataTransfer.setData("text/plain", (r.querySelector("b") || {}).textContent || "");
+  requestAnimationFrame(() => r.classList.add("dragging"));
+});
+const cxDragClear = () => document.querySelectorAll(".plr.dragging,.plr.dropb,.plr.dropa,.plcol.dropin").forEach(x => x.classList.remove("dragging", "dropb", "dropa", "dropin"));
+document.addEventListener("dragend", () => { cxDragClear(); cxDrag = null; });
+document.addEventListener("dragover", e => {
+  if (!cxDrag) return; const col = e.target.closest(".plcol"); if (!col) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = cxDrag.path ? "copy" : "move";
+  document.querySelectorAll(".plr.dropb,.plr.dropa").forEach(x => x.classList.remove("dropb", "dropa"));
+  col.classList.add("dropin");
+  const r = e.target.closest(".plr[data-plidx]"); if (r) { const b = r.getBoundingClientRect(); r.classList.add(e.clientY < b.top + b.height / 2 ? "dropb" : "dropa"); }
+});
+document.addEventListener("drop", e => {
+  if (!cxDrag || !e.target.closest(".plcol")) return; e.preventDefault();
+  const c = cxCur(), pls = c && cxPlClone(c), sel = pls && pls.find(p => p.id === cxPlSel); if (!sel) return;
+  let at = cxDropAt(e, sel), p;
+  if (cxDrag.from != null) { [p] = sel.paths.splice(cxDrag.from, 1); if (cxDrag.from < at) at--; }
+  else { p = cxDrag.path; const old = sel.paths.indexOf(p); if (old >= 0) { sel.paths.splice(old, 1); if (old < at) at--; } }
+  sel.paths.splice(at, 0, p); cxPlFlash = [p]; cxDrag = null; cxDragClear(); cxPlSave(c, pls);
+});
+document.addEventListener("click", e => { if (e.target.closest("[data-cxopentags]")) { e.preventDefault(); openTags(); } });
 
 async function cxRenderVersions(c) {
   try {
@@ -5364,7 +5599,7 @@ async function playPath(path) {
   try {
     const r = await get("/api/playlist?path=" + encodeURIComponent(path));
     if (!r.items.length) return toast("Nothing playable in that folder");
-    plQ = r.items; plI = 0; plStart();
+    plQ = r.items; plI = 0; plCx = null; plStart();
   } catch (e) { alert(e.message); }
 }
 function plStart() {
@@ -5375,7 +5610,9 @@ function plStart() {
   $("#plShare").hidden = !canShareItem(it.kind === "video" ? "video" : "music", it.path);
   $("#plBig").hidden = $("#plUndock").hidden = it.kind !== "video"; $("#plEq").hidden = it.kind === "video";
   $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${it.ext.toUpperCase()} · ${it.path.split("/").slice(-3, -1).join(" / ")}`;
+  if (plCx && it.artist) $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${it.artist} · ${(dkCass() || {}).name || ""}`;
   $("#plPrev").disabled = plI === 0; $("#plNext").disabled = plI >= plQ.length - 1;
+  setTimeout(deckRender);
   const ok = !!it.type;          // try it; formats the browser can't decode fall back to "Open in your player"
   $("#plNo").hidden = ok;
   v.hidden = !ok;
@@ -5388,7 +5625,7 @@ $("#plMedia").addEventListener("ended", () => { if (plI < plQ.length - 1) { plI+
 $("#plMedia").addEventListener("error", () => { if (plEl().getAttribute("src")) { $("#plNo").hidden = false; plEl().hidden = true; } });
 $("#plPrev").onclick = () => { if (plI > 0) { plI--; plStart(); } };
 $("#plNext").onclick = () => { if (plI < plQ.length - 1) { plI++; plStart(); } };
-$("#plClose").onclick = () => { const v = plEl(); v.pause(); v.removeAttribute("src"); v.load(); $("#player").hidden = true; };
+$("#plClose").onclick = () => { const v = plEl(); v.pause(); v.removeAttribute("src"); v.load(); $("#player").hidden = true; plCx = null; deckRender(); };
 $("#plOpen").onclick = () => post("/api/open", { path: plQ[plI].path }).then(() => { plEl().pause(); toast("Opened in your default player"); }).catch(e => alert(e.message));
 $("#plShare").onclick = () => { const it = plQ[plI]; if (it) openShare(it.kind === "video" ? "movie" : "track", it.path); };
 $("#plFinder").onclick = () => post("/api/reveal", { path: ARCHIVE_PATH + "/" + plQ[plI].path }).catch(e => alert(e.message));
@@ -5403,6 +5640,120 @@ document.addEventListener("keydown", e => {
   if (e.code === "Space" && document.activeElement === document.body) { e.preventDefault(); const v = plEl(); v.paused ? v.play() : v.pause(); }
 });
 
+// ================= Deck: the mini player in the top bar. Play a cassette, see it turn, swap it for another
+let plCx = null, dkSwapIn = false, dkSeeking = false;
+const DK_PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>`, DK_PAUSE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>`;
+const dkReduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function deckSvg(color, label, prog, spin, cls) {   // the cassette as on the canvas: tape moves from the left reel to the right as the cassette plays
+  const p = Math.max(0, Math.min(1, prog || 0)), lr = 13 + 6 * (1 - p), rr = 13 + 6 * p;
+  const teeth = [0, 60, 120, 180, 240, 300].map(a => `<rect x="-1" y="-5.6" width="2" height="2.6" rx=".6" fill="#eef3fa" transform="rotate(${a})"/>`).join("");
+  const spool = (cx, r, k) => `<g transform="translate(${cx} 79)"><circle class="dk${k}" r="${r.toFixed(1)}" fill="#3b2b24"/><g class="hub"><circle class="dk${k}i" r="${(r - 3).toFixed(1)}" fill="none" stroke="#56402f" stroke-width="1.2" stroke-dasharray="3 5"/></g></g>`;
+  const hub = cx => `<g transform="translate(${cx} 79)"><g class="hub"><circle r="8.5" fill="#eef3fa"/><circle r="5.4" fill="#16202f"/>${teeth}</g></g>`;
+  return `<svg class="dkc ${spin ? "dkspin" : ""} ${cls || ""}" viewBox="0 0 200 128" aria-hidden="true"><rect x="2" y="2" width="196" height="124" rx="12" fill="${esc(color || "#5cc8ff")}"/>
+    <rect x="14" y="12" width="172" height="34" rx="5" fill="#f4f1e8"/><text x="24" y="35" font-family="Lexend, system-ui, sans-serif" font-size="16" font-weight="700" fill="#16202f">${esc(String(label || "").slice(0, 17))}</text>
+    <rect x="40" y="54" width="120" height="50" rx="25" fill="#0b1220"/>${spool(72, lr, "l")}${spool(128, rr, "r")}
+    <line class="dkt" x1="72" y1="${(79 + lr).toFixed(1)}" x2="128" y2="${(79 + rr).toFixed(1)}" stroke="#3b2b24" stroke-width="1.6"/>${hub(72)}${hub(128)}
+    <path d="M58 126 L66 110 L134 110 L142 126" fill="#0b1220" opacity=".18"/></svg>`;
+}
+const dkCass = () => plCx && ((dev && dev.cassettes) || []).find(x => x.id === plCx.id);
+function dkProg() {
+  const v = plEl(); if (!plQ.length) return 0;
+  const tot = plQ.reduce((a, x) => a + (x.secs || 0), 0), cur = v.currentTime || 0;
+  if (!tot) return (plI + (v.duration ? cur / v.duration : 0)) / plQ.length;
+  return (plQ.slice(0, plI).reduce((a, x) => a + (x.secs || 0), 0) + cur) / tot;
+}
+function dkTick() {
+  const v = plEl(), p = Math.max(0, Math.min(1, dkProg())), lr = 13 + 6 * (1 - p), rr = 13 + 6 * p, on = !!plQ.length && !v.paused;
+  document.querySelectorAll(".dkc.live").forEach(s => {
+    const set = (q, a, val) => { const n = s.querySelector(q); if (n) n.setAttribute(a, val.toFixed(1)); };
+    set(".dkl", "r", lr); set(".dkr", "r", rr); set(".dkli", "r", lr - 3); set(".dkri", "r", rr - 3); set(".dkt", "y1", 79 + lr); set(".dkt", "y2", 79 + rr);
+    s.classList.toggle("dkspin", on);
+  });
+  if (!$("#deckPop").hidden) {
+    const sk = $("#dkSeek"); sk.max = Math.max(1, Math.floor(v.duration || 0)); if (!dkSeeking) sk.value = Math.floor(v.currentTime || 0);
+    sk.style.setProperty("--p", ((v.currentTime || 0) / (v.duration || 1) * 100).toFixed(1) + "%");
+    $("#dkTime").textContent = `${dkT(v.currentTime)} / ${v.duration ? dkT(v.duration) : "–"}`;
+  }
+}
+async function cxPlay(id, plId, at) {
+  const c = ((dev && dev.cassettes) || []).find(x => x.id === id); if (!c) return;
+  try {
+    if (!cxSongs[id]) { const v = await post("/api/devices", { action: "cassette-version", id, v: "current" }); cxSongs[id] = v.items.map((x, i) => Object.assign({ n: i + 1 }, x)); }
+  } catch (e) { return alert(e.message); }
+  const it = cxSongs[id].filter(x => x.path && !x.missing), by = Object.fromEntries(it.map(x => [x.path, x]));
+  const pl = plId && (c.playlists || []).find(x => x.id === plId), list = pl ? pl.paths.map(x => by[x]).filter(Boolean) : it;
+  if (!list.length) return toast(pl ? `“${pl.name}” has no songs to play yet` : "Nothing on that cassette to play");
+  plQ = list.map(x => { const ext = (x.ext || x.path.split(".").pop() || "").toLowerCase(); return { path: x.path, name: x.title || x.path.split("/").pop(), artist: x.artist, ext, kind: "audio", type: "audio/" + ext, secs: x.secs || 0 }; });
+  plI = at ? Math.max(0, plQ.findIndex(x => x.path === at)) : 0;
+  plCx = { id, pl: pl ? pl.id : null };
+  plStart();
+}
+function deckRender() {
+  const cs = (dev && dev.cassettes) || [], c = dkCass(), it = plQ[plI], v = plEl(), playing = !!it && !$("#player").hidden && !v.paused;
+  const deck = $("#deck"); if (!deck) return;
+  deck.hidden = !cs.length && !it;
+  $("#deckBtn").classList.toggle("on", !!it && !$("#player").hidden);
+  $("#deckArt").innerHTML = c ? deckSvg(c.color, "", dkProg(), playing, "live") : deckSvg("#2a3850", "", 0, false);
+  const active = !!it && !$("#player").hidden;
+  $("#deckT").textContent = active ? it.name : "Play a cassette";
+  $("#deckS").textContent = active ? (c ? [it.artist, c.name].filter(Boolean).join(" · ") : (it.ext || "").toUpperCase()) : `${num(cs.length)} on the shelf`;
+  $("#deckPP").hidden = !active; $("#deckPP").innerHTML = playing ? DK_PAUSE : DK_PLAY; $("#deckPP").setAttribute("aria-label", playing ? "Pause" : "Play");
+  $("#deckBtn").setAttribute("aria-label", active ? `Cassette player: ${it.name}${c ? ", from " + c.name : ""}` : "Cassette player: pick a cassette to play");
+  if (!$("#deckPop").hidden) dkPopRender();
+}
+function dkPopRender() {
+  const cs = (dev && dev.cassettes) || [], c = dkCass(), it = plQ[plI], v = plEl(), active = !!it && !$("#player").hidden, playing = active && !v.paused;
+  const slot = $("#dkSlot"), want = c ? c.id + "|" + (playing ? 1 : 0) : "";
+  if (slot.dataset.k !== want || dkSwapIn) {
+    slot.innerHTML = c ? deckSvg(c.color, c.name, dkProg(), playing, "live" + (dkSwapIn && !dkReduce() ? " dkin" : "")) : `<div class="dkempty">The deck is empty.<br>Pick a cassette below.</div>`;
+    slot.dataset.k = want; dkSwapIn = false;
+  }
+  $("#dkTitle").textContent = active ? it.name : "Nothing playing";
+  const pl = c && plCx.pl && (c.playlists || []).find(x => x.id === plCx.pl);
+  $("#dkSub").textContent = active ? [it.artist, c ? c.name + (pl ? " · " + pl.name : "") : null, plQ.length > 1 ? `${plI + 1} of ${plQ.length}` : ""].filter(Boolean).join(" · ") : cs.length ? "Pick a cassette to play it here." : "Make a cassette first, on Cassettes.";
+  $("#dkPlay").innerHTML = playing ? DK_PAUSE : DK_PLAY; $("#dkPlay").setAttribute("aria-label", playing ? "Pause" : "Play"); $("#dkPlay").disabled = !active;
+  $("#dkPrev").disabled = !active || plI === 0; $("#dkNext").disabled = !active || plI >= plQ.length - 1;
+  $("#dkSeek").disabled = !active;
+  const sel = $("#dkList"); sel.hidden = !c;
+  if (c) sel.innerHTML = `<option value="">All songs · ${num(c.count)}</option>` + (c.playlists || []).map(p => `<option value="${esc(p.id)}" ${plCx.pl === p.id ? "selected" : ""}>${esc(p.name)} · ${num(p.paths.length)}</option>`).join("");
+  $("#dkShelf").innerHTML = cs.length ? cs.map(x => { const on = c && x.id === c.id; return `<button type="button" class="dkcas ${on ? "on" : ""}" data-dkswap="${esc(x.id)}" role="listitem" aria-current="${on}" title="${esc(x.name)}">
+      <span class="dkmini">${deckSvg(x.color, "", 0, false)}</span><span class="dkcn"><b>${esc(x.name)}</b><small>${on ? (playing ? "playing" : "in the deck") : num(x.count) + " songs"}</small></span></button>`; }).join("")
+    : `<p class="small muted" style="margin:0">No cassettes yet. <a href="#/cassettes">Make one</a>.</p>`;
+  dkTick();
+}
+async function dkSwap(id, plId) {
+  const old = $("#dkSlot").querySelector("svg");
+  if (old && !dkReduce() && (!plCx || plCx.id !== id)) { old.classList.add("dkout"); await new Promise(r => setTimeout(r, 300)); }
+  dkSwapIn = true; await cxPlay(id, plId || null); deckRender();
+}
+function dkPlace() { const r = $("#deckBtn").getBoundingClientRect(), p = $("#deckPop"); p.style.top = (r.bottom + 8) + "px"; p.style.left = Math.max(12, Math.min(r.left, innerWidth - p.offsetWidth - 12)) + "px"; }
+function dkToggle(open) {
+  const p = $("#deckPop"); open = open == null ? p.hidden : open;
+  p.hidden = !open; $("#deckBtn").setAttribute("aria-expanded", open);
+  if (open) { $("#actPop").hidden = true; $("#devPop").hidden = true; $("#dkSlot").dataset.k = "-"; dkPopRender(); dkPlace(); if (!dev) get("/api/devices").then(d => { if (!dev) dev = d; deckRender(); }).catch(() => {}); }
+}
+$("#deckBtn").onclick = () => dkToggle();
+$("#deckPP").onclick = () => { const v = plEl(); if (!plQ.length) return; v.paused ? v.play().catch(() => {}) : v.pause(); };
+$("#dkPlay").onclick = $("#deckPP").onclick;
+$("#dkPrev").onclick = () => $("#plPrev").onclick();
+$("#dkNext").onclick = () => $("#plNext").onclick();
+$("#dkList").onchange = e => { const c = dkCass(); if (c) cxPlay(c.id, e.target.value || null); };
+$("#dkSeek").addEventListener("input", e => { dkSeeking = true; const v = plEl(); $("#dkTime").textContent = `${dkT(+e.target.value)} / ${v.duration ? dkT(v.duration) : "–"}`; });
+$("#dkSeek").addEventListener("change", e => { const v = plEl(); if (v.duration) v.currentTime = +e.target.value; dkSeeking = false; });
+document.addEventListener("click", e => {
+  const s = e.target.closest("[data-dkswap]"); if (s) { e.preventDefault(); return dkSwap(s.dataset.dkswap); }
+  const p = $("#deckPop"); if (!p.hidden && !e.target.closest("#deckPop,#deck")) dkToggle(false);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#deckPop").hidden) { dkToggle(false); $("#deckBtn").focus(); } });
+addEventListener("resize", () => { if (!$("#deckPop").hidden) dkPlace(); });
+["play", "pause", "ended", "loadedmetadata", "emptied"].forEach(ev => $("#plMedia").addEventListener(ev, deckRender));
+$("#plMedia").addEventListener("timeupdate", dkTick);
+if (!dev) get("/api/devices").then(d => { if (!dev) dev = d; deckRender(); }).catch(() => {});
+// when the top of the page scrolls away, the deck floats in the top corner so it's always one click away
+if (window.IntersectionObserver) new IntersectionObserver(([en]) => { $("#deck").classList.toggle("float", !en.isIntersecting); if (!$("#deckPop").hidden) dkPlace(); }, { threshold: 0 }).observe($("header"));
+addEventListener("resize", () => { if (cxTab === "playlists" && cxPlAdd && $("#cxPanel") && !!document.querySelector(".plsplit") !== cxPlWide()) renderCxPanel(); });
+
+document.addEventListener("click", e => { const b = e.target.closest("[data-cxplayc]"); if (b) { e.preventDefault(); cxPlay(b.dataset.cxplayc); } });
 // ================= Player: ear adjustment =================
 // media -> pre-amp -> general EQ (10) -> mono/stereo -> split L|R -> per-ear EQ (6) -> per-ear gain -> merge -> limiter -> out
 const EQ_EAR_F = [250, 500, 1000, 2000, 4000, 8000], EQ_MAIN_F = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];

@@ -264,14 +264,20 @@ def version(cid, n):
     try:                                 # length and favorite for each song, from the catalog
         c = media.db(ro=True)
         ps = [x["path"] for x in items]
-        info, favs = {}, set()
+        info, favs, tg = {}, set(), {}
         for i in range(0, len(ps), 500):
             ch = ps[i:i + 500]; q = ",".join("?" * len(ch))
-            info.update({r[0]: r[1] for r in c.execute("SELECT path, duration FROM items WHERE path IN (%s)" % q, ch)})
+            info.update({r[0]: r[1:] for r in c.execute("SELECT path, duration, quality, ext, year FROM items WHERE path IN (%s)" % q, ch)})
             favs.update(r[0] for r in c.execute("SELECT path FROM favorites WHERE path IN (%s)" % q, ch))
+            try:
+                for p, t in c.execute("SELECT path, tag FROM song_tags WHERE state='on' AND path IN (%s)" % q, ch): tg.setdefault(p, []).append(t)
+            except Exception: pass
         c.close()
-        for x in items:
-            x["secs"] = int(round(info.get(x["path"]) or 0)); x["fav"] = x["path"] in favs
+        for x in items:             # length, favorite, quality, format, year and genre tags: what the picker filters on
+            d, qu, ext, yr = info.get(x["path"]) or (0, None, None, None)
+            x["secs"] = int(round(d or 0)); x["fav"] = x["path"] in favs
+            x["quality"], x["ext"], x["year"] = qu, (ext or "").lower() or None, (str(yr)[:4] if yr else None)
+            x["tags"] = sorted(tg.get(x["path"], []))
     except Exception:
         pass
     return {k: v[k] for k in ("v", "ts", "reason", "name", "source", "count", "bytes")} | {"items": items}
