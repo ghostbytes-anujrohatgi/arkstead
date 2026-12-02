@@ -3607,7 +3607,10 @@ function cxGo(id, tab, q) {
   if (location.hash !== h) location.hash = h; else loadCassettes();
 }
 async function loadCassettes() {
-  try { dev = await get("/api/devices"); } catch (e) { $("#cxCards").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  try { dev = await get("/api/devices"); } catch (e) {
+    if (!loadCassettes.retried) { loadCassettes.retried = true; setTimeout(loadCassettes, 1500); return; }
+    $("#cxShelfView").hidden = false; $("#cxPage").hidden = true; $("#cxCards").hidden = false; $("#cxCards").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  loadCassettes.retried = false;
   if (cPending) { const p = cPending; cPending = null; openCassette(p.edit || null, null, p.query); cRestoreDraft(p); }
   const cs = dev.cassettes || [], id = cxIdFromHash(), c = id && cs.find(x => x.id === id);
   if (id && !c) { location.hash = "#/cassettes"; return; }
@@ -3666,6 +3669,7 @@ function renderCxTable(list) {
       <td><div class="rowact" style="display:flex;gap:4px"><button class="small" data-cxsongs2="${esc(c.id)}" title="See and search its songs">Songs</button><button class="small" data-cxshare="${esc(c.id)}" title="Share it">Share</button></div></td></tr>`;
   }).join("") || `<tr><td colspan="12" class="muted">No cassette matches.</td></tr>`}</tbody>`;
 }
+const CX_TRIM = [["list", "trim from the end of the list"], ["newest", "trim the oldest additions (newest always go on)"], ["favorites", "keep favorites, trim the rest from the end"]];
 const CX_SHOW = [["on", "On a player"], ["trim", "Trimmed"], ["off", "Not on a player"]];
 function renderCxList() {
   const cs = dev.cassettes || [];
@@ -3788,11 +3792,12 @@ function renderCxPanel() {
   if (cxTab === "players") {
     const others = dev.devices.filter(d => !(c.devices || []).some(x => x.id === d.id));
     P.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px">${(c.devices || []).map(d => { const f0 = cxFit[c.id + "|" + d.id], f = f0 && f0 !== "loading" ? f0 : d.fit; const dv = dev.devices.find(x => x.id === d.id) || {}; const sl = (dv.cassettes || []).find(x => x.id === c.id) || {};
-          const rules = [sl.order === "newest" ? "newest first" : sl.order === "list" ? "list order" : "favorites first", sl.favorites_only ? "favorites only" : "", sl.leave_off && sl.leave_off.length ? `${sl.leave_off.length} on your leave-off list` : "", sl.smaller ? "shrink to fit" : ""].filter(Boolean).join(", then ");
+          const rules = [sl.favorites_only ? "favorites only" : "", sl.leave_off && sl.leave_off.length ? `${sl.leave_off.length} on your leave-off list` : "", sl.smaller ? "shrink to fit" : ""].filter(Boolean).join(" · ");
           const off = f && f.trimmed ? f.total - f.kept : 0;
           return `<div class="cxdev ${f && f.trimmed ? "trim" : ""}"><div class="row"><b>${esc(d.name)}</b>${f ? `<span class="chip ${f.trimmed ? "warn" : "ok"}">${f.trimmed ? `${num(f.kept)} of ${num(f.total)} fit` : `all ${num(f.total)} fit`}</span>` : `<span class="chip">working it out…</span>`}</div>
             ${f && f.trimmed ? `<span class="small muted">${f.by_rule ? `${num(f.by_rule)} left off by your rules · ` : ""}${f.cant_play ? `${num(f.cant_play)} it can't play · ` : ""}${f.left_space ? `${num(f.left_space)} for space${f.estimated ? " (space as of its last plug-in)" : ""}` : ""}. The cassette itself doesn't change.</span>` : ""}
-            <span class="small muted">When it doesn't fit: ${esc(rules)}.</span>
+            <label class="small" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">When it doesn't fit, <select data-cxtrim="${esc(d.id)}" aria-label="How to trim on ${esc(d.name)}">${CX_TRIM.map(([k, l]) => `<option value="${k}" ${(sl.order || "favorites") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+            ${rules ? `<span class="small muted">Also: ${esc(rules)}.</span>` : ""}
             <span style="display:flex;gap:8px;flex-wrap:wrap">${off ? `<button class="small" data-cxleft="${esc(d.id)}">See the ${num(off)} left off</button>` : ""}<button class="small" data-dcass="${esc(d.id)}">Change rules</button><button class="small" data-cxoff="${esc(d.id)}">Take off this player</button></span></div>`; }).join("") || `<p class="small muted" style="margin:0">Not on a player yet.</p>`}</div>
       ${others.length ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px"><select id="cxAddDev" aria-label="Player">${others.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</select><button class="primary" data-cxadd="${esc(c.id)}">Put on this player</button></div>` : dev.devices.length ? "" : `<p class="small muted">Set up a player on the <a href="#/devices">Devices</a> page first.</p>`}
       <p class="small muted">Every player gets the whole cassette unless it's short on space; then it gets a trimmed copy by its own rules. Songs go on at the player's next sync.</p>`;
@@ -3903,7 +3908,7 @@ function renderDcRows() {
     const sl = dcSlots.find(x => x.id === c.id);
     return `<div class="dcrow"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-dcon="${esc(c.id)}" ${sl ? "checked" : ""}><i style="width:12px;height:12px;border-radius:3px;background:${esc(c.color)};display:inline-block"></i><b>${esc(c.name)}</b><span class="small muted">${num(c.count)} songs · ${fmt(c.bytes)}</span></label>
       ${sl ? `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding-left:28px">
-        <label class="small" style="display:flex;gap:6px;align-items:center">Keep first <select data-dcorder="${esc(c.id)}"><option value="favorites" ${sl.order === "favorites" ? "selected" : ""}>favorites</option><option value="newest" ${sl.order === "newest" ? "selected" : ""}>newest</option><option value="list" ${sl.order === "list" ? "selected" : ""}>in list order</option></select></label>
+        <label class="small" style="display:flex;gap:6px;align-items:center">If short on space <select data-dcorder="${esc(c.id)}">${CX_TRIM.map(([k, l]) => `<option value="${k}" ${(sl.order || "favorites") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-dcfav="${esc(c.id)}" ${sl.favorites_only ? "checked" : ""}> Favorites only</label>
         ${shrinkTxt ? `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-dcsmall="${esc(c.id)}" ${sl.smaller ? "checked" : ""}> ${shrinkTxt}</label>` : `<span class="small muted">No shrinking: the device never converts</span>`}
         <button class="small" data-dcleave="${esc(c.id)}">Leave-off list${sl.leave_off && sl.leave_off.length ? ` · ${sl.leave_off.length}` : ""}…</button></div>` : ""}</div>`;
@@ -4055,7 +4060,13 @@ $("#cvQ").oninput = renderCv; $("#cvSort").onchange = renderCv;
 $("#cvF").onclick = e => { const b = e.target.closest("[data-cvf]"); if (b) { cvState.f = b.dataset.cvf; renderCv(); } };
 $("#cxQ").oninput = renderCxList;
 document.addEventListener("input", e => { if (e.target.id === "cxsQ") { cxSongQ = e.target.value; renderCxSongs(); } });
-document.addEventListener("change", e => { if (e.target.id === "cxsSort") renderCxSongs(); });
+document.addEventListener("change", async e => {
+  if (e.target.id === "cxsSort") return renderCxSongs();
+  const did = e.target.dataset && e.target.dataset.cxtrim; if (!did) return;
+  const d = dev.devices.find(x => x.id === did); if (!d) return;
+  const slots = (d.cassettes || []).map(x => x.id === cxSel ? Object.assign({}, x, { order: e.target.value }) : x);
+  try { await cxSetDeviceCassettes(did, slots); Object.keys(cxLeft).forEach(k => { if (k.endsWith("|" + did)) delete cxLeft[k]; }); toast(`${d.name}: ${CX_TRIM.find(x => x[0] === e.target.value)[1]}. It changes at the next sync.`); loadCassettes(); } catch (err) { alert(err.message); }
+});
 document.addEventListener("click", e => { const m = $("#cxMenu"); if (m && !m.hidden && !e.target.closest(".cxacts")) m.hidden = true; });
 document.addEventListener("keydown", e => { const m = $("#cxMenu"); if (e.key === "Escape" && m && !m.hidden) { m.hidden = true; $("[data-cxmenu]").focus(); } });
 $("#cxNew").onclick = () => openCassette(null);

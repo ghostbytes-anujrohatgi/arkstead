@@ -421,6 +421,15 @@ def _playlist_name(name):
     return (re.sub(r'[\\/:*?"<>|]+', "-", name or "Cassette").strip() or "Cassette")[:80] + ".m3u8"
 
 
+def _added(rel):
+    """When a file arrived in the archive: its creation time there (copies keep the source's modified time)."""
+    try:
+        st = os.stat(os.path.join(ARCHIVE, rel))
+        return getattr(st, "st_birthtime", 0) or st.st_mtime
+    except OSError:
+        return 0
+
+
 def _cassette_wants(d, layout, fat, favs):
     """Songs each cassette on this device stands for, after its own rules (favorites only, leave-off list),
     in the order they should be kept when space runs out."""
@@ -437,7 +446,9 @@ def _cassette_wants(d, layout, fat, favs):
             picked.append((i, r))
         order = slot.get("order") or "favorites"
         if order == "favorites": picked.sort(key=lambda t: (t[1]["path"] not in favs, t[0]))
-        elif order == "newest": picked.sort(key=lambda t: -(t[1].get("mtime") or 0))
+        elif order == "newest":       # newest additions to the archive go on first; the oldest are trimmed
+            picked.sort(key=lambda t: (-_added(t[1]["path"]), t[0]))
+        # "list": keep the cassette's own order, so a short device loses songs from the end
         for rank, (i, r) in enumerate(picked):
             src = os.path.join(ARCHIVE, r["path"])
             try: st = os.stat(src)
@@ -519,9 +530,14 @@ def plan(did, view_id=None, allow_risky=False):
     if d.get("fit") == "favorites": vgroups.sort(key=lambda g: (-sum(x["fav"] for x in g), g[0]["group"] not in onboard, -max(x["mtime"] for x in g)))
     elif d.get("fit") == "newest": vgroups.sort(key=lambda g: (g[0]["group"] not in onboard, -max(x["mtime"] for x in g)))
     keep, left_out, used = [], [], 0
+    strict = {c["id"] for c in csumm if c.get("order") in ("list", "newest")}   # trim strictly: once one doesn't fit, the rest stay off
+    cut = set()
     for g in cgroups + vgroups:
         sz = sum(x["size"] for x in g)
+        cid = g[0].get("cassette")
+        if cid in cut: left_out.append(g); continue
         if budget is not None and used + sz > budget:
+            if cid in strict: cut.add(cid)
             if d.get("fit") == "stop" and not g[0]["group"].startswith("cs:"):
                 raise ValueError("the view needs %s but the device only has %s" % (media_fmt(sum(x["size"] for x in want)), media_fmt(budget)))
             left_out.append(g); continue
