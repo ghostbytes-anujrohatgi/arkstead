@@ -123,6 +123,26 @@ def _clean_name(v):
     return v
 
 
+def set_playlists(cid, lists):
+    """Smaller playlists made from a cassette's own songs (e.g. "Party"). They belong to the cassette: every player that
+    carries it gets them next to the cassette's main playlist, when that player has playlists turned on."""
+    cs = load_all()
+    c = next((x for x in cs if x["id"] == cid), None)
+    if not c: raise ValueError("no such cassette")
+    out, names = [], set()
+    for i, p in enumerate((lists or [])[:40]):
+        name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", str(p.get("name") or "")).strip()[:50]
+        if not name: raise ValueError("every playlist needs a name")
+        if name.lower() in names: raise ValueError("two playlists are called “%s”" % name)
+        names.add(name.lower())
+        pid = p.get("id") if re.match(r"^p[0-9a-z]{1,12}$", str(p.get("id") or "")) else "p%x" % (int(dt.datetime.now().timestamp() * 1000) + i)
+        paths = list(dict.fromkeys(str(x) for x in (p.get("paths") or []) if isinstance(x, str) and ".." not in x))[:5000]
+        out.append({"id": pid, "name": name, "paths": paths})
+    c["playlists"] = out; c["updated"] = _now(); save_all(cs)
+    media.audit("cassette-playlists", source=cid, reason=", ".join("%s (%d)" % (p["name"], len(p["paths"])) for p in out) or "none")
+    return {"id": cid, "playlists": out}
+
+
 def set_tags(cid, tags):
     cs = load_all()
     c = next((x for x in cs if x["id"] == cid), None)

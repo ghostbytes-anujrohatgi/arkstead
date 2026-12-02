@@ -552,9 +552,9 @@ def _cassette_wants(d, layout, fat, favs):
             rel = media.render(layout, r)
             if isinstance(cv, dict): rel = os.path.splitext(rel)[0] + (".m4a" if cv["to"] == "aac" else ".flac")
             wants.append({"rel": _clean_fat(rel, fat), "src": src, "size": conv_size(r, st.st_size, cv), "src_size": st.st_size, "mtime": st.st_mtime,
-                          "group": "cs:%s:%05d" % (c["id"], rank), "fav": r["path"] in favs, "cassette": c["id"], "pos": i,
+                          "group": "cs:%s:%05d" % (c["id"], rank), "fav": r["path"] in favs, "cassette": c["id"], "pos": i, "path": r["path"],
                           "conv": cv if isinstance(cv, dict) else None})
-        summ.append({"id": c["id"], "name": c["name"], "color": c.get("color"), "total": len(rows), "by_rule": by_rule, "cant_play": cant,
+        summ.append({"id": c["id"], "name": c["name"], "color": c.get("color"), "total": len(rows), "subs": c.get("playlists") or [], "by_rule": by_rule, "cant_play": cant,
                      "leave_off": len(leave & {r["path"] for r in rows}), "order": order,
                      "favorites_only": bool(slot.get("favorites_only")), "smaller": bool(slot.get("smaller"))})
     return wants, summ
@@ -658,7 +658,12 @@ def plan(did, view_id=None, allow_risky=False):
         cs["bytes"] = sum(w["size"] for w in on)
         cs["trimmed"] = cs["kept"] < cs["total"]
         plm = d.get("playlists") if d.get("playlists") in PLAYLIST_MODES else "m3u8"
-        if plm != "off": playlists[_playlist_name(cs["name"], plm)] = [w["rel"] for w in sorted(on, key=lambda w: w.get("pos", 0))]
+        if plm != "off":
+            playlists[_playlist_name(cs["name"], plm)] = [w["rel"] for w in sorted(on, key=lambda w: w.get("pos", 0))]
+            rel_of = {m["path"]: by_src[m["src"]]["rel"] for m in mine if id(by_src.get(m["src"])) in kept_ids}
+            for sp in cs.get("subs", []):        # the cassette's own smaller playlists travel with it
+                rels = [rel_of[x] for x in sp.get("paths", []) if x in rel_of]
+                if rels: playlists[_playlist_name("%s - %s" % (cs["name"], sp["name"]), plm)] = rels
     so = {"count": 0, "discs": [], "buy_total": 0}
     if view:
         try:
