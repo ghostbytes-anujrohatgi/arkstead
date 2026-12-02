@@ -231,6 +231,19 @@ def snapshot(d, reason):
         return n
 
 
+def refresh(view_id=None, reason="source changed"):
+    """Take a fresh snapshot of every cassette that follows this view (or all of them), so the deck, devices
+    and cassette counts show today's list without waiting for someone to open the Cassettes page."""
+    n = 0
+    for c in load_all():
+        if view_id is not None and c.get("view") != view_id: continue
+        try:
+            if snapshot(c, reason) is not None: n += 1
+        except Exception:
+            pass
+    return n
+
+
 def history(cid):
     """All versions, newest first, each compared with the one before it and with the archive as it is now."""
     d = _cassette(cid)

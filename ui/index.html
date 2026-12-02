@@ -4676,7 +4676,7 @@ $("#vNew").onclick = () => openView({ query: { type: ["music"], group: "album" }
 $("#vSave").onclick = async () => {
   try { $("#vSave").disabled = true; $("#vSave").textContent = "Building…";
     const v = await post("/api/views", { action: "save", ...vBody() });
-    $("#vDlg").close(); toast(`View “${v.name}” built: ${num(v.count)} links`);
+    $("#vDlg").close(); toast(`View “${v.name}” built: ${num(v.count)} links`); dkRefresh();
     if (cBack) { cPending = { ...cBack, view: v.id }; cBack = null; location.hash = "#/cassettes"; if (curPage === "cassettes") loadCassettes(); return; }
     location.hash = "#/views"; loadViews();
   } catch (e) { alert(e.message); } finally { $("#vSave").disabled = false; $("#vSave").textContent = "Save & build"; }
@@ -4715,7 +4715,7 @@ document.addEventListener("click", async e => {
   if (b.dataset.starter !== undefined) return openView({ ...STARTERS[+b.dataset.starter], query: { ...STARTERS[+b.dataset.starter].query } });
   if (b.dataset.vedit) return openView(views.find(v => v.id === b.dataset.vedit));
   if (b.dataset.vsearch) { const v = views.find(x => x.id === b.dataset.vsearch); sq = { ...v.query }; sEditView = { ...v, origQuery: v.query }; location.hash = "#/search"; return; }
-  if (b.dataset.vbuild) { b.disabled = true; b.textContent = "Building…"; try { await post("/api/views", { action: "build", id: b.dataset.vbuild }); } catch (err) { alert(err.message); } return loadViews(); }
+  if (b.dataset.vbuild) { b.disabled = true; b.textContent = "Building…"; try { await post("/api/views", { action: "build", id: b.dataset.vbuild }); dkRefresh(); } catch (err) { alert(err.message); } return loadViews(); }
 });
 
 // ================= Devices =================
@@ -6116,10 +6116,15 @@ async function dkSwap(id, plId, row) {
   deckRender();
 }
 function dkPlace() { const r = $("#deckBtn").getBoundingClientRect(), p = $("#deckPop"); p.style.top = (r.bottom + 8) + "px"; p.style.left = Math.max(12, Math.min(r.left, innerWidth - p.offsetWidth - 12)) + "px"; }
+// Cassette lists change when their view or search does: fetch the shelf again and drop cached song lists that moved on
+async function dkRefresh() {
+  try { const d = await get("/api/devices"), old = Object.fromEntries(((dev && dev.cassettes) || []).map(c => [c.id, c.last_v]));
+    (d.cassettes || []).forEach(c => { if (old[c.id] !== c.last_v) delete cxSongs[c.id]; }); dev = d; deckRender(); } catch (e) {}
+}
 function dkToggle(open) {
   const p = $("#deckPop"); open = open == null ? p.hidden : open;
   p.hidden = !open; $("#deckBtn").setAttribute("aria-expanded", open);
-  if (open) { $("#actPop").hidden = true; $("#devPop").hidden = true; $("#dkSlot").dataset.k = "-"; dkPopRender(); dkPlace(); if (!dev) get("/api/devices").then(d => { if (!dev) dev = d; deckRender(); }).catch(() => {}); }
+  if (open) { $("#actPop").hidden = true; $("#devPop").hidden = true; $("#dkSlot").dataset.k = "-"; dkPopRender(); dkPlace(); dkRefresh(); }
 }
 $("#deckBtn").onclick = () => dkToggle();
 $("#deckPP").onclick = () => { if (!plCx && dkParked()) return dkResumeGo(); const v = plEl(); if (!plQ.length || !plCx) return; v.paused ? v.play().catch(() => {}) : v.pause(); };
