@@ -154,6 +154,16 @@ main>.card:nth-child(2){animation-delay:30ms}main>.card:nth-child(3){animation-d
 .cesl{display:grid;grid-template-columns:auto minmax(0,1fr) 46px;gap:4px 10px;align-items:center;margin-top:10px;font-size:13px}
 .cesl input[type=range]{width:100%}
 .cesl output{font-variant-numeric:tabular-nums;color:var(--muted);text-align:right;font-size:12px}
+.ingrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(260px,1fr);gap:16px;align-items:start}
+@media (max-width:860px){.ingrid{grid-template-columns:1fr}}
+.ingroup{margin-bottom:14px}.ingroup h3{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.inrow{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;padding:9px 10px;border-radius:12px;border:1.5px solid transparent;background:none;min-height:0;color:var(--ink)}
+.inrow:hover{background:var(--sunk);transform:none}.inrow.on{border-color:var(--accent);background:var(--sunk)}
+.inrow .dt{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.inrow .dt.on{background:var(--good)}.inrow .dt.setup{background:var(--warn)}.inrow .dt.link{background:var(--accent)}
+.inrow small{display:block;color:var(--muted);font-weight:500}
+.indetail{position:sticky;top:12px;border:1.5px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.indetail dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px}.indetail dt{color:var(--muted)}.indetail dd{margin:0}
 .banner small{display:block;font-weight:400;font-size:13px;color:var(--muted);margin-top:3px}
 .banner.busy{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}.banner.busy b{color:var(--warn)}
 .banner.ready{border-color:var(--good);background:color-mix(in srgb,var(--good) 10%,transparent)}.banner.ready b{color:var(--good)}
@@ -846,7 +856,7 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <div class="hsub" data-hubsub="carry"><a href="#/cassettes" data-route="cassettes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Cassettes</span></a><a href="#/devices" data-route="devices"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg><span>Devices</span></a><a href="#/servers" data-route="servers"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 8.5v4l3.5-2z" fill="currentColor"/></svg><span>Media servers</span></a></div>
   <div style="flex:1;min-height:12px"></div>
   <a href="#/rules" class="hub" data-hub="system" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>System</span></a>
-  <div class="hsub" data-hubsub="system"><a href="#/rules" data-route="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Rules</span></a><a href="#/backups" data-route="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Backups</span></a><a href="#/audit" data-route="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Audit log</span></a><a href="#/mcp" data-route="mcp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></a><a href="#/settings" data-route="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a></div>
+  <div class="hsub" data-hubsub="system"><a href="#/rules" data-route="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Rules</span></a><a href="#/backups" data-route="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Backups</span></a><a href="#/audit" data-route="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Audit log</span></a><a href="#/mcp" data-route="mcp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></a><a href="#/integrations" data-route="integrations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span>Integrations</span></a><a href="#/settings" data-route="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a></div>
   <button type="button" class="gotob" id="gotoBtn" aria-label="Go to… (⌘K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><span>Go to…</span><kbd>⌘K</kbd></button>
   <div class="foot"><span class="dot" id="navDot"></span> <span id="navState">Station off</span></div>
 </nav>
@@ -917,6 +927,11 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
     <p class="small">Via Go4 Groups. A “Drive” view (for example favorites, upbeat, under 6 minutes) gets copied to the phone with a playlist. How it reaches the phone depends on what Go4 Groups supports — folder sync, playlist import, or its own API.</p>
   </section>
 
+  <section class="card span12" data-page="integrations" hidden>
+    <div id="inNeed" class="banner busy" hidden></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><div id="inFilt" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+    <div class="ingrid"><div id="inList"></div><aside id="inDetail" class="indetail"><p class="muted small">Pick a service to see what it's for and what's sent.</p></aside></div>
+  </section>
   <section class="card span12" data-page="mcp">
     <div class="row"><h2 style="margin:0">Let Claude use the archive</h2><span style="flex:1"></span><span id="mcSum" style="display:flex;gap:6px;flex-wrap:wrap"></span></div>
     <p class="small muted">The MCP server lets an assistant such as Claude Code or Claude Desktop search the archive, build views, sync devices and read the audit log. It goes through this app, so the same guardrails apply: sources are never changed, nothing in the archive is deleted, and every call is written to the <a href="#/audit">audit log</a>.</p>
@@ -2446,6 +2461,7 @@ const PAGE = {
   search: ["Find & select", "The workbench: narrow the whole archive down with any filter, tick what you want, then export or copy it, favorite it, put it on a cassette or save it as a view. To browse and play, use the Library."],
   devices: ["Devices", "Players, SD cards and car sticks. Each one carries cassettes and/or a view, and catches up when it's plugged in."],
   cassettes: ["Cassettes", "Playlists you can hold: dynamic lists from a view or a search. Put them on any device; a device that's short on space gets a trimmed copy, the cassette itself never changes."],
+  integrations: ["Integrations", "Every outside service Arkstead uses or could use: what it's for, if it's set up, what's sent to it and what never is. Set each one up on its own page."],
   servers: ["Media servers", "Jellyfin and Plex: which parts of the archive they show, NSFW kept out, and a rescan after every new rip."],
   views: ["Views", "Different ways to see the same archive, built from links: nothing is copied or re-organised, and they update themselves."],
   history: ["Disc history", "What happened to every disc: what was filed, what was copied, what's still missing and how to finish it. Accepting a disc as is takes it out of Needs you, never out of here."],
@@ -2477,7 +2493,7 @@ function route() {
   $("#pageDesc").textContent = PAGE[curPage][1];
   document.title = PAGE[curPage][0] + " · Arkstead";
   ({ overview: loadOverview, library: loadLibrary, plan: () => showTab("plan"), music: loadFp, rebuy: loadRebuy,
-     history: loadHistory, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
+     history: loadHistory, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
   window.scrollTo(0, 0);
   if (/^#\/disc\/lookup/.test(location.hash)) setTimeout(() => {
     const c = $("#lookupCard"); c.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -3499,6 +3515,29 @@ $("#dlFull").onclick = () => dl.id && openLog(dl.id);
 $("#dlLines").addEventListener("scroll", () => { const b = $("#dlLines"); if (b.scrollHeight - b.scrollTop - b.clientHeight > 60 && $("#dlFollow").checked && document.activeElement === b) $("#dlFollow").checked = false; });
 $("#dlFollow").onchange = () => { if ($("#dlFollow").checked) { const b = $("#dlLines"); b.scrollTop = b.scrollHeight; } };
 document.addEventListener("click", e => { const b = e.target.closest("[data-dlf]"); if (!b) return; const k = b.dataset.dlf; dl.show.has(k) ? dl.show.delete(k) : dl.show.add(k); dlRender(true); });
+
+// ---------- Integrations: every outside service in one list ----------
+let inData = null, inSel = null, inF = "";
+const IN_STATE = { on: ["on", "Working"], setup: ["setup", "Needs setting up"], off: ["", "Not set up"], link: ["link", "Link only"] };
+async function loadIntegrations() {
+  try { inData = await get("/api/integrations"); } catch (e) { $("#inList").innerHTML = `<p class="bad">${esc(e.message)}</p>`; return; }
+  renderIntegrations();
+}
+function renderIntegrations() {
+  const S = inData.services, n = inData.need_setup;
+  $("#inNeed").hidden = !n; $("#inNeed").innerHTML = n ? `<b>${n} need${n === 1 ? "s" : ""} setting up</b><small>${S.filter(s => s.state === "setup").map(s => esc(s.name) + " — " + esc(s.need)).join(" · ")}</small>` : "";
+  const cnt = k => S.filter(s => !k || s.state === k).length;
+  $("#inFilt").innerHTML = [["", "All"], ["on", "Working"], ["setup", "Needs setup"], ["off", "Not set up"], ["link", "Links"]].map(([k, l]) => `<button class="chip ${inF === k ? "on" : ""}" data-inf="${k}" aria-pressed="${inF === k}">${l} · ${cnt(k)}</button>`).join("");
+  $("#inList").innerHTML = inData.groups.map(g => { const rows = S.filter(s => s.group === g && (!inF || s.state === inF)); if (!rows.length) return "";
+    return `<div class="ingroup"><h3>${esc(g)}</h3>${rows.map(s => `<button class="inrow ${inSel === s.id ? "on" : ""}" data-insel="${esc(s.id)}" aria-pressed="${inSel === s.id}"><span class="dt ${IN_STATE[s.state][0]}" aria-hidden="true"></span><span><b>${esc(s.name)}</b><small>${esc(s.purpose)}</small></span><span class="small muted">${IN_STATE[s.state][1]}${s.free ? "" : " · paid"}</span></button>`).join("")}</div>`; }).join("") || `<p class="muted">Nothing here.</p>`;
+  const s = S.find(x => x.id === inSel);
+  $("#inDetail").innerHTML = s ? `<div class="row" style="gap:8px"><b style="font-size:16px">${esc(s.name)}</b><span class="chip ${s.state === "on" ? "ok" : s.state === "setup" ? "warn" : ""}">${IN_STATE[s.state][1]}</span></div>
+    <p class="small" style="margin:0">${esc(s.purpose)}</p>
+    <dl><dt>Sent to it</dt><dd>${esc(s.sent)}</dd><dt>Never sent</dt><dd>${esc(s.never)}</dd>${s.need ? `<dt>Needs</dt><dd>${esc(s.need)}</dd>` : ""}<dt>Cost</dt><dd>${s.free ? "free" : "paid"}</dd><dt>Last used</dt><dd>${s.last_used ? when(s.last_used) : `<span class="muted">not recorded</span>`}</dd></dl>
+    <a class="btnlink small" href="${esc(s.where)}" style="align-self:flex-start">${s.state === "setup" || s.state === "off" ? "Set it up →" : "Open its page →"}</a>` : `<p class="muted small">Pick a service to see what it's for and what's sent.</p>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-insel],[data-inf]"); if (!b || !inData) return;
+  if (b.dataset.insel) inSel = b.dataset.insel; else inF = b.dataset.inf; renderIntegrations(); });
 
 // ---------- Log sheet ----------
 let lg = null, lgShow = new Set(["step", "identity", "verified", "warning", "error"]);

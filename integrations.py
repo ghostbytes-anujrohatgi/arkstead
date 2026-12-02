@@ -1,0 +1,82 @@
+"""Every outside service Arkstead talks to (or could), in one list: what it's for, whether it's set up, what is sent
+to it and what never is, where to configure it, and when it was last used. Read-only: setting things up still happens
+on each feature's own page, this only gathers the state."""
+import json, os
+
+from paths import SYSTEM
+
+AUDIT = os.path.join(SYSTEM, "logs", "audit.jsonl")
+
+
+def _json(path, default):
+    try:
+        with open(path) as f: return json.load(f)
+    except Exception: return default
+
+
+def _exists_nonempty(path):
+    try: return bool(open(path).read().strip())
+    except Exception: return False
+
+
+def _last_events(prefixes, limit_bytes=3_000_000):
+    """Most recent audit time per event prefix (reads the tail of the log only)."""
+    out = {}
+    try:
+        with open(AUDIT, "rb") as f:
+            f.seek(0, 2); size = f.tell(); f.seek(max(0, size - limit_bytes))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return out
+    for line in reversed(lines):
+        try: e = json.loads(line)
+        except Exception: continue
+        ev = e.get("event") or ""
+        for p in prefixes:
+            if p not in out and ev.startswith(p): out[p] = e.get("ts")
+        if len(out) == len(prefixes): break
+    return out
+
+
+def status():
+    sets = _json(os.path.join(SYSTEM, "status", "_disc_settings.json"), {})
+    mcp = _json(os.path.join(SYSTEM, "mcp.json"), {})
+    try:
+        import mediaservers
+        ms = mediaservers.status().get("servers", [])
+    except Exception:
+        ms = []
+    last = _last_events(["mcp-call", "rebuy-check", "lost-disc", "media-server-refresh", "disc-named", "named"])
+    gnu, aid = bool(sets.get("gnudb_email")), _exists_nonempty(os.path.join(SYSTEM, "config", "acoustid.key"))
+    plex = [s for s in ms if (s.get("kind") or s.get("type") or "").lower() == "plex"]
+    jelly = [s for s in ms if (s.get("kind") or s.get("type") or "").lower() == "jellyfin"]
+    S = []
+    def add(group, sid, name, state, purpose, sent, never, where, last_used=None, need=None, free=True):
+        S.append({"group": group, "id": sid, "name": name, "state": state, "purpose": purpose, "sent": sent, "never": never,
+                  "where": where, "last_used": last_used, "need": need, "free": free})
+    NEVER = "your files, your e-mail, your library list"
+    add("Look-up services", "musicbrainz", "MusicBrainz", "on", "Identifies CDs by their disc ID and fills in tags.", "the disc's track layout (TOC)", NEVER, "#/music", last.get("named"))
+    add("Look-up services", "caa", "Cover Art Archive", "on", "Covers for discs MusicBrainz found.", "the MusicBrainz release ID", NEVER, "#/music")
+    add("Look-up services", "deezer", "Deezer", "on", "Second opinion on albums, track lengths and covers.", "artist and album names, track lengths", NEVER, "#/music")
+    add("Look-up services", "itunes", "iTunes Search", "on", "Albums, lengths, covers and store prices (Re-buy, Lost discs).", "artist and album names", NEVER, "#/music", last.get("rebuy-check"))
+    add("Look-up services", "gnudb", "GnuDB", "on" if gnu else "setup", "Disc layout look-up for discs the others miss.", "the disc's track layout and the e-mail you registered", "anything else", "#/disc/lookup",
+        need=None if gnu else "your e-mail, registered with GnuDB")
+    add("Look-up services", "acoustid", "AcoustID", "on" if aid else "setup", "Identifies a song by its sound when tags and disc IDs fail.", "an audio fingerprint (not the audio) and song length", NEVER, "#/disc/lookup",
+        need=None if aid else "a free API key from acoustid.org")
+    add("Media servers", "jellyfin", "Jellyfin", "on" if jelly else "off", "Shows the archive on TVs and phones; rescans after each rip.", "rescan requests to your own server", "NSFW folders", "#/servers",
+        last.get("media-server-refresh"), need=None if jelly else "your server's address and an API key")
+    add("Media servers", "plex", "Plex", "on" if plex else "off", "Same as Jellyfin, for Plex.", "rescan requests to your own server", "NSFW folders", "#/servers",
+        last.get("media-server-refresh"), need=None if plex else "your server's address and a token")
+    add("Assistants", "mcp", "Claude (MCP)", "on", "Lets Claude search the archive, read rip logs, build views and name discs, under your switches.",
+        "what a tool returns (names, counts, logs)" + ("" if mcp.get("allow_nsfw") else ", never NSFW"), "audio, photos and video files", "#/mcp", last.get("mcp-call"))
+    add("Assistants", "anthropic", "Anthropic API (photo naming)", "off", "Read a sleeve photo inside the app to name a disc. The MCP route does the same with no key.",
+        "the sleeve photo", NEVER, "#/mcp", need="an Anthropic API key (paid)", free=False)
+    for sid, name in (("qobuz", "Qobuz"), ("hdtracks", "HDtracks"), ("presto", "Presto Music"), ("7digital", "7digital"), ("bandcamp", "Bandcamp")):
+        add("Stores", sid, name, "link", "Re-buy: opens the store's search for an album. No account needed.", "nothing until you click (then the album name goes in the link)", NEVER, "#/rebuy")
+    add("Subscriptions", "applemusic", "Apple Music", "on", "Lost discs and Ownership: is it on Apple Music? Builds playlists in your Music app.", "artist and track names (store search)", NEVER, "#/lost")
+    add("Subscriptions", "spotify", "Spotify", "off", "Ownership: what's covered by your subscription.", "track searches", NEVER, "#/settings", need="a Spotify developer app + sign-in")
+    add("Subscriptions", "tidal", "Tidal", "off", "Ownership: what's covered by your subscription.", "track searches", NEVER, "#/settings", need="a Tidal developer app + sign-in")
+    add("Off-site backup", "glacier", "Amazon S3 Glacier Deep Archive", "off", "An encrypted off-site copy of the archive.", "encrypted blobs only", "anything unencrypted, file names", "#/backups",
+        need="an AWS account (paid storage)", free=False)
+    need = [s for s in S if s["state"] == "setup"]
+    return {"services": S, "need_setup": len(need), "groups": list(dict.fromkeys(s["group"] for s in S))}
