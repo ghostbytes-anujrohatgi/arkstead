@@ -201,6 +201,9 @@ def build(log=print):
                 if v.get("auto", True):
                     try: build_view(v["id"], log=log)
                     except Exception as e: log("view %s: %s" % (v.get("name"), e))
+            try:
+                import cassettes; cassettes.refresh(None, "new or changed music")   # cassettes filled from a search
+            except Exception as e: log("cassettes: %s" % e)
         return n
     except Exception as e:
         state["error"] = str(e); raise
@@ -477,6 +480,10 @@ def build_view(vid, log=print):
     v.update(built=dt.datetime.now().isoformat(timespec="seconds"), count=len(links), root=root, kept_old=old if kept else None)
     save_views(vs)
     audit("view-built", source="views", dest_abs=root, reason="%s · %d links" % (v["name"], len(links)))
+    try:
+        import cassettes; cassettes.refresh(vid, "its view %s changed" % v["name"])
+    except Exception as e:
+        log("cassettes for view %s: %s" % (v.get("name"), e))
     log("view %s: %d links in %s%s" % (v["name"], len(links), root, " (old folder kept: it had %d real files)" % kept if kept else ""))
     return v
 
