@@ -841,6 +841,17 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
 #gtList .w{margin-left:auto;font-size:13px;color:var(--muted)}
 
 @media (max-width:640px){.albums{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}.album b{font-size:14px}}
+.rbcarts{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:14px;align-items:start}
+@media (max-width:1180px){.rbcarts{grid-template-columns:1fr}}
+.rbrules label{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;text-align:left;align-items:stretch}.rbrules label.chk{flex-direction:row;align-items:center;gap:8px}
+.rbvlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rbv{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1.5px solid var(--line);border-radius:10px;cursor:grab;flex-wrap:wrap}
+.rbv button{transform:none!important;padding:2px 8px}
+.rbcartlist{display:flex;flex-direction:column;gap:12px}
+.rbitems{list-style:none;margin:8px 0 0;padding:0}.rbitems li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1.5px solid var(--line);flex-wrap:wrap}
+.owplan{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.owp{display:flex;gap:12px;align-items:flex-start;cursor:pointer;font:inherit;color:inherit;white-space:normal;min-width:0;transform:none!important}.owp>b{font-size:26px;line-height:1}.owp>span{display:flex;flex-direction:column;gap:2px}
+.owp.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
 </style>
 </head>
 <body>
@@ -851,7 +862,7 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <a href="#/disc" class="hub" data-hub="bringin" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Bring in</span></a>
   <div class="hsub" data-hubsub="bringin"><a href="#/disc" data-route="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Disc station</span></a><a href="#/history" data-route="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>Disc history</span></a><a href="#/sources" data-route="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.9a1 1 0 0 1-.8-.4L9.9 4.4A1 1 0 0 0 9.1 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"/></svg><span>Sources</span></a><a href="#/plan" data-route="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"/></svg><span>Plan</span></a><a href="#/music" data-route="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4"/></svg><span>Identify music</span></a></div>
   <a href="#/library" class="hub" data-hub="library" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Library</span></a>
-  <div class="hsub" data-hubsub="library"><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Browse</span></a><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find &amp; select</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a><a href="#/rebuy" data-route="rebuy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg><span>Re-buy</span></a><a href="#/lost" data-route="lost"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3l-1.5 5 2.5 2-2 4"/></svg><span>Lost &amp; damaged</span></a></div>
+  <div class="hsub" data-hubsub="library"><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Browse</span></a><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find &amp; select</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a><a href="#/rebuy" data-route="rebuy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg><span>Re-buy</span></a><a href="#/ownership" data-route="ownership"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg><span>Ownership</span></a><a href="#/lost" data-route="lost"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3l-1.5 5 2.5 2-2 4"/></svg><span>Lost &amp; damaged</span></a></div>
   <a href="#/cassettes" class="hub" data-hub="carry" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Play &amp; carry</span></a>
   <div class="hsub" data-hubsub="carry"><a href="#/cassettes" data-route="cassettes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Cassettes</span></a><a href="#/devices" data-route="devices"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg><span>Devices</span></a><a href="#/servers" data-route="servers"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 8.5v4l3.5-2z" fill="currentColor"/></svg><span>Media servers</span></a></div>
   <div style="flex:1;min-height:12px"></div>
@@ -1338,8 +1349,20 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <section class="card span12" data-page="rebuy" style="display:flex;flex-direction:column;gap:14px">
     <div class="tiles" id="rbTiles"></div>
     <div id="rbScan"></div>
-    <div class="row"><div class="tabs" id="rbTabs"><button data-rb="yes" class="on">Re-buy · low quality</button><button data-rb="upgrade">Worth upgrading</button><button data-rb="songs">Songs</button><button data-rb="all">All albums</button></div><span class="small muted" id="rbFile"></span></div>
-    <div class="tablewrap"><table class="rbt"><thead><tr><th>Album</th><th>Year</th><th>Quality</th><th class="num">Avg kbps</th><th class="num">Lowest</th><th class="num">Tracks</th><th>Where to get it</th><th></th></tr></thead><tbody id="rbRows"></tbody></table></div>
+    <div class="row"><div class="tabs" id="rbTabs"><button data-rb="yes" class="on">Re-buy · low quality</button><button data-rb="upgrade">Worth upgrading</button><button data-rb="songs">Songs</button><button data-rb="all">All albums</button><button data-rb="carts">Carts by store</button></div><span class="small muted" id="rbFile"></span></div>
+    <div id="rbCarts" hidden></div>
+    <div class="tablewrap" id="rbTable"><table class="rbt"><thead><tr><th>Album</th><th>Year</th><th>Quality</th><th class="num">Avg kbps</th><th class="num">Lowest</th><th class="num">Tracks</th><th>Where to get it</th><th></th></tr></thead><tbody id="rbRows"></tbody></table></div>
+  </section>
+
+  <!-- ======== Ownership ======== -->
+  <section class="card span12" data-page="ownership" style="display:flex;flex-direction:column;gap:14px" hidden>
+    <div class="tiles" id="owTiles"></div>
+    <div id="owScan"></div>
+    <div id="owSubs" class="chips"></div>
+    <div id="owPlan"></div>
+    <div class="row"><div class="tabs" id="owTabs"></div><input id="owQ" type="search" placeholder="Filter albums" aria-label="Filter albums" style="max-width:220px"></div>
+    <div class="tablewrap"><table id="owTable"><thead><tr><th>Album</th><th>Your copy</th><th>Apple Music</th><th>Suggestion</th><th></th></tr></thead><tbody id="owRows"></tbody></table></div>
+    <div id="owFilms" class="small muted"></div>
   </section>
 
   <!-- ======== Rules ======== -->
@@ -1503,6 +1526,8 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
     <span class="small muted">Conversions use macOS's own converter and are checked by playing length. The archive's files are never changed.</span></label>
   <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dAuto" checked> Sync automatically when it's plugged in</label>
   <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="dRemove" checked> Remove tracks that left the view (from the device only)</label>
+  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">Playlists for each cassette <select id="dPlaylists" style="min-height:34px"><option value="m3u8">.m3u8 (UTF-8, most players)</option><option value="m3u">.m3u (older firmware)</option><option value="off">Don't write playlists</option></select>
+    <span class="muted" style="flex-basis:100%">Turn this on if your player's firmware reads playlists (some need an update first). Arkstead can't tell what each player supports.</span></label>
   <div class="actions" style="justify-content:space-between"><button id="dForget" style="color:var(--bad);border-color:var(--bad)">Forget device</button><span style="display:flex;gap:10px"><button id="dCancel">Cancel</button><button class="primary" id="dSave">Save</button></span></div>
 </dialog>
 
@@ -2474,6 +2499,7 @@ const PAGE = {
   music: ["Identify music", "Discs are matched by their layout and track lengths; loose tracks by their sound."],
   lost: ["Lost & damaged", "Discs you own but can't rip (cracked, scratched, missing). Each track is found again: already in the archive, on your subscription, or where to buy it."],
   rebuy: ["Re-buy report", "Albums you only have at low quality — worth buying again on CD or lossless."],
+  ownership: ["Ownership", "What you own and what your subscriptions already cover. Albums nobody streams are the ones your copy matters most for."],
   rules: ["Rules", "How files are sorted today. Guardrails apply to everyone; special handling is yours to set."],
   settings: ["Settings", "Arkstead's own data — the catalog, disc records, settings and logs: where it lives, backing it up, restoring it, moving it."],
   backups: ["Backups", "A second, verified copy of the whole archive on another drive. Nothing on it is ever deleted."],
@@ -2493,7 +2519,7 @@ function route() {
   $("#pageDesc").textContent = PAGE[curPage][1];
   document.title = PAGE[curPage][0] + " · Arkstead";
   ({ overview: loadOverview, library: loadLibrary, plan: () => showTab("plan"), music: loadFp, rebuy: loadRebuy,
-     history: loadHistory, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
+     history: loadHistory, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
   window.scrollTo(0, 0);
   if (/^#\/disc\/lookup/.test(location.hash)) setTimeout(() => {
     const c = $("#lookupCard"); c.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -3342,7 +3368,7 @@ document.addEventListener("click", async e => {
     if (b.dataset.rbcheck) { b.disabled = true; const r = await post("/api/rebuy", b.dataset.rbcheck === "*" ? { action: "check" } : b.dataset.rbcheck === "new" ? { action: "check", only_unchecked: true } : { action: "check", ids: [b.dataset.rbcheck] }); toast(`Looking up ${r.total} album${r.total === 1 ? "" : "s"} on Apple — about ${Math.max(1, Math.round(r.total * 3.3 / 60))} min`); }
     if (b.dataset.rball) { const [st, v] = b.dataset.rball.split("|"); const r = await post("/api/rebuy", { action: "mark-all", status: st, value: v }); toast(`Accepted ${r.n} album${r.n === 1 ? "" : "s"} on Apple Music`); }
     if (b.dataset.rbrescan) { b.disabled = true; await post("/api/rebuy", { action: "rescan" }); toast("Looking for new lossless copies in the archive…"); await new Promise(r => setTimeout(r, 6000)); }
-    loadRebuy();
+    loadRebuy(); if (rbMode === "carts") rbLoadCarts();
   } catch (err) { alert(err.message); }
 });
 function renderRebuy() {
@@ -3358,6 +3384,8 @@ function renderRebuy() {
   tb[2].textContent = rbSongs ? `Songs under ${rb.low_kbps || 192} kbps · ${rbSongs.matched}` : "Songs";
   const thd = document.querySelector(".rbt thead");
   if (!thd.dataset.albums) thd.dataset.albums = thd.innerHTML;
+  $("#rbCarts").hidden = rbMode !== "carts"; $("#rbTable").hidden = rbMode === "carts";
+  if (rbMode === "carts") { rbLoadCarts(); return; }
   if (rbMode === "songs") {
     thd.innerHTML = `<tr><th>Song</th><th>Album</th><th>Quality</th><th class="num">kbps</th><th class="num">Length</th><th>Where to get it</th><th></th></tr>`;
     if (!rbSongs) { $("#rbRows").innerHTML = `<tr><td colspan="7" class="muted">Loading songs…</td></tr>`; rbLoadSongs(); }
@@ -3387,6 +3415,110 @@ function renderRebuy() {
     <td class="num">${esc(r.kbps_avg || "—")}</td><td class="num" style="color:${r.tier === "low" ? "var(--warn)" : "inherit"}">${esc(r.kbps_min || "—")}</td>
     <td class="num">${esc(r.tracks)}</td>${rbCells(r)}</tr>`).join("") || `<tr><td colspan="8" class="muted">Nothing to re-buy.</td></tr>`;
 }
+let rbCart = null;
+const RB_Q = { lossy: ["", "AAC / MP3"], lossless: ["act", "Lossless"], hires: ["act", "Hi-res"] };
+async function rbLoadCarts() {
+  try { rbCart = await get("/api/rebuy-carts"); } catch (e) { $("#rbCarts").innerHTML = `<p class="bad">${esc(e.message)}</p>`; return; }
+  rbRenderCarts();
+}
+function rbRenderCarts() {
+  const c = rbCart, r = c.rules, V = Object.fromEntries(c.vendors.map(v => [v.id, v]));
+  const opt = (v, l, cur) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`;
+  const order = r.vendors.map((id, i) => `<li class="rbv" draggable="true" data-rbv="${id}"><span class="mono muted">${i + 1}</span><b>${esc(V[id].name)}</b><span class="chip ${RB_Q[V[id].quality][0]}">${RB_Q[V[id].quality][1]}</span><span style="flex:1"></span>
+      <button class="small" data-rbvmove="${id}|-1" ${i ? "" : "disabled"} aria-label="Move ${esc(V[id].name)} up">↑</button><button class="small" data-rbvmove="${id}|1" ${i < r.vendors.length - 1 ? "" : "disabled"} aria-label="Move ${esc(V[id].name)} down">↓</button><span class="small muted" style="flex-basis:100%;padding-left:18px">${esc(V[id].what)}</span></li>`).join("");
+  const total = c.carts.reduce((a, k) => a + k.n, 0);
+  $("#rbCarts").innerHTML = `<div class="rbcarts">
+    <div class="lost-card rbrules" style="margin:0"><h2 style="margin:0 0 8px">Re-buy rules</h2>
+      <label class="small">Lowest quality I'll buy<select id="rbMin">${opt("lossless", "Lossless (CD quality)", r.min_quality)}${opt("hires", "Hi-res only", r.min_quality)}${opt("lossy", "Anything better than mine (AAC/MP3 too)", r.min_quality)}</select></label>
+      <label class="small">Which store gets an album<select id="rbPick">${opt("order", "First store in my order", r.pick)}${opt("best", "Highest quality on offer", r.pick)}${opt("cheapest", "Save $: cheapest known price", r.pick)}</select></label>
+      <label class="small chk"><input type="checkbox" id="rbSkipSub" ${r.skip_subscription ? "checked" : ""}> Leave out albums on my subscription <span class="muted">(they go to <a href="#/ownership">Ownership</a>)</span></label>
+      <label class="small chk"><input type="checkbox" id="rbInclUp" ${r.include_upgrade ? "checked" : ""}> Include “worth upgrading” albums too</label>
+      <div class="small muted" style="margin:10px 0 4px">Store order · drag or use the arrows</div><ol class="rbvlist">${order}</ol>
+      <p class="small muted">Only iTunes can be priced (Apple's public search). The other stores open their own search; nothing is bought here.</p></div>
+    <div class="rbcartlist">${c.carts.length ? `<div class="small muted">${total} album${total === 1 ? "" : "s"} in ${c.carts.length} cart${c.carts.length === 1 ? "" : "s"}${c.covered ? ` · ${c.covered} on your subscription left out` : ""}${c.skipped ? ` · ${c.skipped} with no store matching your rules` : ""}</div>` : ""}
+      ${c.carts.map(k => `<div class="lost-card rbcart" style="margin:0"><div class="row"><h2 style="margin:0">${esc(k.name)} <span class="chip ${RB_Q[k.quality][0]}">${RB_Q[k.quality][1]}</span></h2><span class="small muted">${k.n} album${k.n === 1 ? "" : "s"}${k.total ? ` · ≈ $${k.total.toFixed(2)}${k.priced < k.n ? ` for ${k.priced}` : ""}` : ""}</span></div>
+        <ul class="rbitems">${k.items.map(i => `<li><span style="flex:1;min-width:0"><b>${esc(i.album)}</b> <span class="small muted">${esc(i.artist || "")}${i.year ? " · " + esc(i.year) : ""} · now ${esc(i.tier)}${i.kbps ? " " + esc(i.kbps) + " kbps" : ""}</span></span>
+          ${i.price ? `<span class="mono">$${i.price}</span>` : ""}<a class="btnlike small" href="${esc(i.url)}" target="_blank" rel="noopener">${i.price ? "Open ↗" : "Search ↗"}</a>
+          <button class="small" data-rbmark="${esc(i.id)}\u0001bought">Bought</button><button class="small" data-rbmark="${esc(i.id)}\u0001keep">Keep mine</button></li>`).join("")}</ul></div>`).join("")
+        || `<div class="lost-card" style="margin:0"><b>Nothing left to buy.</b> <span class="small muted">Every re-buy album is sorted out${c.covered ? `, or on your subscription (${c.covered})` : ""}.</span></div>`}</div></div>`;
+}
+async function rbSaveRules(patch) {
+  try { const r = await post("/api/rebuy", { action: "rules", rules: Object.assign({}, rbCart.rules, patch) }); rbCart.rules = r; await rbLoadCarts(); }
+  catch (e) { alert(e.message); }
+}
+document.addEventListener("change", e => {
+  if (!e.target.closest("#rbCarts")) return;
+  const id = e.target.id;
+  if (id === "rbMin") rbSaveRules({ min_quality: e.target.value });
+  if (id === "rbPick") rbSaveRules({ pick: e.target.value });
+  if (id === "rbSkipSub") rbSaveRules({ skip_subscription: e.target.checked });
+  if (id === "rbInclUp") rbSaveRules({ include_upgrade: e.target.checked });
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-rbvmove]"); if (!b) return;
+  const [id, d] = b.dataset.rbvmove.split("|"), v = rbCart.rules.vendors.slice(), i = v.indexOf(id), j = i + +d;
+  if (j < 0 || j >= v.length) return; [v[i], v[j]] = [v[j], v[i]]; rbSaveRules({ vendors: v });
+});
+let rbvDrag = null;
+document.addEventListener("dragstart", e => { const li = e.target.closest && e.target.closest("[data-rbv]"); if (li) { rbvDrag = li.dataset.rbv; e.dataTransfer.effectAllowed = "move"; } });
+document.addEventListener("dragover", e => { if (rbvDrag && e.target.closest && e.target.closest("[data-rbv]")) e.preventDefault(); });
+document.addEventListener("drop", e => {
+  const li = rbvDrag && e.target.closest && e.target.closest("[data-rbv]"); if (!li) return; e.preventDefault();
+  const v = rbCart.rules.vendors.filter(x => x !== rbvDrag); v.splice(v.indexOf(li.dataset.rbv) + (li.dataset.rbv === rbvDrag ? 0 : 0), 0, rbvDrag); rbvDrag = null; rbSaveRules({ vendors: v });
+});
+document.addEventListener("dragend", () => { rbvDrag = null; });
+
+// ---------- Ownership ----------
+let ow = null, owF = "", owPoll = 0;
+const OW_COV = { covered: ["ok", "On Apple Music"], only_you: ["warn", "Only you have it"], unchecked: ["", "Not checked yet"], close: ["warn", "Close match · check"] };
+const OW_PLAN = { stream: ["Stream instead of re-buying", "Your copy is low quality and Apple Music has it. Accepting means it leaves the Re-buy carts; your files stay."],
+  "buy-or-keep": ["Buy a better copy, or keep yours", "Low quality and nobody streams it — your copy matters. It's in the Re-buy carts."],
+  protect: ["Keep these backed up", "Good copies that aren't on your subscription. If they're lost, they're gone."] };
+async function loadOwnership() {
+  clearTimeout(owPoll);
+  try { ow = await get("/api/ownership"); } catch (e) { $("#owRows").innerHTML = `<tr><td colspan="5" class="bad">${esc(e.message)}</td></tr>`; return; }
+  renderOwnership();
+  if (curPage === "ownership" && ow.job.state === "running") owPoll = setTimeout(loadOwnership, 4000);
+}
+function renderOwnership() {
+  const c = ow.counts, j = ow.job;
+  $("#owTiles").innerHTML = [["Albums you own", c.albums, ""], ["On Apple Music", c.covered, "var(--good)"], ["Only you have", c.only_you, "var(--warn)"], ["Not checked yet", c.unchecked + c.close, ""]]
+    .map(([t, n, col]) => `<div class="tile"><span>${t}</span><b style="color:${col || "inherit"}">${num(n)}</b></div>`).join("");
+  const left = c.unchecked;
+  $("#owScan").innerHTML = `<div class="lost-card" style="margin:0"><div class="row" style="flex-wrap:wrap;gap:10px">
+      <div style="display:flex;align-items:center;gap:12px;flex:1;min-width:260px"><div class="bar" style="flex:1;max-width:420px" role="progressbar" aria-valuenow="${ow.checked_pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Albums checked"><i style="width:${ow.checked_pct}%"></i></div><b>${ow.checked_pct}% checked</b>${ow.covered_pct != null ? `<span class="small muted">· ${ow.covered_pct}% of checked albums are on Apple Music</span>` : ""}</div>
+      ${j.state === "running" ? `<span class="small muted">Checking Apple · ${j.done} of ${j.total}…</span>` : left ? `<button class="primary" data-owcheck="1">Check ${left} album${left === 1 ? "" : "s"} on Apple Music · about ${Math.max(1, Math.round(left * 3.3 / 60))} min</button>` : `<button data-owcheck="all">Check all again</button>`}</div>
+    <div class="small muted">Sends only artist and album names to Apple's public search — no account, nothing about your files.</div></div>`;
+  $("#owSubs").innerHTML = `<span class="small muted">Your subscriptions:</span>` + ow.subscriptions.map(s => s.connected
+      ? `<span class="chip ${s.on ? "ok" : ""}">${esc(s.name)} · ${s.on ? "on" : "off"}</span>`
+      : `<a class="chip" href="#/integrations" title="Needs a developer app and sign-in — see Integrations">${esc(s.name)} · not connected</a>`).join("");
+  const p = ow.plan;
+  $("#owPlan").innerHTML = `<div class="owplan">${Object.keys(OW_PLAN).map(k => `<button class="lost-card owp ${owF === "plan:" + k ? "on" : ""}" data-owf="plan:${k}" style="margin:0;text-align:left"><b>${num(p[k] || 0)}</b><span><b>${OW_PLAN[k][0]}</b><span class="small muted">${OW_PLAN[k][1]}</span></span></button>`).join("")}</div>
+    ${p.stream ? `<div class="row" style="justify-content:flex-start;gap:10px;margin-top:8px"><button data-rball="subscription|streaming" data-owafter="1">Accept all ${p.stream} on Apple Music</button><span class="small muted">Marks them “streaming” in Re-buy. Nothing is deleted.</span></div>` : ""}`;
+  const tabs = [["", "All", c.albums], ["covered", "On Apple Music", c.covered], ["only_you", "Only you have", c.only_you], ["unchecked", "Not checked", c.unchecked], ["close", "Close match", c.close]];
+  $("#owTabs").innerHTML = tabs.filter(t => !t[0] || t[2]).map(([k, l, n]) => `<button data-owf="${k}" class="${owF === k ? "on" : ""}">${l} · ${n}</button>`).join("");
+  const q = ($("#owQ").value || "").toLowerCase();
+  const rows = ow.albums.filter(a => (!owF || (owF.startsWith("plan:") ? a.plan === owF.slice(5) : a.coverage === owF)) && (!q || `${a.artist} ${a.album}`.toLowerCase().includes(q)));
+  const tc = { low: "warn", ok: "", good: "ok", lossless: "act", "hi-res": "act" };
+  $("#owRows").innerHTML = rows.map(a => { const cv = OW_COV[a.coverage], ap = a.apple;
+    return `<tr><td><b>${esc(a.album)}</b><div class="small muted">${esc(a.artist || "")}${a.year ? " · " + esc(a.year) : ""}</div></td>
+      <td><span class="chip ${tc[a.tier] || ""}">${esc(a.tier)}</span></td>
+      <td><span class="chip ${cv[0]}">${cv[1]}</span>${ap && ap.url ? ` <a class="small" href="${esc(ap.url)}" target="_blank" rel="noopener">open ↗</a>` : ""}${ap && a.coverage === "close" ? `<div class="small muted">Apple: ${esc(ap.album)}</div>` : ""}</td>
+      <td class="small">${a.mark ? `<span class="chip ok">${esc(a.mark === "streaming" ? "streaming" : a.mark === "keep" ? "keeping mine" : a.mark)}</span>` : a.plan ? esc(OW_PLAN[a.plan][0]) : "—"}</td>
+      <td><div class="rowact">${a.coverage === "close" ? `<button class="small primary" data-rbmark="${esc(a.id)}\u0001confirm" data-owafter="1">Right album</button><button class="small" data-rbmark="${esc(a.id)}\u0001reject" data-owafter="1">Wrong</button>` : ""}${a.plan === "stream" && !a.mark ? `<button class="small" data-rbmark="${esc(a.id)}\u0001streaming" data-owafter="1">Stream it</button>` : ""}${playBtn(a.id, a.album)}${finderBtn(a.id)}</div></td></tr>`; }).join("")
+    || `<tr><td colspan="5" class="muted">No albums here.</td></tr>`;
+  $("#owFilms").innerHTML = ow.films ? `${ow.films} film${ow.films === 1 ? "" : "s"} in the archive. Film coverage needs a streaming catalogue service, which isn't set up.`
+    : "Films: none in the archive yet. Ripped video DVDs will show here; checking film coverage needs a streaming catalogue service, which isn't set up.";
+}
+document.addEventListener("click", async e => {
+  const f = e.target.closest("[data-owf]"); if (f) { owF = owF === f.dataset.owf && f.dataset.owf.startsWith("plan:") ? "" : f.dataset.owf; return renderOwnership(); }
+  const b = e.target.closest("[data-owcheck]"); if (b) { b.disabled = true;
+    try { const r = await post("/api/rebuy", { action: "check", all_albums: true, only_unchecked: b.dataset.owcheck === "1" }); toast(`Checking ${r.total} album${r.total === 1 ? "" : "s"} on Apple Music`); } catch (err) { alert(err.message); }
+    return loadOwnership(); }
+  if (e.target.closest("[data-owafter]") && curPage === "ownership") setTimeout(loadOwnership, 400);
+});
+document.addEventListener("input", e => { if (e.target.id === "owQ") renderOwnership(); });
+
 function rbCells(r) {
   const s = r.scan || {}, st = RB_ST[s.status] || ["", s.status || ""], ap = s.apple, id = r.archive_folder;
   const B = (v, l, c) => `<button class="small${c ? " " + c : ""}" data-rbmark="${esc(id)}\u0001${v}">${l}</button>`;
@@ -4890,6 +5022,7 @@ function openDevice(d, uuid) {
   $("#dFit").value = dEdit ? dEdit.fit || "favorites" : "favorites";
   $("#dAuto").checked = dEdit ? dEdit.auto !== false : true;
   $("#dRemove").checked = dEdit ? dEdit.remove !== false : true;
+  $("#dPlaylists").value = (dEdit && dEdit.playlists) || "m3u8";
   $("#dForget").hidden = !dEdit;
   const syncLayout = () => { const v = dev.views.find(x => x.id === $("#dView").value); $("#dLayout").placeholder = v ? v.layout + "  (the view's own)" : ""; };
   $("#dView").onchange = () => { syncLayout(); layPreview("d"); }; syncLayout();
@@ -4929,7 +5062,7 @@ $("#dMakeView").onclick = () => $("#dDlg").close();
 $("#dSave").onclick = async () => {
   try {
     await post("/api/devices", { action: "save", id: dEdit?.id, name: $("#dName").value, uuid: $("#dDrive").value || dEdit?.uuid, view: $("#dView").value,
-      folder: $("#dFolder").value, layout: $("#dLayout").value, fit: $("#dFit").value, auto: $("#dAuto").checked, remove: $("#dRemove").checked,
+      folder: $("#dFolder").value, layout: $("#dLayout").value, fit: $("#dFit").value, auto: $("#dAuto").checked, remove: $("#dRemove").checked, playlists: $("#dPlaylists").value,
       formats: [...document.querySelectorAll("#dFormats input:checked")].map(x => x.value), max_rate: +$("#dMaxRate").value, max_bits: +$("#dMaxBits").value, convert: $("#dConvert").value });
     $("#dDlg").close(); loadDevices();
   } catch (e) { alert(e.message); }
