@@ -1151,6 +1151,14 @@ def api_health(_):
 
 
 GET.update({"/api/health": api_health})
+
+
+def api_cover_edit(body):
+    import covers
+    return covers.api(body)
+
+
+POST.update({"/api/cover-edit": api_cover_edit})
 def api_tags(qs):
     import tags
     return tags.review(qs.get("tag", ["instrumental"])[0])
@@ -1591,6 +1599,12 @@ class H(BaseHTTPRequestHandler):
             try:
                 full = uiapi.cover_file(parse_qs(u.query))
                 return self._send_file_cached(full, "image/png" if full.lower().endswith(".png") else "image/jpeg", revalidate=True)
+            except Exception as e:
+                return self._send_missing(str(e))
+        if u.path == "/api/cover-preview":         # cover editor previews (our own work folder)
+            try:
+                import covers
+                return self._send_file_cached(covers.preview_file((parse_qs(u.query).get("id") or [""])[0]), "image/jpeg", max_age=600)
             except Exception as e:
                 return self._send_missing(str(e))
         if u.path == "/api/thumb":                 # photo / home-video previews (Quick Look, cached; never NSFW)

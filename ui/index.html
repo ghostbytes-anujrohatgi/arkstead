@@ -139,6 +139,21 @@ main>.card:nth-child(2){animation-delay:30ms}main>.card:nth-child(3){animation-d
 .dtrail ol{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:300px;overflow:auto}
 .dtrail li{font-size:12.5px;border-left:2px solid var(--line);padding-left:8px}.dtrail li b{display:block;font-size:12px}.dtrail li .muted{font-size:11.5px}
 .dtrail li.bad{border-color:var(--bad)}.dtrail li.ok{border-color:var(--good)}.dtrail li.act{border-color:var(--accent)}
+.cegrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+@media (max-width:820px){.cegrid{grid-template-columns:1fr}}
+.cesrc{position:relative;line-height:0;background:var(--sunk);border-radius:12px;overflow:hidden;touch-action:none;user-select:none}
+.cesrc img{width:100%;height:auto;max-height:56vh;object-fit:contain;display:block}
+#ceQuad{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#ceQuad polygon{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
+.cecorner{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;min-height:0;padding:0;border-radius:50%;border:2.5px solid #fff;background:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:grab;touch-action:none}
+.cecorner:hover,.cecorner:active{transform:scale(1.15)}
+.cecorner:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.cedst{position:relative;line-height:0;background:var(--sunk);border-radius:12px;min-height:220px;display:grid;place-items:center;overflow:hidden}
+.cedst img{max-width:100%;max-height:44vh;display:block}
+.cedst .chip{position:absolute;top:8px;right:8px;line-height:1.2}
+.cesl{display:grid;grid-template-columns:auto minmax(0,1fr) 46px;gap:4px 10px;align-items:center;margin-top:10px;font-size:13px}
+.cesl input[type=range]{width:100%}
+.cesl output{font-variant-numeric:tabular-nums;color:var(--muted);text-align:right;font-size:12px}
 .banner small{display:block;font-weight:400;font-size:13px;color:var(--muted);margin-top:3px}
 .banner.busy{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}.banner.busy b{color:var(--warn)}
 .banner.ready{border-color:var(--good);background:color-mix(in srgb,var(--good) 10%,transparent)}.banner.ready b{color:var(--good)}
@@ -1576,8 +1591,26 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <div class="alhead"><div class="alart" id="alArt"></div>
     <div style="min-width:0;flex:1"><div class="row"><h2 id="alTitle" style="margin:0;color:var(--ink)"></h2><button id="alClose" aria-label="Close">Close</button></div>
       <div class="small muted" id="alSub"></div><div id="alChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
-      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="primary" id="alPlay">Play album</button><button id="alShare" title="Send the album's name and links so someone can open it in their own music app">Share…</button><button id="alFinder">Show in Finder</button></div></div></div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="primary" id="alPlay">Play album</button><button id="alShare" title="Send the album's name and links so someone can open it in their own music app">Share…</button><button id="alFinder">Show in Finder</button><button id="alCover" title="Straighten, crop and colour-correct the cover, or use a photo of the sleeve">Edit cover…</button></div></div></div>
   <div class="tablewrap" style="max-height:min(52vh,520px);margin-top:14px"><table class="altracks"><tbody id="alRows"></tbody></table></div>
+</dialog>
+
+<dialog class="panel" id="ceDlg" aria-labelledby="ceTitle" style="width:min(1040px,100vw)">
+  <div class="row"><h2 id="ceTitle" style="margin:0">Edit cover</h2><span id="ceAlbum" class="small muted"></span><span style="flex:1"></span><button id="ceClose">Close</button></div>
+  <p class="small muted" style="margin:4px 0 10px">Drag the four corners onto the sleeve, then adjust. It runs on this Mac (Vision + Core Image). The photo you start from and the album's old cover are always kept.</p>
+  <div class="cegrid">
+    <div><div class="row small" style="gap:8px;margin-bottom:6px"><b>Photo</b><span style="flex:1"></span><label class="btnlink small" style="cursor:pointer">Use another photo…<input type="file" id="ceFile" accept="image/*" hidden></label><button class="small" id="ceFind">Find the sleeve</button><button class="small" id="ceWhole">Whole photo</button></div>
+      <div class="cesrc" id="ceSrcBox"><img id="ceSrc" alt="Photo being edited"><svg id="ceQuad" aria-hidden="true"></svg>
+        <button class="cecorner" data-cc="0" aria-label="Top-left corner"></button><button class="cecorner" data-cc="1" aria-label="Top-right corner"></button><button class="cecorner" data-cc="2" aria-label="Bottom-right corner"></button><button class="cecorner" data-cc="3" aria-label="Bottom-left corner"></button></div>
+      <div class="small muted" id="ceSrcNote" style="margin-top:6px"></div></div>
+    <div><div class="row small" style="gap:8px;margin-bottom:6px"><b>Result</b><span style="flex:1"></span><button class="small" id="ceCompare" title="Hold to see the original">Hold to compare</button></div>
+      <div class="cedst"><img id="ceDst" alt="Edited cover"><span id="ceBusy" class="chip live" hidden>working…</span></div>
+      <div class="row small" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="small" id="ceAuto">Auto enhance</button><button class="small" data-cerot="-90" aria-label="Rotate left">⟲</button><button class="small" data-cerot="90" aria-label="Rotate right">⟳</button>
+        <label style="display:flex;gap:6px;align-items:center">Shape <select id="ceSquare" style="min-height:30px"><option value="auto">square if close</option><option value="yes">square</option><option value="no">keep shape</option></select></label><button class="small" id="ceReset">Reset</button></div>
+      <div class="cesl" id="ceBasic"></div>
+      <details><summary class="small">Advanced</summary><div class="cesl" id="ceAdv"></div></details></div>
+  </div>
+  <div class="actions"><span id="ceErr" class="small" style="color:var(--bad)"></span><span style="flex:1"></span><button id="ceCancel">Cancel</button><button class="primary" id="ceSave">Save as album cover</button></div>
 </dialog>
 
 <dialog class="panel" id="loDlg" aria-labelledby="loTitle" style="width:min(760px,96vw)">
@@ -3144,6 +3177,91 @@ async function openAlbum(path) {
   } catch (e) { $("#alRows").innerHTML = `<tr><td style="color:var(--bad)">${esc(e.message)}</td></tr>`; }
 }
 $("#alClose").onclick = () => $("#alDlg").close();
+// ---- Cover editor (bin/covertool: Vision finds the sleeve, Core Image straightens and corrects colour)
+const CE_BASIC = [["exposure", "Exposure", -2, 2, .05, 0], ["contrast", "Contrast", .5, 2, .01, 1], ["saturation", "Saturation", 0, 2, .01, 1], ["warmth", "Warmth", -1, 1, .02, 0]];
+const CE_ADV = [["highlights", "Highlights", 0, 1, .01, 1], ["shadows", "Shadows", -1, 1, .02, 0], ["blackpoint", "Black point", 0, .3, .005, 0], ["whitepoint", "White point", .7, 1, .005, 1], ["temp", "Temperature (K)", 3000, 10000, 50, 6500], ["tint", "Tint", -100, 100, 1, 0]];
+let ce = null;
+function ceSliders() {
+  const row = ([k, l, lo, hi, st, d]) => `<label for="ce_${k}">${l}</label><input type="range" id="ce_${k}" data-ce="${k}" min="${lo}" max="${hi}" step="${st}" value="${ce.opts[k] ?? d}"><output id="ceo_${k}">${ce.opts[k] ?? d}</output>`;
+  $("#ceBasic").innerHTML = CE_BASIC.map(row).join(""); $("#ceAdv").innerHTML = CE_ADV.map(row).join("");
+}
+async function openCoverEditor(album, title) {
+  ce = { album, src: "album:" + album, corners: null, opts: { square: "auto" }, rot: 0, seq: 0, t: null };
+  $("#ceAlbum").textContent = title || album.split("/").pop(); $("#ceErr").textContent = "";
+  ceSliders(); $("#ceSquare").value = "auto";
+  if (!$("#ceDlg").open) $("#ceDlg").showModal();
+  await ceLoadSrc();
+}
+async function ceLoadSrc() {
+  const img = $("#ceSrc");
+  img.src = ce.src.startsWith("up:") ? "/api/cover-preview?id=" + encodeURIComponent(ce.src.slice(3)) : "/api/cover?path=" + encodeURIComponent(ce.albumCover || "");
+  if (ce.src.startsWith("album:") && !ce.albumCover) {
+    const a = (lib && lib.albums || []).find(x => x.path === ce.album);
+    ce.albumCover = a && a.cover; if (!ce.albumCover) { $("#ceSrcNote").textContent = "This album has no cover yet — use a photo of the sleeve."; img.removeAttribute("src"); ceDraw(); return; }
+    img.src = "/api/cover?path=" + encodeURIComponent(ce.albumCover);
+  }
+  await ceFind(true);
+}
+async function ceFind(quiet) {
+  try { const r = await post("/api/cover-edit", { action: "detect", src: ce.src });
+    if (r.found) { ce.corners = [r.corners.tl, r.corners.tr, r.corners.br, r.corners.bl]; $("#ceSrcNote").textContent = `Found the sleeve (${Math.round((r.confidence || 0) * 100)}% sure) — drag a corner to adjust.`; }
+    else { ce.corners = [[0, 0], [1, 0], [1, 1], [0, 1]]; $("#ceSrcNote").textContent = quiet ? "Using the whole photo. Drag the corners onto the sleeve if it's a photo." : "Couldn't find a sleeve edge — drag the corners by hand."; }
+  } catch (e) { $("#ceErr").textContent = e.message; ce.corners = [[0, 0], [1, 0], [1, 1], [0, 1]]; }
+  ceDraw(); cePreview();
+}
+function ceDraw() {
+  const box = $("#ceSrcBox"), img = $("#ceSrc"), c = ce && ce.corners;
+  document.querySelectorAll(".cecorner").forEach(b => b.hidden = !c);
+  if (!c || !img.naturalWidth) { $("#ceQuad").innerHTML = ""; if (img && !img.complete) img.onload = () => ceDraw(); return; }
+  const br = box.getBoundingClientRect(), ir = img.getBoundingClientRect();
+  const sx = ir.width / br.width, ox = (ir.left - br.left) / br.width, oy = (ir.top - br.top) / br.height, sy = ir.height / br.height;
+  const pt = ([x, y]) => [(ox + x * sx) * 100, (oy + y * sy) * 100];
+  $("#ceQuad").setAttribute("viewBox", "0 0 100 100"); $("#ceQuad").setAttribute("preserveAspectRatio", "none");
+  $("#ceQuad").innerHTML = `<polygon points="${c.map(p => pt(p).join(",")).join(" ")}"/>`;
+  document.querySelectorAll(".cecorner").forEach(b => { const [x, y] = pt(c[+b.dataset.cc]); b.style.left = x + "%"; b.style.top = y + "%"; });
+}
+function cePreview(delay) {
+  clearTimeout(ce.t);
+  ce.t = setTimeout(async () => {
+    const my = ++ce.seq; $("#ceBusy").hidden = false;
+    try { const r = await post("/api/cover-edit", { action: "preview", src: ce.src, corners: ce.corners && ce.corners.flat(), opts: ceOpts() });
+      if (my === ce.seq) { $("#ceDst").src = "/api/cover-preview?id=" + encodeURIComponent(r.id); ce.lastPv = r.id; $("#ceErr").textContent = ""; } }
+    catch (e) { if (my === ce.seq) $("#ceErr").textContent = e.message; }
+    finally { if (my === ce.seq) $("#ceBusy").hidden = true; }
+  }, delay ?? 250);
+}
+function ceOpts() { return Object.assign({}, ce.opts, { rotate: String(((ce.rot % 360) + 360) % 360), square: $("#ceSquare").value }); }
+$("#alCover").onclick = () => { const a = alCur || {}; $("#alDlg").close(); openCoverEditor(a.path, a.album); };
+$("#ceClose").onclick = $("#ceCancel").onclick = () => $("#ceDlg").close();
+$("#ceFind").onclick = () => ceFind(false);
+$("#ceWhole").onclick = () => { ce.corners = [[0, 0], [1, 0], [1, 1], [0, 1]]; ceDraw(); cePreview(); };
+$("#ceAuto").onclick = () => { ce.opts.enhance = ce.opts.enhance === "yes" ? "no" : "yes"; $("#ceAuto").classList.toggle("on", ce.opts.enhance === "yes"); $("#ceAuto").setAttribute("aria-pressed", ce.opts.enhance === "yes"); cePreview(0); };
+$("#ceReset").onclick = () => { ce.opts = { square: "auto" }; ce.rot = 0; $("#ceAuto").classList.remove("on"); ceSliders(); cePreview(0); };
+$("#ceSquare").onchange = () => cePreview(0);
+document.addEventListener("click", e => { const b = e.target.closest("[data-cerot]"); if (b) { ce.rot += +b.dataset.cerot; cePreview(0); } });
+document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.ce; if (!k) return; ce.opts[k] = +e.target.value; $("#ceo_" + k).textContent = e.target.value; cePreview(); });
+$("#ceFile").onchange = async e => { const f = e.target.files[0]; if (!f) return; $("#ceErr").textContent = "";
+  const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+  try { const r = await post("/api/cover-edit", { action: "upload", name: f.name, data }); ce.src = r.src; ce.albumCover = null; await ceLoadSrc(); } catch (err) { $("#ceErr").textContent = err.message; }
+  e.target.value = ""; };
+{ let drag = null;
+  document.addEventListener("pointerdown", e => { const b = e.target.closest(".cecorner"); if (!b) return; e.preventDefault(); b.setPointerCapture(e.pointerId); drag = +b.dataset.cc; });
+  document.addEventListener("pointermove", e => { if (drag === null) return; const ir = $("#ceSrc").getBoundingClientRect();
+    ce.corners[drag] = [Math.max(0, Math.min(1, (e.clientX - ir.left) / ir.width)), Math.max(0, Math.min(1, (e.clientY - ir.top) / ir.height))]; ceDraw(); });
+  document.addEventListener("pointerup", () => { if (drag === null) return; drag = null; cePreview(0); });
+  document.addEventListener("keydown", e => { const b = e.target.closest && e.target.closest(".cecorner"); if (!b || !/^Arrow/.test(e.key)) return; e.preventDefault();
+    const i = +b.dataset.cc, st = e.shiftKey ? .02 : .004, c = ce.corners[i];
+    if (e.key === "ArrowLeft") c[0] = Math.max(0, c[0] - st); if (e.key === "ArrowRight") c[0] = Math.min(1, c[0] + st);
+    if (e.key === "ArrowUp") c[1] = Math.max(0, c[1] - st); if (e.key === "ArrowDown") c[1] = Math.min(1, c[1] + st);
+    ceDraw(); cePreview(); }); }
+addEventListener("resize", () => { if ($("#ceDlg").open) ceDraw(); });
+{ const cmp = $("#ceCompare"), on = () => { if (!ce || !$("#ceSrc").src) return; cmp._keep = $("#ceDst").src; $("#ceDst").src = $("#ceSrc").src; }, off = () => { if (cmp._keep) { $("#ceDst").src = cmp._keep; cmp._keep = null; } };
+  cmp.addEventListener("pointerdown", on); cmp.addEventListener("pointerup", off); cmp.addEventListener("pointerleave", off);
+  cmp.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); on(); } }); cmp.addEventListener("keyup", off); }
+$("#ceSave").onclick = async () => { const b = $("#ceSave"); b.disabled = true;
+  try { const r = await post("/api/cover-edit", { action: "save", src: ce.src, album: ce.album, corners: ce.corners && ce.corners.flat(), opts: ceOpts() });
+    toast(`Saved the new cover${r.kept.length ? " · kept " + r.kept.join(", ") : ""}`); $("#ceDlg").close(); lib = null; if (curPage === "library") loadLibrary(); }
+  catch (e) { $("#ceErr").textContent = e.message; } finally { b.disabled = false; } };
 // Closing a dialog hands focus back to whatever opened it; after a mouse/tap that left a stuck focus ring
 // (and kept the album's hover buttons showing). Only keep that focus for keyboard users.
 let lastInputKey = false;
