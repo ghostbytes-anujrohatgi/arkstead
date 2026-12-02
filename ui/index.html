@@ -413,6 +413,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{box-shadow:0 0 0
 .rvfiles{width:100%;border-collapse:collapse}.rvfiles th{position:sticky;top:0;background:var(--panel);text-align:left;font-size:12px;color:var(--muted);padding:6px 8px}
 .rvfiles td{padding:4px 8px;border-top:1px solid var(--line);vertical-align:top;word-break:break-all}.rvfiles td.num,.rvfiles th.num{text-align:right;white-space:nowrap;word-break:normal}
 .plib.in{background:var(--accent);border-color:var(--accent);color:#04202e}
+.dnmixbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+.dnmixt{display:flex;gap:8px;align-items:center;flex:1;min-width:240px}
+.dnkey{border:1.5px dashed var(--warn);border-radius:12px;padding:8px 10px;margin:0 0 8px}
+#dnDlg:not(.mix) .mixcol{display:none}#dnDlg.mix .cmpcol{display:none}
 .dplayer{background:var(--sunk);border:1.5px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;position:relative;min-width:0}
 .dplayer.on{border-color:var(--good)}
 .dphead{display:flex;align-items:center;gap:12px;position:relative;flex-wrap:wrap}
@@ -1757,17 +1761,31 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   <div id="hcBody"></div>
 </dialog>
 
+<dialog class="panel" id="rjDlg" aria-labelledby="rjTitle" style="width:min(540px,96vw)">
+  <h2 id="rjTitle" style="margin:0 0 8px;color:var(--accent)">Reject this disc?</h2>
+  <p id="rjTxt" style="margin:0 0 10px"></p>
+  <label class="small" id="rjTrashL" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="rjTrash" checked style="margin-top:3px"><span>Also move the disc image <span class="mono" id="rjImg"></span> to the Trash. It stays there until you empty the Trash, so you can still put it back.</span></label>
+  <p class="small muted" style="margin:10px 0 0">The disc itself isn't touched, and the audit log records this.</p>
+  <div class="small" id="rjErr" style="color:var(--bad);margin-top:6px"></div>
+  <div class="actions"><button id="rjNo">Cancel</button><button class="primary" id="rjGo">Reject disc</button></div>
+</dialog>
+
 <dialog class="panel" id="dnDlg" aria-labelledby="dnTitle" style="width:min(820px,96vw)">
   <div class="row"><h2 id="dnTitle" style="margin:0;color:var(--accent)">Name this disc</h2><button id="dnClose" aria-label="Close">Close</button></div>
   <p class="small muted">Type what's on the sleeve. The tracks get tagged, the folder moves to its proper place in the archive, and the audio is checked bit-identical afterwards.</p>
   <div class="lusel"><select id="dnPick" aria-label="Possible matches"></select><button type="button" id="dnListen" title="Fingerprint 3 tracks with AcoustID">Listen (AcoustID)</button></div>
   <div id="dnCands" class="small muted" style="margin:-4px 0 10px"></div>
+  <div class="dnmixbar"><label class="small dnmixt"><input type="checkbox" id="dnMix"> Songs from different albums (a mix, or a disc burned from files)</label>
+    <button type="button" id="dnHear" title="Fingerprint every track on its own with AcoustID">Identify each song by its sound</button></div>
+  <div id="dnKeyRow" class="small dnkey" hidden><b>AcoustID application key needed (free).</b> At <span class="mono">acoustid.org/new-application</span> register an application (name Arkstead, version 1.0), then paste the API key it lists. Your user key won't work here:
+    <input id="dnKeyIn" placeholder="application API key" style="width:220px" autocomplete="off"> <button type="button" id="dnKeySave">Save key</button></div>
+  <div id="dnHearMsg" class="small muted" style="margin:-2px 0 10px" role="status" aria-live="polite"></div>
   <div class="rvsearch"><label class="f" style="margin:0"><span>Search online for artist</span><input id="dnSA" placeholder="e.g. Cowboy Mouth"></label>
     <label class="f" style="margin:0"><span>and/or album</span><input id="dnSB" placeholder="e.g. This Train"></label>
     <button type="button" id="dnSearch">Search</button></div>
   <div id="dnSMsg" class="small muted" style="margin:-4px 0 10px"></div>
   <div style="display:grid;grid-template-columns:1fr 1fr 110px;gap:10px">
-    <label class="f"><span>Artist</span><input id="dnArtist"></label><label class="f"><span>Album</span><input id="dnAlbum"></label><label class="f"><span>Year</span><input id="dnYear" inputmode="numeric" maxlength="4"></label></div>
+    <label class="f"><span id="dnArtistL">Artist</span><input id="dnArtist"></label><label class="f"><span id="dnAlbumL">Album</span><input id="dnAlbum"></label><label class="f"><span>Year</span><input id="dnYear" inputmode="numeric" maxlength="4"></label></div>
   <label class="f"><span>Conductor (classical, optional)</span><input id="dnCond"></label>
   <div class="tablewrap" style="max-height:300px"><table><tbody id="dnTracks"></tbody></table></div>
   <div class="small" style="margin-top:10px"><span class="muted">Files to</span> <span class="mono" id="dnDest"></span></div>
@@ -6336,7 +6354,7 @@ function rvBtn(it) {
     : `<span style="display:inline-flex;gap:6px">${(state.overview?.sources || []).some(s => s.name === it.id && planCounts(s).pending) ? `<button data-planfor="${esc(it.id)}">Review plan</button>` : ""}<button onclick="location.hash='#/disc'">Disc station</button><button class="small" data-log="${esc(it.id)}">Log</button></span>`;
 }
 // Needs you: one card per disc or source, its to-dos as numbered steps, one main button on the step to do next
-const RV_ORDER = { plan: 1, "plan-copy": 1, "disc-name": 2, "disc-check": 2, "disc-titles": 3, "disc-fix": 4, "lost-check": 5, "lost-accept": 5, "lost-unchecked": 6 };
+const RV_ORDER = { "disc-songs": 1.5, plan: 1, "plan-copy": 1, "disc-name": 2, "disc-check": 2, "disc-titles": 3, "disc-fix": 4, "lost-check": 5, "lost-accept": 5, "lost-unchecked": 6 };
 function rvStep(it, next) {
   const P = next ? "primary" : "";
   const k = it.kind, id = esc(it.id);
@@ -6348,7 +6366,10 @@ function rvStep(it, next) {
     acts = `<button data-planfor="${id}">Review plan</button><button class="${P}" data-run="apply" data-src="${id}">Copy &amp; verify</button>`; }
   else if (k === "disc-fix") { head = /partly read/.test(it.title) ? "Part of the disc couldn't be read" : "It didn't finish";
     acts = it.key ? `<button class="${P}" data-rvact="accept" data-rvkey="${esc(it.key)}" title="Keep what was read and stop asking. Re-inserting the disc later still retries the missing parts.">Accept as is</button>` : ""; }
-  else if (/^disc-/.test(k)) { head = { "disc-name": "Name it", "disc-check": "Check the name", "disc-titles": "Add the track titles" }[k] || it.title; txt = `${it.title.replace(/^[A-Z]+-\d+\s*·\s*/, "")} · ${it.why}`;
+  else if (k === "disc-songs") { head = "Identify the songs by their sound";
+    txt = "No album matched the whole disc, so it may be a mix or a disc burned from files. Each song is fingerprinted on its own (AcoustID) to find its title, artist and album." + (it.key_set ? "" : " Needs a free AcoustID key: the next window asks for it.");
+    acts = `<button class="${P}" data-dname="${id}" data-dhear="1">Identify each song</button>`; }
+  else if (/^disc-/.test(k)) { head = { "disc-name": "Name it", "disc-check": it.action === "disc" ? "Check what was read" : "Check the name", "disc-titles": "Add the track titles" }[k] || it.title; txt = `${it.title.replace(/^[A-Z]+-\d+\s*·\s*/, "")} · ${it.why}`;
     acts = rvBtn(it).replace('class="primary"', `class="${P}"`); }
   else acts = rvBtn(it);
   return `<div class="rvstep ${next ? "next" : ""}"><span class="n" aria-hidden="true">${next ? "→" : "·"}</span><div class="txt"><b>${esc(head)}</b><span class="small muted">${esc(txt)}</span></div><div class="acts">${acts}</div></div>`;
@@ -6366,11 +6387,33 @@ function rvCards(items, max) {
     const n = its.length;
     return `<section class="rvcard ${its.some(x => x.tone === "bad") ? "bad" : ""}" aria-label="${esc(id)}"><div class="rvhead"><h3 class="mono">${esc(id)}</h3><span class="sub">${esc(what)}</span>
       <span class="chip ${its.some(x => x.tone === "bad") ? "bad" : its.some(x => x.tone === "warn") ? "warn" : ""}">${n === 1 ? "1 thing to do" : `${n} things to do`}</span>
-      <span class="tools">${isDisc ? `<button class="small" data-log="${esc(id)}">Log</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Hide these notices. They come back if something changes; the audit log keeps the record.">Hide</button>` : ""}</span></div>
+      <span class="tools">${isDisc ? `<button class="small" data-log="${esc(id)}">Log</button>` : ""}${isDisc && d && !/audio/.test(d.kind || "") ? `<button class="small" data-reject="${esc(id)}" title="Nothing on it to keep (an installer, a driver disc): import nothing">Reject disc…</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Hide these notices. They come back if something changes; the audit log keeps the record.">Hide</button>` : ""}</span></div>
       ${its.map((it, i) => rvStep(it, i === 0)).join("")}
       ${isDisc && d ? `<details class="rvpeek" data-rvpeek="${esc(id)}"><summary>${/audio/.test(d.kind || "") ? "Listen and see the tracks" : "See what's on it, skipped files too"}</summary><div class="rvpk"><p class="small muted" style="margin:0">Loading…</p></div></details>` : ""}</section>`;
   }).join("");
 }
+// ---- Reject a data disc that holds nothing of the owner's: import nothing, image to the Trash (recoverable)
+let rjId = null;
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-reject]"); if (!b) return;
+  rjId = b.dataset.reject; const d = (state.discs || window._discs || []).find(x => x.id === rjId) || {};
+  const src = (state.overview?.sources || []).find(s => s.name === rjId), n = src ? planCounts(src).pending : 0;
+  $("#rjTitle").textContent = `Reject ${rjId}?`;
+  $("#rjTxt").textContent = `Nothing from this disc goes into the archive${n ? `: the ${num(n)} files waiting to be copied are skipped` : ""}, and its Review notices go away.`;
+  $("#rjTrashL").hidden = !d.image; $("#rjTrash").checked = !!d.image; $("#rjImg").textContent = d.image ? d.image.split("/").pop() : "";
+  $("#rjErr").textContent = ""; $("#rjDlg").showModal();
+});
+$("#rjNo").onclick = () => $("#rjDlg").close();
+$("#rjGo").onclick = async () => {
+  const b = $("#rjGo"); b.disabled = true; b.textContent = "Rejecting…"; $("#rjErr").textContent = "";
+  try {
+    const r = await post("/api/disc", { action: "reject", id: rjId, trash_image: $("#rjTrash").checked && !$("#rjTrashL").hidden });
+    $("#rjDlg").close();
+    toast(`${rjId} rejected: nothing imported.${r.trashed ? ` ${r.trashed} is in the Trash; Finder's Put Back restores it.` : ""}`);
+    refresh(); loadReviewBadge(true); if (curPage === "review") loadReview();
+  } catch (e) { $("#rjErr").textContent = e.message; }
+  b.disabled = false; b.textContent = "Reject disc";
+};
 // ---- Hear and see what's on a disc: from a Review card ("Listen…" / "See what's on it") and from the Name dialog
 const discPl = {};
 async function discItems(folder) { if (!discPl[folder]) discPl[folder] = (await get("/api/playlist?path=" + encodeURIComponent(folder))).items || []; return discPl[folder]; }
@@ -6442,7 +6485,7 @@ async function rvPeek(id, box) {
       <p class="small muted" style="margin:6px 0">Biggest: ${big.map(r => `<span class="mono">${esc(r.relpath.split("/").pop())}</span> ${fmt(r.size || 0)}`).join(" · ")}</p>`}
       <div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><div class="seg" role="group" aria-label="Which files">${[["all", "All " + num(rows.length)], ["copy", "Would copy " + num(copy.length)], ["skip", "Skipped " + num(skip)]].map(([k, l]) => `<button data-rvf="${k}" aria-pressed="${k === "all"}">${l}</button>`).join("")}</div>
         <input type="search" class="rvq" placeholder="Find a file" aria-label="Find a file on the disc" style="flex:1;min-width:160px;min-height:34px">
-        ${x.image ? `<button class="small" data-rvreveal="${esc(x.image)}">Show the disc image in Finder</button>` : ""}</div>
+        ${x.image ? `<button class="small" data-rvreveal="${esc(x.image)}">Show the disc image in Finder</button>` : ""}<button class="small" data-reject="${esc(id)}">Reject: nothing to keep…</button></div>
       <div class="rvfilesbox">${hide ? `<p class="small muted">Untick “Hide NSFW names” at the top to see the file list.</p>` : rvFilesHtml(box)}</div>`;
   } catch (e) { box.innerHTML = `<p class="small muted" style="margin:0">${esc(e.message)}</p>`; }
 }
@@ -6497,7 +6540,7 @@ loadReviewBadge();
 
 // ---- Name dialog
 let dnInfo = null;
-async function openName(id) {
+async function openName(id, opts) {
   $("#dnDlg").showModal();
   $("#dnTitle").textContent = `Name ${id}`; $("#dnErr").textContent = ""; $("#dnTracks").innerHTML = `<tr><td class="muted">Loading…</td></tr>`;
   try { dnInfo = await get("/api/discinfo?id=" + encodeURIComponent(id)); } catch (e) { $("#dnErr").textContent = e.message; return; }
@@ -6508,17 +6551,22 @@ async function openName(id) {
   const mmss = s => s == null ? "" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   const dnF = dnInfo.folder; if (dnF) discItems(dnF).then(discMark).catch(() => {});
   $("#dnTracks").innerHTML = dnInfo.tracks.map((t, i) => `<tr>${dnF ? `<td style="width:38px"><button type="button" class="plib" data-discplay="${esc(dnF)}|${i}" aria-label="Play track ${t.n}" title="Listen">▶</button></td>` : ""}<td class="mono muted" style="width:34px">${t.n}</td><td class="mono muted small" style="width:52px">${mmss(t.seconds)}</td>
-    <td><input data-dnt="${t.n}" value="${esc(t.title)}" placeholder="Track ${t.n} title" style="width:100%"></td><td style="width:34%"><input data-dnc="${t.n}" placeholder="composer (optional)" style="width:100%"></td></tr>`).join("");
+    <td><input data-dnt="${t.n}" value="${esc(t.title)}" placeholder="Track ${t.n} title" style="width:100%"></td><td class="cmpcol" style="width:34%"><input data-dnc="${t.n}" placeholder="composer (optional)" style="width:100%"></td>
+    <td class="mixcol" style="width:24%"><input data-dna="${t.n}" placeholder="artist" style="width:100%"></td><td class="mixcol" style="width:24%"><input data-dnf="${t.n}" placeholder="from album" style="width:100%"></td>
+    <td class="mixcol mono xs" data-dnh="${t.n}" style="width:44px"></td></tr>`).join("");
+  dnSetMix(false); $("#dnKeyRow").hidden = true; $("#dnHearMsg").textContent = "";
+  if (dnInfo.heard) dnApplyHeard(dnInfo.heard, false);
   dnPreview();
+  if (opts && opts.hear) dnHear();
 }
 function dnFillPick() {
   const cs = dnInfo.candidates || [];
-  const off = c => c.score == null ? "" : c.score >= 1000 ? `${(c.tracks || []).length} tracks (disc has ${dnInfo.tracks.length})` : (+c.score).toFixed(1) + " s off";
+  const off = c => c.score == null ? "" : c.score >= 1000 ? `${(c.tracks || []).length} tracks (disc has ${dnInfo.tracks.length})` : `lengths within ${(+c.score).toFixed(1)} s`;
   const lab = c => `${c.score != null && c.score < 5 ? "✓ " : ""}${c.artist} — ${c.title}${c.date ? " (" + String(c.date).slice(0, 4) + ")" : ""} · ${c.source}${c.via === "acoustid" ? " via AcoustID" : c.via === "look-alike" ? " look-alike" : c.via === "search" ? " search" : ""} · ${off(c)}`;
   $("#dnPick").innerHTML = cs.length ? `<option value="">${cs.length} possible match${cs.length > 1 ? "es" : ""} — pick one to fill the form…</option>` +
     cs.map((c, i) => `<option value="${i}">${esc(lab(c))}</option>`).join("") : `<option value="">No possible matches yet — type the name, or Listen</option>`;
   $("#dnPick").disabled = !cs.length;
-  $("#dnCands").textContent = cs.length ? "Lower “s off” = closer to this disc's track lengths. Under 5 s is almost certainly the same release." : "";
+  $("#dnCands").textContent = cs.length ? "✓ = every track length matches this disc within 5 seconds, so it's almost certainly the same release. A mix won't match any album: identify each song by its sound instead." : "";
 }
 $("#dnPick").onchange = () => {
   const c = (dnInfo.candidates || [])[+$("#dnPick").value]; if ($("#dnPick").value === "" || !c) return;
@@ -6557,6 +6605,68 @@ $("#dnListen").onclick = async () => {
   } catch (e) { $("#dnErr").textContent = e.message; }
   b.disabled = false; b.textContent = "Listen (AcoustID)";
 };
+// ---- A mix ("Virtual CD"): every song identified on its own, then named as one disc of songs from different albums
+function dnSetMix(on) {
+  $("#dnMix").checked = on; $("#dnDlg").classList.toggle("mix", on);
+  $("#dnArtistL").textContent = on ? "Album artist (main artist, or Various Artists)" : "Artist";
+  $("#dnAlbumL").textContent = on ? "Name for this mix" : "Album";
+  $("#dnAlbum").placeholder = on ? "e.g. Mark O'Connor mix" : "";
+}
+$("#dnMix").onchange = () => { dnSetMix($("#dnMix").checked); dnPreview(); };
+function dnApplyHeard(list, fill) {
+  const got = (list || []).filter(t => t.heard);
+  (list || []).forEach(t => {
+    const h = t.heard, cell = $(`[data-dnh="${t.n}"]`); if (!cell) return;
+    cell.textContent = h ? Math.round(h.score * 100) + "%" : t.error ? "!" : "?";
+    cell.title = h ? `Heard as ${h.artist} — ${h.title}, on ${h.album || "?"}${h.year ? " (" + h.year + ")" : ""}${(h.also_on || []).length ? ". Also on " + h.also_on.map(a => a.album + (a.year ? " (" + a.year + ")" : "")).join(", ") : ""}` : t.error ? t.error : "Not recognised";
+    if (!h) return;
+    const ti = $(`[data-dnt="${t.n}"]`), ar = $(`[data-dna="${t.n}"]`), fr = $(`[data-dnf="${t.n}"]`);
+    if (ti && (fill || !ti.value.trim() || /^Track \d+$/i.test(ti.value.trim()))) ti.value = h.title || ti.value;
+    if (ar && (fill || !ar.value.trim())) ar.value = h.artist || "";
+    if (fr && (fill || !fr.value.trim())) fr.value = (h.album || "") + (h.year ? ` (${h.year})` : "");
+  });
+  if (!got.length) return;
+  const cnt = k => { const m = {}; got.forEach(t => { const v = t.heard[k] || ""; if (v) m[v] = (m[v] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+  const albums = cnt("album"), artists = cnt("artist");
+  const oneAlbum = albums.length === 1 && albums[0][1] === got.length && got.length === dnInfo.tracks.length;
+  if (!fill) { if (!oneAlbum) dnSetMix(true); return; }
+  const main = artists.length && artists[0][1] / got.length >= 0.6 ? artists[0][0] : "Various Artists";
+  if (oneAlbum) {
+    dnSetMix(false);
+    if (!$("#dnArtist").value.trim()) $("#dnArtist").value = got[0].heard.artist || "";
+    if (!$("#dnAlbum").value.trim()) $("#dnAlbum").value = albums[0][0];
+    if (!$("#dnYear").value.trim() && got[0].heard.year) $("#dnYear").value = got[0].heard.year;
+  } else {
+    dnSetMix(true);
+    if (!$("#dnArtist").value.trim()) $("#dnArtist").value = main;
+    if (!$("#dnAlbum").value.trim()) $("#dnAlbum").value = (main === "Various Artists" ? "Mix" : main + " mix");
+  }
+  dnPreview();
+}
+async function dnHear() {
+  const b = $("#dnHear"), msg = $("#dnHearMsg"), n = (dnInfo.tracks || []).length;
+  b.disabled = true; b.textContent = `Listening to ${n} songs…`; msg.textContent = `Fingerprinting each song and asking AcoustID. About ${Math.max(5, Math.round(n * 1.5))} seconds.`; $("#dnErr").textContent = "";
+  try {
+    const r = await post("/api/disc", { action: "identify-tracks", id: dnInfo.disc.id });
+    if (r.state === "no-key") { $("#dnKeyRow").hidden = false; msg.textContent = "Identifying songs by sound needs a free AcoustID key. Paste it above; then it runs by itself."; $("#dnKeyIn").focus(); }
+    else if (r.state === "bad-key") { $("#dnKeyRow").hidden = false; msg.textContent = "AcoustID says the saved key isn't valid. It needs an application key, not your user key: register an application named Arkstead at acoustid.org/new-application, then paste the API key it lists above."; }
+    else {
+      const old = {}; (dnInfo.heard || []).forEach(t => old[t.n] = t); r.tracks.forEach(t => old[t.n] = t); dnInfo.heard = Object.values(old);
+      dnApplyHeard(r.tracks, true);
+      const miss = r.tracks.filter(t => !t.heard).map(t => t.n);
+      msg.textContent = `Recognised ${r.heard} of ${r.total} songs.${miss.length ? ` Not recognised: track${miss.length > 1 ? "s" : ""} ${miss.join(", ")} (listen with ▶ and type them, or leave them).` : ""} Check the names, then Save and file.`;
+      loadReviewBadge(true);
+    }
+  } catch (e) { $("#dnErr").textContent = e.message; msg.textContent = ""; }
+  b.disabled = false; b.textContent = "Identify each song by its sound";
+}
+$("#dnHear").onclick = dnHear;
+$("#dnKeySave").onclick = async () => {
+  const k = $("#dnKeyIn").value.trim(); if (!k) return $("#dnKeyIn").focus();
+  try { const r = await post("/api/disc", { action: "settings", acoustid_key: k }); $("#dnKeyIn").value = "";
+    if (!r.settings.acoustid_key_set) throw new Error("the key wasn't saved");
+    $("#dnKeyRow").hidden = true; toast("AcoustID key saved"); dnHear(); } catch (e) { $("#dnErr").textContent = e.message; }
+};
 function dnPreview() {
   const c = s => s.replace(/[\/:\\]/g, " ").trim();
   const a = c($("#dnArtist").value), al = c($("#dnAlbum").value), y = $("#dnYear").value.replace(/\D/g, "").slice(0, 4);
@@ -6567,16 +6677,18 @@ function dnPreview() {
 $("#dnClose").onclick = $("#dnCancel").onclick = () => $("#dnDlg").close();
 $("#dnSave").onclick = async () => {
   const b = $("#dnSave"); b.disabled = true; b.textContent = "Tagging & filing…"; $("#dnErr").textContent = "";
-  const tracks = [...document.querySelectorAll("[data-dnt]")].map(i => ({ n: +i.dataset.dnt, title: i.value, composer: $(`[data-dnc="${i.dataset.dnt}"]`).value }));
+  const mix = $("#dnMix").checked;
+  const tracks = [...document.querySelectorAll("[data-dnt]")].map(i => { const n = i.dataset.dnt;
+    return { n: +n, title: i.value, composer: mix ? "" : $(`[data-dnc="${n}"]`).value, artist: mix ? $(`[data-dna="${n}"]`).value : "", from: mix ? $(`[data-dnf="${n}"]`).value : "" }; });
   try {
-    const r = await post("/api/disc-name", { id: dnInfo.disc.id, artist: $("#dnArtist").value, album: $("#dnAlbum").value, year: $("#dnYear").value, conductor: $("#dnCond").value, tracks });
+    const r = await post("/api/disc-name", { id: dnInfo.disc.id, artist: $("#dnArtist").value, album: $("#dnAlbum").value, year: $("#dnYear").value, conductor: $("#dnCond").value, tracks, mix });
     $("#dnDlg").close(); toast(`${dnInfo.disc.id} filed to ${r.disc.dest} — audio checked unchanged`); nowId = null; refresh(); loadReviewBadge(true); if (curPage === "review") loadReview();
   } catch (e) { $("#dnErr").textContent = e.message; }
   b.disabled = false; b.textContent = "Save and file";
 };
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-dname]"); if (!b) return;
-  return openName(b.dataset.dname);
+  return openName(b.dataset.dname, { hear: !!b.dataset.dhear });
 });
 
 
