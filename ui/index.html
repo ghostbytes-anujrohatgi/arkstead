@@ -6810,9 +6810,14 @@ document.addEventListener("click", async e => {
   if (f) { const info = $("#rvBody")._info, id = f.dataset.rvfile; if (!info) return;
     const hs = {}; (info.heard || []).forEach(t => hs[t.n] = t.heard); const got = Object.values(hs).filter(Boolean);
     const top = k => { const m = {}; got.forEach(x => { if (x[k]) m[x[k]] = (m[x[k]] || 0) + 1; }); return (Object.entries(m).sort((a, b) => b[1] - a[1])[0] || [""])[0]; };
-    f.disabled = true; f.textContent = "Tagging & filing…";
+    const acts = f.closest(".rvacts"), was = acts ? acts.innerHTML : "", n = info.tracks.length;
+    if (acts) acts.innerHTML = `<span class="rvai spin" style="width:22px;height:22px" aria-hidden="true"></span><span class="small" role="status">Tagging & filing ${num(n)} songs, then checking the audio is unchanged. About ${Math.max(10, n * 4)} seconds; you can keep using the app.</span>`;
     try { const r = await post("/api/disc-name", { id, artist: top("artist"), album: top("album"), year: top("year"), conductor: "", mix: false, tracks: info.tracks.map(t => ({ n: t.n, title: (hs[t.n] || {}).title || "" })) });
-      toast(`${id} filed to ${r.disc.dest}. Audio checked unchanged`); refresh(); loadReview(); } catch (err) { alert(err.message); f.disabled = false; f.textContent = "File it"; }
+      toast(`${id} filed to ${r.disc.dest}. Audio checked unchanged`);
+      const b = $("#rvBody"); if (b && b.dataset.for === id) b.innerHTML = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>Filed</b><small>${esc(r.disc.dest)} · audio checked unchanged. Moving on…</small></div></div>`;
+      rvSubj = rvSubj.filter(x => x.id !== id); if (rvSel === id) rvSel = null; rvRenderSide();
+      refresh(); setTimeout(() => loadReview(), 1800); }
+    catch (err) { if (acts && acts.isConnected) acts.innerHTML = was; alert(err.message); }
     return; }
   const m = e.target.closest("[data-rvmix]");
   if (m) { await openName(m.dataset.rvmix); dnSetMix(true);
