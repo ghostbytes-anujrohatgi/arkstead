@@ -1413,6 +1413,14 @@ def _clean_name(x):
     return re.sub(r'[\x00-\x1f/:\\]', " ", str(x or "")).strip()[:120]
 
 
+UNKNOWN_ARTIST = "Unknown"      # the marker for a song nobody could name yet: Library › Unknown songs lists them
+
+
+def _unknown_norm(a):
+    a = (a or "").strip()
+    return UNKNOWN_ARTIST if not a or re.match(r"^\[?(unknown|unknown artist|\?+)\]?$", a, re.I) else a
+
+
 def api_disc_name(body):
     """Name a disc: tag + move its folder to Music/CD/<Artist>/<Year - Album> (inside the archive), then apply titles.
     Audio is checked bit-identical by the station's own commands; every file is in the audit log."""
@@ -1432,13 +1440,13 @@ def api_disc_name(body):
     out.append((r.stdout + r.stderr).strip())
     if r.returncode: raise ValueError(out[-1][-400:] or "naming failed")
     mix = bool(body.get("mix"))
-    titled = [t for t in (body.get("tracks") or []) if str(t.get("title") or "").strip() or (mix and str(t.get("artist") or "").strip())]
+    titled = list(body.get("tracks") or []) if mix else [t for t in (body.get("tracks") or []) if str(t.get("title") or "").strip()]
     if titled or mix:      # owner's titles win over the online look-up the name step tried
         spec = {"album_tags": {"COMPILATION": "1"} if mix else {}, "tracks": {}}
         for t in titled:
             e = {"title": _clean_name(t.get("title")) or "Track %02d" % int(t["n"])}
             if str(t.get("composer") or "").strip(): e["composer"] = _clean_name(t["composer"])
-            if mix and str(t.get("artist") or "").strip(): e["artist"] = _clean_name(t["artist"])
+            if mix: e["artist"] = _unknown_norm(_clean_name(t.get("artist")))
             if mix and str(t.get("from") or "").strip(): e["comment"] = "From " + _clean_name(t["from"])
             spec["tracks"][str(int(t["n"]))] = e
         sp = os.path.join(SYSTEM, "discs", did, "tracks-sleeve.json")
@@ -1644,7 +1652,7 @@ def api_identify(body):
         try: return json.load(open(cache))
         except Exception: return {"path": folder_rel, "tracks": None}
     if act == "apply":
-        return _identify_apply(folder_rel, full, body.get("items") or [])
+        return _identify_apply(folder_rel, full, body.get("items") or [], bool(body.get("song_only")))
     if not key: return {"state": "no-key"}
     files = sorted(f for f in os.listdir(full) if f.lower().endswith(AUDIO_EXT) and not f.startswith(".")) if os.path.isdir(full) else []
     only = set(body.get("files") or [])
@@ -1679,7 +1687,7 @@ def api_identify(body):
     return dict(res, state="ok", heard=heard, total=len(out))
 
 
-def _identify_apply(folder_rel, full, items):
+def _identify_apply(folder_rel, full, items, song_only=False):
     """Write the owner-approved names into the archive copies as tags. Audio is checked unchanged by retag.write_tags;
     file names and folders are left as they are; every file is in the audit log."""
     import retag
@@ -1688,7 +1696,8 @@ def _identify_apply(folder_rel, full, items):
         f = os.path.basename(str(it.get("file") or ""))
         p = os.path.join(full, f)
         if not f or not os.path.isfile(p): failed.append({"file": f, "error": "not found"}); continue
-        tags = {k: _clean_name(it.get(v)) for k, v in (("Title", "title"), ("Artist", "artist"), ("Album", "album"), ("AlbumArtist", "album_artist"), ("Year", "year"), ("Track", "track")) if str(it.get(v) or "").strip()}
+        keys = (("Title", "title"), ("Artist", "artist")) if song_only else (("Title", "title"), ("Artist", "artist"), ("Album", "album"), ("AlbumArtist", "album_artist"), ("Year", "year"), ("Track", "track"))
+        tags = {k: _clean_name(it.get(v)) for k, v in keys if str(it.get(v) or "").strip()}
         if not tags.get("Title"): failed.append({"file": f, "error": "no title"}); continue
         try:
             h = retag.write_tags(p, tags)
@@ -1697,10 +1706,56 @@ def _identify_apply(folder_rel, full, items):
         except Exception as e:
             failed.append({"file": f, "error": str(e)[:200]})
     _review_cache["v"] = None
+    _reindex([os.path.join(folder_rel, f) for f in done])
     return {"ok": True, "applied": len(done), "failed": failed}
 
 
-GET.update({"/api/discinfo": api_discinfo, "/api/disc-search": api_disc_search, "/api/review": api_review})
+def _reindex(rels):
+    """Tag writes keep the file's date, so the search index wouldn't notice them: re-read these rows now."""
+    if not rels: return
+    try:
+        c = media.db()
+        for rel in rels:
+            r = media.row_for(rel, os.stat(os.path.join(ARCHIVE, rel)))
+            c.execute("INSERT OR REPLACE INTO items(%s) VALUES(%s)" % (",".join(media.COLS), ",".join("?" * len(media.COLS))), [r[k] for k in media.COLS])
+        c.commit(); c.close()
+    except Exception:
+        pass
+
+
+def api_unknown_songs(qs):
+    """Every song in the music library nobody has named yet: artist Unknown or empty, or a 'Track 7' title.
+    Grouped by folder, with any earlier listening results, so they can be identified later (AcoustID now, more services later).
+    Discs still waiting to be named are left to Needs you. NSFW is never listed."""
+    rows = []
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % os.path.join(SYSTEM, "index.db"), uri=True, timeout=10); c.row_factory = sqlite3.Row
+        rows = [dict(r) for r in c.execute("""SELECT path, folder, name, title, artist, album, track, duration FROM items
+            WHERE type='music' AND COALESCE(nsfw,0)=0 AND (artist IS NULL OR TRIM(artist)='' OR LOWER(TRIM(artist)) IN ('unknown','unknown artist','[unknown]','?')
+              OR title IS NULL OR TRIM(title)='' OR title GLOB 'Track [0-9]*') ORDER BY folder, track, name""")]
+        c.close()
+    except sqlite3.Error:
+        pass
+    waiting = set()
+    if os.path.exists(DISCS_DB):
+        try: waiting = {x["dest"] for x in dq("SELECT dest, artist FROM discs WHERE dest IS NOT NULL AND state NOT IN ('void','rejected')") if not x["artist"]}
+        except sqlite3.OperationalError: pass
+    groups = {}
+    for r in rows:
+        if r["folder"] in waiting or not r["folder"].startswith("Music/"): continue
+        groups.setdefault(r["folder"], []).append(r)
+    out = []
+    for folder, songs in groups.items():
+        heard = {}
+        try: heard = {t["file"]: t for t in json.load(open(_ident_cache(folder))).get("tracks") or []}
+        except Exception: pass
+        out.append({"folder": folder, "album": songs[0].get("album") or folder.split("/")[-1],
+                    "songs": [dict(file=os.path.basename(x["path"]), path=x["path"], title=x["title"] or "", artist=x["artist"] or "", track=x["track"],
+                                   seconds=round(x["duration"] or 0), heard=(heard.get(os.path.basename(x["path"])) or {}).get("heard"), tried=os.path.basename(x["path"]) in heard) for x in songs]})
+    return {"groups": out, "count": sum(len(g["songs"]) for g in out), "key_set": _acoustid_key_set()}
+
+
+GET.update({"/api/discinfo": api_discinfo, "/api/disc-search": api_disc_search, "/api/review": api_review, "/api/unknown-songs": api_unknown_songs})
 POST.update({"/api/review": api_review_post, "/api/identify": api_identify})
 POST.update({"/api/disc-name": api_disc_name})
 
