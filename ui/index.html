@@ -852,6 +852,8 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
 .owplan{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .owp{display:flex;gap:12px;align-items:flex-start;cursor:pointer;font:inherit;color:inherit;white-space:normal;min-width:0;transform:none!important}.owp>b{font-size:26px;line-height:1}.owp>span{display:flex;flex-direction:column;gap:2px}
 .owp.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.ocgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.occ{display:flex;flex-direction:column;gap:4px;text-align:left;white-space:normal;padding:8px;transform:none!important;border-radius:12px;height:auto;justify-content:flex-start}.occ img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--line)}
 </style>
 </head>
 <body>
@@ -1278,6 +1280,7 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
       <div class="seg" id="libMode" role="group" aria-label="Library layout"><button data-mode="grid" aria-label="Grid of covers" title="Covers"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg></button><button data-mode="table" aria-label="Table" title="Table"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><button data-mode="songs" aria-label="Songs" title="Songs — every track"><svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h10M4 18h6"/><circle cx="17.5" cy="17" r="2.5"/><path d="M20 17V6l-3 1"/></svg></button></div>
       <input type="search" id="libQ" placeholder="Search artist, album, year" style="flex:1;max-width:420px"></div>
     <div class="chips" id="libShelves"></div>
+    <div id="libShelfNote" hidden></div>
     <div id="libFiltBar" hidden style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="small" id="lfToggle" aria-expanded="false" aria-controls="libFilt">⚲ Filters</button><span id="lfChips" style="display:flex;gap:6px;flex-wrap:wrap"></span><button class="small" id="lfReset" hidden>Reset filters</button></div>
     <div class="lfilt" id="libFilt" hidden>
       <label>Song title contains<input data-lf="title_q" type="search"></label>
@@ -1635,6 +1638,12 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <div class="tablewrap" style="max-height:min(52vh,520px);margin-top:14px"><table class="altracks"><tbody id="alRows"></tbody></table></div>
 </dialog>
 
+<dialog class="panel" id="ocDlg" aria-labelledby="ocTitle" style="width:min(760px,100vw)">
+  <div class="row"><h2 id="ocTitle" style="margin:0">Find a cover</h2><span id="ocAlbum" class="small muted"></span><span style="flex:1"></span><button id="ocClose">Close</button></div>
+  <p class="small muted" style="margin:4px 0 10px" id="ocNote"></p>
+  <div class="row" style="gap:8px;justify-content:flex-start;flex-wrap:wrap;margin-bottom:10px"><input id="ocArtist" placeholder="Artist" aria-label="Artist" style="flex:1;min-width:140px"><input id="ocTitleQ" placeholder="Album" aria-label="Album" style="flex:2;min-width:160px"><button id="ocSearch">Search again</button></div>
+  <div id="ocList" class="ocgrid"></div>
+</dialog>
 <dialog class="panel" id="ceDlg" aria-labelledby="ceTitle" style="width:min(1040px,100vw)">
   <div class="row"><h2 id="ceTitle" style="margin:0">Edit cover</h2><span id="ceAlbum" class="small muted"></span><span style="flex:1"></span><button id="ceClose">Close</button></div>
   <p class="small muted" style="margin:4px 0 10px">Drag the four corners onto the sleeve, then adjust. It runs on this Mac (Vision + Core Image). The photo you start from and the album's old cover are always kept.</p>
@@ -2729,14 +2738,19 @@ function renderLibrary() {
     $("#libShelves").innerHTML = ""; $("#libGrid").innerHTML = `<div class="tile" style="grid-column:1/-1"><span>${libTab === "photos" ? "Photos" : "Home videos"}</span><b>${num(x.files)} files · ${fmt(x.bytes)}</b><span>Filed by capture date in ${libTab === "photos" ? "Photos/Year/Year-Month-Day" : "Videos/Home/Year/Year-Month-Day"}. A photo browser comes later; open the folder in Finder for now.</span></div>`;
     return;
   }
-  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["unid", "Unidentified"], ["virtual", "Virtual CDs"]];
+  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["unid", "Unidentified"], ["nocover", "No cover"], ["twice", "On two shelves"], ["virtual", "Virtual CDs"]];
+  const twin = libTwins(lib.albums), special = { nocover: a => !a.cover && !unid(a) && !/^_/.test(a.artist || ""), twice: a => twin.has(a.path) };
   const unid = a => !a.artist || /^(unknown|various unknown|untitled|audio cd|track \d)/i.test(a.artist) || /^(unknown|untitled|audio cd|cd-\d{3,})/i.test(a.album || "");
   const vc = (lib.virtual || []).filter(d => !q || (d.artist + " " + d.title + " " + (d.year || "")).toLowerCase().includes(q));
-  const n = k => k === "virtual" ? (lib.virtual || []).length : k === "" ? lib.albums.length : k === "rebuy" ? lib.albums.filter(a => a.rebuy).length : k === "unid" ? lib.albums.filter(unid).length : lib.albums.filter(a => a.shelf === k).length;
-  $("#libShelves").innerHTML = shelves.map(([k, t]) => `<button class="chip ${libShelf === k ? "on" : ""}" data-shelf="${k}">${t} · ${n(k)}</button>`).join("");
-  let al = libShelf === "virtual" ? [] : lib.albums.filter(a => !libShelf || (libShelf === "rebuy" ? a.rebuy : libShelf === "unid" ? unid(a) : a.shelf === libShelf));
+  const n = k => k === "virtual" ? (lib.virtual || []).length : k === "" ? lib.albums.length : k === "rebuy" ? lib.albums.filter(a => a.rebuy).length : k === "unid" ? lib.albums.filter(unid).length : special[k] ? lib.albums.filter(special[k]).length : lib.albums.filter(a => a.shelf === k).length;
+  $("#libShelves").innerHTML = shelves.filter(([k]) => !special[k] || n(k) || libShelf === k).map(([k, t]) => `<button class="chip ${libShelf === k ? "on" : ""}" data-shelf="${k}">${t} · ${n(k)}</button>`).join("");
+  $("#libShelfNote").hidden = !special[libShelf];
+  $("#libShelfNote").innerHTML = libShelf === "nocover" ? `<div class="banner busy" style="margin:0"><b>${n("nocover")} album${n("nocover") === 1 ? "" : "s"} without a cover.</b> <span class="small">“Find cover” searches Deezer and iTunes by artist and album name only, and you pick the picture. Or use Edit cover… in the album to photograph the sleeve.</span></div>`
+    : libShelf === "twice" ? `<div class="banner busy" style="margin:0"><b>The same album in more than one place</b> <span class="small">(for example your CD rip and an old MP3). Nothing is deleted. A low-quality copy that has a lossless twin already counts as replaced in Re-buy.</span></div>` : "";
+  let al = libShelf === "virtual" ? [] : lib.albums.filter(a => !libShelf || (libShelf === "rebuy" ? a.rebuy : libShelf === "unid" ? unid(a) : special[libShelf] ? special[libShelf](a) : a.shelf === libShelf));
+  if (libShelf === "twice") al.sort((a, b) => libKey(a).localeCompare(libKey(b)));
   if (q) al = al.filter(a => (a.artist + " " + a.album + " " + a.year).toLowerCase().includes(q));
-  al.sort((a, b) => b.added - a.added);
+  if (libShelf !== "twice") al.sort((a, b) => b.added - a.added);
   let mode = "grid"; try { mode = localStorage.getItem("libMode") || "grid"; } catch (e) {}
   $("#libMode [data-mode=songs]").hidden = false;
   document.querySelectorAll("#libMode button").forEach(b => { b.classList.toggle("on", b.dataset.mode === mode); b.setAttribute("aria-pressed", b.dataset.mode === mode); });
@@ -2750,8 +2764,8 @@ function renderLibrary() {
       : `<span class="chip ${a.shelf === "Hi-Res" ? "act" : ""}">${esc(a.tag || a.shelf)}</span>`;
     const ini = esc(a.album.split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase());
     const art = a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : ini;
-    return `<div class="album" title="${esc(a.path)}" data-album="${esc(a.path)}" tabindex="0" role="button" aria-label="${esc(a.album)} by ${esc(a.artist)} — show tracks"><div class="aact">${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div><div class="art" style="${a.cover ? "" : `background:linear-gradient(135deg,hsl(${hue(a.album)} 50% 36%),hsl(${hue(a.album) + 25} 55% 18%))`}">${art}</div>
-      <b>${esc(a.album)}</b><div class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks</div><div style="margin-top:6px">${badge}</div></div>`;
+    return `<div class="album" title="${esc(a.path)}" data-album="${esc(a.path)}" tabindex="0" role="button" aria-label="${esc(a.album)} by ${esc(a.artist)} — show tracks"><div class="aact">${a.cover ? "" : `<button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}" title="Find a cover online" aria-label="Find a cover for ${esc(a.album)}">🖼</button>`}${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div><div class="art" style="${a.cover ? "" : `background:linear-gradient(135deg,hsl(${hue(a.album)} 50% 36%),hsl(${hue(a.album) + 25} 55% 18%))`}">${art}</div>
+      <b>${esc(a.album)}</b><div class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks</div><div style="margin-top:6px">${badge}${libShelf === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libShelf === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
   }).join("");
   const vt = (libShelf === "" || libShelf === "virtual") ? vc.map(d => `<div class="album virt" title="Virtual CD rebuilt from a ${esc(d.condition)} disc — open Lost &amp; damaged" onclick="location.hash='#/lost'" style="cursor:pointer">
       <div class="art"><svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2.4"/><circle cx="12" cy="12" r="2.5"/></svg></div>
@@ -2761,6 +2775,35 @@ function renderLibrary() {
 }
 
 let libSort = { k: "added", dir: -1 };
+const libNorm = t => (t || "").toLowerCase().replace(/\s*[\[(][^\])]*[\])]\s*/g, " ").replace(/^the\s+/, "").replace(/[^a-z0-9\u00c0-\uffff]+/g, " ").trim();
+const libKey = a => libNorm(a.artist) + "|" + libNorm(a.album);
+function libTwins(albums) {       // same artist + album on more than one shelf (or twice on one)
+  const g = {}; albums.forEach(a => { if (!a.artist || !a.album) return; (g[libKey(a)] = g[libKey(a)] || []).push(a); });
+  const out = new Set(); Object.values(g).forEach(l => { if (l.length > 1) l.forEach(a => out.add(a.path)); }); return out;
+}
+// ---------- Find a cover online ----------
+let ocCur = null;
+async function ocSearch() {
+  $("#ocList").innerHTML = `<p class="muted">Searching Deezer and iTunes…</p>`;
+  try {
+    const r = await post("/api/cover-edit", { action: "online", album: ocCur, artist: $("#ocArtist").value.trim(), title: $("#ocTitleQ").value.trim() });
+    $("#ocNote").textContent = `Sent: “${r.sent}” — nothing else. Pick a picture; it's saved as cover.jpg in the album folder${""}. An existing cover is kept as cover-original.`;
+    $("#ocList").innerHTML = r.candidates.map((c, i) => `<button class="occ" data-ocpick="${i}"><img loading="lazy" alt="" src="${esc(c.thumb)}"><b>${esc(c.title)}</b><span class="small muted">${esc(c.artist)}${c.date ? " · " + esc(c.date) : ""}${c.tracks ? " · " + c.tracks + " tracks" : ""} · ${c.source === "itunes" ? "iTunes" : "Deezer"}</span></button>`).join("")
+      || `<p class="muted">Nothing found. Try a shorter album name, or photograph the sleeve with Edit cover….</p>`;
+    $("#ocList")._c = r.candidates;
+  } catch (e) { $("#ocList").innerHTML = `<p class="bad">${esc(e.message)}</p>`; }
+}
+document.addEventListener("click", async e => {
+  const f = e.target.closest("[data-ocfind]");
+  if (f) { e.stopPropagation(); ocCur = f.dataset.ocfind; $("#ocAlbum").textContent = f.dataset.ocalbum; $("#ocArtist").value = f.dataset.ocartist; $("#ocTitleQ").value = f.dataset.ocalbum; $("#ocDlg").showModal(); return ocSearch(); }
+  const p = e.target.closest("[data-ocpick]"); if (!p) return;
+  const c = $("#ocList")._c[+p.dataset.ocpick];
+  p.disabled = true;
+  try { const r = await post("/api/cover-edit", { action: "save-online", album: ocCur, url: c.url }); toast("Cover saved" + (r.kept.length ? " · kept " + r.kept.join(", ") : "")); $("#ocDlg").close(); lib = null; loadLibrary(); }
+  catch (err) { alert(err.message); p.disabled = false; }
+}, true);
+$("#ocClose").onclick = () => $("#ocDlg").close();
+$("#ocSearch").onclick = () => ocSearch();
 // ---------- Media servers (Jellyfin / Plex) ----------
 let ms = null;
 const MS_HELP = {
