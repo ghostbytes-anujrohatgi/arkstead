@@ -784,6 +784,16 @@ def api_favorite(body):
     return {"changed": media.set_favorite(paths, bool(body.get("on", True)))}
 
 
+def api_pick_resolve(body):
+    """Turn ticked rows (albums or songs, from any search) into the songs they stand for, for the 'Picked' basket.
+    Read-only. NSFW is left out, as on cassettes."""
+    q = dict(body.get("query") or {})
+    rows = [r for r in media.files_for(q, body.get("keys")) if not r.get("nsfw") and r.get("type") == "music"]
+    return {"songs": [{"path": r["path"], "title": r.get("title") or os.path.splitext(r.get("name") or "")[0], "artist": r.get("artist") or "",
+                       "album": r.get("album") or "", "size": r.get("size") or 0, "duration": r.get("duration") or 0} for r in rows[:5000]],
+            "more": max(0, len(rows) - 5000)}
+
+
 def api_export_post(body):
     return media.start_export(body)
 
@@ -1038,7 +1048,7 @@ def api_eq_post(body):
 GET.update({"/api/player-eq": api_eq})
 POST.update({"/api/player-eq": api_eq_post})
 GET.update({"/api/search-fit": api_search_fit, "/api/search": api_search, "/api/views": api_views, "/api/export": api_export_get})
-POST.update({"/api/views": api_views_post, "/api/favorite": api_favorite, "/api/export": api_export_post,
+POST.update({"/api/views": api_views_post, "/api/favorite": api_favorite, "/api/pick-resolve": api_pick_resolve, "/api/export": api_export_post,
              "/api/index": api_index, "/api/reveal": api_reveal, "/api/open-file": api_open_file})
 def api_album(qs):
     """Track list for one album folder from the index: titles, lengths, format. Read-only."""

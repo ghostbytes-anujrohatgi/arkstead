@@ -124,6 +124,14 @@ main>.card:nth-child(2){animation-delay:30ms}main>.card:nth-child(3){animation-d
 .banner{margin:12px 0 8px;padding:14px 16px;border-radius:14px;border:1.5px solid var(--line-strong);font-size:16px;font-weight:600;line-height:1.35;animation:rise .24s var(--ease) both}
 .health{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 12px;font-size:13px}
 .health .hp{color:var(--muted)}.health .hp.ok::first-letter{color:var(--good)}.health .hp.warn{color:var(--warn)}.health .hp.bad{color:var(--bad);font-weight:700}
+.pickbar{display:flex;flex-direction:column;gap:8px;border-color:color-mix(in srgb,var(--accent) 45%,var(--line));position:sticky;top:8px;z-index:3}
+.pkcap{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.pkcap i{display:block;height:100%;background:var(--accent);transition:width .35s var(--ease)}
+.pkcap i.over{background:var(--warn)}
+.pickbar.bump{animation:dpFlash .8s var(--ease)}
+#sPickList{max-height:260px;overflow:auto;border-top:1.5px solid var(--line);padding-top:6px}
+#sPickList .pk{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:3px 0;font-size:13px}
+#sPickList .pk span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sPickList .pk button{min-height:0;padding:2px 8px}
 .banner small{display:block;font-weight:400;font-size:13px;color:var(--muted);margin-top:3px}
 .banner.busy{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}.banner.busy b{color:var(--warn)}
 .banner.ready{border-color:var(--good);background:color-mix(in srgb,var(--good) 10%,transparent)}.banner.ready b{color:var(--good)}
@@ -979,9 +987,18 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
     </aside>
     <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
       <div class="small muted" id="sHint" style="padding:0 4px">Tick albums or songs — or the box at the top of the list for everything shown — to <b>export or copy</b> them, <b>favorite</b> them or <b>put them on a cassette</b>. <b>Save as view</b> keeps this search as a folder that updates itself.</div>
+      <div class="card pickbar" id="sPick" hidden>
+        <div class="row" style="gap:10px;flex-wrap:wrap"><b style="font-size:15px">Picked</b><span id="sPickN" class="small"></span><span style="flex:1"></span>
+          <label class="small muted" style="display:flex;gap:6px;align-items:center">against <select id="sPickDev" style="min-height:30px"></select></label></div>
+        <div class="pkcap"><i id="sPickBar"></i></div><div class="small" id="sPickFit"></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><button class="primary small" id="sPickCass">Make a cassette from these</button><button class="small" id="sPickShow" aria-expanded="false">Show picked</button><button class="small" id="sPickClear">Clear picked</button>
+          <span class="small muted">Stays here while you change the search. Tick more and press “Add to picked”.</span></div>
+        <div id="sPickList" hidden></div>
+      </div>
       <div class="card selbar" id="sSel" hidden>
         <b id="sSelN"></b><span class="small muted" id="sSelInfo"></span><a href="#" id="sSelAll" class="small"></a><span style="flex:1"></span>
-        <button class="primary" id="sExport">Export / copy…</button><button id="sFavOn">★ Favorite</button><button id="sFavOff">Unfavorite</button>
+        <button class="primary" id="sPickAdd" title="Keep these songs in Picked, then change the search and add more">+ Add to picked</button>
+        <button id="sExport">Export / copy…</button><button id="sFavOn">★ Favorite</button><button id="sFavOff">Unfavorite</button>
         <button disabled title="Coming next: re-filing inside the archive needs the rules engine so moved copies stay consistent">Move in archive</button>
         <button id="sClear">Clear</button>
       </div>
@@ -3692,6 +3709,7 @@ function selStats() {
   return { n: rs.length, files: rs.reduce((a, r) => a + (r.files || 1), 0), size: rs.reduce((a, r) => a + (r.size || 0), 0), dur: rs.reduce((a, r) => a + (r.duration || 0), 0) };
 }
 function renderSel() {
+  renderPick();
   const st = selStats();
   $("#sSel").hidden = !st.n; $("#sHint").hidden = !!st.n;
   if (!st.n) return;
@@ -3722,6 +3740,46 @@ document.addEventListener("click", e => {
   if (e.target.id === "sEditDone") $("#sSaveView").click();
   if (e.target.id === "sEditCancel" && sEditView) { const v = sEditView; openView({ ...v, query: v.origQuery || v.query }); renderChips(); }
 });
+// ---- Picked: a basket of songs gathered from several searches, with a running total against a player's space
+let sPick = [];
+try { sPick = JSON.parse(localStorage.getItem("sPick") || "[]"); } catch (e) { sPick = []; }
+let sPickDevs = null;
+function savePick() { try { localStorage.setItem("sPick", JSON.stringify(sPick)); } catch (e) {} }
+async function renderPick() {
+  const box = $("#sPick"); if (!box) return;
+  box.hidden = !sPick.length; if (!sPick.length) return;
+  const size = sPick.reduce((a, s) => a + (s.size || 0), 0), dur = sPick.reduce((a, s) => a + (s.duration || 0), 0);
+  $("#sPickN").innerHTML = `<b>${num(sPick.length)} song${sPick.length === 1 ? "" : "s"}</b> · ${fmtDur(dur)} · ${fmt(size)}`;
+  if (!sPickDevs) { try { const d = await get("/api/devices"); sPickDevs = (d.devices || []).filter(x => x.total || x.free != null); } catch (e) { sPickDevs = []; } }
+  const sel = $("#sPickDev"), cur = sel.value || (() => { try { return localStorage.getItem("sPickDev") || ""; } catch (e) { return ""; } })();
+  const room = d => d.free != null ? d.free + (d.on_device_bytes || 0) : (d.total || 0);
+  sel.innerHTML = `<option value="">no player</option>` + sPickDevs.map(d => `<option value="${esc(d.id)}">${esc(d.kind === "card" ? (d.parent_name || "") + " card · " + (d.label || d.name) : d.name)} · ${fmt(room(d))} for music</option>`).join("");
+  sel.value = sPickDevs.some(d => d.id === cur) ? cur : "";
+  const d = sPickDevs.find(x => x.id === sel.value);
+  const bar = $("#sPickBar");
+  if (!d) { bar.style.width = "0"; $("#sPickFit").innerHTML = `<span class="muted">Pick a player to see if these fit.</span>`; }
+  else { const r = room(d), pct = r ? 100 * size / r : 0; bar.style.width = Math.min(100, pct).toFixed(1) + "%"; bar.classList.toggle("over", size > r);
+    $("#sPickFit").innerHTML = size <= r ? `Fits on ${esc(d.label || d.name)}: uses ${pct.toFixed(0)}% · <b>${fmt(r - size)}</b> left${d.free != null ? "" : " (of its full size — it's not plugged in, so other files on it aren't counted)"}`
+      : `<span style="color:var(--warn)"><b>${fmt(size - r)} too much</b> for ${esc(d.label || d.name)} (${pct.toFixed(0)}%)</span> — take some out, or make the cassette anyway and the player gets a trimmed copy.`; }
+  if (!$("#sPickList").hidden) $("#sPickList").innerHTML = sPick.map((s, i) => `<div class="pk"><span title="${esc(s.path)}"><b>${esc(s.title)}</b> <span class="muted">· ${esc(s.artist)}${s.album ? " · " + esc(s.album) : ""}</span></span><span class="small muted">${fmtDur(s.duration || 0)} · ${fmt(s.size)}</span><button class="small" data-pkdel="${i}" aria-label="Take ${esc(s.title)} out of picked">×</button></div>`).join("");
+}
+$("#sPickAdd").onclick = async () => {
+  const b = $("#sPickAdd"); b.disabled = true;
+  try {
+    const r = await post("/api/pick-resolve", selBody());
+    const have = new Set(sPick.map(s => s.path)); let added = 0;
+    r.songs.forEach(s => { if (!have.has(s.path)) { sPick.push(s); have.add(s.path); added++; } });
+    savePick(); sSel.clear(); sAll = false; renderResults();
+    toast(added ? `Added ${num(added)} song${added === 1 ? "" : "s"} to picked${r.songs.length > added ? ` (${num(r.songs.length - added)} were already in)` : ""}` : "Those are already in picked");
+    const box = $("#sPick"); box.classList.remove("bump"); void box.offsetWidth; box.classList.add("bump");
+  } catch (e) { alert(e.message); } finally { b.disabled = false; renderPick(); }
+};
+$("#sPickDev").onchange = () => { try { localStorage.setItem("sPickDev", $("#sPickDev").value); } catch (e) {} renderPick(); };
+$("#sPickShow").onclick = () => { const l = $("#sPickList"); l.hidden = !l.hidden; $("#sPickShow").textContent = l.hidden ? "Show picked" : "Hide list"; $("#sPickShow").setAttribute("aria-expanded", !l.hidden); renderPick(); };
+$("#sPickClear").onclick = () => { if (!confirm(`Clear all ${sPick.length} picked songs? (Nothing in the archive changes.)`)) return; sPick = []; savePick(); renderPick(); };
+$("#sPickList").addEventListener("click", e => { const b = e.target.closest("[data-pkdel]"); if (!b) return; sPick.splice(+b.dataset.pkdel, 1); savePick(); renderPick(); });
+$("#sPickCass").onclick = () => { if (!sPick.length) return;
+  cPending = { query: { type: ["music"], group: "track", paths: sPick.map(s => s.path) }, source_name: "Picked songs" }; location.hash = "#/cassettes"; };
 $("#sCass").onclick = async () => { cPending = { query: { ...sq } }; location.hash = "#/cassettes"; };
 function toast(t) { $("#sub").textContent = t; }
 
@@ -4547,7 +4605,7 @@ function openCassette(c, uuid, query) {
   const isSearch = !!cQuery;
   $("#cSrcSearch").checked = isSearch; $("#cSrcView").checked = !isSearch;
   $("#cSearchChips").innerHTML = cQuery ? qSummary(cQuery).map(t => `<span class="chip act">${esc(t)}</span>`).join("") : `<span class="small muted">No search picked — build one on the Find &amp; select page and press “Make a cassette”.</span>`;
-  $("#cSearchName").value = c && c.source_name ? c.source_name : (cQuery && cQuery.q) || "";
+  $("#cSearchName").value = c && c.source_name ? c.source_name : (cQuery && cQuery.paths ? `Picked songs (${num(cQuery.paths.length)})` : cQuery && cQuery.q) || "";
   cSrcToggle();
   $("#cForget").hidden = !c; $("#cErr").textContent = "";
   $("#cColors").innerHTML = C_COLORS.map(x => `<button type="button" data-ccolor="${x}" style="background:${x}" class="${x === cColor ? "on" : ""}" aria-label="Colour ${x}"></button>`).join("");
