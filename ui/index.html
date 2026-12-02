@@ -402,6 +402,17 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{box-shadow:0 0 0
 
 #dPlanCard:not(.open){display:none!important}
 #dList.dcards{display:flex;flex-direction:column;gap:14px;grid-template-columns:none}
+.rvpeek{margin-top:6px;border-top:1.5px solid var(--line);padding-top:8px}
+.rvpeek summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--accent);min-height:34px;display:flex;align-items:center}
+.rvpk{display:flex;flex-direction:column;gap:6px;padding-top:6px;animation:plFade .2s var(--ease)}
+.rvtracks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 14px}
+.rvtracks li{display:grid;grid-template-columns:32px 22px minmax(0,1fr) auto;gap:6px;align-items:center;min-height:38px;border-top:1px solid var(--line)}
+.rvtt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rvtops{display:flex;gap:5px;flex-wrap:wrap}.rvtops .chip b{color:var(--muted);font-weight:700;margin-left:4px}
+.rvfilesbox{max-height:420px;overflow:auto;border:1.5px solid var(--line);border-radius:12px}
+.rvfiles{width:100%;border-collapse:collapse}.rvfiles th{position:sticky;top:0;background:var(--panel);text-align:left;font-size:12px;color:var(--muted);padding:6px 8px}
+.rvfiles td{padding:4px 8px;border-top:1px solid var(--line);vertical-align:top;word-break:break-all}.rvfiles td.num,.rvfiles th.num{text-align:right;white-space:nowrap;word-break:normal}
+.plib.in{background:var(--accent);border-color:var(--accent);color:#04202e}
 .dplayer{background:var(--sunk);border:1.5px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;position:relative;min-width:0}
 .dplayer.on{border-color:var(--good)}
 .dphead{display:flex;align-items:center;gap:12px;position:relative;flex-wrap:wrap}
@@ -6356,9 +6367,101 @@ function rvCards(items, max) {
     return `<section class="rvcard ${its.some(x => x.tone === "bad") ? "bad" : ""}" aria-label="${esc(id)}"><div class="rvhead"><h3 class="mono">${esc(id)}</h3><span class="sub">${esc(what)}</span>
       <span class="chip ${its.some(x => x.tone === "bad") ? "bad" : its.some(x => x.tone === "warn") ? "warn" : ""}">${n === 1 ? "1 thing to do" : `${n} things to do`}</span>
       <span class="tools">${isDisc ? `<button class="small" data-log="${esc(id)}">Log</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Hide these notices. They come back if something changes; the audit log keeps the record.">Hide</button>` : ""}</span></div>
-      ${its.map((it, i) => rvStep(it, i === 0)).join("")}</section>`;
+      ${its.map((it, i) => rvStep(it, i === 0)).join("")}
+      ${isDisc && d ? `<details class="rvpeek" data-rvpeek="${esc(id)}"><summary>${/audio/.test(d.kind || "") ? "Listen and see the tracks" : "See what's on it, skipped files too"}</summary><div class="rvpk"><p class="small muted" style="margin:0">Loading…</p></div></details>` : ""}</section>`;
   }).join("");
 }
+// ---- Hear and see what's on a disc: from a Review card ("Listen…" / "See what's on it") and from the Name dialog
+const discPl = {};
+async function discItems(folder) { if (!discPl[folder]) discPl[folder] = (await get("/api/playlist?path=" + encodeURIComponent(folder))).items || []; return discPl[folder]; }
+async function discPlay(folder, i) {
+  try {
+    const it = await discItems(folder); if (!it.length) return toast("Nothing playable in that folder");
+    const v = plEl();
+    if (plQ === it && plI === i && !$("#player").hidden) { v.paused ? v.play().catch(() => {}) : v.pause(); return; }
+    plQ = it; plI = Math.max(0, Math.min(i, it.length - 1)); plCx = null; plStart();
+  } catch (e) { alert(e.message); }
+}
+function discMark() {
+  const v = plEl(), on = !$("#player").hidden && !v.paused, cur = plQ[plI];
+  document.querySelectorAll("[data-discplay]").forEach(b => {
+    const [f, i] = b.dataset.discplay.split("|"), it = (discPl[f] || [])[+i], me = on && cur && it && it.path === cur.path;
+    if (b.dataset.whole) { b.textContent = on && cur && (discPl[f] || []).includes(cur) ? "⏸ Pause" : "▶ Play the disc"; return; }
+    b.textContent = me ? "⏸" : "▶"; b.classList.toggle("in", !!me); b.setAttribute("aria-pressed", me ? "true" : "false");
+  });
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-discplay]"); if (!b) return; e.preventDefault();
+  const [f, i] = b.dataset.discplay.split("|");
+  if (b.dataset.whole) { const it = discPl[f], v = plEl(); if (it && it.includes(plQ[plI]) && !$("#player").hidden) { v.paused ? v.play().catch(() => {}) : v.pause(); return; } }
+  discPlay(f, +i);
+});
+["play", "pause", "ended", "emptied"].forEach(ev => $("#plMedia").addEventListener(ev, discMark));
+function rvGuess(rows) {             // a plain-words guess at what a data disc was, from its file names
+  const top = new Set(rows.map(r => r.relpath.split("/")[0].toUpperCase())), has = p => rows.some(r => r.relpath.toUpperCase() === p);
+  const nfo = rows.map(r => r.relpath.split("/").pop()).find(n => /^(WINDOWS|WIN|OFFICE|MS)[\w ]*\.(NFO|TXT)$/i.test(n)) || "";
+  const win = nfo.match(/WINDOWS\s*(XP|VISTA|7|8\.1|8|10|11)\s*(ULTIMATE|PROFESSIONAL|PRO|HOMEPREMIUM|HOME|ENTERPRISE|STARTER|BUSINESS|EDUCATION)?/i);
+  if (has("SOURCES/INSTALL.WIM") || has("SOURCES/INSTALL.ESD") || (top.has("BOOTMGR") && top.has("SOURCES")))
+    return `A Windows installer${win ? ` (Windows ${win[1]}${win[2] ? " " + ({ HOMEPREMIUM: "Home Premium" }[win[2].toUpperCase()] || win[2][0].toUpperCase() + win[2].slice(1).toLowerCase()) : ""})` : ""}: setup files, no music or photos of yours.`;
+  if (top.has("VIDEO_TS")) return "A video DVD (VIDEO_TS folder).";
+  if (top.has("I386") || has("SETUP.EXE") || has("AUTORUN.INF")) return "A software disc with its own installer (setup / autorun).";
+  const k = {}; rows.forEach(r => k[r.kind] = (k[r.kind] || 0) + 1);
+  const [best, n] = Object.entries(k).sort((a, b) => b[1] - a[1])[0] || [];
+  if (best && n / rows.length > 0.5) return { image: "Mostly pictures.", audio: "Mostly music files.", video: "Mostly videos.", doc: "Mostly documents." }[best] || "Mostly program and system files.";
+  return "A mix of files.";
+}
+function rvFilesHtml(box) {
+  const rows = box._rows || [], f = box._f || "all", q = (box._q || "").toLowerCase(), hide = !showNsfw();
+  const list = rows.filter(r => (f === "all" || (f === "copy" ? r.action !== "skip" : r.action === "skip")) && (!q || r.relpath.toLowerCase().includes(q)));
+  const lim = box._lim || 300;
+  return `<table class="rvfiles"><thead><tr><th>File</th><th class="num">Size</th><th>What happens</th></tr></thead><tbody>${list.slice(0, lim).map(r => `<tr><td class="mono small" title="${hide && r.nsfw ? "" : esc(r.relpath)}">${hide && r.nsfw ? "(hidden NSFW name)" : esc(r.relpath)}</td><td class="num mono small">${fmt(r.size || 0)}</td>
+    <td class="small">${r.action === "skip" ? `<span class="muted">skipped · ${esc(r.reason || "")}</span>` : `<b>copy</b>${r.dest ? ` <span class="muted">→ ${esc(hide && r.nsfw ? "" : r.dest)}</span>` : ""}`}</td></tr>`).join("")}</tbody></table>
+    ${list.length > lim ? `<button class="small" data-rvmore="1">Show ${num(Math.min(500, list.length - lim))} more of ${num(list.length - lim)}</button>` : !list.length ? `<p class="small muted">No files match.</p>` : ""}`;
+}
+async function rvPeek(id, box) {
+  try {
+    const info = await get("/api/discinfo?id=" + encodeURIComponent(id)), x = info.disc || {};
+    if (info.folder && (info.tracks || []).length) {
+      const items = await discItems(info.folder).catch(() => []), tot = info.tracks.reduce((a, t) => a + (t.seconds || 0), 0);
+      box.innerHTML = `<div class="row small" style="gap:10px;flex-wrap:wrap"><button class="small primary" data-discplay="${esc(info.folder)}|0" data-whole="1" ${items.length ? "" : "disabled"}>▶ Play the disc</button>
+        <span class="muted">${num(info.tracks.length)} tracks · ${fmtDurL(tot)}. Hearing it usually tells you what it is; then press Name it.</span></div>
+        <ol class="rvtracks">${info.tracks.map((t, i) => `<li><button class="plib" data-discplay="${esc(info.folder)}|${i}" aria-label="Play track ${t.n}" ${items[i] ? "" : "disabled"}>▶</button><span class="mono muted small">${t.n}</span><span class="rvtt">${esc(t.title || "Track " + t.n)}</span><span class="mono small muted">${dkT(t.seconds)}</span></li>`).join("")}</ol>`;
+      discMark(); return;
+    }
+    const rows = [];
+    for (let off = 0; off < 20000; off += 1000) { const p = await get(`/api/plan?source=${encodeURIComponent(id)}&limit=1000&offset=${off}`); rows.push(...(p.rows || [])); if (rows.length >= p.total || !(p.rows || []).length) break; }
+    if (!rows.length) { box.innerHTML = `<p class="small muted" style="margin:0">No file list for this disc${x.image ? ", but the full disc image is kept" : ""}.</p>`; return; }
+    const copy = rows.filter(r => r.action !== "skip"), skip = rows.length - copy.length, bytes = rows.reduce((a, r) => a + (r.size || 0), 0);
+    const tops = {}; rows.forEach(r => { const t = r.relpath.includes("/") ? r.relpath.split("/")[0] + "/" : r.relpath; tops[t] = (tops[t] || 0) + 1; });
+    const big = rows.slice().sort((a, b) => (b.size || 0) - (a.size || 0)).slice(0, 3);
+    const hide = !showNsfw() && (x.nsfw || rows.some(r => r.nsfw));
+    box._rows = rows; box._f = "all"; box._q = ""; box._lim = 300;
+    box.innerHTML = `<p style="margin:0"><b>${esc(hide ? "Contents hidden (NSFW names are hidden)." : rvGuess(rows))}</b></p>
+      <p class="small muted" style="margin:4px 0 8px">${num(rows.length)} files · ${fmt(bytes)} · ${num(copy.length)} would be copied into the archive, ${num(skip)} skipped (system and program files aren't archived).${x.image ? ` The whole disc was copied first, so nothing is lost if it was swapped: the image is kept as <span class="mono">${esc(x.image.split("/").pop())}</span>.` : ""}</p>
+      ${hide ? "" : `<div class="rvtops">${Object.entries(tops).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([t, n]) => `<span class="chip">${esc(t)} <b>${num(n)}</b></span>`).join("")}</div>
+      <p class="small muted" style="margin:6px 0">Biggest: ${big.map(r => `<span class="mono">${esc(r.relpath.split("/").pop())}</span> ${fmt(r.size || 0)}`).join(" · ")}</p>`}
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><div class="seg" role="group" aria-label="Which files">${[["all", "All " + num(rows.length)], ["copy", "Would copy " + num(copy.length)], ["skip", "Skipped " + num(skip)]].map(([k, l]) => `<button data-rvf="${k}" aria-pressed="${k === "all"}">${l}</button>`).join("")}</div>
+        <input type="search" class="rvq" placeholder="Find a file" aria-label="Find a file on the disc" style="flex:1;min-width:160px;min-height:34px">
+        ${x.image ? `<button class="small" data-rvreveal="${esc(x.image)}">Show the disc image in Finder</button>` : ""}</div>
+      <div class="rvfilesbox">${hide ? `<p class="small muted">Untick “Hide NSFW names” at the top to see the file list.</p>` : rvFilesHtml(box)}</div>`;
+  } catch (e) { box.innerHTML = `<p class="small muted" style="margin:0">${esc(e.message)}</p>`; }
+}
+document.addEventListener("toggle", e => {
+  const d = e.target; if (!d.matches || !d.matches("details[data-rvpeek]") || !d.open || d._loaded) return;
+  d._loaded = true; rvPeek(d.dataset.rvpeek, d.querySelector(".rvpk"));
+}, true);
+document.addEventListener("click", e => {
+  const box = e.target.closest(".rvpk"); if (!box) return;
+  const f = e.target.closest("[data-rvf]"), more = e.target.closest("[data-rvmore]"), rv = e.target.closest("[data-rvreveal]");
+  if (rv) return post("/api/reveal", { path: ARCHIVE_PATH + "/" + rv.dataset.rvreveal }).catch(err => alert(err.message));
+  if (f) { box._f = f.dataset.rvf; box._lim = 300; box.querySelectorAll("[data-rvf]").forEach(b => b.setAttribute("aria-pressed", b === f)); }
+  else if (more) box._lim += 500; else return;
+  if (box._rows && showNsfw() || box._rows && !box._rows.some(r => r.nsfw)) box.querySelector(".rvfilesbox").innerHTML = rvFilesHtml(box);
+});
+document.addEventListener("input", e => {
+  if (!e.target.matches(".rvq")) return; const box = e.target.closest(".rvpk"); box._q = e.target.value; box._lim = 300;
+  clearTimeout(box._t); box._t = setTimeout(() => { box.querySelector(".rvfilesbox").innerHTML = rvFilesHtml(box); }, 150);
+});
 const RV_GROUP = { discs: "Discs", lost: "Lost & damaged", plan: "Copies to approve" };
 async function loadReview() {
   const r = await loadReviewBadge(true) || { items: [] };
@@ -6403,7 +6506,8 @@ async function openName(id) {
   $("#dnSA").value = x.artist || ""; $("#dnSB").value = x.album || ""; $("#dnSMsg").textContent = "";
   dnFillPick();
   const mmss = s => s == null ? "" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  $("#dnTracks").innerHTML = dnInfo.tracks.map(t => `<tr><td class="mono muted" style="width:34px">${t.n}</td><td class="mono muted small" style="width:52px">${mmss(t.seconds)}</td>
+  const dnF = dnInfo.folder; if (dnF) discItems(dnF).then(discMark).catch(() => {});
+  $("#dnTracks").innerHTML = dnInfo.tracks.map((t, i) => `<tr>${dnF ? `<td style="width:38px"><button type="button" class="plib" data-discplay="${esc(dnF)}|${i}" aria-label="Play track ${t.n}" title="Listen">▶</button></td>` : ""}<td class="mono muted" style="width:34px">${t.n}</td><td class="mono muted small" style="width:52px">${mmss(t.seconds)}</td>
     <td><input data-dnt="${t.n}" value="${esc(t.title)}" placeholder="Track ${t.n} title" style="width:100%"></td><td style="width:34%"><input data-dnc="${t.n}" placeholder="composer (optional)" style="width:100%"></td></tr>`).join("");
   dnPreview();
 }
