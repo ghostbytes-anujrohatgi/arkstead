@@ -1496,6 +1496,13 @@ def api_review(qs):
         except Exception: pass
         close = [c for c in cands if c.get("score") is not None and c["score"] < 5]
         base = {"id": did, "group": "discs", "when": x["inserted"]}
+        if x["state"] in ("error", "partial", "needs-makemkv") and x["kind"] == "audio-cd" and x["dest"] and not x["artist"]:
+            heard = os.path.exists(os.path.join(SYSTEM, "discs", did, "tracks-heard.json"))
+            if not heard:
+                items.append(dict(base, kind="disc-songs", tone="info", title="%s · songs not identified" % did,
+                                  why="No release matched as a whole. Identify each song by its sound", action="songs", key_set=_acoustid_key_set()))
+            items.append(dict(base, kind="disc-name", tone="warn", title="%s · %s tracks, unidentified" % (did, x["tracks"] or "?"),
+                              why="Name it from what you hear, the sleeve, or the songs identified", action="name", matches=len(cands), close=len(close)))
         if x["state"] in ("error", "partial", "needs-makemkv"):
             items.append(dict(base, kind="disc-fix", tone="bad", title=("%s partly read — re-insert to read the rest" % did) if x["state"] == "partial" and x["kind"] != "audio-cd" else "%s didn't finish" % did,
                               why=(x["notes"] or x["state"])[:200], detail=x["notes"] or "", action="disc")); continue
@@ -1527,6 +1534,18 @@ def api_review(qs):
             if untitled:
                 items.append(dict(base, kind="disc-titles", tone="info", title="%s · %s — %s" % (did, x["artist"], x["album"]),
                                   why="%d of %d tracks have no title yet" % (len(untitled), len(fl)), action="name"))
+    try:
+        disc_dests = {x["dest"] for x in rows if x.get("dest")}
+        unid = re.compile(r"^(unknown|various unknown|untitled|audio cd|track \d|_unidentified)", re.I)
+        for a in uiapi.api_library(None)["albums"]:
+            if a.get("path") in disc_dests or not a.get("tracks"): continue
+            if not (not a.get("artist") or unid.match(a.get("artist") or "") or re.match(r"^(unknown|untitled|audio cd)", a.get("album") or "", re.I)): continue
+            items.append({"id": a["path"], "group": "library", "kind": "lib-songs", "tone": "info", "action": "lib", "when": a.get("added"),
+                          "title": "%s · %d song%s with no name" % (a["path"].split("/")[-1], a["tracks"], "" if a["tracks"] == 1 else "s"),
+                          "why": "In the library under %s. Identify each song by its sound, then apply the names" % "/".join(a["path"].split("/")[:-1]),
+                          "key_set": _acoustid_key_set()})
+    except Exception:
+        pass
     try:
         for d in lost.status()["discs"]:
             s = d.get("summary", {})
@@ -1597,8 +1616,92 @@ def api_review_post(body):
     return {"n": n}
 
 
+AUDIO_EXT = (".flac", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".aiff", ".aif", ".wma")
+IDENT_DIR = os.path.join(SYSTEM, "status", "identify")
+
+
+def _arch_path(rel):
+    full = os.path.realpath(os.path.join(ARCHIVE, str(rel or "").strip("/")))
+    if not full.startswith(os.path.realpath(os.path.join(ARCHIVE, "Music")) + os.sep): raise ValueError("only music in the archive can be identified")
+    return full
+
+
+def _ident_cache(folder_rel):
+    import hashlib
+    return os.path.join(IDENT_DIR, hashlib.sha1(folder_rel.encode()).hexdigest()[:16] + ".json")
+
+
+def api_identify(body):
+    """Read-only: fingerprint the songs in one archive music folder (or the given files) with AcoustID.
+    Results are kept per folder so Review can show them again; nothing is written to the music."""
+    import fingerprint
+    key = fingerprint.api_key()
+    act = body.get("action") or "listen"
+    folder_rel = str(body.get("path") or "").strip("/")
+    full = _arch_path(folder_rel)
+    cache = _ident_cache(folder_rel)
+    if act == "results":
+        try: return json.load(open(cache))
+        except Exception: return {"path": folder_rel, "tracks": None}
+    if act == "apply":
+        return _identify_apply(folder_rel, full, body.get("items") or [])
+    if not key: return {"state": "no-key"}
+    files = sorted(f for f in os.listdir(full) if f.lower().endswith(AUDIO_EXT) and not f.startswith(".")) if os.path.isdir(full) else []
+    only = set(body.get("files") or [])
+    out = []
+    for f in files[:120]:
+        if only and f not in only: continue
+        try:
+            dur, fp = fingerprint.fpcalc(os.path.join(full, f))
+            cs = fingerprint.candidates(fingerprint.acoustid_lookup(key, dur, fp))
+        except Exception as e:
+            msg = str(e)
+            if "client" in msg.lower() or "api key" in msg.lower(): return {"state": "bad-key", "error": msg[:200]}
+            out.append({"file": f, "error": msg[:200]}); continue
+        cs = [c for c in cs if c.get("title") and c["score"] >= 0.5]
+        if not cs: out.append({"file": f, "heard": None}); continue
+        best = max(c["score"] for c in cs); ttl = max(cs, key=lambda x: x["score"])["title"]
+        top = sorted([c for c in cs if c["score"] >= best - 0.02 and c["title"] == ttl],
+                     key=lambda c: (0 if (c.get("type") == "Album" and not c.get("secondary")) else 1, c.get("year") or "9999"))
+        c = top[0]
+        out.append({"file": f, "heard": {"title": c["title"], "artist": c["artist"], "album": c.get("album"), "album_artist": c.get("album_artist"),
+                                         "year": c.get("year"), "track": c.get("track"), "score": round(best, 2)}})
+    old = {}
+    try: old = {t["file"]: t for t in json.load(open(cache)).get("tracks") or []}
+    except Exception: pass
+    old.update({t["file"]: t for t in out})
+    res = {"path": folder_rel, "at": dt.datetime.now().isoformat(timespec="seconds"), "tracks": sorted(old.values(), key=lambda t: t["file"])}
+    os.makedirs(IDENT_DIR, exist_ok=True)
+    with open(cache, "w") as f: json.dump(res, f, indent=1)
+    heard = sum(1 for t in out if t.get("heard"))
+    media.audit("identify-songs", source=folder_rel, reason="%d of %d songs recognised by sound" % (heard, len(out)))
+    _review_cache["v"] = None
+    return dict(res, state="ok", heard=heard, total=len(out))
+
+
+def _identify_apply(folder_rel, full, items):
+    """Write the owner-approved names into the archive copies as tags. Audio is checked unchanged by retag.write_tags;
+    file names and folders are left as they are; every file is in the audit log."""
+    import retag
+    done, failed = [], []
+    for it in items[:200]:
+        f = os.path.basename(str(it.get("file") or ""))
+        p = os.path.join(full, f)
+        if not f or not os.path.isfile(p): failed.append({"file": f, "error": "not found"}); continue
+        tags = {k: _clean_name(it.get(v)) for k, v in (("Title", "title"), ("Artist", "artist"), ("Album", "album"), ("AlbumArtist", "album_artist"), ("Year", "year"), ("Track", "track")) if str(it.get(v) or "").strip()}
+        if not tags.get("Title"): failed.append({"file": f, "error": "no title"}); continue
+        try:
+            h = retag.write_tags(p, tags)
+            done.append(f)
+            media.audit("identify-applied", source=folder_rel, dest_abs=p, sha256=h, tags=tags, by="owner (web UI)")
+        except Exception as e:
+            failed.append({"file": f, "error": str(e)[:200]})
+    _review_cache["v"] = None
+    return {"ok": True, "applied": len(done), "failed": failed}
+
+
 GET.update({"/api/discinfo": api_discinfo, "/api/disc-search": api_disc_search, "/api/review": api_review})
-POST.update({"/api/review": api_review_post})
+POST.update({"/api/review": api_review_post, "/api/identify": api_identify})
 POST.update({"/api/disc-name": api_disc_name})
 
 
