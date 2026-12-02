@@ -67,6 +67,10 @@ def status():
         last.get("media-server-refresh"), need=None if jelly else "your server's address and an API key")
     add("Media servers", "plex", "Plex", "on" if plex else "off", "Same as Jellyfin, for Plex.", "rescan requests to your own server", "NSFW folders", "#/servers",
         last.get("media-server-refresh"), need=None if plex else "your server's address and a token")
+    nd = [s for s in ms if (s.get("kind") or "").lower() == "navidrome"]
+    add("Media servers", "navidrome", "Navidrome", "on" if nd else "off", "Music streaming server (Subsonic apps); rescans after each rip and reads the cassettes' playlists.",
+        "scan requests and a salted password hash to your own server", "NSFW folders", "#/servers", last.get("media-server-refresh"),
+        need=None if nd else "your server's address, a user name and password")
     add("Assistants", "mcp", "Claude (MCP)", "on", "Lets Claude search the archive, read rip logs, build views and name discs, under your switches.",
         "what a tool returns (names, counts, logs)" + ("" if mcp.get("allow_nsfw") else ", never NSFW"), "audio, photos and video files", "#/mcp", last.get("mcp-call"))
     add("Assistants", "anthropic", "Anthropic API (photo naming)", "off", "Read a sleeve photo inside the app to name a disc. The MCP route does the same with no key.",
