@@ -74,6 +74,18 @@ button.chip:hover{transform:translateY(-1px)}
 .chip.vcd{border:1.5px dashed var(--accent);color:var(--accent);background:transparent;font-weight:700}
 .vcdbox{margin-top:12px;padding:12px 14px;border:1.5px dashed var(--line);border-radius:14px;display:flex;flex-direction:column;gap:8px}
 .album.virt .art{border:2px dashed var(--accent);box-sizing:border-box;background:var(--sunk)!important;color:var(--accent)}
+.rvcard{border:1.5px solid var(--line);border-radius:16px;padding:14px 18px 6px;margin-top:12px;background:var(--panel)}
+.rvcard.bad{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+.rvhead{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-bottom:10px}
+.rvhead h3{margin:0;font-size:17px;text-transform:none;letter-spacing:0;color:var(--ink)}
+.rvhead .sub{color:var(--muted);font-size:13px}
+.rvhead .tools{margin-left:auto;display:flex;gap:6px}
+.rvstep{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-top:1.5px solid var(--line)}
+.rvstep .n{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:var(--sunk);border:1.5px solid var(--line);color:var(--muted)}
+.rvstep.next .n{background:var(--accent);border-color:var(--accent);color:#04202e}
+.rvstep .txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rvstep .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:760px){.rvstep{grid-template-columns:30px minmax(0,1fr)}.rvstep .acts{grid-column:2;justify-content:flex-start}}
 .rvrow{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1.5px solid var(--line)}
 .rvrow:last-child{border-bottom:0}
 .rvrow .rvt{display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -301,9 +313,13 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{box-shadow:0 0 0
 @media (hover:none){.libt .acts{opacity:1}}
 @media (max-width:760px){.libt .hide-sm{display:none}}
 .player{position:fixed;right:16px;bottom:16px;width:min(460px,calc(100vw - 32px));z-index:60;background:var(--sunk);border:1.5px solid var(--accent);border-radius:16px;padding:12px 14px;box-shadow:0 18px 50px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:10px}
-.player.vid{width:min(720px,calc(100vw - 32px))}
+.player.vid{width:min(400px,calc(100vw - 32px));padding:8px 10px;gap:6px}
+.player.vid.big{width:min(720px,calc(100vw - 32px))}
+.player.vid .plh b{font-size:13px}.player.vid #plSub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player .plh{gap:4px}
 .player video{width:100%;height:54px;border-radius:10px;background:transparent}
-.player.vid video{height:auto;max-height:60vh;background:#000}
+.player.vid video{height:auto;max-height:42vh;background:#000}
+.player.vid.big video{max-height:60vh}
 .player .plh{display:flex;gap:8px;align-items:center}
 .player .plh>div{flex:1;min-width:0}
 .player .ib.eqon{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
@@ -516,11 +532,19 @@ button,.btnlike{white-space:nowrap}
 .gtile:hover img,.gtile:focus-visible img{transform:scale(1.04)}
 .gtile .gdur{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px}
 .gtile .graw{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;letter-spacing:.04em}
-#lbDlg{width:min(1200px,96vw);max-height:94vh;padding:14px}
+#lbDlg{width:min(1040px,94vw);max-height:92vh;padding:10px}
+.lbhead{display:flex;gap:10px;align-items:center;margin:0 2px 8px}
+.lbhead #lbTitle{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.lbhead #lbInfo{font-size:12px}
+.lbtools{display:flex;gap:4px;flex:0 0 auto}
+.lbtools .ib,.player .ib{width:32px;height:32px;min-height:32px;flex-basis:32px}
+.lbtools .ib svg,.player .ib svg{width:16px;height:16px}
 .lbstage{position:relative;display:grid;place-items:center;background:#000;border-radius:12px;min-height:50vh;max-height:76vh;overflow:hidden}
 .lbstage img,.lbstage video{max-width:100%;max-height:76vh;display:block}
-.lbnav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:64px;border-radius:12px;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:26px;cursor:pointer}
-.lbnav:hover{background:rgba(0,0,0,.7)}
+.lbnav{position:absolute;top:calc(50% - 24px);width:30px;height:48px;min-height:0;padding:0;border-radius:9px;border:0;background:rgba(0,0,0,.38);color:#fff;font-size:20px;line-height:1;cursor:pointer;opacity:0;transition:opacity .18s,background-color .15s;z-index:2}
+.lbstage:hover .lbnav,.lbnav:focus-visible{opacity:1}
+@media (hover:none){.lbnav{opacity:.8}}
+.lbnav:hover:not(:disabled),.lbnav:active:not(:disabled){transform:none;border-color:transparent;background:rgba(0,0,0,.65)}
 .lbstage:fullscreen{max-height:none;height:100vh;width:100vw;border-radius:0}
 .lbstage:fullscreen img,.lbstage:fullscreen video{max-width:100vw;max-height:100vh;width:auto;height:auto}
 .lbstage:-webkit-full-screen{max-height:none;height:100vh;width:100vw;border-radius:0}
@@ -1341,6 +1365,8 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
     <button class="ib" id="plShare" title="Share this song — name and links, not the file" aria-label="Share this song"><svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12"/></svg></button>
     <button class="ib" id="plFinder" title="Show in Finder" aria-label="Show in Finder"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button>
     <button class="ib" id="plOpen" title="Open in your default player (Music, QuickTime, VLC…)" aria-label="Open in default player"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button>
+    <button class="ib" id="plBig" title="Bigger / smaller" aria-label="Make the docked video bigger" hidden><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
+    <button class="ib" id="plUndock" title="Back to the large viewer" aria-label="Open in the large viewer" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M8 9h8v6H8z" fill="currentColor" stroke="none"/></svg></button>
     <button class="ib" id="plClose" title="Close player" aria-label="Close player"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <video id="plMedia" controls playsinline preload="metadata"></video>
@@ -1407,8 +1433,8 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
 </dialog>
 
 <dialog class="panel" id="lbDlg" aria-labelledby="lbTitle">
-  <div class="row" style="margin-bottom:10px"><div style="min-width:0"><b id="lbTitle"></b><div class="small muted" id="lbInfo"></div></div>
-    <span style="display:flex;gap:8px"><button id="lbFull" class="small" title="Full screen (F). Arrow keys still move between items; Esc leaves full screen."><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-2px"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg> Full screen</button><button id="lbFinder" class="small">Show in Finder</button><button id="lbClose" class="small">Close</button></span></div>
+  <div class="lbhead"><div style="min-width:0;flex:1"><b id="lbTitle"></b><div class="small muted" id="lbInfo"></div></div>
+    <span class="lbtools"><button class="ib" id="lbDock" title="Dock it in the corner and keep watching while you browse (D)" aria-label="Dock the video" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="12" y="12" width="7" height="6" rx="1.2" fill="currentColor" stroke="none"/></svg></button><button class="ib" id="lbFull" title="Full screen (F). Esc leaves full screen." aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button class="ib" id="lbFinder" title="Show in Finder" aria-label="Show in Finder"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button><button class="ib" id="lbClose" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div>
   <div class="lbstage" id="lbStage"></div>
 </dialog>
 
@@ -2292,12 +2318,17 @@ async function loadOverview() {
   const att = [];
   const rv = await loadReviewBadge(true);
   const RVT = { bad: "bad", warn: "warn", info: "" };
-  (rv && rv.items || []).slice(0, 8).forEach(it => att.push(`<div class="rvrow"><div class="rvt"><b>${esc(it.title)}</b><span class="small muted">${esc(it.why)}</span></div><div style="display:flex;gap:8px;align-items:center;flex-shrink:0">${rvBtn(it)}</div></div>`));
-  if (rv && rv.items.length > 8) att.push(`<div style="padding-top:10px"><a href="#/review">All ${rv.items.length} on the Review page →</a></div>`);
+  const ovItems = (rv && rv.items || []).slice();
+  (o.sources || []).forEach(s => { const c = planCounts(s);
+    if (c.pending) ovItems.push({ group: "plan", kind: "plan", tone: "info", id: s.name, title: s.name, why: `${num(c.pending)} copies waiting for approval`, action: "plan" });
+    else if (c.approved) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} approved copies not made yet — Copy & verify puts them in the archive`, action: "plan-copy" }); });
+  const nSubj = new Set(ovItems.map(x => x.id)).size;
+  if (ovItems.length) att.push(rvCards(ovItems, 3));
+  if (nSubj > 3) att.push(`<div style="padding-top:10px"><a href="#/review">All ${nSubj} on Needs you →</a></div>`);
   if (false) rt.forEach(r => att.push(`<div class="row" style="padding:8px 0;border-bottom:1.5px solid var(--line)"><span><b class="mono">${esc(r.id)}</b> ${esc(r.notes || r.log || r.state)}</span><span class="chip ${r.state === "partial" ? "bad" : "warn"}">${esc(r.state)}</span></div>`));
   if (false) (state.discs || []).filter(d => d.state === "review").forEach(d => att.push(`<div class="row" style="padding:8px 0;border-bottom:1.5px solid var(--line)"><span><b class="mono">${esc(d.id)}</b> unidentified — name it from the sleeve</span><span class="chip warn">review</span></div>`));
-  (o.sources || []).forEach(s => { const c = planCounts(s); if (c.pending) att.push(`<div class="row" style="padding:8px 0"><span><b>${esc(s.name)}</b>: ${num(c.pending)} copies waiting for approval</span><button onclick="location.hash='#/plan'">Review</button></div>`); });
   $("#ovAttention").innerHTML = att.join("") || "Nothing right now.";
+  $("#ovAttention").classList.toggle("muted", !att.length); $("#ovAttention").classList.toggle("small", !att.length);
   $("#ovRecent").innerHTML = au.rows.map(r => `<div class="row" style="padding:6px 0;border-bottom:1.5px solid var(--line)"><span>${eventChip(r)} <b>${esc(r.source || "")}</b> <span class="muted">${esc(auWhat(r).text)}</span></span><span class="mono muted">${when(r.ts)}</span></div>`).join("");
 }
 
@@ -2714,6 +2745,7 @@ function lbShow() {
   $("#lbStage").innerHTML = (vid ? `<video controls autoplay playsinline poster="/api/thumb?path=${encodeURIComponent(x.path)}${nq}" src="/api/play?path=${encodeURIComponent(x.path)}" data-lbpath="${esc(x.path)}"></video>`
     : `<img alt="${esc(x.name)}" src="${lbFs() && LB_WEB_IMG.test(x.ext || "") ? "/api/play?path=" + encodeURIComponent(x.path) : "/api/thumb?path=" + encodeURIComponent(x.path) + "&s=1600" + nq}">`)
     + (lbI > 0 ? `<button class="lbnav" style="left:10px" id="lbPrev" aria-label="Previous">‹</button>` : "") + (lbI < lbList.length - 1 ? `<button class="lbnav" style="right:10px" id="lbNext" aria-label="Next">›</button>` : "");
+  $("#lbDock").hidden = !vid;
   $("#lbTitle").textContent = x.name;
   $("#lbInfo").textContent = [niceDate(x.date), (x.ext || "").toUpperCase(), x.width ? x.width + "×" + x.height : "", x.duration ? fmtDur(x.duration) : "", fmt(x.size), `${lbI + 1} of ${lbList.length}`].filter(Boolean).join(" · ");
 }
@@ -2737,9 +2769,35 @@ document.addEventListener("click", e => {
 });
 const lbGo = d => { const n = lbI + d; if (n >= 0 && n < lbList.length) { lbI = n; lbShow(); } };
 $("#lbDlg").addEventListener("click", e => { if (e.target.id === "lbPrev") lbGo(-1); else if (e.target.id === "lbNext") lbGo(1); else if (e.target === $("#lbDlg")) $("#lbDlg").close(); });
-$("#lbDlg").addEventListener("keydown", e => { if (e.key === "ArrowLeft") lbGo(-1); if (e.key === "ArrowRight") lbGo(1);
+$("#lbDlg").addEventListener("keydown", e => {
+  if ((e.key === "d" || e.key === "D") && !$("#lbDock").hidden && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return lbDock(); }
+  if (e.target.tagName !== "VIDEO") { if (e.key === "ArrowLeft") lbGo(-1); if (e.key === "ArrowRight") lbGo(1); }   // on the video, arrows seek
   if ((e.key === "f" || e.key === "F") && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); lbFull(); } });
 $("#lbFull").onclick = lbFull;
+// dock: keep watching in the corner player while browsing; the other videos in this list stay next/previous
+function lbDock() {
+  const v = $("#lbStage video"), x = lbList[lbI]; if (!v || !x) return;
+  const t = v.currentTime || 0, playing = !v.paused;
+  v.pause();
+  const vids = lbList.map((y, i) => [y, i]).filter(([y]) => y.kind === "video" || /^(mov|mp4|m4v|avi|mkv|mts|webm)$/.test(y.ext || ""));
+  plQ = vids.map(([y]) => ({ name: y.name, path: y.path, ext: y.ext || "", kind: "video", type: "video", nsfw: y.nsfw, _lb: y }));
+  plI = Math.max(0, vids.findIndex(([, i]) => i === lbI));
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  $("#lbDlg").close();
+  plStart();
+  const m = plEl();
+  m.addEventListener("loadedmetadata", () => { try { m.currentTime = t; } catch (_) {} if (!playing) m.pause(); }, { once: true });
+}
+$("#lbDock").onclick = lbDock;
+$("#plBig").onclick = () => $("#player").classList.toggle("big");
+$("#plUndock").onclick = () => {
+  const m = plEl(), t = m.currentTime || 0, playing = !m.paused;
+  lbList = plQ.map(it => it._lb || { name: it.name, path: it.path, ext: it.ext, kind: "video" }); lbI = plI;
+  $("#plClose").click();
+  lbShow(); $("#lbDlg").showModal();
+  const v = $("#lbStage video");
+  if (v) v.addEventListener("loadedmetadata", () => { try { v.currentTime = t; } catch (_) {} if (!playing) v.pause(); }, { once: true });
+};
 $("#lbStage").addEventListener("dblclick", e => { if (e.target.tagName === "IMG") lbFull(); });
 ["fullscreenchange", "webkitfullscreenchange"].forEach(ev => document.addEventListener(ev, () => {
   const x = lbList[lbI], img = $("#lbStage img");
@@ -4472,6 +4530,7 @@ function plStart() {
   $("#player").classList.toggle("vid", it.kind === "video");
   $("#plTitle").textContent = it.name;
   $("#plShare").hidden = !canShareItem(it.kind === "video" ? "video" : "music", it.path);
+  $("#plBig").hidden = $("#plUndock").hidden = it.kind !== "video"; $("#plEq").hidden = it.kind === "video";
   $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${it.ext.toUpperCase()} · ${it.path.split("/").slice(-3, -1).join(" / ")}`;
   $("#plPrev").disabled = plI === 0; $("#plNext").disabled = plI >= plQ.length - 1;
   const ok = !!it.type;          // try it; formats the browser can't decode fall back to "Open in your player"
@@ -4960,6 +5019,8 @@ async function loadReviewBadge(fresh) {
   try {
     const r = await get("/api/review" + (fresh ? "?fresh=1" : ""));
     const b = $("#rvBadge");
+    const planN = (state.overview?.sources || []).filter(s => { const c = planCounts(s); return c.pending || c.approved; }).length;
+    r.count = (r.count || 0) + planN;
     b.hidden = !r.count; b.textContent = r.count > 99 ? "99+" : r.count;
     b.classList.toggle("info", !r.urgent);
     b.title = r.count ? `${r.count} thing${r.count > 1 ? "s" : ""} waiting on you, in Home › Needs you` : "";
@@ -4974,6 +5035,41 @@ function rvBtn(it) {
     : it.action === "plan-copy" ? `<span style="display:inline-flex;gap:6px"><button data-planfor="${esc(it.id)}">Review plan</button><button class="primary" data-run="apply" data-src="${esc(it.id)}">Copy &amp; verify</button></span>`
     : `<span style="display:inline-flex;gap:6px">${(state.overview?.sources || []).some(s => s.name === it.id && planCounts(s).pending) ? `<button data-planfor="${esc(it.id)}">Review plan</button>` : ""}<button onclick="location.hash='#/disc'">Disc station</button><button class="small" data-log="${esc(it.id)}">Log</button></span>`;
 }
+// Needs you: one card per disc or source, its to-dos as numbered steps, one main button on the step to do next
+const RV_ORDER = { plan: 1, "plan-copy": 1, "disc-name": 2, "disc-check": 2, "disc-titles": 3, "disc-fix": 4, "lost-check": 5, "lost-accept": 5, "lost-unchecked": 6 };
+function rvStep(it, next) {
+  const P = next ? "primary" : "";
+  const k = it.kind, id = esc(it.id);
+  const n = (it.why.match(/^([\d,]+)/) || [])[1];
+  let head = it.title, txt = it.detail || it.why, acts = "";
+  if (k === "plan") { head = "Approve the copy"; txt = `${n || "Its"} files are ready to go into the archive. Review the plan to see where each one goes.`;
+    acts = `<button data-planfor="${id}">Review plan</button><button class="${P}" data-run="approve-apply" data-src="${id}">Approve &amp; copy</button>`; }
+  else if (k === "plan-copy") { head = "Finish copying"; txt = it.why;
+    acts = `<button data-planfor="${id}">Review plan</button><button class="${P}" data-run="apply" data-src="${id}">Copy &amp; verify</button>`; }
+  else if (k === "disc-fix") { head = /partly read/.test(it.title) ? "Part of the disc couldn't be read" : "It didn't finish";
+    acts = it.key ? `<button class="${P}" data-rvact="accept" data-rvkey="${esc(it.key)}" title="Keep what was read and stop asking. Re-inserting the disc later still retries the missing parts.">Accept as is</button>` : ""; }
+  else if (/^disc-/.test(k)) { head = { "disc-name": "Name it", "disc-check": "Check the name", "disc-titles": "Add the track titles" }[k] || it.title; txt = `${it.title.replace(/^[A-Z]+-\d+\s*·\s*/, "")} · ${it.why}`;
+    acts = rvBtn(it).replace('class="primary"', `class="${P}"`); }
+  else acts = rvBtn(it);
+  return `<div class="rvstep ${next ? "next" : ""}"><span class="n" aria-hidden="true">${next ? "→" : "·"}</span><div class="txt"><b>${esc(head)}</b><span class="small muted">${esc(txt)}</span></div><div class="acts">${acts}</div></div>`;
+}
+function rvCards(items, max) {
+  const by = new Map();
+  items.forEach(it => { if (!by.has(it.id)) by.set(it.id, []); by.get(it.id).push(it); });
+  const cards = [...by.entries()].map(([id, its]) => { its.sort((a, b) => (RV_ORDER[a.kind] || 9) - (RV_ORDER[b.kind] || 9)); return [id, its]; });
+  cards.sort((a, b) => (RV_ORDER[a[1][0].kind] || 9) - (RV_ORDER[b[1][0].kind] || 9));
+  return cards.slice(0, max || 99).map(([id, its]) => {
+    const d = (state.discs || []).find(x => x.id === id), isDisc = /^(CD|DVD|BD)-\d+$/.test(id);
+    const KN = { "audio-cd": "Audio CD", "data-cd": "Data CD", "data-dvd": "Data DVD", "video-dvd": "Video DVD", "video-bluray": "Blu-ray" };
+    const what = d ? [d.artist && d.album ? `${d.artist} — ${d.album}` : d.label || d.volume || "", KN[d.kind] || (d.kind || "").replace(/-/g, " ")].filter(Boolean).join(" · ") : isDisc ? "" : "copied-in folder";
+    const keys = its.filter(x => x.key).map(x => x.key);
+    const n = its.length;
+    return `<section class="rvcard ${its.some(x => x.tone === "bad") ? "bad" : ""}" aria-label="${esc(id)}"><div class="rvhead"><h3 class="mono">${esc(id)}</h3><span class="sub">${esc(what)}</span>
+      <span class="chip ${its.some(x => x.tone === "bad") ? "bad" : its.some(x => x.tone === "warn") ? "warn" : ""}">${n === 1 ? "1 thing to do" : `${n} things to do`}</span>
+      <span class="tools">${isDisc ? `<button class="small" data-log="${esc(id)}">Log</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Hide these notices. They come back if something changes; the audit log keeps the record.">Hide</button>` : ""}</span></div>
+      ${its.map((it, i) => rvStep(it, i === 0)).join("")}</section>`;
+  }).join("");
+}
 const RV_GROUP = { discs: "Discs", lost: "Lost & damaged", plan: "Copies to approve" };
 async function loadReview() {
   const r = await loadReviewBadge(true) || { items: [] };
@@ -4986,30 +5082,23 @@ async function loadReview() {
     : it.action === "lost" ? `<button onclick="location.hash='#/lost'">Open</button>`
     : it.action === "plan" ? `<button onclick="location.hash='#/plan'">Review plan</button>`
     : `<button onclick="location.hash='#/disc'">Disc station</button> <button class="small" data-log="${esc(it.id)}">Log</button>`);
-  const tone = { bad: "bad", warn: "warn", info: "" };
-  const groups = {};
-  items.forEach(it => (groups[it.group] = groups[it.group] || []).push(it));
-  $("#rvSummary").innerHTML = items.length ? `${items.length} item${items.length > 1 ? "s" : ""}: ` + Object.keys(groups).map(g => `${groups[g].length} ${esc(RV_GROUP[g] || g).toLowerCase()}`).join(" · ") : "";
-  const clr = it => it.key ? `${it.kind === "disc-fix" ? `<button class="small" data-rvact="accept" data-rvkey="${esc(it.key)}" title="Keep what was read and stop asking. Re-inserting the disc later still retries the missing parts.">Accept as is</button>` : ""}<button class="small" data-rvact="clear" data-rvkey="${esc(it.key)}" title="Hide this notice. It comes back if the problem changes; the audit log keeps the record.">Clear</button>` : "";
-  const gkeys = g => groups[g].filter(it => it.key).map(it => it.key);
+  const subj = new Set(items.map(x => x.id)).size;
+  $("#rvSummary").innerHTML = items.length ? `${items.length} thing${items.length > 1 ? "s" : ""} to do on ${subj} ${subj > 1 ? "discs or sources" : /^(CD|DVD|BD)-/.test(items[0].id) ? "disc" : "source"}. Start with the step marked →.` : "";
   const cl = r.cleared || [];
-  const clearedHtml = cl.length ? `<details class="rvcleared" style="margin-top:16px"><summary class="small muted" style="cursor:pointer">${cl.length} cleared or accepted — show</summary>
-    ${cl.map(it => `<div class="rvrow" style="opacity:.75"><div class="rvt"><b>${esc(it.title)}</b><span class="small muted">${it.cleared.action === "accept" ? "Accepted as is" : "Cleared"} ${when(it.cleared.at)} · ${esc(it.why || "")}</span></div>
+  const clearedHtml = cl.length ? `<details class="rvcleared" style="margin-top:16px"><summary class="small muted" style="cursor:pointer">${cl.length} hidden or accepted — show</summary>
+    ${cl.map(it => `<div class="rvrow" style="opacity:.75"><div class="rvt"><b>${esc(it.title)}</b><span class="small muted">${it.cleared.action === "accept" ? "Accepted as is" : "Hidden"} ${when(it.cleared.at)} · ${esc(it.why || "")}</span></div>
       <div><button class="small" data-rvact="restore" data-rvkey="${esc(it.key)}">Bring back</button></div></div>`).join("")}</details>` : "";
-  $("#rvList").innerHTML = (items.length ? Object.keys(groups).map(g => `<h3 style="margin:14px 0 2px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:10px">${esc(RV_GROUP[g] || g)}${gkeys(g).length > 1 ? `<button class="small" style="text-transform:none;letter-spacing:0" data-rvact="clear" data-rvkey="${esc(gkeys(g).join("\u0001"))}">Clear all ${gkeys(g).length}</button>` : ""}</h3>` +
-    groups[g].map(it => `<div class="rvrow"><div class="rvt"><b>${esc(it.title)}</b><span class="small muted">${esc(it.why)}</span></div>
-      <div style="display:flex;gap:8px;align-items:center;flex-shrink:0"><span class="chip ${tone[it.tone] || ""}">${esc({ "disc-name": "unidentified", "disc-fix": "failed", "disc-check": "check", "disc-titles": "no titles", "lost-check": "check", "lost-unchecked": "not looked up", "lost-accept": "accept", plan: "approve", "plan-copy": "copy" }[it.kind] || it.kind)}</span>${btn(it)}${clr(it)}</div></div>`).join("")).join("")
-    : `<div style="color:var(--good);padding:10px 0">✓ Nothing is waiting on you.</div>`) + clearedHtml;
+  $("#rvList").innerHTML = (items.length ? rvCards(items) : `<div style="color:var(--good);padding:10px 0">✓ Nothing is waiting on you.</div>`) + clearedHtml;
 }
 $("#rvRefresh").onclick = () => loadReview();
-$("#rvList").addEventListener("click", async e => {
-  const b = e.target.closest("[data-rvact]"); if (!b) return;
+document.addEventListener("click", async e => {
+  const b = e.target.closest("#rvList [data-rvact], #ovAttention [data-rvact]"); if (!b) return;
   const keys = b.dataset.rvkey.split("\u0001"), a = b.dataset.rvact;
-  if (keys.length > 1 && !confirm(`Clear ${keys.length} notices? They stay in the audit log, and any that change will show again.`)) return;
+
   b.disabled = true;
-  try { const r = await post("/api/review", { action: a, keys }); toast(a === "accept" ? "Accepted as is — re-insert the disc any time to retry the missing parts" : a === "restore" ? "Brought back" : `Cleared ${r.n}`); }
+  try { const r = await post("/api/review", { action: a, keys }); toast(a === "accept" ? "Accepted as is — re-insert the disc any time to retry the missing parts" : a === "restore" ? "Brought back" : `Hidden. It comes back if something changes.`); }
   catch (err) { alert(err.message); }
-  loadReview();
+  loadReview(); if (curPage === "overview") loadOverview();
 });
 setInterval(() => { if (!document.hidden) loadReviewBadge(); }, 15000);
 loadReviewBadge();

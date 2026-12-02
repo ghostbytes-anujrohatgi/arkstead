@@ -1334,7 +1334,7 @@ def api_review(qs):
         base = {"id": did, "group": "discs", "when": x["inserted"]}
         if x["state"] in ("error", "partial", "needs-makemkv"):
             items.append(dict(base, kind="disc-fix", tone="bad", title=("%s partly read — re-insert to read the rest" % did) if x["state"] == "partial" and x["kind"] != "audio-cd" else "%s didn't finish" % did,
-                              why=(x["notes"] or x["state"])[:200], action="disc")); continue
+                              why=(x["notes"] or x["state"])[:200], detail=x["notes"] or "", action="disc")); continue
         if x["kind"] == "audio-cd" and x["dest"] and not x["artist"]:
             why = ("%d possible match%s found online — pick one" % (len(cands), "es" if len(cands) != 1 else "")) if cands \
                 else "No ID service knew it — search by name, or type it from the sleeve"
@@ -1346,7 +1346,7 @@ def api_review(qs):
                                   why="Identified by a fuzzy match or fingerprint — check the name", action="name"))
             else:
                 items.append(dict(base, kind="disc-check", tone="warn", title="%s · %s" % (did, (x["kind"] or "disc").replace("-", " ")),
-                                  why=(x["notes"] or "Finished with something to check — see the log")[:200], action="disc"))
+                                  why=(x["notes"] or "Finished with something to check — see the log")[:200], detail=x["notes"] or "", action="disc"))
             continue
         if x["kind"] == "audio-cd" and x["dest"]:
             folder = os.path.join(ARCHIVE, x["dest"])
