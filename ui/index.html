@@ -771,6 +771,22 @@ button,.btnlike{white-space:nowrap}
 .albfav{color:var(--warn);font-size:12px;font-weight:700;margin-left:4px}
 .ib.danger:hover,.trashb:hover{color:var(--bad)}
 @media (max-width:640px){#alRows td:nth-child(4){display:none}#alRows td:last-child{width:auto!important}}
+.jobpill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 8px;border-radius:99px;background:var(--sunk);border:1.5px solid var(--accent);font-size:12.5px;font-weight:600;min-height:36px;max-width:min(340px,100%);color:var(--ink);transform:none!important}
+.jobpill[hidden]{display:none}.jobpill #jobTxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jobpill .pbar{min-width:44px;max-width:70px;height:6px}
+.jobpop{position:fixed;z-index:95;top:64px;right:16px;width:min(380px,calc(100vw - 32px));padding:14px;border-radius:16px;background:var(--bg);border:1.5px solid var(--line);box-shadow:0 14px 40px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:12px}
+.jobpop[hidden]{display:none}.jobpop .jb{display:flex;flex-direction:column;gap:6px}.jobpop .jb b{font-size:13.5px}.jobpop .jb small{color:var(--muted);font-size:12px}
+.jobpop .jb .leave{font-size:12px;font-weight:600}.jobpop .jb .leave.ok{color:var(--good)}.jobpop .jb .leave.stay{color:var(--warn)}
+@media (max-width:640px){.jobpill #jobTxt{display:none}.jobpill .pbar{display:none}}
+.busypill{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 32px));padding:10px 16px;border-radius:99px;background:var(--bg);border:1.5px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13.5px;font-weight:600}
+.busypill[hidden]{display:none}.busypill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.busypill small{color:var(--muted);font-weight:500;flex:0 0 auto}
+.spin{width:16px;height:16px;flex:0 0 auto;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--accent);animation:rvspin 1s linear infinite}
+.toastpop{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:91;max-width:min(560px,calc(100vw - 32px));padding:11px 18px;border-radius:14px;background:var(--bg);border:1.5px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13.5px;animation:tpin .2s ease-out}
+.toastpop[hidden]{display:none}@keyframes tpin{from{opacity:0;transform:translate(-50%,8px)}}
+button[aria-busy=true]{cursor:progress;opacity:.85}
+.pbar{height:8px;border-radius:99px;background:var(--sunk);overflow:hidden;flex:1;min-width:120px}.pbar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .3s}
+.pbar.indet i{width:35%!important;animation:pbind 1.2s ease-in-out infinite}@keyframes pbind{from{margin-left:-35%}to{margin-left:100%}}
+.progrow{display:flex;align-items:center;gap:12px;font-size:13px;margin-top:8px}
+@media (prefers-reduced-motion:reduce){.spin,.pbar.indet i{animation:none}}
 .tdt td{vertical-align:middle}.tdt input[type=text]{width:100%;min-width:120px;min-height:34px}
 .tdt .tdfrom{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .star{background:transparent;border:0;min-height:0;padding:2px 4px;font-size:18px;color:#5f7391;cursor:pointer}
@@ -1183,6 +1199,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   <button type="button" class="abgo" id="abGo" aria-label="Go to, or search (⌘K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><span>Go to, or search…</span><kbd>⌘K</kbd></button>
   <span class="abflex"></span>
   <div class="tbar">
+  <button type="button" class="jobpill" id="jobPill" hidden aria-expanded="false" aria-controls="jobPop"><span class="spin" aria-hidden="true"></span><span id="jobTxt"></span><span class="pbar"><i id="jobBar" style="width:0"></i></span></button>
   <button type="button" class="actpill" id="actPill" hidden aria-expanded="false" aria-controls="actPop" aria-live="polite"><span class="aring" aria-hidden="true"></span><span id="actTxt"></span></button>
   <button type="button" class="devpill" id="devPill" hidden aria-expanded="false" aria-controls="devPop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><circle cx="12" cy="15" r="2.6"/><path d="M9.5 6.5h5"/></svg><span id="devTxt"></span><span class="dvring" id="devRing" hidden aria-hidden="true"></span></button>
   <span class="absep" aria-hidden="true"></span>
@@ -1993,10 +2010,14 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   <div class="shlinks" id="shLinks"></div>
 </dialog>
 
+<div class="jobpop" id="jobPop" role="dialog" aria-label="Running jobs" hidden></div>
+<div class="busypill" id="busyPill" role="status" aria-live="polite" hidden><div class="spin" aria-hidden="true"></div><span id="busyTxt">Working…</span><small id="busyT"></small></div>
+<div class="toastpop" id="toastPop" role="status" aria-live="polite" hidden></div>
 <dialog class="panel" id="tdDlg" aria-labelledby="tdTitle" style="width:min(1000px,96vw)">
   <div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0"><h2 id="tdTitle" style="margin:0">Sort into artists</h2><p class="small muted" id="tdNote" style="margin:4px 0 0"></p></div><button class="ib" id="tdClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="tablewrap" style="max-height:58vh;margin-top:12px"><table class="libt tdt"><thead><tr><th class="ck"><input type="checkbox" id="tdAll" checked aria-label="Tick all"></th><th>Song file</th><th>Artist</th><th>Title</th><th class="hide-sm">Found in</th></tr></thead><tbody id="tdRows"></tbody></table></div>
   <div id="tdStays" class="small muted" style="margin-top:10px"></div>
+  <div class="progrow" id="tdProg" hidden><span id="tdProgTxt">Starting…</span><div class="pbar"><i id="tdProgBar" style="width:0"></i></div></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button id="tdCancel">Cancel</button><button class="primary" id="tdGo">File songs</button></div>
 </dialog>
 <dialog class="panel" id="alDlg" aria-labelledby="alTitle" style="width:min(760px,96vw)">
@@ -2122,9 +2143,66 @@ try { $("#hidensfw").checked = localStorage.getItem("hidensfw") === "1"; } catch
 const showNsfw = () => !$("#hidensfw").checked;
 
 async function get(path) { const r = await fetch(path); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; }
-async function post(path, body) {
-  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Archive": "1" }, body: JSON.stringify(body) });
-  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
+// ---------- Long jobs: shown in the top bar from every page. "lane" = what they touch: two jobs in one lane wait for each other.
+// server: true runs on the Mac by itself (you can close the tab); otherwise it runs from this page (switch pages freely, keep Arkstead open).
+const JOBS = new Map(); let jobSeq = 0;
+function jobBusy(lane) { for (const j of JOBS.values()) if (j.lane === lane) return j; return null; }
+function jobStart(lane, label, opts) {
+  const other = lane && jobBusy(lane);
+  if (opts && opts.lane && !lane) lane = opts.lane;
+  if (other) { toast(`Wait for “${other.label}” to finish first: it's working on the same songs.`); return null; }
+  const j = Object.assign({ id: ++jobSeq, lane, label, done: 0, total: 0, text: "", t0: Date.now(), server: false }, opts || {});
+  j.update = (done, total, text) => { j.done = done; j.total = total; if (text !== undefined) j.text = text; jobRender(); };
+  j.end = () => { JOBS.delete(j.id); jobRender(); };
+  JOBS.set(j.id, j); jobRender(); return j;
+}
+function jobRender() {
+  const pill = document.getElementById("jobPill"), pop = document.getElementById("jobPop"); if (!pill) return;
+  const js = [...JOBS.values()];
+  pill.hidden = !js.length; if (!js.length) { pop.hidden = true; pill.setAttribute("aria-expanded", "false"); return; }
+  const j = js[0], pct = j.total ? Math.round(j.done / j.total * 100) : 0;
+  document.getElementById("jobTxt").textContent = `${j.label}${j.total ? ` · ${num(j.done)}/${num(j.total)}` : "…"}${js.length > 1 ? ` · +${js.length - 1}` : ""}`;
+  document.getElementById("jobBar").style.width = pct + "%";
+  pill.title = j.server ? "Running on its own: you can switch pages or close this tab" : "You can switch pages; keep Arkstead open until it's done";
+  pop.innerHTML = `<b style="font-size:14px">Working on</b>` + js.map(x => { const p = x.total ? Math.round(x.done / x.total * 100) : 0, s = Math.round((Date.now() - x.t0) / 1000);
+    return `<div class="jb"><b>${esc(x.label)}</b><div class="progrow" style="margin:0"><div class="pbar ${x.total ? "" : "indet"}"><i style="width:${p}%"></i></div><small>${x.total ? `${num(x.done)} of ${num(x.total)}` : ""}</small></div>
+      ${x.text ? `<small>${esc(x.text)}</small>` : ""}<small>${s < 60 ? s + " s" : Math.floor(s / 60) + " min"} so far</small>
+      <span class="leave ${x.server ? "ok" : "stay"}">${x.server ? "✓ Runs on its own: you can switch pages or close this tab." : "You can switch pages, but keep Arkstead open until it's done."}</span></div>`; }).join("");
+}
+document.addEventListener("click", e => {
+  const pill = e.target.closest("#jobPill"), pop = document.getElementById("jobPop");
+  if (pill) { pop.hidden = !pop.hidden; pill.setAttribute("aria-expanded", String(!pop.hidden)); if (!pop.hidden) jobRender(); return; }
+  if (pop && !pop.hidden && !e.target.closest("#jobPop")) { pop.hidden = true; document.getElementById("jobPill").setAttribute("aria-expanded", "false"); }
+});
+setInterval(() => { const pop = document.getElementById("jobPop"); if (pop && !pop.hidden) jobRender(); }, 1000);
+addEventListener("beforeunload", e => { if ([...JOBS.values()].some(j => !j.server)) { e.preventDefault(); e.returnValue = ""; } });
+let lastBtn = null;
+addEventListener("pointerdown", e => { lastBtn = e.target.closest && e.target.closest("button"); }, true);
+addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") lastBtn = e.target.closest && e.target.closest("button"); }, true);
+const busy = { n: 0, t0: 0, timer: null, label: "" };
+function busyShow() {
+  const p = document.getElementById("busyPill"); if (!p) return;
+  if (!busy.n) { p.hidden = true; clearInterval(busy.timer); busy.timer = null; return; }
+  p.hidden = false; document.getElementById("busyTxt").textContent = busy.label || "Working…";
+  const tick = () => { const s = Math.round((Date.now() - busy.t0) / 1000); document.getElementById("busyT").textContent = s >= 2 ? (s < 60 ? s + " s" : Math.floor(s / 60) + " min " + (s % 60) + " s") : ""; };
+  tick(); if (!busy.timer) busy.timer = setInterval(tick, 1000);
+}
+function busyLabel(path, btn) {
+  const t = btn && (btn.dataset.busy || btn.textContent.trim().replace(/\s+/g, " ").replace(/…$/, ""));
+  return t && t.length < 50 ? `${t}… still working` : "Working on it…";
+}
+async function post(path, body, opts) {
+  const btn = (opts && opts.btn) || (lastBtn && document.contains(lastBtn) ? lastBtn : null); lastBtn = null;
+  const quiet = opts && opts.quiet, label = (opts && opts.label) || busyLabel(path, btn);
+  let shown = false;
+  const tm = quiet ? null : setTimeout(() => { shown = true; if (!busy.n) busy.t0 = Date.now(); busy.n++; busy.label = label; busyShow(); if (btn) btn.setAttribute("aria-busy", "true"); }, 700);
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Archive": "1" }, body: JSON.stringify(body) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
+  } finally {
+    clearTimeout(tm);
+    if (shown) { busy.n = Math.max(0, busy.n - 1); busyShow(); if (btn) btn.removeAttribute("aria-busy"); }
+  }
 }
 const isNsfw = (s, p) => (s?.config?.nsfw || []).some(n => p === n || p.startsWith(n + "/")) || /^NSFW\//.test(p || "");
 const maskPath = p => {
@@ -3114,6 +3192,7 @@ document.addEventListener("click", e => {
 async function trashPaths(paths, what) {
   if (!paths.length) return false;
   if (!confirm(`Move ${what} to the Trash?\n\nOnly Arkstead's archive copy moves (your original discs and drives aren't touched). You can get it back from the Trash in Finder until you empty it.`)) return false;
+  const other = jobBusy("songs"); if (other) { toast(`Wait for “${other.label}” to finish first.`); return false; }
   const r = await post("/api/trash", { paths });
   toast(`Moved ${num(r.trashed)} item${r.trashed === 1 ? "" : "s"} to the Trash`);
   return true;
@@ -3432,7 +3511,7 @@ const LS_SHELF = { CD: { shelf: ["Music/CD"] }, "Hi-Res": { shelf: ["Music/Hi-Re
 let unk = null;
 async function loadUnknown(folder) {
   try { unk = await get("/api/unknown-songs" + (folder ? "?folder=" + encodeURIComponent(folder) : "")); } catch (e) { unk = { groups: [], count: 0, error: e.message }; }
-  try { unk.tidy = (await get("/api/tidy")).sources || []; } catch (e) { unk.tidy = []; }
+  try { const t = await get("/api/tidy"); unk.tidy = t.sources || []; unk.tjob = t.job; if (t.job && t.job.state === "running") tdWatch(false); } catch (e) { unk.tidy = []; }
   return unk; }
 // ---- Sort loose songs from data discs into Music/<shelf>/<Artist>/Loose songs (archive copies only)
 let td = null;
@@ -3446,30 +3525,55 @@ async function openTidy(source) {
     <td><input type="text" data-tdt="${r.id}" value="${esc(r.title)}" aria-label="Title for ${esc(r.file)}"></td>
     <td class="hide-sm small muted">${esc(r.how === "tags" ? "tags" : "file name")} · ${esc(r.from_folder || "")}</td></tr>`).join("");
   $("#tdStays").textContent = td.stays.length ? `${num(td.stays.length)} song${td.stays.length === 1 ? " has" : "s have"} no artist in tags or file name and stay${td.stays.length === 1 ? "s" : ""} put, to be named by sound in Unknown songs: ${td.stays.slice(0, 8).join(", ")}${td.stays.length > 8 ? "…" : ""}` : "";
-  $("#tdAll").checked = true; tdCount();
+  $("#tdAll").checked = true; tdCount(); $("#tdProg").hidden = true;
   if (!$("#tdDlg").open) $("#tdDlg").showModal();
 }
 function tdCount() { const n = document.querySelectorAll("[data-tdid]:checked").length; $("#tdGo").textContent = `File ${num(n)} song${n === 1 ? "" : "s"}`; $("#tdGo").disabled = !n; }
 $("#tdDlg").addEventListener("change", e => { if (e.target.id === "tdAll") document.querySelectorAll("[data-tdid]").forEach(c => c.checked = e.target.checked); tdCount(); });
-$("#tdClose").onclick = $("#tdCancel").onclick = () => $("#tdDlg").close();
+$("#tdClose").onclick = $("#tdCancel").onclick = () => $("#tdDlg").close();      // filing keeps going in the background
 $("#tdGo").onclick = async () => {
   const ids = [...document.querySelectorAll("[data-tdid]:checked")].map(c => +c.dataset.tdid), edits = {};
   td.rows.forEach(r => { const a = $(`[data-tda="${r.id}"]`).value.trim(), t = $(`[data-tdt="${r.id}"]`).value.trim(); if ((a && a !== r.artist) || (t && t !== r.title)) edits[r.id] = { artist: a || r.artist, title: t || r.title }; });
+  const other = jobBusy("songs"); if (other) return toast(`Wait for “${other.label}” to finish first: it's working on the same songs.`);
   const b = $("#tdGo"); b.disabled = true; b.textContent = "Filing…";
-  try { const r = await post("/api/tidy", { source: td.source, ids, edits });
-    $("#tdDlg").close();
-    if (r.error) alert("Some songs couldn't move:\n" + r.error);
-    toast(`Filed ${num(r.moved)} songs under their artists${r.failed.length ? ` · ${num(r.failed.length)} need a look: ${r.failed[0].file}: ${r.failed[0].error}` : ""}`);
-    lib = null; await loadLibrary(); await loadUnknown(); renderLibrary(); }
+  try { await post("/api/tidy", { source: td.source, ids, edits }, { quiet: true }); tdWatch(true); toast("Filing started. It runs on its own: you can close this window, switch pages, or close the tab."); }
   catch (e) { alert(e.message); b.disabled = false; tdCount(); }
 };
+let tdPoll = null;
+setTimeout(async () => { try { const j = await get("/api/tidy?job=1"); if (j.state === "running") tdWatch(false); } catch (e) {} }, 1500);
+let tdJob = null;
+function tdShow(j) {
+  if (!tdJob) tdJob = jobStart(null, `Filing ${j.source}'s loose songs`, { server: true, lane: "songs" }) || tdJob;
+  if (tdJob) tdJob.update(j.phase === "moving" ? j.done : j.total + j.done, j.total * 2, j.phase === "moving" ? "Moving songs into artist folders" : "Saving artist and title tags");
+  const pct = j.total ? Math.round(j.done / j.total * 100) : 0;
+  const txt = j.phase === "moving" ? `Moving songs into artist folders · ${num(j.done)} of ${num(j.total)}` : `Saving artist and title tags · ${num(j.done)} of ${num(j.total)}`;
+  if ($("#tdDlg").open) { $("#tdProg").hidden = false; $("#tdProgTxt").textContent = txt; $("#tdProgBar").style.width = (j.phase === "moving" ? pct / 2 : 50 + pct / 2) + "%"; }
+  const ban = $("#tdBanner"); if (ban) ban.innerHTML = `<span><b>Filing ${esc(j.source)}'s loose songs…</b> ${esc(txt)}</span><div class="pbar" style="max-width:260px"><i style="width:${j.phase === "moving" ? pct / 2 : 50 + pct / 2}%"></i></div>`;
+}
+let tdFrom = false;
+async function tdWatch(fromDialog) {
+  if (fromDialog) tdFrom = true;
+  if (tdPoll) return;
+  const step = async () => {
+    let j; try { j = await get("/api/tidy?job=1"); } catch (e) { return; }
+    if (j.state === "running") return tdShow(j);
+    clearInterval(tdPoll); tdPoll = null; if (tdJob) { tdJob.end(); tdJob = null; }
+    if (j.state === "idle") return;
+    $("#tdProg").hidden = true; if ($("#tdDlg").open) $("#tdDlg").close();
+    if (j.state === "error" || j.error) alert("Filing stopped: " + (j.error || "unknown error"));
+    if (tdFrom || j.state === "done") toast(`Filed ${num(j.moved)} songs under their artists${j.failed && j.failed.length ? ` · ${num(j.failed.length)} need a look: ${j.failed[0].file}: ${j.failed[0].error}` : ""}`);
+    tdFrom = false; lib = null; await loadLibrary(); await loadUnknown(); if (curPage === "library") renderLibrary();
+  };
+  tdPoll = setInterval(step, 800); await step();
+}
 document.addEventListener("click", e => { const t = e.target.closest("[data-tidy]"); if (t) openTidy(t.dataset.tidy).catch(err => alert(err.message)); });
 function renderUnknown() {
   const g = $("#libGrid"), q = $("#libQ").value.trim().toLowerCase();
   if (!unk) { g.innerHTML = `<p class="muted">Loading…</p>`; return; }
   const mmss = s => s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "";
   const groups = unk.groups.map(x => Object.assign({}, x, { songs: x.songs.filter(t => !q || (x.folder + " " + t.title + " " + t.file).toLowerCase().includes(q)) })).filter(x => x.songs.length);
-  const tidyB = (unk.tidy || []).map(t => `<div class="libunid" style="margin-top:0;border-style:solid"><span><b>${num(t.n)} loose song${t.n === 1 ? "" : "s"} from ${esc(t.source)}</b> have an artist in their tags or file name. File them under <b>Music › Artist › Loose songs</b> so you can find them by artist.</span><button class="primary small" data-tidy="${esc(t.source)}">Sort into artists…</button></div>`).join("");
+  const tj = unk.tjob && unk.tjob.state === "running" ? `<div class="libunid" id="tdBanner" style="margin-top:0;border-style:solid"><span><b>Filing ${esc(unk.tjob.source)}'s loose songs…</b></span><div class="pbar indet" style="max-width:260px"><i></i></div></div>` : "";
+  const tidyB = tj + (unk.tjob && unk.tjob.state === "running" ? [] : unk.tidy || []).map(t => `<div class="libunid" style="margin-top:0;border-style:solid"><span><b>${num(t.n)} loose song${t.n === 1 ? "" : "s"} from ${esc(t.source)}</b> have an artist in their tags or file name. File them under <b>Music › Artist › Loose songs</b> so you can find them by artist.</span><button class="primary small" data-tidy="${esc(t.source)}">Sort into artists…</button></div>`).join("");
   const intro = tidyB + `<div class="libunid" style="margin-top:0"><span><b>${num(unk.count)} song${unk.count === 1 ? "" : "s"} nobody has named yet.</b> They're tagged artist <b>Unknown</b> (or have a “Track 7” title). Listen identifies them by sound with AcoustID; you pick which names to keep. ${unk.key_set ? "" : "Identifying needs a free AcoustID key: add it in Needs you."}</span></div>`;
   if (!groups.length) { g.innerHTML = intro + `<p class="muted">${unk.count ? "Nothing matches." : "✓ Every song has a name."}</p>`; return; }
   g.innerHTML = intro + groups.map(x => {
@@ -3485,18 +3589,43 @@ document.addEventListener("click", async e => {
   const h = e.target.closest("[data-unkhear]");
   if (h) { const x = unk.groups.find(y => y.folder === h.dataset.unkhear); if (!x) return;
     if (!unk.key_set) return alert("Identifying by sound needs a free AcoustID key. Add it in Needs you (open any song to identify), then try again.");
-    const files = x.songs.filter(t => !t.tried).map(t => t.file); h.disabled = true; h.textContent = `Listening… about ${Math.max(5, Math.round((files.length || x.songs.length) * 1.5))} s`;
-    try { const r = await post("/api/identify", { action: "listen", path: x.folder, files: files.length ? files : x.songs.map(t => t.file) });
-      if (r.state === "no-key" || r.state === "bad-key") alert(r.error || "The AcoustID key is missing or wrong. Fix it in Needs you."); else toast(`${num(r.heard)} of ${num(r.total)} recognised`); }
+    const files = x.songs.filter(t => !t.tried).map(t => t.file), all = files.length ? files : x.songs.map(t => t.file);
+    const job = jobStart("songs", `Listening to ${x.album}`); if (!job) return;
+    h.disabled = true;
+    const box = h.closest(".unkg"), pr = document.createElement("div"); pr.className = "progrow"; pr.style.padding = "0 4px 8px";
+    pr.innerHTML = `<span>Listening…</span><div class="pbar"><i style="width:0"></i></div><small class="muted"></small>`; box.querySelector(".unkh").after(pr);
+    const t0 = Date.now(); let heard = 0, done = 0, stop = false;
+    try {
+      for (let i = 0; i < all.length && !stop; i += 6) {
+        const part = all.slice(i, i + 6);
+        pr.firstChild.textContent = `Listening to songs ${num(i + 1)}–${num(i + part.length)} of ${num(all.length)}`;
+        h.textContent = `Listening… ${num(done)} of ${num(all.length)}`;
+        const r = await post("/api/identify", { action: "listen", path: x.folder, files: part }, { quiet: true });
+        if (r.state === "no-key" || r.state === "bad-key") { alert(r.error || "The AcoustID key is missing or wrong. Fix it in Needs you."); stop = true; break; }
+        heard += r.heard || 0; done += part.length;
+        pr.querySelector("i").style.width = Math.round(done / all.length * 100) + "%"; job.update(done, all.length, `${num(heard)} recognised so far`);
+        const per = (Date.now() - t0) / done, left = Math.round(per * (all.length - done) / 1000);
+        pr.querySelector("small").textContent = `${num(heard)} recognised${done < all.length ? ` · about ${left < 60 ? left + " s" : Math.round(left / 60) + " min"} left` : ""}`;
+      }
+      if (!stop) toast(`${num(heard)} of ${num(all.length)} recognised`);
+    }
     catch (err) { alert(err.message); }
+    finally { job.end(); }
     await loadUnknown(); return renderLibrary(); }
   const u = e.target.closest("[data-unkuse],[data-unkall]");
   if (u) { const folder = u.dataset.unkuse || u.dataset.unkall, x = unk.groups.find(y => y.folder === folder); if (!x) return;
     const its = x.songs.filter(t => t.heard && (u.dataset.file ? t.file === u.dataset.file : t.heard.score >= 0.9)).map(t => ({ file: t.file, title: t.heard.title, artist: t.heard.artist }));
-    u.disabled = true; u.textContent = "Saving…";
-    try { const r = await post("/api/identify", { action: "apply", path: folder, items: its, song_only: true });
-      toast(`Named ${num(r.applied)} song${r.applied === 1 ? "" : "s"}. Album and track numbers left as they are${r.failed.length ? `; ${num(r.failed.length)} couldn't be changed: ${r.failed[0].error}` : ""}`); }
+    const job = jobStart("songs", `Saving names in ${x.album}`); if (!job) return;
+    u.disabled = true;
+    try { let applied = 0, failed = [];
+      for (let i = 0; i < its.length; i += 8) {
+        u.textContent = `Saving ${num(Math.min(i + 8, its.length))} of ${num(its.length)}…`;
+        const r = await post("/api/identify", { action: "apply", path: folder, items: its.slice(i, i + 8), song_only: true }, { quiet: true });
+        applied += r.applied; failed = failed.concat(r.failed || []); job.update(Math.min(i + 8, its.length), its.length);
+      }
+      toast(`Named ${num(applied)} song${applied === 1 ? "" : "s"}. Album and track numbers left as they are${failed.length ? `; ${num(failed.length)} couldn't be changed: ${failed[0].error}` : ""}`); }
     catch (err) { alert(err.message); }
+    finally { job.end(); }
     await loadUnknown(); return renderLibrary(); }
 });
 async function renderLibSongs(more) {
@@ -4706,7 +4835,14 @@ $("#sPickList").addEventListener("click", e => { const b = e.target.closest("[da
 $("#sPickCass").onclick = () => { if (!sPick.length) return;
   cPending = { query: { type: ["music"], group: "track", paths: sPick.map(s => s.path) }, source_name: "Picked songs" }; location.hash = "#/cassettes"; };
 $("#sCass").onclick = async () => { cPending = { query: { ...sq } }; location.hash = "#/cassettes"; };
-function toast(t) { $("#sub").textContent = t; }
+let toastT;
+function toast(t) {
+  $("#sub").textContent = t;
+  const p = $("#toastPop"); if (!p) return;
+  p.textContent = t; p.hidden = false; clearTimeout(toastT);
+  toastT = setTimeout(() => { p.hidden = true; }, Math.min(9000, 3500 + t.length * 40));
+}
+document.addEventListener("click", e => { if (e.target.id === "toastPop") e.target.hidden = true; });
 
 // ---------- export ----------
 $("#sExport").onclick = () => {

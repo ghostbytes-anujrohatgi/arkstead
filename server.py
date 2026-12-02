@@ -1745,7 +1745,7 @@ def api_unknown_songs(qs):
         c = sqlite3.connect("file:%s?mode=ro" % os.path.join(SYSTEM, "index.db"), uri=True, timeout=10); c.row_factory = sqlite3.Row
         rows = [dict(r) for r in c.execute("""SELECT path, folder, name, title, artist, album, track, duration FROM items
             WHERE type='music' AND COALESCE(nsfw,0)=0 AND (artist IS NULL OR TRIM(artist)='' OR LOWER(TRIM(artist)) IN ('unknown','unknown artist','[unknown]','?')
-              OR title IS NULL OR TRIM(title)='' OR title GLOB 'Track [0-9]*' OR folder LIKE 'Music/%/_Unidentified/%' OR folder = ?) ORDER BY folder, track, name""", (want,))]
+              OR title IS NULL OR TRIM(title)='' OR title GLOB 'Track [0-9]*' OR artist GLOB '_*' OR folder = ?) ORDER BY folder, track, name""", (want,))]
         c.close()
     except sqlite3.Error:
         pass
@@ -1990,83 +1990,115 @@ def api_favorites(qs):
 
 
 def _tidy_rows(source):
-    import tidy
-    rows = [dict(r) for r in q("""SELECT p.id, p.dest, p.new_dest FROM plan p JOIN sources s ON s.id=p.source_id
-                                  WHERE s.name=? AND p.status='done' AND p.new_dest IS NOT NULL ORDER BY p.dest""", source)]
+    """Loose songs of a data disc still in its _Unidentified folder, with where each would go, worked out from the
+    songs' tags as they are now (names found with Listen or Needs you count) or else their file names."""
+    import tidy, archiver as _ar
+    plan = [dict(r) for r in q("""SELECT p.id, p.dest FROM plan p JOIN sources s ON s.id=p.source_id
+                                  WHERE s.name=? AND p.status='done' AND p.dest LIKE 'Music/%/_Unidentified/%' ORDER BY p.dest""", source)]
     tags = {}
     try:
         c = media.db(ro=True)
-        for r in rows:
-            t = c.execute("SELECT artist, title FROM items WHERE path=?", (r["dest"],)).fetchone()
-            if t: tags[r["dest"]] = (tidy.good_artist(t["artist"]), t["title"] or "")
+        for r in plan:
+            t = c.execute("SELECT artist, title, type FROM items WHERE path=?", (r["dest"],)).fetchone()
+            if t: tags[r["dest"]] = t
         c.close()
     except sqlite3.Error: pass
-    out = []
-    for r in rows:
-        parts = r["new_dest"].split("/")
-        ta, tt = tags.get(r["dest"], ("", ""))
-        artist, title = parts[-3], os.path.splitext(parts[-1])[0]
-        out.append(dict(id=r["id"], dest=r["dest"], new_dest=r["new_dest"], file=os.path.basename(r["dest"]),
-                        from_folder="/".join(r["dest"].split("/")[3:-1]), artist=artist, title=title,
-                        how="tags" if ta and ta.lower() == artist.lower() else "file name"))
-    return out
+    known = tidy.known_artists(); out, stays = [], []
+    for r in plan:
+        t = tags.get(r["dest"])
+        if not t or t["type"] != "music": continue
+        if not os.path.isfile(os.path.join(ARCHIVE, r["dest"])): continue
+        f = os.path.basename(r["dest"]); hh = tidy.song_home(t["artist"], t["title"], f, known)
+        if not hh: stays.append(f); continue
+        artist, title = _ar.clean(hh[0], 120), _ar.clean(hh[1], 120)
+        nd = "Music/%s/%s/%s/%s%s" % (r["dest"].split("/")[1], artist, tidy.LOOSE, title, os.path.splitext(f)[1].lower())
+        out.append(dict(id=r["id"], dest=r["dest"], new_dest=nd, file=f, from_folder="/".join(r["dest"].split("/")[3:-1]),
+                        artist=artist, title=title, how=hh[2]))
+    return out, stays
+
+
+def _tidy_sources():
+    return [dict(r) for r in q("""SELECT s.name source, COUNT(*) n FROM plan p JOIN sources s ON s.id=p.source_id
+                                 WHERE p.status='done' AND p.dest LIKE 'Music/%/_Unidentified/%' GROUP BY s.name""")]
 
 
 def api_tidy(qs):
     """Loose songs on data discs, waiting to be filed under their artists: what would move where (nothing moves yet)."""
+    if (qs.get("job") or [""])[0]: return dict(_tidy_job)
     source = (qs.get("source") or [""])[0]
     if not source:
-        return {"sources": [dict(r) for r in q("""SELECT s.name source, COUNT(*) n FROM plan p JOIN sources s ON s.id=p.source_id
-                                                 WHERE p.status='done' AND p.new_dest IS NOT NULL AND p.new_dest LIKE 'Music/%' GROUP BY s.name""")]}
-    rows = _tidy_rows(source)
-    stays = [dict(r) for r in q("""SELECT p.dest FROM plan p JOIN sources s ON s.id=p.source_id WHERE s.name=? AND p.status='done'
-                                   AND p.new_dest IS NULL AND p.dest LIKE 'Music/%/_Unidentified/%' ORDER BY p.dest""", source)]
-    return {"source": source, "rows": rows, "stays": [os.path.basename(x["dest"]) for x in stays]}
+        srcs = []
+        for x in _tidy_sources():
+            n = len(_tidy_rows(x["source"])[0])
+            if n: srcs.append({"source": x["source"], "n": n})
+        return {"sources": srcs, "job": dict(_tidy_job)}
+    rows, stays = _tidy_rows(source)
+    return {"source": source, "rows": rows, "stays": stays}
+
+
+_tidy_job = {"state": "idle"}
 
 
 def api_tidy_post(body):
-    """File the ticked loose songs under their artists (archive copies only), then write Artist/Title tags to match."""
-    import archiver as _ar, retag
+    """File the ticked loose songs under their artists (archive copies only), then write Artist/Title tags to match.
+    Runs in the background; GET /api/tidy?job=1 tells how far it got."""
+    if _tidy_job.get("state") == "running": raise ValueError("already filing songs (%s)" % _tidy_job.get("source"))
     source = str(body.get("source") or "")
-    rows = {r["id"]: r for r in _tidy_rows(source)}
+    rows = {r["id"]: r for r in _tidy_rows(source)[0]}
     if not rows: raise ValueError("nothing to sort for %s" % source)
-    keep = {int(i) for i in body.get("ids") or []}
+    keep = {int(i) for i in body.get("ids") or []} & set(rows)
+    if not keep: raise ValueError("tick at least one song")
     edits = {int(k): v for k, v in (body.get("edits") or {}).items()}
-    c = sqlite3.connect(DB, timeout=30)
-    want = {}
-    for i, r in rows.items():
-        if i not in keep:
-            c.execute("UPDATE plan SET new_dest=NULL WHERE id=?", (i,)); continue
-        e = edits.get(i) or {}
-        artist = _ar.clean(e.get("artist") or r["artist"], 120); title = _ar.clean(e.get("title") or r["title"], 120)
-        parts = r["new_dest"].split("/")
-        nd = "/".join(parts[:2] + [artist, parts[-2], "%s%s" % (title, os.path.splitext(parts[-1])[1])])
-        if nd != r["new_dest"]: c.execute("UPDATE plan SET new_dest=? WHERE id=?", (nd, i))
-        want[i] = (r["dest"], nd, artist, title)
-    c.commit(); c.close()
-    out = subprocess.run([sys.executable, "-I", os.path.join(HERE, "archiver.py"), "relayout", source], capture_output=True, text=True, timeout=900)
-    moved, tagged, failed = [], 0, []
-    for i, (old, new, artist, title) in want.items():
-        full = os.path.join(ARCHIVE, new)
-        if not os.path.isfile(full) or os.path.exists(os.path.join(ARCHIVE, old)):
-            failed.append({"file": os.path.basename(old), "error": "not moved"}); continue
-        moved.append((old, new))
-        try:
-            h = retag.write_tags(full, {"Title": title, "Artist": artist}); tagged += 1
-            media.audit("tidy-tagged", source=source, dest_abs=full, sha256=h, tags={"Title": title, "Artist": artist}, by="owner (web UI)")
-        except Exception as e:
-            failed.append({"file": os.path.basename(new), "error": "moved, tags not written: %s" % str(e)[:160]})
-    if moved:
-        media.forget([o for o, _ in moved])
-        _reindex([n for _, n in moved])
-        try:
-            fc = media.db()
-            for o, n in moved: fc.execute("UPDATE OR IGNORE favorites SET path=? WHERE path=?", (n, o))
-            fc.commit(); fc.close()
-        except sqlite3.Error: pass
-    uiapi.library_forget(); _review_cache["v"] = None
-    media.audit("tidy", source=source, reason="filed %d loose songs under their artists" % len(moved))
-    return {"moved": len(moved), "tagged": tagged, "failed": failed, "log": out.stdout[-1500:], "error": out.stderr[-800:] if out.returncode else ""}
+    _tidy_job.clear(); _tidy_job.update(state="running", source=source, phase="moving", done=0, total=len(keep), moved=0, tagged=0, failed=[], started=time.time())
+    threading.Thread(target=_tidy_run, args=(source, rows, keep, edits), daemon=True).start()
+    return dict(_tidy_job)
+
+
+def _tidy_run(source, rows, keep, edits):
+    import archiver as _ar, retag
+    J = _tidy_job
+    try:
+        c = sqlite3.connect(DB, timeout=30)
+        want = {}
+        c.execute("UPDATE plan SET new_dest=NULL WHERE source_id=(SELECT id FROM sources WHERE name=?) AND status='done'", (source,))
+        for i in keep:
+            r = rows[i]; e = edits.get(i) or {}
+            artist = _ar.clean(e.get("artist") or r["artist"], 120); title = _ar.clean(e.get("title") or r["title"], 120)
+            parts = r["new_dest"].split("/")
+            nd = "/".join(parts[:2] + [artist, parts[-2], "%s%s" % (title, os.path.splitext(parts[-1])[1])])
+            c.execute("UPDATE plan SET new_dest=? WHERE id=?", (nd, i))
+            want[i] = (r["dest"], nd, artist, title)
+        c.commit(); c.close()
+        p = subprocess.Popen([sys.executable, "-I", os.path.join(HERE, "archiver.py"), "relayout", source], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        while p.poll() is None:                          # moving: count the songs that have left their old place
+            J["done"] = sum(1 for o, *_ in want.values() if not os.path.exists(os.path.join(ARCHIVE, o)))
+            time.sleep(0.5)
+        out, err = p.communicate()
+        J.update(phase="tagging", done=0)
+        moved = []
+        for i, (old, new, artist, title) in want.items():
+            full = os.path.join(ARCHIVE, new)
+            if not os.path.isfile(full) or os.path.exists(os.path.join(ARCHIVE, old)):
+                J["failed"].append({"file": os.path.basename(old), "error": "not moved"}); J["done"] += 1; continue
+            moved.append((old, new))
+            try:
+                h = retag.write_tags(full, {"Title": title, "Artist": artist}); J["tagged"] += 1
+                media.audit("tidy-tagged", source=source, dest_abs=full, sha256=h, tags={"Title": title, "Artist": artist}, by="owner (web UI)")
+            except Exception as e:
+                J["failed"].append({"file": os.path.basename(new), "error": "moved, tags not written: %s" % str(e)[:160]})
+            J["done"] += 1; J["moved"] = len(moved)
+        if moved:
+            media.forget([o for o, _ in moved]); _reindex([n for _, n in moved])
+            try:
+                fc = media.db()
+                for o, n in moved: fc.execute("UPDATE OR IGNORE favorites SET path=? WHERE path=?", (n, o))
+                fc.commit(); fc.close()
+            except sqlite3.Error: pass
+        uiapi.library_forget(); _review_cache["v"] = None
+        media.audit("tidy", source=source, reason="filed %d loose songs under their artists" % len(moved))
+        J.update(state="done", moved=len(moved), error=err[-600:] if p.returncode else "", finished=time.time())
+    except Exception as e:
+        J.update(state="error", error=str(e)[:400], finished=time.time())
 
 
 GET.update({"/api/tidy": api_tidy, "/api/favorites": api_favorites})
