@@ -101,9 +101,10 @@ def merged(rows):
             "buy_total": round(cost, 2), "job": dict(job), "subscriptions": subs}
 
 
-def check(ids=None, only_unchecked=False):
-    """Look albums up on Apple in the background (about one every 3 seconds, Apple's free limit)."""
-    rows = [r for r in uiapi._rebuy_rows() if r.get("rebuy_candidate") in ("yes", "upgrade") or (ids and r["archive_folder"] in ids)]
+def check(ids=None, only_unchecked=False, all_albums=False):
+    """Look albums up on Apple in the background (about one every 3 seconds, Apple's free limit).
+    all_albums: every album, not just re-buy candidates (Ownership uses it to see what your subscription covers)."""
+    rows = [r for r in uiapi._rebuy_rows() if all_albums or r.get("rebuy_candidate") in ("yes", "upgrade") or (ids and r["archive_folder"] in ids)]
     if ids: rows = [r for r in rows if r["archive_folder"] in ids]
     d = _load()
     if only_unchecked: rows = [r for r in rows if not d["albums"].get(r["archive_folder"], {}).get("checked")]
@@ -164,3 +165,81 @@ def mark_all(status, value):
                 st["mark"] = value; st["marked"] = dt.datetime.now().isoformat(timespec="seconds"); n += 1
         _save(d)
     return {"n": n}
+
+
+# ------------------------------------------------------------------ rules + carts by store
+VENDORS = {   # what each store sells; only Apple can be priced (public search, no key). The rest open a search.
+    "qobuz":    {"name": "Qobuz", "quality": "hires", "what": "FLAC, CD quality and hi-res", "url": "https://www.qobuz.com/us-en/search?q={q}"},
+    "hdtracks": {"name": "HDtracks", "quality": "hires", "what": "FLAC, mostly hi-res", "url": "https://www.hdtracks.com/#/search?q={q}"},
+    "presto":   {"name": "Presto Music", "quality": "hires", "what": "FLAC, strong on classical and jazz", "url": "https://www.prestomusic.com/search?search_query={q}"},
+    "bandcamp": {"name": "Bandcamp", "quality": "lossless", "what": "FLAC, pays artists directly", "url": "https://bandcamp.com/search?q={q}"},
+    "7digital": {"name": "7digital", "quality": "lossless", "what": "FLAC or MP3 320", "url": "https://us.7digital.com/search?q={q}"},
+    "itunes":   {"name": "iTunes", "quality": "lossy", "what": "AAC 256 kbps · priced", "url": "https://music.apple.com/us/search?term={q}"},
+    "amazon":   {"name": "Amazon Music", "quality": "lossy", "what": "MP3 256–320 kbps", "url": "https://www.amazon.com/s?k={q}&i=digital-music"},
+}
+QRANK = {"lossy": 0, "lossless": 1, "hires": 2}
+DEFAULT_RULES = {"min_quality": "lossless", "pick": "order", "vendors": ["qobuz", "bandcamp", "hdtracks", "presto", "7digital", "itunes", "amazon"],
+                 "skip_subscription": True, "include_upgrade": False}
+
+
+def get_rules():
+    r = dict(DEFAULT_RULES); r.update(_load().get("rules") or {})
+    r["vendors"] = [v for v in r.get("vendors", []) if v in VENDORS] + [v for v in DEFAULT_RULES["vendors"] if v not in r.get("vendors", [])]
+    return r
+
+
+def set_rules(new):
+    r = get_rules()
+    if new.get("min_quality") in QRANK: r["min_quality"] = new["min_quality"]
+    if new.get("pick") in ("order", "cheapest", "best"): r["pick"] = new["pick"]
+    if isinstance(new.get("vendors"), list): r["vendors"] = [v for v in new["vendors"] if v in VENDORS]
+    for k in ("skip_subscription", "include_upgrade"):
+        if k in new: r[k] = bool(new[k])
+    with _lock:
+        d = _load(); d["rules"] = r; _save(d)
+    return get_rules()
+
+
+def _pick_vendor(rules, st):
+    ok = [v for v in rules["vendors"] if QRANK[VENDORS[v]["quality"]] >= QRANK[rules["min_quality"]]]
+    if not ok: return None, "no store in your list sells %s" % rules["min_quality"]
+    ap = (st or {}).get("apple")
+    if rules["pick"] == "best":
+        top = max(QRANK[VENDORS[v]["quality"]] for v in ok)
+        return next(v for v in ok if QRANK[VENDORS[v]["quality"]] == top), "highest quality on offer"
+    if rules["pick"] == "cheapest" and "itunes" in ok and ap and ap.get("price"):
+        return "itunes", "the only store with a known price"
+    return ok[0], "first in your store order"
+
+
+def carts(rows=None):
+    """Albums still to buy, grouped by the store your rules pick. Links only: nothing is bought."""
+    import urllib.parse
+    rules = get_rules()
+    rows = rows if rows is not None else uiapi._rebuy_rows()
+    if not rows or "scan" not in rows[0]: merged(rows)
+    want = ("yes", "upgrade") if rules["include_upgrade"] else ("yes",)
+    d = _load()["albums"]
+    groups, covered, skipped = {}, [], 0
+    for r in rows:
+        if r.get("rebuy_candidate") not in want: continue
+        s = r["scan"]["status"]
+        if s in RESOLVED: continue
+        if s == "subscription" and rules["skip_subscription"]: covered.append(r["archive_folder"]); continue
+        v, why = _pick_vendor(rules, d.get(r["archive_folder"]))
+        if not v: skipped += 1; continue
+        ap = r["scan"].get("apple")
+        q = urllib.parse.quote(("%s %s" % (r.get("artist") or "", r.get("album") or "")).strip())
+        url = ap["url"] if v == "itunes" and ap and ap.get("url") else VENDORS[v]["url"].format(q=q)
+        price = ap.get("price") if v == "itunes" and ap else None
+        groups.setdefault(v, []).append({"id": r["archive_folder"], "artist": r.get("artist"), "album": r.get("album"), "year": r.get("year"),
+                                         "tier": r.get("tier"), "kbps": r.get("kbps_avg"), "status": s, "url": url, "price": price, "why": why})
+    out = []
+    for v in rules["vendors"]:
+        if v in groups:
+            items = groups[v]
+            prices = [i["price"] for i in items if i["price"]]
+            out.append(dict(VENDORS[v], id=v, items=items, n=len(items), total=round(sum(prices), 2) if prices else None,
+                            priced=len(prices)))
+    return {"rules": rules, "vendors": [dict(VENDORS[k], id=k) for k in rules["vendors"]], "carts": out,
+            "covered": len(covered), "skipped": skipped}

@@ -402,7 +402,8 @@ def upsert(body):
              auto=bool(body.get("auto", True)), remove=bool(body.get("remove", True)), kind=body.get("kind") or "drive",
              formats=[f for f in (body.get("formats") or (old or {}).get("formats") or ALL_FORMATS) if f in ALL_FORMATS],
              max_rate=int(body.get("max_rate") or 0), max_bits=int(body.get("max_bits") or 0),
-             convert=body.get("convert") if body.get("convert") in CONVERT_MODES else (old or {}).get("convert") or "lossless")
+             convert=body.get("convert") if body.get("convert") in CONVERT_MODES else (old or {}).get("convert") or "lossless",
+             playlists=body.get("playlists") if body.get("playlists") in PLAYLIST_MODES else (old or {}).get("playlists") or "m3u8")
     if v: d.update(uuid=v["uuid"], volume=v["name"], fs=v["fs"], total=v["total"])
     remember_player_layout(body.get("name"), body.get("layout"))
     save([x for x in ds if x["id"] != did] + [d])
@@ -507,8 +508,11 @@ def conv_args(cv):
     return ["-f", "flac", "-d", "flac@%d/%d" % (cv["rate"], {16: 1, 20: 2, 24: 3, 32: 4}.get(cv["bits"], 1))]
 
 
-def _playlist_name(name):
-    return (re.sub(r'[\\/:*?"<>|]+', "-", name or "Cassette").strip() or "Cassette")[:80] + ".m3u8"
+PLAYLIST_MODES = ("m3u8", "m3u", "off")     # per device: what the player understands (firmware decides; the owner picks)
+
+
+def _playlist_name(name, ext="m3u8"):
+    return (re.sub(r'[\\/:*?"<>|]+', "-", name or "Cassette").strip() or "Cassette")[:80] + "." + ext
 
 
 def _added(rel):
@@ -653,7 +657,8 @@ def plan(did, view_id=None, allow_risky=False):
         cs["kept"] = len(on); cs["left_space"] = len(mine) - len(on)
         cs["bytes"] = sum(w["size"] for w in on)
         cs["trimmed"] = cs["kept"] < cs["total"]
-        playlists[_playlist_name(cs["name"])] = [w["rel"] for w in sorted(on, key=lambda w: w.get("pos", 0))]
+        plm = d.get("playlists") if d.get("playlists") in PLAYLIST_MODES else "m3u8"
+        if plm != "off": playlists[_playlist_name(cs["name"], plm)] = [w["rel"] for w in sorted(on, key=lambda w: w.get("pos", 0))]
     so = {"count": 0, "discs": [], "buy_total": 0}
     if view:
         try:

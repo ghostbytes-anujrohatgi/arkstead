@@ -838,7 +838,7 @@ def api_rebuy_post(body):
     a = body.get("action")
     if a == "check":
         ids = body.get("ids") or None
-        out = rebuy.check(ids, only_unchecked=bool(body.get("only_unchecked")))
+        out = rebuy.check(ids, only_unchecked=bool(body.get("only_unchecked")), all_albums=bool(body.get("all_albums")))
         media.audit("rebuy-check", reason="store look-up for %s album(s)" % out.get("total"))
         return out
     if a == "mark":
@@ -849,6 +849,10 @@ def api_rebuy_post(body):
         out = rebuy.mark_all(body.get("status", ""), body.get("value", ""))
         media.audit("rebuy-marked", reason="%s -> %s for %d albums" % (body.get("status"), body.get("value"), out["n"]))
         return out
+    if a == "rules":
+        out = rebuy.set_rules(body.get("rules") or {})
+        media.audit("rebuy-rules", reason="min %s · %s · %s" % (out["min_quality"], out["pick"], ",".join(out["vendors"])))
+        return out
     if a == "rescan":
         uiapi.library_forget()
         if not media.state.get("building"):
@@ -857,7 +861,17 @@ def api_rebuy_post(body):
     raise ValueError("unknown action")
 
 
-GET.update({"/api/rebuy": api_rebuy_get})
+def api_rebuy_carts(_):
+    import rebuy
+    return rebuy.carts()
+
+
+def api_ownership(_):
+    import ownership
+    return ownership.status()
+
+
+GET.update({"/api/rebuy": api_rebuy_get, "/api/rebuy-carts": api_rebuy_carts, "/api/ownership": api_ownership})
 POST.update({"/api/rebuy": api_rebuy_post})
 GET.update({"/api/library-state": api_library_state})
 
