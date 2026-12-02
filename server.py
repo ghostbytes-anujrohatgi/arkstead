@@ -1159,6 +1159,7 @@ def api_cover_edit(body):
 
 
 POST.update({"/api/cover-edit": api_cover_edit})
+GET.update({"/api/integrations": lambda qs: __import__("integrations").status()})
 def api_tags(qs):
     import tags
     return tags.review(qs.get("tag", ["instrumental"])[0])
