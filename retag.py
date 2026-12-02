@@ -62,13 +62,20 @@ def write_tags(path, tags, release_id=None):
             args.append(tmp)
             p = subprocess.run(args, capture_output=True, text=True)
         else:
-            args = [FFMPEG, "-v", "error", "-y", "-i", path, "-map", "0", "-c", "copy", "-map_metadata", "0"]
-            if ext == "mp3": args += ["-id3v2_version", "3", "-write_id3v1", "1"]
-            for k, fk, _ in FIELDS:
-                if tags.get(k): args += ["-metadata", "%s=%s" % (fk, tags[k])]
-            if release_id: args += ["-metadata", "MusicBrainz Album Id=%s" % release_id]
-            args += ["-f", {"m4a": "ipod", "aac": "adts", "ogg": "ogg", "opus": "ogg"}.get(ext, ext), tmp]
-            p = subprocess.run(args, capture_output=True, text=True)
+            def ff(extra):
+                args = [FFMPEG, "-v", "error", "-y", "-i", path, "-map", "0", "-c", "copy", "-map_metadata", "0"]
+                if ext == "mp3": args += ["-id3v2_version", "3"] + extra
+                for k, fk, _ in FIELDS:
+                    if tags.get(k): args += ["-metadata", "%s=%s" % (fk, tags[k])]
+                if release_id: args += ["-metadata", "MusicBrainz Album Id=%s" % release_id]
+                args += ["-f", {"m4a": "ipod", "aac": "adts", "ogg": "ogg", "opus": "ogg"}.get(ext, ext), tmp]
+                return subprocess.run(args, capture_output=True, text=True)
+            # MP3s: ffmpeg adds a Xing/Info header (shifts how a header-less file's first frames are read) and an ID3v1
+            # tag (glued onto a cut-short last frame); fall back to leaving those out so the audio stays byte-for-byte the same
+            tries = (["-write_id3v1", "1"], ["-write_id3v1", "1", "-write_xing", "0"], ["-write_xing", "0"]) if ext == "mp3" else ([],)
+            for extra in tries:
+                p = ff(extra)
+                if p.returncode != 0 or audio_md5(tmp) == before: break
         if p.returncode != 0:
             raise RuntimeError("tag write failed: %s" % p.stderr.strip()[:200])
         if audio_md5(tmp) != before:

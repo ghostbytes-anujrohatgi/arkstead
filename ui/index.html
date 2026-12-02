@@ -2015,7 +2015,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 <div class="toastpop" id="toastPop" role="status" aria-live="polite" hidden></div>
 <dialog class="panel" id="tdDlg" aria-labelledby="tdTitle" style="width:min(1000px,96vw)">
   <div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0"><h2 id="tdTitle" style="margin:0">Sort into artists</h2><p class="small muted" id="tdNote" style="margin:4px 0 0"></p></div><button class="ib" id="tdClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div class="tablewrap" style="max-height:58vh;margin-top:12px"><table class="libt tdt"><thead><tr><th class="ck"><input type="checkbox" id="tdAll" checked aria-label="Tick all"></th><th>Song file</th><th>Artist</th><th>Title</th><th class="hide-sm">Found in</th></tr></thead><tbody id="tdRows"></tbody></table></div>
+  <div class="tablewrap" style="max-height:58vh;margin-top:12px"><table class="libt tdt"><thead><tr><th class="ck"><input type="checkbox" id="tdAll" checked aria-label="Tick all"></th><th>Song file</th><th>Artist</th><th>Title</th><th>Album</th><th class="hide-sm">Found in</th></tr></thead><tbody id="tdRows"></tbody></table></div>
   <div id="tdStays" class="small muted" style="margin-top:10px"></div>
   <div class="progrow" id="tdProg" hidden><span id="tdProgTxt">Starting…</span><div class="pbar"><i id="tdProgBar" style="width:0"></i></div></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button id="tdCancel">Cancel</button><button class="primary" id="tdGo">File songs</button></div>
@@ -3517,14 +3517,16 @@ async function loadUnknown(folder) {
 let td = null;
 async function openTidy(source) {
   td = await get("/api/tidy?source=" + encodeURIComponent(source));
-  $("#tdTitle").textContent = `Sort ${source}'s loose songs into artists`;
-  $("#tdNote").innerHTML = `Each song goes to <b>Music › Artist › Loose songs</b>, so you find it under its artist. The artist came from the song's tags or its file name; fix any you like, or untick songs to leave them where they are. The artist and title are saved into each file as tags too. Only Arkstead's archive copies move.`;
+  $("#tdTitle").textContent = `Sort ${source}'s songs into artists and albums`;
+  $("#tdNote").innerHTML = `A song with an album goes to <b>Music › Artist › Album</b>, like any album; one without goes to <b>Music › Artist › Loose songs</b>. Names came from the songs' tags (Identify's "From" is the album) or their file names. Fix any you like, type an album to say where a song is from, clear it to keep the song loose, or untick songs to leave them where they are. The names are saved into each file as tags too. Only Arkstead's archive copies move.`;
   $("#tdRows").innerHTML = td.rows.map(r => `<tr><td class="ck"><input type="checkbox" checked data-tdid="${r.id}" aria-label="File ${esc(r.file)}"></td>
     <td><div class="mono small tdfrom" title="${esc(r.file)}">${esc(r.file)}</div></td>
     <td><input type="text" data-tda="${r.id}" value="${esc(r.artist)}" aria-label="Artist for ${esc(r.file)}"></td>
     <td><input type="text" data-tdt="${r.id}" value="${esc(r.title)}" aria-label="Title for ${esc(r.file)}"></td>
-    <td class="hide-sm small muted">${esc(r.how === "tags" ? "tags" : "file name")} · ${esc(r.from_folder || "")}</td></tr>`).join("");
-  $("#tdStays").textContent = td.stays.length ? `${num(td.stays.length)} song${td.stays.length === 1 ? " has" : "s have"} no artist in tags or file name and stay${td.stays.length === 1 ? "s" : ""} put, to be named by sound in Unknown songs: ${td.stays.slice(0, 8).join(", ")}${td.stays.length > 8 ? "…" : ""}` : "";
+    <td><input type="text" data-tdb="${r.id}" value="${esc(r.album || "")}" placeholder="Loose songs" aria-label="Album for ${esc(r.file)}"></td>
+    <td class="hide-sm small muted">${esc(r.how === "filed" ? "now in" : r.how === "tags" ? "tags" : "file name")} · ${esc(r.from_folder || "")}</td></tr>`).join("");
+  const cl = td.clashes || [];
+  $("#tdStays").textContent = (cl.length ? `${num(cl.length)} song${cl.length === 1 ? "" : "s"} already ha${cl.length === 1 ? "s" : "ve"} a copy where ${cl.length === 1 ? "it" : "they"} would go, so ${cl.length === 1 ? "it stays" : "they stay"} put for now: ${cl.slice(0, 6).map(c => c.file).join(", ")}. ` : "") + (td.stays.length ? `${num(td.stays.length)} song${td.stays.length === 1 ? " has" : "s have"} no artist in tags or file name and stay${td.stays.length === 1 ? "s" : ""} put, to be named by sound in Unknown songs: ${td.stays.slice(0, 8).join(", ")}${td.stays.length > 8 ? "…" : ""}` : "");
   $("#tdAll").checked = true; tdCount(); $("#tdProg").hidden = true;
   if (!$("#tdDlg").open) $("#tdDlg").showModal();
 }
@@ -3533,7 +3535,8 @@ $("#tdDlg").addEventListener("change", e => { if (e.target.id === "tdAll") docum
 $("#tdClose").onclick = $("#tdCancel").onclick = () => $("#tdDlg").close();      // filing keeps going in the background
 $("#tdGo").onclick = async () => {
   const ids = [...document.querySelectorAll("[data-tdid]:checked")].map(c => +c.dataset.tdid), edits = {};
-  td.rows.forEach(r => { const a = $(`[data-tda="${r.id}"]`).value.trim(), t = $(`[data-tdt="${r.id}"]`).value.trim(); if ((a && a !== r.artist) || (t && t !== r.title)) edits[r.id] = { artist: a || r.artist, title: t || r.title }; });
+  td.rows.forEach(r => { const a = $(`[data-tda="${r.id}"]`).value.trim(), t = $(`[data-tdt="${r.id}"]`).value.trim(), b = $(`[data-tdb="${r.id}"]`).value.trim();
+    if ((a && a !== r.artist) || (t && t !== r.title) || b !== (r.album || "")) edits[r.id] = { artist: a || r.artist, title: t || r.title, album: b }; });
   const other = jobBusy("songs"); if (other) return toast(`Wait for “${other.label}” to finish first: it's working on the same songs.`);
   const b = $("#tdGo"); b.disabled = true; b.textContent = "Filing…";
   try { await post("/api/tidy", { source: td.source, ids, edits }, { quiet: true }); tdWatch(true); toast("Filing started. It runs on its own: you can close this window, switch pages, or close the tab."); }
