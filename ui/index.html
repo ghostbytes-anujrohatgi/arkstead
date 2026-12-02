@@ -627,7 +627,7 @@ dialog.panel .f>span{font-size:13px;color:var(--muted)}
 .devpill.arrive svg{animation:dvWiggle .6s .35s var(--ease)}
 @keyframes dvWiggle{0%,100%{transform:none}25%{transform:rotate(-10deg)}60%{transform:rotate(8deg)}}
 .dvring{width:16px;height:16px;border-radius:50%;background:conic-gradient(var(--accent) calc(var(--p,0)*1%),var(--line) 0)}
-.devpop{width:min(400px,calc(100vw - 32px));max-height:min(78vh,720px);overflow:auto}
+.devpop{width:min(460px,calc(100vw - 32px));max-height:min(78vh,720px);overflow:auto}
 .dpdev{display:flex;flex-direction:column;gap:10px}
 .dpdev+.dpdev{border-top:1.5px solid var(--line);padding-top:12px}
 .dpdev.dpcard{margin-left:14px;border-top-style:dashed}
@@ -660,11 +660,36 @@ dialog.panel .f>span{font-size:13px;color:var(--muted)}
 @keyframes cxInsert{0%{transform:translateY(-26px) rotate(5deg);opacity:0}60%{transform:translateY(3px) rotate(0);opacity:1}80%{transform:translateY(-1px)}100%{transform:none}}
 .dpart.insert .reel,.dpart.spin .reel{transform-box:fill-box;transform-origin:center;animation:cxReel .9s .25s linear 2}
 @keyframes cxReel{to{transform:rotate(1turn)}}
-.dpslot.flash{animation:dpFlash 1s var(--ease)}
+.dpslot.flash,.dptile.flash{animation:dpFlash 1s var(--ease)}
 @keyframes dpFlash{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
 .dpsync.nudge{animation:dpNudge .9s var(--ease) 2}
 @keyframes dpNudge{0%,100%{transform:none}30%{transform:scale(1.06)}60%{transform:scale(.98)}}
-@media (prefers-reduced-motion:reduce){.devpill.arrive,.devpill.arrive svg,.dpart.eject svg,.dpart.insert svg,.dpart.insert .reel,.dpart.spin .reel,.dpchoose.open .dppick,.dpslot.flash,.dpsync.nudge{animation:none!important}.dpchoose{transition:none}}
+@media (prefers-reduced-motion:reduce){.devpill.arrive,.devpill.arrive svg,.dpart.eject svg,.dpart.insert svg,.dpart.insert .reel,.dpart.spin .reel,.dpchoose.open .dppick,.dpslot.flash,.dptile.flash,.dpsync.nudge{animation:none!important}.dpchoose{transition:none}}
+.dptabs{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--sunk)}
+.dptabs button{flex:1;min-height:0;padding:6px 8px;border:1.5px solid transparent;border-radius:9px;background:none;color:var(--muted);font-size:12.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.2}
+.dptabs button span{font-weight:500;font-size:11.5px}
+.dptabs button.on{background:var(--panel);color:var(--ink);border-color:var(--line)}
+.dptabs button:hover{transform:none}
+.dptabs button.over{border-color:var(--accent);border-style:dashed}
+.dpdeck{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.dptile{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 6px 8px;border-radius:12px;background:var(--sunk);border:1.5px solid transparent;color:var(--ink);font-size:12.5px;font-weight:700;text-align:center;cursor:grab;user-select:none;transition:border-color .15s,background .15s,opacity .15s}
+.dptile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dptile .nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dptile .sub{font-size:11.5px;font-weight:500;color:var(--muted)}
+.dptile.sel{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--sunk))}
+.dptile .x{position:absolute;top:4px;right:4px;width:24px;height:24px;min-height:0;padding:0;border-radius:50%;font-size:14px;line-height:1;display:grid;place-items:center;opacity:.7}
+.dptile .x:hover{opacity:1;transform:none}
+.dptile.empty{border:1.5px dashed var(--line);background:none;color:var(--muted);justify-content:center;font-weight:600;cursor:pointer;min-height:104px}
+.dptile.empty b{font-size:22px;line-height:1;color:var(--accent)}
+.dptile.over,.dpshelf.over{border-color:var(--accent);border-style:dashed;background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.dptile.dragging,.dppick.dragging{opacity:.35}
+.dphint{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:12.5px;color:var(--muted)}
+.dphint b{color:var(--ink)}
+.dpshelf{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 6px;border-radius:12px;border:1.5px solid transparent;scroll-snap-type:x proximity}
+.dpshelf .dppick{flex:0 0 96px;scroll-snap-align:start;cursor:grab}
+.dppick .sub{font-size:11px;font-weight:500;color:var(--muted)}
+.dppick .sub.warn{color:var(--warn)}
+.dpshelf.pickme .dppick{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
 .ccpick{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:10px 0 2px}
 .ccpick label{display:flex;flex-direction:column;gap:3px;flex:1;min-width:200px}
 .ccpick select{width:100%}
@@ -1907,7 +1932,7 @@ async function cardSetup(parent, uuid, from) {
   const label = prompt(`Name this card (it's tracked by a small label file, so you can swap cards in ${pn} and each is recognised):`, "SD card");
   if (label === null) return;
   try { const d = await post("/api/devices", { action: "card-setup", parent, uuid, label }); toast(`${d.label} is now ${pn}'s card. Put a cassette or a view on it.`);
-    dpOpen[d.id] = ""; }
+    dpTab[parent] = d.id; }
   catch (e) { return alert(e.message); }
   await pollDevicePill(); if (!$("#devPop").hidden) renderDevPop();
   if (curPage === "devices") loadDevices(); else if (curPage === "cassettes") loadCassettes();
@@ -1921,7 +1946,7 @@ document.addEventListener("click", async e => {
   try { await post("/api/devices", { action: "card-rename", id: b.dataset.cardren, label: l }); loadDevices(); } catch (err) { alert(err.message); }
 }, true);
 // ---- plugged-in players: a pill in the top bar; its menu shows each player's view and cassettes, and swaps them on the spot
-let dpLive = null, dpSeen = null, dpOpen = {};
+let dpLive = null, dpSeen = null, dpOpen = {}, dpTab = {}, dpSel = {}, dpDrag = null;
 async function pollDevicePill() {
   if (document.hidden) return;
   try { dpLive = await get("/api/devices"); } catch (_) { return; }
@@ -1940,51 +1965,61 @@ async function pollDevicePill() {
   if (!$("#devPop").hidden && !$("#devPop").dataset.busy) renderDevPop();
 }
 function dpPlace() { const r = $("#devPill").getBoundingClientRect(), p = $("#devPop"); p.style.top = (r.bottom + 8) + "px"; p.style.left = Math.max(12, Math.min(r.left, innerWidth - p.offsetWidth - 12)) + "px"; }
-function dpSlotHtml(d, sl, cls) {
-  const c = (dpLive.cassettes || []).find(x => x.id === sl.id) || { id: sl.id, name: sl.id, count: 0 };
-  const f = ((c.devices || []).find(x => x.id === d.id) || {}).fit;
-  return `<div class="dpslot" data-dpslot="${esc(d.id)}|${esc(c.id)}"><span class="dpart ${cls || ""}">${cassetteSvg(c.color || "#5cc8ff")}</span>
-    <div style="min-width:0"><a href="#/cassettes/${encodeURIComponent(c.id)}" data-dpgo="1">${esc(c.name)}</a><div class="small muted">${num(c.count)} songs${f ? f.trimmed ? ` · <span style="color:var(--warn)">${num(f.kept)} fit</span>` : " · all fit" : ""}</div></div>
-    <button class="small" data-dpswap="${esc(d.id)}|${esc(c.id)}" aria-expanded="${dpOpen[d.id] === c.id}">Swap</button></div>`;
+function dpFitTxt(c, d, extra) {
+  const free = (d.free || 0) + (extra || 0);
+  if (!c.bytes || d.free == null) return `<span class="sub">${num(c.count)} songs</span>`;
+  return c.bytes <= free ? `<span class="sub">${fmt(c.bytes)} · fits</span>` : `<span class="sub warn">${fmt(c.bytes)} · partly fits</span>`;
 }
-function dpChooser(d, from) {
-  const have = new Set((d.cassettes || []).map(x => x.id));
-  const cands = (dpLive.cassettes || []).filter(x => !have.has(x.id));
-  return `<div class="dpchoose ${dpOpen[d.id] === from ? "open" : ""}" data-dpch="${esc(d.id)}|${esc(from)}"><div>
-    ${cands.length ? `<div class="small muted" style="padding-top:8px">${from ? "Swap it for" : "Put on"}…</div><div class="dpgrid">${cands.map(x => `<button class="dppick" data-dpto="${esc(d.id)}|${esc(from)}|${esc(x.id)}" title="${esc(x.name)} · ${num(x.count)} songs">${cassetteSvg(x.color || "#5cc8ff")}<span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)}</span></button>`).join("")}</div>`
-      : `<p class="small muted" style="margin:8px 0 0">No other cassette yet. <a href="#/cassettes" data-dpgo="1">Make one</a></p>`}
-    ${from ? `<div style="padding-top:8px"><button class="small" data-dpout="${esc(d.id)}|${esc(from)}">Take it out</button></div>` : ""}</div></div>`;
+function dpTileHtml(t, sl) {
+  const c = (dpLive.cassettes || []).find(x => x.id === sl.id) || { id: sl.id, name: sl.id, count: 0 };
+  const f = ((c.devices || []).find(x => x.id === t.id) || {}).fit, sel = dpSel[t.id] === c.id;
+  return `<div class="dptile ${sel ? "sel" : ""}" role="button" tabindex="0" draggable="true" aria-pressed="${sel}" data-dpslot="${esc(t.id)}|${esc(c.id)}" data-dpdrag="${esc(c.id)}" data-dpfrom="${esc(t.id)}" data-dpdrop="${esc(t.id)}|${esc(c.id)}" title="Tap to swap or take out · drag another cassette here to swap">
+    <button class="x" data-dpout="${esc(t.id)}|${esc(c.id)}" aria-label="Take ${esc(c.name)} out" title="Take it out">×</button>
+    <span class="dpart">${cassetteSvg(c.color || "#5cc8ff")}</span><span class="nm">${esc(c.name)}</span>
+    <span class="sub">${num(c.count)} songs${f ? f.trimmed ? ` · <span style="color:var(--warn)">${num(f.kept)} fit</span>` : " · all fit" : ""}</span></div>`;
 }
 function renderDevPop() {
   if (!dpLive) return;
-  const on = [];
-  (dpLive.devices || []).filter(d => d.connected && d.kind !== "card").forEach(d => { on.push(d); (dpLive.devices || []).filter(c => c.kind === "card" && c.parent === d.id && c.connected).forEach(c => on.push(c)); });
-  const vname = id => ((dpLive.views || []).find(v => v.id === id) || {}).name || id;
-  $("#devPop").innerHTML = on.map(d => {
-    const total = d.total || 0, free = d.free, ours = d.on_device_bytes || 0, other = total && free != null ? Math.max(0, total - free - ours) : 0;
-    const j = d.job || {}, run = j.running;
-    const card = d.kind === "card";
-    const nc = (d.new_cards || []).map(v => `<div class="dpnew"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M10 3v4M13 3v4"/></svg><div style="min-width:0;flex:1"><b class="small">A card is in it</b><div class="small muted">${esc(v.name)} · ${fmt(v.free)} free of ${fmt(v.total)}${v.foreign ? " · set up elsewhere" : ""}</div></div>${v.writable ? `<button class="primary small" data-cardsetup="${esc(d.id)}|${esc(v.uuid)}">Use it</button>` : `<span class="chip">read-only</span>`}</div>`).join("");
-    return `<section class="dpdev ${card ? "dpcard" : ""}"><div class="row" style="gap:8px">${card ? `<span class="small muted">└</span><b style="font-size:14px">${esc(d.label || d.name)}</b><span class="chip vcd" style="min-height:0">card</span>` : `<b style="font-size:15px">${esc(d.name)}</b><span class="chip ok" style="min-height:0">plugged in</span>`}<span style="flex:1"></span>${card ? "" : `<a class="small" href="#/devices" data-dpgo="1">Device page →</a>`}</div>${nc}
-      ${total ? `<div><div class="dpcap" title="blue: from the archive · grey: other files"><i style="width:${(100 * ours / total).toFixed(1)}%;background:var(--accent)"></i><i style="width:${(100 * other / total).toFixed(1)}%;background:#5f7391"></i></div><div class="small muted" style="margin-top:4px">${free != null ? `${fmt(free)} free of ${fmt(total)}` : fmt(total)} · ${num(d.on_device || 0)} songs on it</div></div>` : ""}
-      <label class="small" style="display:flex;gap:8px;align-items:center">View <select data-dpview="${esc(d.id)}" aria-label="View on ${esc(d.name)}" style="min-height:32px;flex:1"><option value="">${(d.cassettes || []).length ? "None, just its cassettes" : "None"}</option>${(dpLive.views || []).map(v => `<option value="${esc(v.id)}" ${d.view === v.id ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>
-      <div class="small muted" style="margin-bottom:-4px">Cassettes in it</div>
-      ${(d.cassettes || []).map(sl => dpSlotHtml(d, sl) + dpChooser(d, sl.id)).join("") || `<p class="small muted" style="margin:0">No cassette in it.</p>`}
-      <div><button class="small" data-dpswap="${esc(d.id)}|" aria-expanded="${dpOpen[d.id] === ""}">+ Put in a cassette</button></div>${dpChooser(d, "")}
-      <div class="row" style="gap:8px">${run ? `<span class="small"><span class="dvring" style="display:inline-block;vertical-align:-3px;--p:${Math.round(100 * j.done / Math.max(1, j.total))}"></span> Syncing · ${num(j.done)} of ${num(j.total)}</span>` : `<span class="small muted">${d.last_sync ? "Last sync " + when(d.last_sync) : "Not synced yet"}</span>`}<span style="flex:1"></span>
-        <button class="primary small dpsync" data-dpsync="${esc(d.id)}" ${run ? "disabled" : ""}>Sync now</button></div></section>`;
+  const all = dpLive.devices || [];
+  const players = all.filter(d => d.connected && d.kind !== "card");
+  $("#devPop").innerHTML = players.map(p => {
+    const cards = all.filter(c => c.kind === "card" && c.parent === p.id && c.connected);
+    const targets = [p].concat(cards);
+    if (!targets.some(t => t.id === dpTab[p.id])) dpTab[p.id] = p.id;
+    const t = targets.find(x => x.id === dpTab[p.id]);
+    const total = t.total || 0, free = t.free, ours = t.on_device_bytes || 0, other = total && free != null ? Math.max(0, total - free - ours) : 0;
+    const j = t.job || {}, run = j.running;
+    const have = new Set((t.cassettes || []).map(x => x.id));
+    const sel = have.has(dpSel[t.id]) ? dpSel[t.id] : (dpSel[t.id] = undefined);
+    const selC = sel && (dpLive.cassettes || []).find(x => x.id === sel);
+    const cands = (dpLive.cassettes || []).filter(x => !have.has(x.id));
+    const nc = (p.new_cards || []).map(v => `<div class="dpnew"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M10 3v4M13 3v4"/></svg><div style="min-width:0;flex:1"><b class="small">A new card is in it</b><div class="small muted">${esc(v.name)} · ${fmt(v.free)} free of ${fmt(v.total)}${v.foreign ? " · set up elsewhere" : ""}</div></div>${v.writable ? `<button class="primary small" data-cardsetup="${esc(p.id)}|${esc(v.uuid)}">Use it</button>` : `<span class="chip">read-only</span>`}</div>`).join("");
+    const tabName = x => x.kind === "card" ? `Card · ${esc(x.label || x.name)}` : "Built-in memory";
+    const tabs = targets.length > 1 ? `<div class="dptabs" role="tablist" aria-label="Storage in ${esc(p.name)}">${targets.map(x => `<button role="tab" aria-selected="${x.id === t.id}" class="${x.id === t.id ? "on" : ""}" data-dptab="${esc(p.id)}|${esc(x.id)}" data-dpdrop="${esc(x.id)}|" title="Drop a cassette here to put it on this storage">${tabName(x)}<span>${(x.cassettes || []).length} cassette${(x.cassettes || []).length === 1 ? "" : "s"} · ${x.free != null ? fmt(x.free) + " free" : ""}</span></button>`).join("")}</div>` : "";
+    const hint = selC ? `<div class="dphint" aria-live="polite"><span>${cands.length ? `Tap a cassette below to swap it for <b>${esc(selC.name)}</b>, or` : `<b>${esc(selC.name)}</b>:`}</span><button class="small" data-dpout="${esc(t.id)}|${esc(sel)}">Take it out</button><a class="small" href="#/cassettes/${encodeURIComponent(sel)}" data-dpgo="1">Open it →</a><button class="small" data-dpsel="${esc(t.id)}|${esc(sel)}">Cancel</button></div>`
+      : `<div class="dphint">${cands.length ? `Tap a cassette to put it in, or drag it onto a slot. Drop one on a cassette that's in to swap them.` : `Every cassette is already in it.`}</div>`;
+    return `<section class="dpdev"><div class="row" style="gap:8px"><b style="font-size:15px">${esc(p.name)}</b><span class="chip ok" style="min-height:0">plugged in</span><span style="flex:1"></span><a class="small" href="#/devices" data-dpgo="1">Device page →</a></div>${nc}${tabs}
+      ${total ? `<div><div class="dpcap" title="blue: from the archive · grey: other files"><i style="width:${(100 * ours / total).toFixed(1)}%;background:var(--accent)"></i><i style="width:${(100 * other / total).toFixed(1)}%;background:#5f7391"></i></div><div class="small muted" style="margin-top:4px">${free != null ? `<b style="color:var(--ink)">${fmt(free)} free</b> of ${fmt(total)}` : fmt(total)} · ${num(t.on_device || 0)} songs on it · holds as many cassettes as fit</div></div>` : ""}
+      <div class="dpdeck" aria-label="Cassettes in ${esc(t.kind === "card" ? t.label || t.name : p.name)}">${(t.cassettes || []).map(sl => dpTileHtml(t, sl)).join("")}
+        <div class="dptile empty" role="button" tabindex="0" data-dpdrop="${esc(t.id)}|" data-dpempty="${esc(t.id)}" title="Drop a cassette here"><b>+</b>${(t.cassettes || []).length ? "Room for more" : "Empty"}<span class="sub">${cands.length ? "drop or tap below" : "no other cassette yet"}</span></div></div>
+      ${hint}
+      ${cands.length ? `<div class="dpshelf ${selC ? "pickme" : ""}" data-dpdrop="${esc(t.id)}|*out" aria-label="Your other cassettes">${cands.map(x => `<button class="dppick" draggable="true" data-dpdrag="${esc(x.id)}" data-dpto="${esc(t.id)}|${esc(sel || "")}|${esc(x.id)}" title="${esc(x.name)} · ${num(x.count)} songs">${cassetteSvg(x.color || "#5cc8ff")}<span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)}</span>${dpFitTxt(x, t, selC ? selC.bytes : 0)}</button>`).join("")}</div>` : `<p class="small muted" style="margin:0"><a href="#/cassettes" data-dpgo="1">Make another cassette</a></p>`}
+      <label class="small" style="display:flex;gap:8px;align-items:center">Also fill with a view <select data-dpview="${esc(t.id)}" aria-label="View on ${esc(t.label || t.name)}" style="min-height:32px;flex:1"><option value="">No view, just cassettes</option>${(dpLive.views || []).map(v => `<option value="${esc(v.id)}" ${t.view === v.id ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>
+      <div class="row" style="gap:8px">${run ? `<span class="small"><span class="dvring" style="display:inline-block;vertical-align:-3px;--p:${Math.round(100 * j.done / Math.max(1, j.total))}"></span> Syncing · ${num(j.done)} of ${num(j.total)}</span>` : `<span class="small muted">${t.last_sync ? "Last sync " + when(t.last_sync) : "Not synced yet"}</span>`}<span style="flex:1"></span>
+        <button class="primary small dpsync" data-dpsync="${esc(t.id)}" ${run ? "disabled" : ""}>Sync ${t.kind === "card" ? "card" : "now"}</button></div></section>`;
   }).join("");
 }
 async function dpApply(did, from, to) {
   const d = (dpLive.devices || []).find(x => x.id === did); if (!d) return;
   const slots = JSON.parse(JSON.stringify(d.cassettes || []));
+  if (to && slots.some(x => x.id === to)) return;
   if (from && to) { const s0 = slots.find(x => x.id === from); if (s0) s0.id = to; }
   else if (to) slots.push({ id: to, order: "favorites", favorites_only: false, smaller: false, leave_off: [] });
   else slots.splice(slots.findIndex(x => x.id === from), 1);
   const pop = $("#devPop"), slot = from && pop.querySelector(`[data-dpslot="${CSS.escape(did + "|" + from)}"]`);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   pop.dataset.busy = "1";
-  dpOpen[did] = undefined; pop.querySelectorAll(`[data-dpch^="${CSS.escape(did)}|"]`).forEach(x => x.classList.remove("open"));
+  dpSel[did] = undefined;
   if (slot && !reduce) { slot.querySelector(".dpart").classList.add("eject"); await new Promise(r => setTimeout(r, 320)); }
   try { await cxSetDeviceCassettes(did, slots); }
   catch (err) { delete pop.dataset.busy; alert(err.message); return renderDevPop(); }
@@ -2006,14 +2041,33 @@ document.addEventListener("click", async e => {
   if (pop.hidden) return;
   if (!e.target.closest("#devPop,#devPill")) { pop.hidden = true; $("#devPill").setAttribute("aria-expanded", "false"); return; }
   if (e.target.closest("[data-dpgo]")) { pop.hidden = true; return; }
-  const b = e.target.closest("[data-dpswap],[data-dpto],[data-dpout],[data-dpsync]"); if (!b) return;
-  if (b.dataset.dpswap !== undefined) { const [did, from] = b.dataset.dpswap.split("|"); dpOpen[did] = dpOpen[did] === from ? undefined : from;
-    pop.querySelectorAll(`[data-dpch^="${CSS.escape(did)}|"]`).forEach(x => x.classList.toggle("open", x.dataset.dpch === did + "|" + dpOpen[did]));
-    pop.querySelectorAll(`[data-dpswap^="${CSS.escape(did)}|"]`).forEach(x => x.setAttribute("aria-expanded", x.dataset.dpswap === did + "|" + dpOpen[did])); return; }
+  const b = e.target.closest("[data-dptab],[data-dpout],[data-dpto],[data-dpsel],[data-dpslot],[data-dpempty],[data-dpsync]"); if (!b) return;
+  if (b.dataset.dptab) { const [pid, tid] = b.dataset.dptab.split("|"); dpTab[pid] = tid; return renderDevPop(); }
+  if (b.dataset.dpout) { e.stopPropagation(); const [did, from] = b.dataset.dpout.split("|"); return dpApply(did, from, null); }
   if (b.dataset.dpto) { const [did, from, to] = b.dataset.dpto.split("|"); return dpApply(did, from, to); }
-  if (b.dataset.dpout) { const [did, from] = b.dataset.dpout.split("|"); return dpApply(did, from, null); }
+  if (b.dataset.dpsel || b.dataset.dpslot) { const [did, cid] = (b.dataset.dpsel || b.dataset.dpslot).split("|"); dpSel[did] = dpSel[did] === cid ? undefined : cid; renderDevPop();
+    pop.querySelector(`[data-dpslot="${CSS.escape(did + "|" + cid)}"]`)?.focus(); return; }
+  if (b.dataset.dpempty) { dpSel[b.dataset.dpempty] = undefined; renderDevPop(); const sh = pop.querySelector(".dpshelf"); if (sh) { sh.querySelector(".dppick")?.focus(); sh.classList.remove("flash"); void sh.offsetWidth; } return; }
   if (b.dataset.dpsync) { b.disabled = true; try { await post("/api/devices", { action: "sync", id: b.dataset.dpsync }); toast("Syncing"); } catch (err) { alert(err.message); } setTimeout(pollDevicePill, 800); }
 });
+// drag a cassette from the shelf onto a slot (put in), onto a cassette that's in (swap), onto a storage tab (put it there), or drag one that's in back to the shelf (take out)
+document.addEventListener("keydown", e => { const t = e.target.closest && e.target.closest("#devPop [role=button]"); if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); t.click(); } });
+document.addEventListener("dragstart", e => { const s = e.target.closest && e.target.closest("#devPop [data-dpdrag]"); if (!s) return;
+  dpDrag = { cid: s.dataset.dpdrag, from: s.dataset.dpfrom || "" }; s.classList.add("dragging"); $("#devPop").dataset.busy = "1";
+  e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dpDrag.cid); });
+document.addEventListener("dragend", () => { document.querySelectorAll("#devPop .dragging,#devPop .over").forEach(x => x.classList.remove("dragging", "over")); dpDrag = null; delete $("#devPop").dataset.busy; });
+function dpDropOk(z) { if (!dpDrag || !z) return false; const [tid, slot] = z.dataset.dpdrop.split("|");
+  if (slot === "*out") return dpDrag.from === tid;
+  if (dpDrag.from) return tid !== dpDrag.from && !slot;
+  return slot !== dpDrag.cid; }
+document.addEventListener("dragover", e => { const z = e.target.closest && e.target.closest("#devPop [data-dpdrop]"); if (!dpDropOk(z)) return; e.preventDefault(); e.dataTransfer.dropEffect = "move";
+  document.querySelectorAll("#devPop .over").forEach(x => x !== z && x.classList.remove("over")); z.classList.add("over"); });
+document.addEventListener("dragleave", e => { const z = e.target.closest && e.target.closest("#devPop [data-dpdrop]"); if (z && !z.contains(e.relatedTarget)) z.classList.remove("over"); });
+document.addEventListener("drop", async e => { const z = e.target.closest && e.target.closest("#devPop [data-dpdrop]"); if (!dpDropOk(z)) return; e.preventDefault();
+  const [tid, slot] = z.dataset.dpdrop.split("|"), g = dpDrag; z.classList.remove("over"); dpDrag = null; delete $("#devPop").dataset.busy;
+  if (slot === "*out") return dpApply(tid, g.cid, null);
+  if (z.dataset.dptab) dpTab[z.dataset.dptab.split("|")[0]] = tid;
+  return dpApply(tid, slot || "", g.cid); });
 document.addEventListener("change", async e => {
   const did = e.target.dataset && e.target.dataset.dpview; if (did === undefined) return;
   const d = (dpLive.devices || []).find(x => x.id === did) || {};
