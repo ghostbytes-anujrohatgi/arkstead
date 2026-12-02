@@ -3388,7 +3388,7 @@ function lbDock() {
   const t = v.currentTime || 0, playing = !v.paused;
   v.pause();
   const vids = lbList.map((y, i) => [y, i]).filter(([y]) => y.kind === "video" || /^(mov|mp4|m4v|avi|mkv|mts|webm)$/.test(y.ext || ""));
-  plQ = vids.map(([y]) => ({ name: y.name, path: y.path, ext: y.ext || "", kind: "video", type: "video", nsfw: y.nsfw, _lb: y }));
+  dkPark(); plQ = vids.map(([y]) => ({ name: y.name, path: y.path, ext: y.ext || "", kind: "video", type: "video", nsfw: y.nsfw, _lb: y }));
   plI = Math.max(0, vids.findIndex(([, i]) => i === lbI));
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   $("#lbDlg").close();
@@ -5722,7 +5722,7 @@ async function playPath(path) {
   try {
     const r = await get("/api/playlist?path=" + encodeURIComponent(path));
     if (!r.items.length) return toast("Nothing playable in that folder");
-    plQ = r.items; plI = 0; plCx = null; plStart();
+    dkPark(); plQ = r.items; plI = 0; plStart();
   } catch (e) { alert(e.message); }
 }
 function plStart() {
@@ -5748,7 +5748,7 @@ $("#plMedia").addEventListener("ended", () => { if (plI < plQ.length - 1) { plI+
 $("#plMedia").addEventListener("error", () => { if (plEl().getAttribute("src")) { $("#plNo").hidden = false; plEl().hidden = true; } });
 $("#plPrev").onclick = () => { if (plI > 0) { plI--; plStart(); } };
 $("#plNext").onclick = () => { if (plI < plQ.length - 1) { plI++; plStart(); } };
-$("#plClose").onclick = () => { const v = plEl(); v.pause(); v.removeAttribute("src"); v.load(); $("#player").hidden = true; plCx = null; deckRender(); };
+$("#plClose").onclick = () => { dkPark(); const v = plEl(); v.pause(); v.removeAttribute("src"); v.load(); $("#player").hidden = true; deckRender(); };
 $("#plOpen").onclick = () => post("/api/open", { path: plQ[plI].path }).then(() => { plEl().pause(); toast("Opened in your default player"); }).catch(e => alert(e.message));
 $("#plShare").onclick = () => { const it = plQ[plI]; if (it) openShare(it.kind === "video" ? "movie" : "track", it.path); };
 $("#plFinder").onclick = () => post("/api/reveal", { path: ARCHIVE_PATH + "/" + plQ[plI].path }).catch(e => alert(e.message));
@@ -5779,6 +5779,11 @@ function deckSvg(color, label, prog, spin, cls) {   // the cassette as on the ca
     <path d="M58 126 L66 110 L134 110 L142 126" fill="#0b1220" opacity=".18"/></svg>`;
 }
 const dkCass = () => plCx && ((dev && dev.cassettes) || []).find(x => x.id === plCx.id);
+// One sound at a time: other music (Library, a disc, a video) takes the player, the cassette pauses and keeps its place
+let dkResume = null;
+function dkPark() { const v = plEl(), it = plQ[plI]; if (plCx && it && !$("#player").hidden) dkResume = { id: plCx.id, pl: plCx.pl, path: it.path, t: v.currentTime || 0, name: it.name, prog: dkProg() }; plCx = null; }
+const dkParked = () => !plCx && dkResume && ((dev && dev.cassettes) || []).find(x => x.id === dkResume.id);
+async function dkResumeGo() { const r = dkResume; if (!r) return; await cxPlay(r.id, r.pl, r.path, r.t); deckRender(); }
 function dkProg() {
   const v = plEl(); if (!plQ.length) return 0;
   const tot = plQ.reduce((a, x) => a + (x.secs || 0), 0), cur = v.currentTime || 0;
@@ -5786,19 +5791,20 @@ function dkProg() {
   return (plQ.slice(0, plI).reduce((a, x) => a + (x.secs || 0), 0) + cur) / tot;
 }
 function dkTick() {
-  const v = plEl(), p = Math.max(0, Math.min(1, dkProg())), lr = 13 + 6 * (1 - p), rr = 13 + 6 * p, on = !!plQ.length && !v.paused;
+  const v = plEl(), p = Math.max(0, Math.min(1, dkProg())), lr = 13 + 6 * (1 - p), rr = 13 + 6 * p, on = !!plCx && !!plQ.length && !v.paused;
   document.querySelectorAll(".dkc.live").forEach(s => {
     const set = (q, a, val) => { const n = s.querySelector(q); if (n) n.setAttribute(a, val.toFixed(1)); };
     set(".dkl", "r", lr); set(".dkr", "r", rr); set(".dkli", "r", lr - 3); set(".dkri", "r", rr - 3); set(".dkt", "y1", 79 + lr); set(".dkt", "y2", 79 + rr);
     s.classList.toggle("dkspin", on);
   });
-  if (!$("#deckPop").hidden) {
+  if (!$("#deckPop").hidden && !plCx) { $("#dkSeek").value = 0; $("#dkTime").textContent = dkResume ? dkT(dkResume.t) : "0:00"; }
+  else if (!$("#deckPop").hidden) {
     const sk = $("#dkSeek"); sk.max = Math.max(1, Math.floor(v.duration || 0)); if (!dkSeeking) sk.value = Math.floor(v.currentTime || 0);
     sk.style.setProperty("--p", ((v.currentTime || 0) / (v.duration || 1) * 100).toFixed(1) + "%");
     $("#dkTime").textContent = `${dkT(v.currentTime)} / ${v.duration ? dkT(v.duration) : "–"}`;
   }
 }
-async function cxPlay(id, plId, at) {
+async function cxPlay(id, plId, at, t) {
   const c = ((dev && dev.cassettes) || []).find(x => x.id === id); if (!c) return;
   try {
     if (!cxSongs[id]) { const v = await post("/api/devices", { action: "cassette-version", id, v: "current" }); cxSongs[id] = v.items.map((x, i) => Object.assign({ n: i + 1 }, x)); }
@@ -5808,37 +5814,38 @@ async function cxPlay(id, plId, at) {
   if (!list.length) return toast(pl ? `“${pl.name}” has no songs to play yet` : "Nothing on that cassette to play");
   plQ = list.map(x => { const ext = (x.ext || x.path.split(".").pop() || "").toLowerCase(); return { path: x.path, name: x.title || x.path.split("/").pop(), artist: x.artist, ext, kind: "audio", type: "audio/" + ext, secs: x.secs || 0 }; });
   plI = at ? Math.max(0, plQ.findIndex(x => x.path === at)) : 0;
-  plCx = { id, pl: pl ? pl.id : null };
+  plCx = { id, pl: pl ? pl.id : null }; dkResume = null;
+  if (t && plQ[plI] && plQ[plI].path === at) { const v = plEl(); v.addEventListener("loadedmetadata", () => { v.currentTime = Math.min(t, (v.duration || t) - 1); }, { once: true }); }
   plStart();
 }
 function deckRender() {
-  const cs = (dev && dev.cassettes) || [], c = dkCass(), it = plQ[plI], v = plEl(), playing = !!it && !$("#player").hidden && !v.paused;
+  const cs = (dev && dev.cassettes) || [], park = dkParked(), c = dkCass() || park, it = plQ[plI], v = plEl();
+  const active = !!plCx && !!it && !$("#player").hidden, playing = active && !v.paused;
   const deck = $("#deck"); if (!deck) return;
-  deck.hidden = !cs.length && !it;
-  $("#deckBtn").classList.toggle("on", !!it && !$("#player").hidden);
-  $("#deckArt").innerHTML = c ? deckSvg(c.color, "", dkProg(), playing, "live") : deckSvg("#2a3850", "", 0, false);
-  const active = !!it && !$("#player").hidden;
-  $("#deckT").textContent = active ? it.name : "Play a cassette";
-  $("#deckS").textContent = active ? (c ? [it.artist, c.name !== it.artist ? c.name : null].filter(Boolean).join(" · ") : (it.ext || "").toUpperCase()) : `${num(cs.length)} on the shelf`;
-  $("#deckPP").hidden = !active; $("#deckPP").innerHTML = playing ? DK_PAUSE : DK_PLAY; $("#deckPP").setAttribute("aria-label", playing ? "Pause" : "Play");
+  deck.hidden = !cs.length;
+  $("#deckBtn").classList.toggle("on", active);
+  $("#deckArt").innerHTML = c ? deckSvg(c.color, "", active ? dkProg() : (dkResume || {}).prog || 0, playing, active ? "live" : "") : deckSvg("#2a3850", "", 0, false);
+  $("#deckT").textContent = active ? it.name : park ? `Resume ${park.name}` : "Play a cassette";
+  $("#deckS").textContent = active ? [it.artist, c && c.name !== it.artist ? c.name : null].filter(Boolean).join(" · ") : park ? `paused at ${dkResume.name}` : `${num(cs.length)} on the shelf`;
+  $("#deckPP").hidden = !active && !park; $("#deckPP").innerHTML = playing ? DK_PAUSE : DK_PLAY; $("#deckPP").setAttribute("aria-label", playing ? "Pause" : "Play");
   $("#deckBtn").setAttribute("aria-label", active ? `Cassette player: ${it.name}${c ? ", from " + c.name : ""}` : "Cassette player: pick a cassette to play");
   if (!$("#deckPop").hidden) dkPopRender();
 }
 function dkPopRender() {
-  const cs = (dev && dev.cassettes) || [], c = dkCass(), it = plQ[plI], v = plEl(), active = !!it && !$("#player").hidden, playing = active && !v.paused;
+  const cs = (dev && dev.cassettes) || [], park = dkParked(), c = dkCass() || park, it = plQ[plI], v = plEl(), active = !!plCx && !!it && !$("#player").hidden, playing = active && !v.paused;
   const slot = $("#dkSlot"), want = c ? c.id + "|" + (playing ? 1 : 0) : "";
   if (slot.dataset.k !== want || dkSwapIn) {
     slot.innerHTML = c ? deckSvg(c.color, c.name, dkProg(), playing, "live" + (dkSwapIn && !dkReduce() ? " dkin" : "")) : `<div class="dkempty">The deck is empty.<br>Pick a cassette below.</div>`;
     slot.dataset.k = want; dkSwapIn = false;
   }
-  $("#dkTitle").textContent = active ? it.name : "Nothing playing";
-  const pl = c && plCx.pl && (c.playlists || []).find(x => x.id === plCx.pl);
-  $("#dkSub").textContent = active ? [it.artist, c && c.name !== it.artist ? c.name + (pl ? " · " + pl.name : "") : pl ? pl.name : null, plQ.length > 1 ? `${plI + 1} of ${plQ.length}` : ""].filter(Boolean).join(" · ") : cs.length ? "Pick a cassette to play it here." : "Make a cassette first, on Cassettes.";
-  $("#dkPlay").innerHTML = playing ? DK_PAUSE : DK_PLAY; $("#dkPlay").setAttribute("aria-label", playing ? "Pause" : "Play"); $("#dkPlay").disabled = !active;
+  $("#dkTitle").textContent = active ? it.name : park ? `Paused at ${dkResume.name}` : "Nothing playing";
+  const pl = c && plCx && plCx.pl && (c.playlists || []).find(x => x.id === plCx.pl);
+  $("#dkSub").textContent = active ? [it.artist, c && c.name !== it.artist ? c.name + (pl ? " · " + pl.name : "") : pl ? pl.name : null, plQ.length > 1 ? `${plI + 1} of ${plQ.length}` : ""].filter(Boolean).join(" · ") : park ? `${park.name} is paused while other music plays in the player. Press play to go back to it, where you left off.` : cs.length ? "Pick a cassette to play it here." : "Make a cassette first, on Cassettes.";
+  $("#dkPlay").innerHTML = playing ? DK_PAUSE : DK_PLAY; $("#dkPlay").setAttribute("aria-label", playing ? "Pause" : "Play"); $("#dkPlay").disabled = !active && !park;
   $("#dkPrev").disabled = !active || plI === 0; $("#dkNext").disabled = !active || plI >= plQ.length - 1;
   $("#dkSeek").disabled = !active;
   const sel = $("#dkList"); sel.hidden = !c;
-  if (c) sel.innerHTML = `<option value="">All songs · ${num(c.count)}</option>` + (c.playlists || []).map(p => `<option value="${esc(p.id)}" ${plCx.pl === p.id ? "selected" : ""}>${esc(p.name)} · ${num(p.paths.length)}</option>`).join("");
+  if (c) sel.innerHTML = `<option value="">All songs · ${num(c.count)}</option>` + (c.playlists || []).map(p => `<option value="${esc(p.id)}" ${(plCx || dkResume || {}).pl === p.id ? "selected" : ""}>${esc(p.name)} · ${num(p.paths.length)}</option>`).join("");
   $("#dkShelf").innerHTML = cs.length ? cs.map(x => { const on = c && x.id === c.id; return `<button type="button" class="dkcas ${on ? "on" : ""}" data-dkswap="${esc(x.id)}" role="listitem" aria-current="${on}" title="${esc(x.name)}">
       <span class="dkmini">${deckSvg(x.color, "", 0, false)}</span><span class="dkcn"><b>${esc(x.name)}</b><small>${on ? (playing ? "playing" : "in the deck") : num(x.count) + " songs"}</small></span></button>`; }).join("")
     : `<p class="small muted" style="margin:0">No cassettes yet. <a href="#/cassettes">Make one</a>.</p>`;
@@ -5856,7 +5863,7 @@ function dkToggle(open) {
   if (open) { $("#actPop").hidden = true; $("#devPop").hidden = true; $("#dkSlot").dataset.k = "-"; dkPopRender(); dkPlace(); if (!dev) get("/api/devices").then(d => { if (!dev) dev = d; deckRender(); }).catch(() => {}); }
 }
 $("#deckBtn").onclick = () => dkToggle();
-$("#deckPP").onclick = () => { const v = plEl(); if (!plQ.length) return; v.paused ? v.play().catch(() => {}) : v.pause(); };
+$("#deckPP").onclick = () => { if (!plCx && dkParked()) return dkResumeGo(); const v = plEl(); if (!plQ.length || !plCx) return; v.paused ? v.play().catch(() => {}) : v.pause(); };
 $("#dkPlay").onclick = $("#deckPP").onclick;
 $("#dkPrev").onclick = () => $("#plPrev").onclick();
 $("#dkNext").onclick = () => $("#plNext").onclick();
@@ -6422,7 +6429,7 @@ async function discPlay(folder, i) {
     const it = await discItems(folder); if (!it.length) return toast("Nothing playable in that folder");
     const v = plEl();
     if (plQ === it && plI === i && !$("#player").hidden) { v.paused ? v.play().catch(() => {}) : v.pause(); return; }
-    plQ = it; plI = Math.max(0, Math.min(i, it.length - 1)); plCx = null; plStart();
+    dkPark(); plQ = it; plI = Math.max(0, Math.min(i, it.length - 1)); plStart();
   } catch (e) { alert(e.message); }
 }
 function discMark() {
