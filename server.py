@@ -618,6 +618,92 @@ def api_disc(body):
                            text=True, timeout=300, env=ENV, cwd=HERE)
         if p.returncode != 0: raise ValueError((p.stderr or p.stdout).strip()[-300:] or "fingerprinting failed")
         return json.loads(p.stdout.strip().splitlines()[-1])
+    if act == "identify-tracks":   # read-only: fingerprint every track on its own (mixes, burned discs, singles)
+        import fingerprint
+        did = body.get("id", "")
+        if not DISC_RX.match(did): raise ValueError("bad disc id")
+        key = fingerprint.api_key()
+        if not key: return {"state": "no-key"}
+        d = _disc_row(did)
+        if not d or not d.get("dest"): raise ValueError("no ripped folder for %s" % did)
+        folder = os.path.join(ARCHIVE, d["dest"])
+        flacs = sorted(f for f in os.listdir(folder) if re.match(r"\d\d - .*\.flac$", f))
+        only = {int(n) for n in body.get("tracks") or []}
+        out = []
+        for f in flacs:
+            n = int(f[:2])
+            if only and n not in only: continue
+            try:
+                dur, fp = fingerprint.fpcalc(os.path.join(folder, f))
+                cs = fingerprint.candidates(fingerprint.acoustid_lookup(key, dur, fp))
+            except Exception as e:
+                msg = str(e)
+                if "client" in msg.lower() or "api key" in msg.lower(): return {"state": "bad-key", "error": msg[:200]}
+                out.append({"n": n, "error": msg[:200]}); continue
+            cs = [c for c in cs if c.get("title") and c["score"] >= 0.5]
+            if not cs: out.append({"n": n, "heard": None}); continue
+            best = max(c["score"] for c in cs)
+            top = [c for c in cs if c["score"] >= best - 0.02 and c["title"] == max(cs, key=lambda x: x["score"])["title"]]
+            # the song's own album: a plain studio album first, then the earliest year
+            orig = lambda c: (0 if (c.get("type") == "Album" and not c.get("secondary")) else 1, c.get("year") or "9999")
+            top.sort(key=orig)
+            c = top[0]
+            albums = []
+            for x in top:
+                a = (x.get("album"), x.get("year"))
+                if a not in albums: albums.append(a)
+            out.append({"n": n, "heard": {"title": c["title"], "artist": c["artist"], "album": c.get("album"), "year": c.get("year"),
+                                          "score": round(best, 2), "also_on": [{"album": a, "year": y} for a, y in albums[1:4]]}})
+        heard = [t for t in out if t.get("heard")]
+        try:
+            p = os.path.join(SYSTEM, "discs", did, "tracks-heard.json")
+            old = {}
+            try: old = {str(t["n"]): t for t in json.load(open(p))}
+            except Exception: pass
+            old.update({str(t["n"]): t for t in out})
+            with open(p, "w") as f: json.dump(sorted(old.values(), key=lambda t: t["n"]), f, indent=1)
+        except Exception: pass
+        media.audit("disc-identify-tracks", id=did, reason="%d of %d tracks recognised by sound" % (len(heard), len(out)))
+        _review_cache["v"] = None
+        return {"state": "ok", "tracks": out, "heard": len(heard), "total": len(out)}
+    if act == "reject":            # a data disc that holds nothing of the owner's (installer, driver disc): import nothing
+        did = body.get("id", "")
+        if not DISC_RX.match(did): raise ValueError("bad disc id")
+        d = _disc_row(did)
+        if not d: raise ValueError("unknown disc")
+        if d.get("kind") == "audio-cd": raise ValueError("audio CDs can't be rejected here")
+        if d.get("state") == "working": raise ValueError("%s is still being read" % did)
+        import archiver as ar
+        c = ar.db()
+        src = c.execute("SELECT * FROM sources WHERE name=?", (did,)).fetchone()
+        skipped = 0
+        if src:
+            done = c.execute("SELECT COUNT(*) FROM plan WHERE source_id=? AND status='done' AND action!='skip'", (src["id"],)).fetchone()[0]
+            if done: c.close(); raise ValueError("%d file(s) from %s are already in the archive; reject only works before copying" % (done, did))
+            tops = sorted({r[0].split("/")[0] for r in c.execute("SELECT f.relpath FROM plan p JOIN files f ON f.id=p.file_id "
+                                                                "WHERE p.source_id=? AND p.action!='skip'", (src["id"],))})
+            if tops: ar.set_overrides(c, src["id"], tops, action="skip")    # a re-plan keeps them skipped
+            skipped = c.execute("UPDATE plan SET action='skip', reason='disc rejected by owner' WHERE source_id=? AND status='pending' AND action!='skip'",
+                                (src["id"],)).rowcount
+            c.commit()
+        c.close()
+        trashed = None
+        img = d.get("image")
+        if img and body.get("trash_image"):
+            ip = os.path.realpath(os.path.join(ARCHIVE, img))
+            if not ip.startswith(os.path.realpath(os.path.join(ARCHIVE, "_Disc Images")) + os.sep): raise ValueError("unexpected image path")
+            mp = os.path.join(os.path.expanduser("~/MediaArchiveMounts"), did)
+            if os.path.ismount(mp): subprocess.run(["hdiutil", "detach", mp], capture_output=True, timeout=60)
+            if os.path.exists(ip):
+                p = subprocess.run(["/usr/bin/trash", ip], capture_output=True, text=True, timeout=120)
+                if p.returncode != 0: raise ValueError("couldn't move the image to the Trash: " + (p.stderr or p.stdout).strip()[:200])
+                trashed = os.path.basename(ip)
+        with sqlite3.connect(DISCS_DB) as dc:
+            dc.execute("UPDATE discs SET state='rejected', notes=? WHERE id=?",
+                       ("Rejected by owner: nothing imported%s" % ("; image moved to the Trash" if trashed else ""), did))
+        media.audit("disc-rejected", id=did, reason="nothing imported · %d planned copies skipped%s" % (skipped, " · image %s moved to the Trash (recoverable)" % trashed if trashed else ""))
+        _review_cache["v"] = None; _cache.pop("discs", None)
+        return {"ok": True, "skipped": skipped, "trashed": trashed}
     if act == "gnudb-test":      # look up the most recent audio CD on GnuDB with the saved e-mail
         import onlinelookup
         try: em = json.load(open(os.path.join(SYSTEM, "status", "_disc_settings.json"))).get("gnudb_email")
@@ -1317,7 +1403,9 @@ def api_discinfo(qs):
     try:
         with open(os.path.join(SYSTEM, "discs", did, "online.json")) as f: cands = json.load(f)[:15]
     except Exception: pass
-    return {"disc": d, "tracks": tracks, "candidates": cands, "folder": d.get("dest"),
+    try: heard = json.load(open(os.path.join(SYSTEM, "discs", d["id"], "tracks-heard.json")))
+    except Exception: heard = None
+    return {"disc": d, "tracks": tracks, "candidates": cands, "folder": d.get("dest"), "heard": heard, "key_set": _acoustid_key_set(),
             "busy": d.get("state") == "working"}
 
 
@@ -1343,12 +1431,15 @@ def api_disc_name(body):
     r = subprocess.run([py, "-I", st, "name", did, artist, album, year, conductor], capture_output=True, text=True, timeout=300)
     out.append((r.stdout + r.stderr).strip())
     if r.returncode: raise ValueError(out[-1][-400:] or "naming failed")
-    titled = [t for t in (body.get("tracks") or []) if str(t.get("title") or "").strip()]
-    if titled:      # owner's titles win over the online look-up the name step tried
-        spec = {"album_tags": {}, "tracks": {}}
+    mix = bool(body.get("mix"))
+    titled = [t for t in (body.get("tracks") or []) if str(t.get("title") or "").strip() or (mix and str(t.get("artist") or "").strip())]
+    if titled or mix:      # owner's titles win over the online look-up the name step tried
+        spec = {"album_tags": {"COMPILATION": "1"} if mix else {}, "tracks": {}}
         for t in titled:
-            e = {"title": _clean_name(t["title"])}
+            e = {"title": _clean_name(t.get("title")) or "Track %02d" % int(t["n"])}
             if str(t.get("composer") or "").strip(): e["composer"] = _clean_name(t["composer"])
+            if mix and str(t.get("artist") or "").strip(): e["artist"] = _clean_name(t["artist"])
+            if mix and str(t.get("from") or "").strip(): e["comment"] = "From " + _clean_name(t["from"])
             spec["tracks"][str(int(t["n"]))] = e
         sp = os.path.join(SYSTEM, "discs", did, "tracks-sleeve.json")
         with open(sp, "w") as f: json.dump(spec, f, indent=1)
@@ -1397,7 +1488,7 @@ def api_review(qs):
         try: rows = dq("SELECT id, kind, state, artist, album, year, tracks, dest, notes, inserted FROM discs ORDER BY inserted DESC")
         except sqlite3.OperationalError: rows = []
     for x in rows:
-        if x["state"] in ("void", "working"): continue
+        if x["state"] in ("void", "working", "rejected"): continue
         did = x["id"]
         cands = []
         try:
@@ -1409,6 +1500,13 @@ def api_review(qs):
             items.append(dict(base, kind="disc-fix", tone="bad", title=("%s partly read — re-insert to read the rest" % did) if x["state"] == "partial" and x["kind"] != "audio-cd" else "%s didn't finish" % did,
                               why=(x["notes"] or x["state"])[:200], detail=x["notes"] or "", action="disc")); continue
         if x["kind"] == "audio-cd" and x["dest"] and not x["artist"]:
+            heard = None
+            try: heard = json.load(open(os.path.join(SYSTEM, "discs", did, "tracks-heard.json")))
+            except Exception: pass
+            if heard is None:
+                items.append(dict(base, kind="disc-songs", tone="info", title="%s · songs not identified" % did,
+                                  why="No release matched as a whole. It may be a mix or a burned disc: identify each song by its sound",
+                                  action="songs", key_set=_acoustid_key_set()))
             why = ("%d possible match%s found online — pick one" % (len(cands), "es" if len(cands) != 1 else "")) if cands \
                 else "No ID service knew it — search by name, or type it from the sleeve"
             items.append(dict(base, kind="disc-name", tone="warn", title="%s · %s tracks, unidentified" % (did, x["tracks"] or "?"),
