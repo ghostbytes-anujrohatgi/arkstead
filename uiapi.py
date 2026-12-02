@@ -258,6 +258,9 @@ MUSIC = os.path.join(ARCHIVE, "Music")
 COVER_NAMES = ("cover.jpg", "cover.png", "folder.jpg", "Folder.jpg", "front.jpg", "Front.jpg", "Artwork/Front.jpg")
 
 
+AUDIO_EXTS = (".flac", ".mp3", ".m4a", ".ogg", ".wav", ".aiff", ".alac", ".opus", ".aac")
+
+
 def _album_list():
     out = []
     for shelf in ("CD", "Hi-Res", "MP3"):
@@ -266,11 +269,20 @@ def _album_list():
         for artist in sorted(os.listdir(base)):
             ap = os.path.join(base, artist)
             if artist.startswith(".") or not os.path.isdir(ap): continue
+            todo = []
             for alb in sorted(os.listdir(ap)):
                 p = os.path.join(ap, alb)
                 if alb.startswith(".") or not os.path.isdir(p): continue
+                todo.append((alb, p))
+                # folders inside an album folder (a data disc's mp3 folders: CD-0029/anime) are albums of their own
+                for dp, dns, fns in os.walk(p):
+                    dns[:] = sorted(d for d in dns if not d.startswith("."))
+                    if dp != p and dp.count(os.sep) - p.count(os.sep) <= 3 and any(f.lower().endswith(AUDIO_EXTS) for f in fns):
+                        todo.append((alb + " / " + " / ".join(os.path.relpath(dp, p).split(os.sep)), dp))
+            for alb, p in todo:
                 files = os.listdir(p)
-                tracks = sum(1 for f in files if f.lower().endswith((".flac", ".mp3", ".m4a", ".ogg", ".wav", ".aiff", ".alac")))
+                tracks = sum(1 for f in files if f.lower().endswith(AUDIO_EXTS))
+                if not tracks and any(t[1].startswith(p + os.sep) for t in todo): continue    # only holds sub-albums
                 m = re.match(r"^(\d{4}) - (.*)$", alb)
                 year, title = (m.group(1), m.group(2)) if m else ("", alb)
                 tag = ""
@@ -310,7 +322,11 @@ def _music_sig():
             try:
                 for b in os.listdir(ap):
                     bp = os.path.join(ap, b)
-                    if os.path.isdir(bp): sig.append(os.path.getmtime(bp))
+                    if os.path.isdir(bp):
+                        sig.append(os.path.getmtime(bp))
+                        for c in os.listdir(bp):              # one level more: sub-albums (CD-0029/anime)
+                            cp = os.path.join(bp, c)
+                            if os.path.isdir(cp): sig.append(os.path.getmtime(cp))
             except OSError: pass
     return hash(tuple(sig))
 
@@ -330,7 +346,13 @@ def api_library(_):
         albums = _album_list()
         with _lock: _memo["albums"] = (sig, albums)
     rebuy = {(r["artist"], r["album"]) for r in _rebuy_rows() if r.get("rebuy_candidate") == "yes"}
-    for a in albums: a["rebuy"] = (a["artist"], a["album"]) in rebuy
+    favs = {}
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % INDEX_DB, uri=True, timeout=5)
+        for folder, n in c.execute("SELECT i.folder, COUNT(*) FROM favorites f JOIN items i ON i.path=f.path GROUP BY i.folder"): favs[folder] = n
+        c.close()
+    except Exception: pass
+    for a in albums: a["rebuy"] = (a["artist"], a["album"]) in rebuy; a["favs"] = favs.get(a["path"], 0)
     others = _by_mtime("others", ARCHIVE, lambda: {k: _count(k) for k in ("Photos", "Videos", "NSFW")})
     return {"albums": albums, "photos": others["Photos"], "videos": others["Videos"], "nsfw": dict(others["NSFW"], path=os.path.join(ARCHIVE, "NSFW"))}
 

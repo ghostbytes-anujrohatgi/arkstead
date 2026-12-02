@@ -760,6 +760,19 @@ button,.btnlike{white-space:nowrap}
 .fchip{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 12px;border-radius:99px;background:rgba(92,200,255,.12);border:1.5px solid var(--accent);font-size:13px}
 .fchip button{width:22px;height:22px;min-height:0;padding:0;border:0;background:transparent;color:var(--muted);border-radius:99px}
 .selbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-color:var(--accent)!important;background:#10243a!important}
+.favb{background:none;border:0;min-height:0;width:32px;height:32px;padding:0;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:#5f7391;cursor:pointer;transform:none!important;flex:0 0 auto}
+.favb:hover{background:var(--sunk);color:var(--ink)}
+.favb svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.favb.on{color:var(--warn)}.favb.on svg{fill:currentColor}
+.favb.devil.on{color:#c9a3ff}.favb.devil.on svg{fill:color-mix(in srgb,#c9a3ff 30%,transparent)}
+.favb.big{width:auto;height:auto;min-height:38px;padding:0 12px;gap:6px;border:1.5px solid var(--line);font:inherit;font-weight:600;color:var(--ink)}
+.gtile .gfav{position:absolute;left:6px;top:6px;width:22px;height:22px;border-radius:7px;background:rgba(0,0,0,.6);color:var(--warn);display:flex;align-items:center;justify-content:center}
+.gtile .gfav svg{width:15px;height:15px;stroke:currentColor;fill:currentColor;stroke-width:1.6}.gtile .gfav.devil{color:#c9a3ff}.gtile .gfav.devil svg{fill:none}
+.albfav{color:var(--warn);font-size:12px;font-weight:700;margin-left:4px}
+.ib.danger:hover,.trashb:hover{color:var(--bad)}
+@media (max-width:640px){#alRows td:nth-child(4){display:none}#alRows td:last-child{width:auto!important}}
+.tdt td{vertical-align:middle}.tdt input[type=text]{width:100%;min-width:120px;min-height:34px}
+.tdt .tdfrom{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .star{background:transparent;border:0;min-height:0;padding:2px 4px;font-size:18px;color:#5f7391;cursor:pointer}
 .star.on{color:var(--warn)}
 td.ck,th.ck{width:30px}
@@ -1364,7 +1377,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
       <div class="card selbar" id="sSel" hidden>
         <b id="sSelN"></b><span class="small muted" id="sSelInfo"></span><a href="#" id="sSelAll" class="small"></a><span style="flex:1"></span>
         <button class="primary" id="sPickAdd" title="Keep these songs in Picked, then change the search and add more">+ Add to picked</button>
-        <button id="sExport">Export / copy…</button><button id="sFavOn">★ Favorite</button><button id="sFavOff">Unfavorite</button>
+        <button id="sExport">Export / copy…</button><button id="sFavOn">★ Favorite</button><button id="sFavOff">Unfavorite</button><button id="sTrash" class="trashb" title="Move the ticked archive copies to the Trash">Move to Trash…</button>
         <button disabled title="Coming next: re-filing inside the archive needs the rules engine so moved copies stay consistent">Move in archive</button>
         <button id="sClear">Clear</button>
       </div>
@@ -1592,6 +1605,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   <section class="card span12" data-page="library" style="display:flex;flex-direction:column;gap:14px">
     <div class="row"><div class="tabs" id="libTabs"><button data-lib="recent">Recently added</button><button data-lib="music" class="on">Music</button><button data-lib="photos">Photos</button><button data-lib="videos">Home videos</button><button data-lib="nsfw" title="Your NSFW folder — only shown here when you open it">NSFW</button></div>
       <button id="libSelect" class="small" title="Open what's shown here in Find &amp; select, to tick items and export, favorite, put on a cassette or save as a view">Select these…</button>
+      <select id="libSortSel" class="small" aria-label="Sort albums"><option value="added">Recently added</option><option value="artist">Artist A–Z</option><option value="album">Album A–Z</option><option value="year-new">Year, newest first</option><option value="year-old">Year, oldest first</option><option value="tracks">Most songs</option><option value="favs">Favorites first</option></select>
       <button id="libRebuild" class="small" title="Look through the archive again: album list, search index and views. Nothing is moved or changed.">↻ Rebuild</button>
       <div class="seg" id="libMode" role="group" aria-label="Library layout"><button data-mode="grid" aria-label="Grid of covers" title="Covers"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg></button><button data-mode="table" aria-label="Table" title="Table"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><button data-mode="songs" aria-label="Songs" title="Songs — every track"><svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h10M4 18h6"/><circle cx="17.5" cy="17" r="2.5"/><path d="M20 17V6l-3 1"/></svg></button></div>
       <input type="search" id="libQ" placeholder="Search artist, album, year" style="flex:1;max-width:420px"></div>
@@ -1870,6 +1884,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
     <button class="ib" id="plNext" title="Next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button>
     <button class="ib" id="plEq" title="Ear adjustment — gain and EQ for each ear, general EQ, presets" aria-label="Ear adjustment"><svg viewBox="0 0 24 24"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.6"/><path d="M10 9.5a2 2 0 0 1 4 0c0 1.2-1 1.6-1.5 2.5"/></svg></button>
     <button class="ib" id="plShare" title="Share this song — name and links, not the file" aria-label="Share this song"><svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12"/></svg></button>
+    <span id="plFavWrap"></span>
     <button class="ib" id="plFinder" title="Show in Finder" aria-label="Show in Finder"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button>
     <button class="ib" id="plOpen" title="Open in your default player (Music, QuickTime, VLC…)" aria-label="Open in default player"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button>
     <button class="ib" id="plBig" title="Bigger / smaller" aria-label="Make the docked video bigger" hidden><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
@@ -1960,7 +1975,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 
 <dialog class="panel" id="lbDlg" aria-labelledby="lbTitle">
   <div class="lbhead"><div style="min-width:0;flex:1"><b id="lbTitle"></b><div class="small muted" id="lbInfo"></div></div>
-    <span class="lbtools"><button class="ib" id="lbDock" title="Dock it in the corner and keep watching while you browse (D)" aria-label="Dock the video" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="12" y="12" width="7" height="6" rx="1.2" fill="currentColor" stroke="none"/></svg></button><button class="ib" id="lbFull" title="Full screen (F). Esc leaves full screen." aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button class="ib" id="lbFinder" title="Show in Finder" aria-label="Show in Finder"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button><button class="ib" id="lbClose" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div>
+    <span class="lbtools"><button class="ib" id="lbDock" title="Dock it in the corner and keep watching while you browse (D)" aria-label="Dock the video" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="12" y="12" width="7" height="6" rx="1.2" fill="currentColor" stroke="none"/></svg></button><button class="ib" id="lbFull" title="Full screen (F). Esc leaves full screen." aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><span id="lbFavWrap"></span><button class="ib danger" id="lbTrash" title="Move to Trash (you can get it back from the Trash)" aria-label="Move to Trash"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg></button><button class="ib" id="lbFinder" title="Show in Finder" aria-label="Show in Finder"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button><button class="ib" id="lbClose" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div>
   <div class="lbstage" id="lbStage"></div>
 </dialog>
 
@@ -1978,11 +1993,17 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   <div class="shlinks" id="shLinks"></div>
 </dialog>
 
+<dialog class="panel" id="tdDlg" aria-labelledby="tdTitle" style="width:min(1000px,96vw)">
+  <div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0"><h2 id="tdTitle" style="margin:0">Sort into artists</h2><p class="small muted" id="tdNote" style="margin:4px 0 0"></p></div><button class="ib" id="tdClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="tablewrap" style="max-height:58vh;margin-top:12px"><table class="libt tdt"><thead><tr><th class="ck"><input type="checkbox" id="tdAll" checked aria-label="Tick all"></th><th>Song file</th><th>Artist</th><th>Title</th><th class="hide-sm">Found in</th></tr></thead><tbody id="tdRows"></tbody></table></div>
+  <div id="tdStays" class="small muted" style="margin-top:10px"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button id="tdCancel">Cancel</button><button class="primary" id="tdGo">File songs</button></div>
+</dialog>
 <dialog class="panel" id="alDlg" aria-labelledby="alTitle" style="width:min(760px,96vw)">
   <div class="alhead"><div class="alart" id="alArt"></div>
     <div style="min-width:0;flex:1"><div class="row"><h2 id="alTitle" style="margin:0;color:var(--ink)"></h2><button id="alClose" aria-label="Close">Close</button></div>
       <div class="small muted" id="alSub"></div><div id="alChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
-      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="primary" id="alPlay">Play album</button><button id="alShare" title="Send the album's name and links so someone can open it in their own music app">Share…</button><button id="alFinder">Show in Finder</button><button id="alCover" title="Straighten, crop and colour-correct the cover, or use a photo of the sleeve">Edit cover…</button></div></div></div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="primary" id="alPlay">Play album</button><button id="alShare" title="Send the album's name and links so someone can open it in their own music app">Share…</button><span id="alFavWrap"></span><button id="alFinder">Show in Finder</button><button id="alIdent" title="Name the songs in this folder by their sound (AcoustID); you check the names first">Identify songs…</button><button id="alTrash" class="trashb" title="Move this album's archive copy to the Trash. You can get it back from the Trash.">Move to Trash…</button><button id="alCover" title="Straighten, crop and colour-correct the cover, or use a photo of the sleeve">Edit cover…</button></div></div></div>
   <div class="tablewrap" style="max-height:min(52vh,520px);margin-top:14px"><table class="altracks"><tbody id="alRows"></tbody></table></div>
 </dialog>
 
@@ -3064,9 +3085,48 @@ async function libRebuild() {
   b.disabled = false; b.textContent = "↻ Rebuild";
 }
 $("#libRebuild").onclick = libRebuild;
+// ---------- Favorites (a star; a devil for NSFW) and Move to Trash ----------
+let FAV = new Set();
+async function favLoad() { try { FAV = new Set((await get("/api/favorites")).paths); } catch (e) {} }
+const STAR_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>`;
+const DEVIL_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 3c-.4 3 .5 5 2.3 6.1M18.8 3c.4 3-.5 5-2.3 6.1"/><circle cx="12" cy="14" r="7"/><path d="M8.8 12.2l2 1.1M15.2 12.2l-2 1.1M9 16.6c1.8 1.5 4.2 1.5 6 0"/></svg>`;
+const isNsfwPath = p => /^NSFW(\/|$)/.test(p || "");
+function favBtn(path, nsfw, label) {
+  nsfw = nsfw || isNsfwPath(path); const on = FAV.has(path);
+  return `<button class="favb ${nsfw ? "devil" : ""} ${on ? "on" : ""}" data-fav="${esc(path)}" aria-pressed="${on}" title="${on ? "Unfavorite" : nsfw ? "Devil favorite" : "Favorite"}" aria-label="${nsfw ? "Devil favorite" : "Favorite"}${label ? " " + esc(label) : ""}">${nsfw ? DEVIL_SVG : STAR_SVG}</button>`;
+}
+function favPaint() {
+  document.querySelectorAll("[data-fav]").forEach(b => { const on = FAV.has(b.dataset.fav); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.title = on ? "Unfavorite" : b.classList.contains("devil") ? "Devil favorite" : "Favorite"; });
+  alFavPaint();
+}
+async function favSet(paths, on) {
+  if (!paths.length) return;
+  await post("/api/favorite", { paths, on });
+  paths.forEach(p => on ? FAV.add(p) : FAV.delete(p)); favPaint();
+  if (lib && lib.albums) { const by = {}; paths.forEach(p => { const f = p.slice(0, p.lastIndexOf("/")); by[f] = (by[f] || 0) + 1; });
+    lib.albums.forEach(a => { if (by[a.path]) a.favs = Math.max(0, (a.favs || 0) + (on ? by[a.path] : -by[a.path])); }); }
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-fav]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  favSet([b.dataset.fav], !FAV.has(b.dataset.fav)).catch(err => alert(err.message));
+}, true);
+async function trashPaths(paths, what) {
+  if (!paths.length) return false;
+  if (!confirm(`Move ${what} to the Trash?\n\nOnly Arkstead's archive copy moves (your original discs and drives aren't touched). You can get it back from the Trash in Finder until you empty it.`)) return false;
+  const r = await post("/api/trash", { paths });
+  toast(`Moved ${num(r.trashed)} item${r.trashed === 1 ? "" : "s"} to the Trash`);
+  return true;
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-trash]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  try { if (await trashPaths([b.dataset.trash], isNsfwPath(b.dataset.trash) && !showNsfw() ? "this item" : `“${b.dataset.trash.split("/").pop()}”`)) { if (curPage === "library") renderLibrary(); else if (typeof loadSearch === "function") loadSearch(); } }
+  catch (err) { alert(err.message); }
+});
 async function loadLibrary() {
   lib = await get("/api/library");
-  recent = null;
+  recent = null; favLoad();
   try { lib.virtual = (await get("/api/lost")).discs; } catch (e) { lib.virtual = []; }
   renderLibrary();
 }
@@ -3074,6 +3134,7 @@ function renderLibrary() {
   if (!lib) return;
   document.querySelectorAll("#libTabs button").forEach(b => b.classList.toggle("on", b.dataset.lib === libTab));
   $("#libMode").hidden = $("#libSelect").hidden = libTab === "recent";
+  $("#libSortSel").hidden = libTab !== "music" || libShelf === "unknown";
   const q = $("#libQ").value.toLowerCase();
   $("#libNsfw").innerHTML = `NSFW · ${num(lib.nsfw.files)} files · ${fmt(lib.nsfw.bytes)} — kept in its own folder and out of media servers (your special-handling setting).${lib.nsfw.path ? ` <a href="#" class="small" data-reveal-abs="${esc(lib.nsfw.path)}">Show in Finder</a>` : ""}`;
   $("#libQ").placeholder = libTab === "music" ? "Search artist, album, year" : "Search name or date (e.g. 2017-08)";
@@ -3084,9 +3145,9 @@ function renderLibrary() {
     $("#libShelves").innerHTML = ""; $("#libGrid").innerHTML = `<div class="tile" style="grid-column:1/-1"><span>${libTab === "photos" ? "Photos" : "Home videos"}</span><b>${num(x.files)} files · ${fmt(x.bytes)}</b><span>Filed by capture date in ${libTab === "photos" ? "Photos/Year/Year-Month-Day" : "Videos/Home/Year/Year-Month-Day"}. A photo browser comes later; open the folder in Finder for now.</span></div>`;
     return;
   }
-  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["unid", "Unidentified"], ["unknown", "Unknown songs"], ["nocover", "No cover"], ["twice", "On two shelves"], ["virtual", "Virtual CDs"]];
-  const twin = libTwins(lib.albums), special = { nocover: a => !a.cover && !unid(a) && !/^_/.test(a.artist || ""), twice: a => twin.has(a.path) };
-  const unid = a => !a.artist || /^(unknown|various unknown|untitled|audio cd|track \d)/i.test(a.artist) || /^(unknown|untitled|audio cd|cd-\d{3,})/i.test(a.album || "");
+  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["fav", "★ Favorites"], ["unid", "Unidentified"], ["unknown", "Unknown songs"], ["nocover", "No cover"], ["twice", "On two shelves"], ["virtual", "Virtual CDs"]];
+  const twin = libTwins(lib.albums), special = { nocover: a => !a.cover && !unid(a) && !/^_/.test(a.artist || ""), twice: a => twin.has(a.path), fav: a => a.favs > 0 };
+  const unid = a => !a.artist || /^_/.test(a.artist) || /\/_unidentified(\/|$)/i.test(a.path) || /^(unknown|various unknown|untitled|audio cd|track \d)/i.test(a.artist) || /^(unknown|untitled|audio cd|cd-\d{3,})/i.test(a.album || "");
   const vc = (lib.virtual || []).filter(d => !q || (d.artist + " " + d.title + " " + (d.year || "")).toLowerCase().includes(q));
   if (unk === null) { unk = false; loadUnknown().then(() => { if (libTab === "music") renderLibrary(); }); }
   special.unknown = () => false;
@@ -3101,12 +3162,13 @@ function renderLibrary() {
   let al = libShelf === "virtual" ? [] : lib.albums.filter(a => !libShelf || (libShelf === "rebuy" ? a.rebuy : libShelf === "unid" ? unid(a) : special[libShelf] ? special[libShelf](a) : a.shelf === libShelf));
   if (libShelf === "twice") al.sort((a, b) => libKey(a).localeCompare(libKey(b)));
   if (q) al = al.filter(a => (a.artist + " " + a.album + " " + a.year).toLowerCase().includes(q));
-  if (libShelf !== "twice") al.sort((a, b) => b.added - a.added);
+  if (libShelf !== "twice") al = libSorted(al);
   let mode = "grid"; try { mode = localStorage.getItem("libMode") || "grid"; } catch (e) {}
   $("#libMode [data-mode=songs]").hidden = false;
   document.querySelectorAll("#libMode button").forEach(b => { b.classList.toggle("on", b.dataset.mode === mode); b.setAttribute("aria-pressed", b.dataset.mode === mode); });
   $("#libGrid").classList.toggle("tableview", mode === "table" || mode === "songs");
   $("#libFiltBar").hidden = mode !== "songs"; if (mode !== "songs") $("#libFilt").hidden = true;
+  $("#libSortSel").hidden = mode === "songs" || libShelf === "virtual";
   if (mode === "songs") return renderLibSongs();
   if (mode === "table") return renderLibTable(al, (libShelf === "" || libShelf === "virtual") ? vc : []);
   const hue = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
@@ -3116,7 +3178,7 @@ function renderLibrary() {
     const ini = esc(a.album.split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase());
     const art = a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : ini;
     return `<div class="album" title="${esc(a.path)}" data-album="${esc(a.path)}" tabindex="0" role="button" aria-label="${esc(a.album)} by ${esc(a.artist)} — show tracks"><div class="aact">${a.cover ? "" : `<button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}" title="Find a cover online" aria-label="Find a cover for ${esc(a.album)}">🖼</button>`}${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div><div class="art" style="${a.cover ? "" : `background:linear-gradient(135deg,hsl(${hue(a.album)} 50% 36%),hsl(${hue(a.album) + 25} 55% 18%))`}">${art}</div>
-      <b>${esc(a.album)}</b><div class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks</div><div style="margin-top:6px">${badge}${libShelf === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libShelf === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
+      <b>${esc(a.album)}</b><div class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks${a.favs ? `<span class="albfav" title="${num(a.favs)} favorite song${a.favs === 1 ? "" : "s"}">★ ${num(a.favs)}</span>` : ""}</div><div style="margin-top:6px">${badge}${libShelf === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libShelf === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
   }).join("");
   const vt = (libShelf === "" || libShelf === "virtual") ? vc.map(d => `<div class="album virt" title="Virtual CD rebuilt from a ${esc(d.condition)} disc — open Lost &amp; damaged" onclick="location.hash='#/lost'" style="cursor:pointer">
       <div class="art"><svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2.4"/><circle cx="12" cy="12" r="2.5"/></svg></div>
@@ -3126,6 +3188,14 @@ function renderLibrary() {
 }
 
 let libSort = { k: "added", dir: -1 };
+try { const s = JSON.parse(localStorage.getItem("libSort") || "null"); if (s && s.k) libSort = s; } catch (e) {}
+const LIB_SORTS = { added: ["added", -1], artist: ["artist", 1], album: ["album", 1], "year-new": ["year", -1], "year-old": ["year", 1], tracks: ["tracks", -1], favs: ["favs", -1] };
+function libSortSet(k, dir) { libSort = { k, dir }; try { localStorage.setItem("libSort", JSON.stringify(libSort)); } catch (e) {} libSortSync(); }
+function libSortSync() { const v = Object.keys(LIB_SORTS).find(n => LIB_SORTS[n][0] === libSort.k && LIB_SORTS[n][1] === libSort.dir); const s = $("#libSortSel"); if (s) s.value = v || (libSort.k === "year" ? "year-new" : libSort.k); }
+const libSortVal = (a, k) => k === "album" ? libNorm(a.album) : k === "artist" ? libNorm(a.artist) + "|" + libNorm(a.album) : k === "year" ? (a.year || "") : k === "tracks" ? a.tracks : k === "favs" ? (a.favs || 0) : k === "fmt" ? (a.shelf === "CD" ? "CD rip" : a.tag || a.shelf) : a.added;
+function libSorted(al) { return al.slice().sort((a, b) => { const x = libSortVal(a, libSort.k), y = libSortVal(b, libSort.k); return (x > y ? 1 : x < y ? -1 : (b.added - a.added) * (libSort.dir > 0 ? 1 : -1)) * libSort.dir; }); }
+$("#libSortSel").onchange = e => { const [k, d] = LIB_SORTS[e.target.value] || LIB_SORTS.added; libSortSet(k, d); renderLibrary(); };
+setTimeout(libSortSync);
 const libNorm = t => (t || "").toLowerCase().replace(/\s*[\[(][^\])]*[\])]\s*/g, " ").replace(/^the\s+/, "").replace(/[^a-z0-9\u00c0-\uffff]+/g, " ").trim();
 const libKey = a => libNorm(a.artist) + "|" + libNorm(a.album);
 function libTwins(albums) {       // same artist + album on more than one shelf (or twice on one)
@@ -3360,21 +3430,55 @@ lfSync();
 const LS_SHELF = { CD: { shelf: ["Music/CD"] }, "Hi-Res": { shelf: ["Music/Hi-Res"] }, MP3: { shelf: ["Music/MP3"] }, rebuy: { quality: ["low"] } };
 // ---------- Library · Unknown songs: everything nobody could name yet (artist Unknown, or a "Track 7" title)
 let unk = null;
-async function loadUnknown() { try { unk = await get("/api/unknown-songs"); } catch (e) { unk = { groups: [], count: 0, error: e.message }; } return unk; }
+async function loadUnknown(folder) {
+  try { unk = await get("/api/unknown-songs" + (folder ? "?folder=" + encodeURIComponent(folder) : "")); } catch (e) { unk = { groups: [], count: 0, error: e.message }; }
+  try { unk.tidy = (await get("/api/tidy")).sources || []; } catch (e) { unk.tidy = []; }
+  return unk; }
+// ---- Sort loose songs from data discs into Music/<shelf>/<Artist>/Loose songs (archive copies only)
+let td = null;
+async function openTidy(source) {
+  td = await get("/api/tidy?source=" + encodeURIComponent(source));
+  $("#tdTitle").textContent = `Sort ${source}'s loose songs into artists`;
+  $("#tdNote").innerHTML = `Each song goes to <b>Music › Artist › Loose songs</b>, so you find it under its artist. The artist came from the song's tags or its file name; fix any you like, or untick songs to leave them where they are. The artist and title are saved into each file as tags too. Only Arkstead's archive copies move.`;
+  $("#tdRows").innerHTML = td.rows.map(r => `<tr><td class="ck"><input type="checkbox" checked data-tdid="${r.id}" aria-label="File ${esc(r.file)}"></td>
+    <td><div class="mono small tdfrom" title="${esc(r.file)}">${esc(r.file)}</div></td>
+    <td><input type="text" data-tda="${r.id}" value="${esc(r.artist)}" aria-label="Artist for ${esc(r.file)}"></td>
+    <td><input type="text" data-tdt="${r.id}" value="${esc(r.title)}" aria-label="Title for ${esc(r.file)}"></td>
+    <td class="hide-sm small muted">${esc(r.how === "tags" ? "tags" : "file name")} · ${esc(r.from_folder || "")}</td></tr>`).join("");
+  $("#tdStays").textContent = td.stays.length ? `${num(td.stays.length)} song${td.stays.length === 1 ? " has" : "s have"} no artist in tags or file name and stay${td.stays.length === 1 ? "s" : ""} put, to be named by sound in Unknown songs: ${td.stays.slice(0, 8).join(", ")}${td.stays.length > 8 ? "…" : ""}` : "";
+  $("#tdAll").checked = true; tdCount();
+  if (!$("#tdDlg").open) $("#tdDlg").showModal();
+}
+function tdCount() { const n = document.querySelectorAll("[data-tdid]:checked").length; $("#tdGo").textContent = `File ${num(n)} song${n === 1 ? "" : "s"}`; $("#tdGo").disabled = !n; }
+$("#tdDlg").addEventListener("change", e => { if (e.target.id === "tdAll") document.querySelectorAll("[data-tdid]").forEach(c => c.checked = e.target.checked); tdCount(); });
+$("#tdClose").onclick = $("#tdCancel").onclick = () => $("#tdDlg").close();
+$("#tdGo").onclick = async () => {
+  const ids = [...document.querySelectorAll("[data-tdid]:checked")].map(c => +c.dataset.tdid), edits = {};
+  td.rows.forEach(r => { const a = $(`[data-tda="${r.id}"]`).value.trim(), t = $(`[data-tdt="${r.id}"]`).value.trim(); if ((a && a !== r.artist) || (t && t !== r.title)) edits[r.id] = { artist: a || r.artist, title: t || r.title }; });
+  const b = $("#tdGo"); b.disabled = true; b.textContent = "Filing…";
+  try { const r = await post("/api/tidy", { source: td.source, ids, edits });
+    $("#tdDlg").close();
+    if (r.error) alert("Some songs couldn't move:\n" + r.error);
+    toast(`Filed ${num(r.moved)} songs under their artists${r.failed.length ? ` · ${num(r.failed.length)} need a look: ${r.failed[0].file}: ${r.failed[0].error}` : ""}`);
+    lib = null; await loadLibrary(); await loadUnknown(); renderLibrary(); }
+  catch (e) { alert(e.message); b.disabled = false; tdCount(); }
+};
+document.addEventListener("click", e => { const t = e.target.closest("[data-tidy]"); if (t) openTidy(t.dataset.tidy).catch(err => alert(err.message)); });
 function renderUnknown() {
   const g = $("#libGrid"), q = $("#libQ").value.trim().toLowerCase();
   if (!unk) { g.innerHTML = `<p class="muted">Loading…</p>`; return; }
   const mmss = s => s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "";
   const groups = unk.groups.map(x => Object.assign({}, x, { songs: x.songs.filter(t => !q || (x.folder + " " + t.title + " " + t.file).toLowerCase().includes(q)) })).filter(x => x.songs.length);
-  const intro = `<div class="libunid" style="margin-top:0"><span><b>${num(unk.count)} song${unk.count === 1 ? "" : "s"} nobody has named yet.</b> They're tagged artist <b>Unknown</b> (or have a “Track 7” title). Listen identifies them by sound with AcoustID; you pick which names to keep. ${unk.key_set ? "" : "Identifying needs a free AcoustID key: add it in Needs you."}</span></div>`;
-  if (!groups.length) { g.innerHTML = intro.replace(/<div class="libunid"[^>]*>/, '<div class="libunid" style="margin-top:0;border-style:solid">') + `<p class="muted">${unk.count ? "Nothing matches." : "✓ Every song has a name."}</p>`; return; }
+  const tidyB = (unk.tidy || []).map(t => `<div class="libunid" style="margin-top:0;border-style:solid"><span><b>${num(t.n)} loose song${t.n === 1 ? "" : "s"} from ${esc(t.source)}</b> have an artist in their tags or file name. File them under <b>Music › Artist › Loose songs</b> so you can find them by artist.</span><button class="primary small" data-tidy="${esc(t.source)}">Sort into artists…</button></div>`).join("");
+  const intro = tidyB + `<div class="libunid" style="margin-top:0"><span><b>${num(unk.count)} song${unk.count === 1 ? "" : "s"} nobody has named yet.</b> They're tagged artist <b>Unknown</b> (or have a “Track 7” title). Listen identifies them by sound with AcoustID; you pick which names to keep. ${unk.key_set ? "" : "Identifying needs a free AcoustID key: add it in Needs you."}</span></div>`;
+  if (!groups.length) { g.innerHTML = intro + `<p class="muted">${unk.count ? "Nothing matches." : "✓ Every song has a name."}</p>`; return; }
   g.innerHTML = intro + groups.map(x => {
     const sure = x.songs.filter(t => t.heard && t.heard.score >= 0.9).length, left = x.songs.filter(t => !t.tried).length;
     return `<div class="unkg"><div class="unkh"><div style="min-width:0;flex:1"><b>${esc(x.album)}</b><div class="small muted">${esc(x.folder)} · ${num(x.songs.length)} unknown</div></div>
       ${sure ? `<button class="small" data-unkall="${esc(x.folder)}">Use ${num(sure)} sure name${sure === 1 ? "" : "s"}</button>` : ""}
       <button class="small ${left ? "primary" : ""}" data-unkhear="${esc(x.folder)}">${left ? `Listen to ${num(left)}` : "Listen again"}</button></div>
       <div class="tablewrap" style="max-height:none"><table class="unkt"><tbody>${x.songs.map(t => `<tr><td style="width:44px">${playBtn(t.path, t.title || t.file)}</td><td class="mono muted small" style="width:34px">${t.track || ""}</td>
-        <td><b>${esc(t.title || t.file)}</b><div class="xs muted">${esc(t.artist || "no artist")}</div></td><td class="num mono small muted" style="width:56px">${mmss(t.seconds)}</td>
+        <td><b>${esc(t.title || t.file)}</b><div class="xs muted">${esc(t.artist || "no artist")}${t.title && t.title !== t.file ? ` · <span class="mono">${esc(t.file)}</span>` : ""}</div></td><td class="num mono small muted" style="width:56px">${mmss(t.seconds)}</td>
         <td class="heard">${t.heard ? `${esc(t.heard.title)} <small>— ${esc(t.heard.artist || "")} · ${Math.round(t.heard.score * 100)}%</small> <button class="small" data-unkuse="${esc(x.folder)}" data-file="${esc(t.file)}">Use</button>` : t.tried ? `<small class="muted">not recognised</small>` : ""}</td></tr>`).join("")}</tbody></table></div></div>`; }).join("");
 }
 document.addEventListener("click", async e => {
@@ -3414,7 +3518,7 @@ async function renderLibSongs(more) {
     ${lsRows.map(t => `<tr><td><b>${esc(t.title || t.name)}</b></td><td>${esc(t.artist || "")}</td><td class="hide-sm"><a href="#" data-album="${esc(t.folder)}">${esc(t.album || t.folder.split("/").pop())}</a></td>
       <td class="hide-sm mono">${esc(t.year || "")}</td><td><span class="chip ${QCLS[t.quality] || ""}">${esc(fq(t))}</span></td><td class="num mono">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="hide-sm small muted">${t.mtime ? new Date(t.mtime * 1000).toISOString().slice(0, 10) : ""}</td>
-      <td><div class="acts">${t.nsfw ? "" : shareBtn("track", t.path, t.title)}${playBtn(t.path, t.title || t.name)}${finderBtn(t.path)}</div></td></tr>`).join("")}</tbody></table></div>
+      <td><div class="acts">${favBtn(t.path, t.nsfw, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title)}${playBtn(t.path, t.title || t.name)}${finderBtn(t.path)}</div></td></tr>`).join("")}</tbody></table></div>
     ${r.matched > lsRows.length ? `<div style="margin-top:10px"><button id="lsMore">Show more (${num(r.matched - lsRows.length)} left)</button></div>` : ""}`
     : `<p class="muted">No songs match.</p>`;
 }
@@ -3450,7 +3554,7 @@ async function renderRecent() {
   const hideN = !showNsfw();
   window._recent = gs;
   const body = gs.map((g, gi) => {
-    const albs = g.albums.length ? `<div class="ralbs">${g.albums.map(a => `<button class="ralb" data-ralb="${esc(a.path)}" title="Show in Finder"><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`}</span><b class="small">${esc(a.album)}</b><span class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""}</span></button>`).join("")}</div>` : "";
+    const albs = g.albums.length ? `<div class="ralbs">${g.albums.map(a => `<button class="ralb" data-ralb="${esc(a.path)}" title="Open album: play it, or show it in Finder"><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`}</span><b class="small">${esc(a.album || a.path.split("/").pop())}</b><span class="small muted">${esc(/^_/.test(a.artist || "") ? "not named yet" : a.artist || "")}${a.year ? " · " + esc(a.year) : ""}</span></button>`).join("")}</div>` : "";
     const tiles = g.items.length ? `<div class="rtiles">${g.items.map((x, i) => `<button class="gtile" data-rlb="${gi}:${i}" aria-label="${esc(x.name)}"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}">${x.kind === "video" ? `<span class="gdur">▶</span>` : ""}</button>`).join("")}</div>` : "";
     const total = Object.values(g.counts).reduce((a, b) => a + b, 0), shown = g.items.length + g.albums.length;
     return `<div class="rgrp"><div class="rhead"><b>${esc(g.title)}</b><span class="chip">${g.how === "ripped" ? "ripped from CD" : "copied in"}</span>${g.partial ? `<a class="chip warn" href="#/history/${esc(g.source)}" data-dhgo="${esc(g.source)}" title="Some tracks couldn't be read yet">partly read</a>` : ""}<span class="small muted">${esc(ago(g.when))} · ${cnt(g.counts)}${recentKind ? "" : " · " + fmt(g.bytes)}</span></div>${albs}${tiles}
@@ -3463,7 +3567,7 @@ document.addEventListener("click", e => {
   const d = e.target.closest("[data-rdays]"); if (d) { recentDays = +d.dataset.rdays; return renderRecent(); }
   const rk = e.target.closest("[data-rkind]"); if (rk) { recentKind = rk.dataset.rkind; return renderRecent(); }
   const t = e.target.closest("[data-rlb]"); if (t) { const [gi, i] = t.dataset.rlb.split(":").map(Number); return openLightbox(window._recent[gi].items, i); }
-  const a = e.target.closest("[data-ralb]"); if (a) return post("/api/reveal", { path: ARCHIVE_PATH + "/" + a.dataset.ralb }).catch(err => alert(err.message));
+  const a = e.target.closest("[data-ralb]"); if (a) return openAlbum(a.dataset.ralb);
 });
 // ---------- Library · Photos & home videos ----------
 let gal = { year: "", month: "", ext: "", sort: "new" }, galRows = [], galRes = null, galSeq = 0, galKind = "";
@@ -3473,21 +3577,23 @@ async function renderGallery(more) {
   const nsfwTab = libTab === "nsfw";
   if (nsfwTab && !gal.nkind) gal.nkind = "photo";
   const kind = nsfwTab ? gal.nkind : libTab === "photos" ? "photo" : "video", seq = ++galSeq, gk = libTab + kind;
-  if (galKind !== gk) { gal = { year: "", month: "", ext: "", sort: "new", nkind: gal.nkind }; galKind = gk; }
+  if (galKind !== gk) { gal = { year: "", month: "", ext: "", sort: "new", nkind: gal.nkind, fav: gal.fav && libTab === "nsfw" && galKind.startsWith("nsfw") }; galKind = gk; }
   const nq = nsfwTab ? "&nsfw=1" : "", hideN = nsfwTab && !showNsfw();
   let mode = "grid"; try { mode = localStorage.getItem("libMode") || "grid"; } catch (e) {}
   if (mode === "songs") mode = "grid";
   $("#libMode [data-mode=songs]").hidden = true;
   document.querySelectorAll("#libMode button").forEach(b => { b.classList.toggle("on", b.dataset.mode === mode); b.setAttribute("aria-pressed", b.dataset.mode === mode); });
   $("#libGrid").classList.add("tableview");
-  const qs = new URLSearchParams({ type: kind, q: $("#libQ").value.trim(), year: gal.year, month: gal.month, ext: gal.ext, sort: gal.sort, offset: more ? galRows.length : 0, limit: 240, nsfw: nsfwTab ? "1" : "" });
+  const qs = new URLSearchParams({ type: kind, q: $("#libQ").value.trim(), year: gal.year, month: gal.month, ext: gal.ext, sort: gal.sort, offset: more ? galRows.length : 0, limit: 240, nsfw: nsfwTab ? "1" : "", fav: gal.fav ? "1" : "" });
+  if (!FAV.size) await favLoad();
   if (!more) $("#libGrid").innerHTML = `<p class="muted">Loading…</p>`;
   const r = await get("/api/gallery?" + qs);
   if (seq !== galSeq) return;
   if (nsfwTab) r.rows.forEach(x => x.nsfw = true);
   galRes = r; galRows = more ? galRows.concat(r.rows) : r.rows;
   const chip = (attr, v, label, on) => `<button class="chip ${on ? "on" : ""}" data-${attr}="${esc(v)}">${label}</button>`;
-  $("#libShelves").innerHTML = (nsfwTab ? chip("gk", "photo", "Photos", kind === "photo") + chip("gk", "video", "Videos", kind === "video") + `<span style="width:100%"></span>` : "") + chip("gy", "", "All years", !gal.year) + r.years.map(([y, n]) => chip("gy", y, `${esc(y)} · ${num(n)}`, gal.year === y)).join("")
+  $("#libShelves").innerHTML = (nsfwTab ? chip("gk", "photo", "Photos", kind === "photo") + chip("gk", "video", "Videos", kind === "video") : "")
+    + `<button class="chip ${gal.fav ? "on" : ""}" data-gfav="1" aria-pressed="${!!gal.fav}" style="display:inline-flex;align-items:center;gap:5px"><span class="favb ${nsfwTab ? "devil" : ""} on" style="width:16px;height:16px;pointer-events:none">${nsfwTab ? DEVIL_SVG : STAR_SVG}</span>${nsfwTab ? "Devil favorites" : "Favorites"}</button><span style="width:100%"></span>` + chip("gy", "", "All years", !gal.year) + r.years.map(([y, n]) => chip("gy", y, `${esc(y)} · ${num(n)}`, gal.year === y)).join("")
     + (r.months.length > 1 ? `<span style="width:100%"></span>` + chip("gm", "", "Whole year", !gal.month) + r.months.map(([m, n]) => chip("gm", +m, `${MONTHS[+m] || m} · ${num(n)}`, +gal.month === +m)).join("") : "");
   const bar = (hideN ? `<div class="small" style="color:#c9a3ff;margin-bottom:8px">“Hide NSFW names” is on, so previews are blurred and names hidden. Untick it at the top of the page to see them.</div>` : "") + `<div class="gbar"><span class="small muted">${num(r.matched)} ${kind === "photo" ? "photos" : "videos"} · ${fmt(r.size)}${r.duration ? " · " + fmtDur(r.duration) : ""}</span><span style="flex:1"></span>
     ${r.exts.length > 1 ? `<select id="galExt" aria-label="File type"><option value="">All types</option>${r.exts.map(([x, n]) => `<option value="${esc(x)}" ${gal.ext === x ? "selected" : ""}>${esc(x.toUpperCase())}${x === "orf" || x === "cr2" || x === "nef" || x === "arw" || x === "dng" ? " (camera RAW)" : ""} · ${num(n)}</option>`).join("")}</select>` : ""}
@@ -3498,14 +3604,14 @@ async function renderGallery(more) {
     body = `<div class="tablewrap" style="max-height:none"><table class="libt"><thead><tr><th style="width:56px"></th><th>Name</th><th>Date</th><th class="hide-sm">Type</th>${kind === "video" ? `<th class="num">Length</th>` : `<th class="hide-sm">Size (px)</th>`}<th class="num">File size</th><th></th></tr></thead><tbody>
       ${galRows.map((x, i) => `<tr><td><img class="sthumb ${hideN ? "blur" : ""}" loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}${nq}" data-glb="${i}"></td><td class="${hideN ? "blur" : ""}"><b>${esc(x.name)}</b><div class="path muted">${esc(x.folder)}</div></td><td>${esc(x.date || x.year || "")}</td>
         <td class="hide-sm">${esc((x.ext || "").toUpperCase())}</td>${kind === "video" ? `<td class="num mono">${x.duration ? fmtDur(x.duration) : ""}</td>` : `<td class="hide-sm mono small">${x.width ? x.width + "×" + x.height : ""}</td>`}
-        <td class="num mono">${fmt(x.size)}</td><td><div class="acts">${finderBtn(x.path)}</div></td></tr>`).join("")}</tbody></table></div>`;
+        <td class="num mono">${fmt(x.size)}</td><td><div class="acts">${favBtn(x.path, nsfwTab)}${finderBtn(x.path)}<button class="ib trashb" data-trash="${esc(x.path)}" title="Move to Trash" aria-label="Move to Trash"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg></button></div></td></tr>`).join("")}</tbody></table></div>`;
   } else {
     let last = null, h = "";
     galRows.forEach((x, i) => {
       const day = gal.sort === "new" || gal.sort === "old" ? (x.date || x.year || "").slice(0, 10) : null;
       if (day !== null && day !== last) { const n = galRows.filter(y => (y.date || y.year || "").slice(0, 10) === day).length; h += `<div class="ghead">${esc(niceDate(day))}<span class="small muted">${n}</span></div>`; last = day; }
       const raw = /^(orf|cr2|cr3|nef|arw|dng|rw2|raf)$/.test(x.ext || "");
-      h += `<button class="gtile" data-glb="${i}" title="${hideN ? "" : esc(x.name) + " · "}${esc(x.date || "")}" aria-label="${hideN ? "NSFW item" : esc(x.name)}, ${esc(niceDate(x.date))}"><img loading="lazy" alt="" class="${hideN ? "blur" : ""}" style="${hideN ? "filter:blur(18px)" : ""}" src="/api/thumb?path=${encodeURIComponent(x.path)}${nq}">${raw ? `<span class="graw">RAW</span>` : ""}${x.duration ? `<span class="gdur">${fmtDur(x.duration)}</span>` : kind === "video" ? `<span class="gdur">▶</span>` : ""}</button>`;
+      h += `<button class="gtile" data-glb="${i}" title="${hideN ? "" : esc(x.name) + " · "}${esc(x.date || "")}" aria-label="${hideN ? "NSFW item" : esc(x.name)}, ${esc(niceDate(x.date))}"><img loading="lazy" alt="" class="${hideN ? "blur" : ""}" style="${hideN ? "filter:blur(18px)" : ""}" src="/api/thumb?path=${encodeURIComponent(x.path)}${nq}">${raw ? `<span class="graw">RAW</span>` : ""}${FAV.has(x.path) ? `<span class="gfav ${nsfwTab ? "devil" : ""}" aria-label="favorite">${nsfwTab ? DEVIL_SVG : STAR_SVG}</span>` : ""}${x.duration ? `<span class="gdur">${fmtDur(x.duration)}</span>` : kind === "video" ? `<span class="gdur">▶</span>` : ""}</button>`;
     });
     body = `<div class="gtiles">${h}</div>`;
   }
@@ -3516,6 +3622,7 @@ async function renderGallery(more) {
 }
 document.addEventListener("click", e => {
   const gk = e.target.closest("[data-gk]"); if (gk) { gal.nkind = gk.dataset.gk; return renderGallery(); }
+  if (e.target.closest("[data-gfav]")) { gal.fav = !gal.fav; return renderGallery(); }
   const y = e.target.closest("[data-gy]"); if (y) { gal.year = y.dataset.gy; gal.month = ""; return renderGallery(); }
   const m = e.target.closest("[data-gm]"); if (m) { gal.month = m.dataset.gm; return renderGallery(); }
   if (e.target.id === "galMore") { e.target.disabled = true; return renderGallery(true); }
@@ -3543,6 +3650,7 @@ function lbShow() {
     : `<img alt="${esc(x.name)}" src="${lbFs() && LB_WEB_IMG.test(x.ext || "") ? "/api/play?path=" + encodeURIComponent(x.path) : "/api/thumb?path=" + encodeURIComponent(x.path) + "&s=1600" + nq}">`)
     + (lbI > 0 ? `<button class="lbnav" style="left:10px" id="lbPrev" aria-label="Previous">‹</button>` : "") + (lbI < lbList.length - 1 ? `<button class="lbnav" style="right:10px" id="lbNext" aria-label="Next">›</button>` : "");
   $("#lbDock").hidden = !vid;
+  $("#lbFavWrap").innerHTML = favBtn(x.path, x.nsfw, x.name).replace('class="favb', 'class="ib favb');
   $("#lbTitle").textContent = x.name;
   $("#lbInfo").textContent = [niceDate(x.date), (x.ext || "").toUpperCase(), x.width ? x.width + "×" + x.height : "", x.duration ? fmtDur(x.duration) : "", fmt(x.size), `${lbI + 1} of ${lbList.length}`].filter(Boolean).join(" · ");
 }
@@ -3603,12 +3711,22 @@ $("#lbStage").addEventListener("dblclick", e => { if (e.target.tagName === "IMG"
 }));
 $("#lbDlg").addEventListener("close", () => { if (lbFs()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); $("#lbStage").innerHTML = ""; });
 $("#lbClose").onclick = () => $("#lbDlg").close();
+$("#lbTrash").onclick = async () => {
+  const x = lbList[lbI]; if (!x) return;
+  const vid = x.kind === "video" || /^(mov|mp4|m4v|avi|mkv|mts|webm)$/.test(x.ext || "");
+  const v = $("#lbStage video"); if (v) v.pause();
+  try {
+    if (!(await trashPaths([x.path], x.nsfw && !showNsfw() ? `this ${vid ? "video" : "photo"}` : `“${x.name}”`))) return;
+    lbList.splice(lbI, 1);
+    if (!lbList.length) $("#lbDlg").close(); else { lbI = Math.min(lbI, lbList.length - 1); lbShow(); }
+    if (curPage === "library" && libTab !== "music" && libTab !== "recent") renderGallery(); else if (curPage === "library" && libTab === "recent") { recent = null; renderRecent(); }
+  } catch (e) { alert(e.message); }
+};
 $("#lbFinder").onclick = () => lbList[lbI] && post("/api/reveal", { path: ARCHIVE_PATH + "/" + lbList[lbI].path }).catch(e => alert(e.message));
 
 function renderLibTable(al, vc) {
   const fmtTag = a => a.shelf === "CD" ? "CD rip" : a.tag || a.shelf;
-  const val = (a, k) => k === "album" ? a.album.toLowerCase() : k === "artist" ? (a.artist || "").toLowerCase() : k === "year" ? (a.year || "") : k === "tracks" ? a.tracks : k === "fmt" ? fmtTag(a) : a.added;
-  const rows = al.slice().sort((a, b) => { const x = val(a, libSort.k), y = val(b, libSort.k); return (x > y ? 1 : x < y ? -1 : 0) * libSort.dir; });
+  const rows = libSorted(al);
   const th = (k, t, cls) => `<th class="${cls || ""}" data-lsort="${k}" ${libSort.k === k ? `aria-sort="${libSort.dir > 0 ? "ascending" : "descending"}"` : ""} scope="col">${t}${libSort.k === k ? `<span> ${libSort.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`;
   const hue = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   const thumb = a => a.cover ? `<div class="thumb"><img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}"></div>`
@@ -3617,7 +3735,7 @@ function renderLibTable(al, vc) {
     <td><b>${esc(d.title)}</b></td><td>${esc(d.artist)}</td><td class="hide-sm">${esc(d.year || "")}</td><td class="hide-sm mono">${d.tracks.length}</td>
     <td><span class="chip vcd">Virtual CD · ${d.pct || 0}%</span></td><td class="hide-sm"></td><td></td></tr>`).join("");
   const arows = rows.map(a => `<tr data-album="${esc(a.path)}" tabindex="0" title="${esc(a.path)}"><td>${thumb(a)}</td>
-    <td><b>${esc(a.album)}</b></td><td>${esc(a.artist)}</td><td class="hide-sm">${esc(a.year || "")}</td><td class="hide-sm mono">${num(a.tracks)}</td>
+    <td><b>${esc(a.album)}</b>${a.favs ? `<span class="albfav">★ ${num(a.favs)}</span>` : ""}</td><td>${esc(a.artist)}</td><td class="hide-sm">${esc(a.year || "")}</td><td class="hide-sm mono">${num(a.tracks)}</td>
     <td><span class="chip ${a.shelf === "CD" ? "ok" : a.rebuy ? "warn" : a.shelf === "Hi-Res" ? "act" : ""}">${esc(fmtTag(a))}${a.rebuy ? " · re-buy?" : ""}</span></td>
     <td class="hide-sm small muted">${a.added ? when(new Date(a.added * 1000).toISOString()).slice(0, 10) : ""}</td>
     <td><div class="acts">${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div></td></tr>`).join("");
@@ -3626,20 +3744,28 @@ function renderLibTable(al, vc) {
 }
 document.addEventListener("click", e => {
   const m = e.target.closest("#libMode button"); if (m) { try { localStorage.setItem("libMode", m.dataset.mode); } catch (er) {} return renderLibrary(); }
-  const h = e.target.closest("[data-lsort]"); if (h) { const k = h.dataset.lsort; libSort = libSort.k === k ? { k, dir: -libSort.dir } : { k, dir: k === "added" || k === "tracks" ? -1 : 1 }; renderLibrary(); }
+  const h = e.target.closest("[data-lsort]"); if (h) { const k = h.dataset.lsort; libSortSet(k, libSort.k === k ? -libSort.dir : k === "added" || k === "tracks" ? -1 : 1); renderLibrary(); }
 });
 
 // ---------- Album track list (pop-over) ----------
-let alCur = null;
+let alCur = null, alTracks = [];
+function alFavPaint() {
+  const w = $("#alFavWrap"); if (!w || !alCur) return;
+  const ps = alTracks.map(t => t.path), all = ps.length && ps.every(p => FAV.has(p)), nsfw = isNsfwPath(alCur.path);
+  w.innerHTML = ps.length ? `<button class="favb big ${nsfw ? "devil" : ""} ${all ? "on" : ""}" id="alFav" aria-pressed="${all}">${nsfw ? DEVIL_SVG : STAR_SVG}${all ? "Favorited" : "Favorite album"}</button>` : "";
+}
+document.addEventListener("click", e => { if (!e.target.closest("#alFav")) return; const ps = alTracks.map(t => t.path); favSet(ps, !ps.every(p => FAV.has(p))).catch(err => alert(err.message)); });
 async function openAlbum(path) {
   const a = (lib && lib.albums || []).find(x => x.path === path) || { album: path.split("/").pop(), artist: "", path };
   alCur = a; const d = $("#alDlg");
   $("#alTitle").textContent = a.album; $("#alSub").textContent = [a.artist, a.year].filter(Boolean).join(" · ");
   $("#alArt").innerHTML = a.cover ? `<img alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`;
-  $("#alChips").innerHTML = ""; $("#alRows").innerHTML = `<tr><td class="muted">Loading tracks…</td></tr>`;
+  $("#alChips").innerHTML = ""; $("#alRows").innerHTML = `<tr><td class="muted">Loading tracks…</td></tr>`; alTracks = []; alFavPaint();
+  $("#alIdent").hidden = !/^Music\//.test(path);
   if (!d.open) d.showModal();
   try {
     const r = await get("/api/album?path=" + encodeURIComponent(path));
+    alTracks = r.tracks; r.tracks.forEach(t => t.fav ? FAV.add(t.path) : FAV.delete(t.path)); alFavPaint();
     const t0 = r.tracks[0] || {}, multiArtist = new Set(r.tracks.map(t => t.artist)).size > 1;
     const fmtq = t => t.codec === "flac" || t.codec === "alac" ? `${(t.codec || "").toUpperCase()} ${t.bits || 16}/${((t.rate || 44100) / 1000).toFixed(1).replace(/\.0$/, "")}` : `${(t.ext || t.codec || "").toUpperCase()} ${t.kbps ? t.kbps + " kbps" : ""}`;
     $("#alSrc") && $("#alSrc").remove();
@@ -3649,7 +3775,7 @@ async function openAlbum(path) {
       <td><b>${esc(t.title || t.name)}</b>${multiArtist && t.artist ? `<div class="small muted">${esc(t.artist)}</div>` : ""}</td>
       <td class="mono small muted" style="width:56px;text-align:right">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="small muted" style="width:120px">${esc(fmtq(t))}</td>
-      <td style="width:84px"><div class="rowact">${t.nsfw ? "" : shareBtn("track", t.path, t.title || t.name)}${playBtn(t.path, t.title || t.name)}</div></td></tr>`).join("") || `<tr><td class="muted">No tracks indexed for this folder yet.</td></tr>`;
+      <td style="width:120px"><div class="rowact">${favBtn(t.path, t.nsfw, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title || t.name)}${playBtn(t.path, t.title || t.name)}</div></td></tr>`).join("") || `<tr><td class="muted">No tracks indexed for this folder yet.</td></tr>`;
   } catch (e) { $("#alRows").innerHTML = `<tr><td style="color:var(--bad)">${esc(e.message)}</td></tr>`; }
 }
 $("#alClose").onclick = () => $("#alDlg").close();
@@ -3748,7 +3874,14 @@ document.querySelectorAll("dialog").forEach(dl => dl.addEventListener("close", (
 }));
 $("#alDlg").addEventListener("click", e => { if (e.target === $("#alDlg")) $("#alDlg").close(); });
 $("#alPlay").onclick = () => alCur && playPath(alCur.path);
-$("#alFinder").onclick = () => alCur && post("/api/reveal", { path: alCur.path }).catch(e => alert(e.message));
+$("#alFinder").onclick = () => alCur && post("/api/reveal", { path: ARCHIVE_PATH + "/" + alCur.path }).catch(e => alert(e.message));
+$("#alIdent").onclick = async () => { if (!alCur) return; const p = alCur.path; $("#alDlg").close();
+  libTab = "music"; libShelf = "unknown"; $("#libQ").value = ""; if (curPage !== "library") location.hash = "#/library";
+  unk = { groups: [], count: 0 }; renderLibrary(); await loadUnknown(p); renderLibrary();
+  setTimeout(() => { const g = [...document.querySelectorAll("[data-unkhear]")].find(b => b.dataset.unkhear === p); if (g) g.closest(".unkg").scrollIntoView({ block: "start", behavior: "smooth" }); }, 50); };
+$("#alTrash").onclick = async () => { if (!alCur) return;
+  try { if (await trashPaths([alCur.path], `the album “${alCur.album}” (${num(alTracks.length)} songs)`)) { $("#alDlg").close(); lib = null; if (curPage === "library") loadLibrary(); } }
+  catch (e) { alert(e.message); } };
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-tracks]"); if (t) { e.stopPropagation(); return openAlbum(t.dataset.tracks); }
   if (e.target.closest("button,a,input")) return;
@@ -4479,7 +4612,7 @@ function renderResults() {
     const fav = album ? r.favs >= r.files && r.files > 0 : r.favs > 0, part = album && r.favs > 0 && !fav;
     return `<tr data-key="${esc(r.key)}" style="${sSel.has(r.key) || sAll ? "background:rgba(92,200,255,.07)" : ""}">
       <td class="ck"><input type="checkbox" data-sk="${esc(r.key)}" ${sSel.has(r.key) || sAll ? "checked" : ""} aria-label="Select ${esc(title)}"></td>
-      <td><button class="star ${fav ? "on" : ""}" data-star="${esc(r.key)}" title="${fav ? "Unfavorite" : part ? "Some favorited · favorite all" : "Favorite"}" aria-label="Favorite">${fav ? "★" : part ? "⯪" : "☆"}</button></td>
+      <td><button class="star ${fav ? "on" : ""}" data-star="${esc(r.key)}" title="${fav ? "Unfavorite" : part ? "Some favorited · favorite all" : "Favorite"}" aria-label="Favorite">${nsfw ? `<span class="favb devil ${fav || part ? "on" : ""}" style="pointer-events:none">${DEVIL_SVG}</span>` : fav ? "★" : part ? "⯪" : "☆"}</button></td>
       <td class="tcol ${nsfw && hide ? "blur" : ""}"><div class="tcell">${!album && !nsfw && (r.type === "photo" || r.type === "video") ? `<img class="sthumb" loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(r.path)}" data-slb="${esc(r.path)}">` : ""}<div style="min-width:0"><b>${esc(title)}</b><div class="small muted">${esc(sub || (r.date || ""))}</div></div></div></td>
       <td>${qualCell(r)}</td><td class="num mono">${album ? num(r.files) : esc(r.track || "")}</td>
       <td class="num mono">${r.duration ? fmtDur(r.duration) : "—"}</td><td class="num mono">${fmt(r.size)}</td>
@@ -4522,6 +4655,11 @@ async function favSel(on) {
 }
 $("#sFavOn").onclick = () => favSel(true);
 $("#sFavOff").onclick = () => favSel(false);
+$("#sTrash").onclick = async () => {
+  if (sAll) return alert("Tick the rows to move to the Trash (select all matching isn't allowed for this, to be safe).");
+  const keys = [...sSel]; if (!keys.length) return;
+  try { if (await trashPaths(keys, `${num(keys.length)} ticked item${keys.length === 1 ? "" : "s"}`)) { sSel.clear(); loadSearch(); } } catch (e) { alert(e.message); }
+};
 $("#sSaveView").onclick = () => openView(sEditView ? { ...sEditView, query: { ...sq } } : { query: { ...sq } });
 document.addEventListener("click", e => {
   if (e.target.id === "sEditDone") $("#sSaveView").click();
@@ -5939,6 +6077,7 @@ function plStart() {
   $("#player").hidden = false;
   $("#player").classList.toggle("vid", it.kind === "video");
   $("#plTitle").textContent = it.name;
+  $("#plFavWrap").innerHTML = it.path ? favBtn(it.path, it.nsfw, it.name).replace('class="favb', 'class="ib favb') : "";
   $("#plShare").hidden = !canShareItem(it.kind === "video" ? "video" : "music", it.path);
   $("#plBig").hidden = $("#plUndock").hidden = it.kind !== "video"; $("#plEq").hidden = it.kind === "video";
   $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${it.ext.toUpperCase()} · ${it.path.split("/").slice(-3, -1).join(" / ")}`;

@@ -367,6 +367,24 @@ def set_favorite(paths, on):
     return len(paths)
 
 
+
+def forget(paths):
+    """Drop index rows (and favorites) for files or folders that are no longer there."""
+    c = db()
+    for p in paths:
+        p = p.strip("/")
+        for t in ("items", "favorites", "song_tags"):
+            c.execute("DELETE FROM %s WHERE path=? OR path LIKE ? ESCAPE '\\'" % t, (p, p.replace("%", "\\%").replace("_", "\\_") + "/%"))
+    c.commit(); c.close()
+
+
+def favorites(prefix=""):
+    c = db(ro=True)
+    try: return [r[0] for r in c.execute("SELECT path FROM favorites WHERE path LIKE ? ORDER BY ts DESC", (prefix + "%",))]
+    except sqlite3.OperationalError: return []
+    finally: c.close()
+
+
 # ---------------------------------------------------------------- layout templates
 TOKENS = ["artist", "album", "year", "title", "track", "letter", "format", "quality", "date", "yyyy", "mm", "dd", "shelf", "filename", "folder"]
 QUAL_LABEL = {"hires": "Hi-Res", "lossless": "Lossless", "good": "Lossy 256+", "ok": "Lossy 192", "low": "Lossy low"}

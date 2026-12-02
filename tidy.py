@@ -1,0 +1,69 @@
+"""Loose songs: a song that came in on its own (a data disc's dump folder, not a whole album) goes under its artist,
+Music/<shelf>/<Artist>/Loose songs/<Title>.<ext>, so it can be found by artist like everything else.
+
+The artist comes from the song's tags when they are real, otherwise from its file name ("Foo Fighters - My Hero",
+"(Aqua) My Oh My"). Spellings are matched to artist folders the archive already has. A song with no artist
+anywhere stays where it is, to be identified by its sound. Only our own archive copies are ever moved here.
+"""
+import os, re
+from paths import ARCHIVE
+
+LOOSE = "Loose songs"
+_JUNK = re.compile(r"^\s*(_.*|unidentified|unknown( artist)?|various( artists)?|va|artist|track ?\d*|\?+|(cd|dvd|bd)-\d+)?\s*$", re.I)
+_SQ = lambda s: re.sub(r"[^a-z0-9]", "", (s or "").lower())
+
+
+def good_artist(a):
+    a = (a or "").strip()
+    return "" if _JUNK.match(a) else a
+
+
+def from_name(stem):
+    """("Foo Fighters", "My Hero") from "Foo Fighters - My Hero", "(Aqua) My Oh My" or "03 - Blink 182 - Adam Song"."""
+    s = re.sub(r"_+", " ", stem).strip()
+    m = re.match(r"^\(([^)]{2,60})\)\s*(.+)$", s)
+    if m: return m.group(1).strip(), m.group(2).strip()
+    m = re.match(r"^(?:\d{1,3}\s*[-.]\s*)?(.+?)\s+-\s+(.+)$", s)
+    if m and not m.group(1).isdigit(): return m.group(1).strip(), m.group(2).strip()
+    m = re.match(r"^([A-Za-z][^-]*\s[^-]*?)-(?:\d{1,3}-)?([^-].+)$", s)      # "Billy Joel-We Didn't Start The Fire", "Vertical Horizon-03-Everything"
+    if m: return m.group(1).strip(), m.group(2).strip()
+    return "", ""
+
+
+def known_artists():
+    """Artist folders already in Music/, by lower-case and squashed spelling ("backstreetboys" -> "Backstreet Boys")."""
+    out = {}
+    for shelf in ("CD", "Hi-Res", "MP3"):
+        try: names = os.listdir(os.path.join(ARCHIVE, "Music", shelf))
+        except OSError: continue
+        for n in sorted(names):
+            if n.startswith((".", "_")) or n == LOOSE: continue
+            out.setdefault(n.lower(), n); out.setdefault(_SQ(n), n)
+    return out
+
+
+def nice_artist(a, known):
+    a = re.sub(r"\s+", " ", re.sub(r"_+", " ", a)).strip(" -._")
+    if re.match(r"^\(.*\)$", a): a = a[1:-1].strip()
+    k = known.get(a.lower()) or known.get(_SQ(a))
+    if k: return k
+    a = a.title() if a.islower() or (a.isupper() and len(a) > 4) or re.match(r"^[a-z][A-Z]", a) else a
+    known.setdefault(a.lower(), a); known.setdefault(_SQ(a), a)     # the same artist spelled two ways in one batch
+    return a
+
+
+def song_home(tag_artist, tag_title, filename, known):
+    """(artist, title, how) for a loose song, or None when no artist can be found."""
+    stem = os.path.splitext(filename)[0]
+    fa, ft = from_name(stem)
+    ta = good_artist(tag_artist)
+    squashed = ta and " " not in ta and ta.islower() and len(ta) > 8      # "backstreetboys": a readable file name wins
+    if ta and not (squashed and fa): artist, how = ta, "tags"
+    elif fa: artist, how = fa, "file name"
+    elif ta: artist, how = ta, "tags"
+    else: return None
+    t = re.sub(r"\.(mp3|flac|m4a|wav|ogg|opus|aac|wma)$", "", (tag_title or "").strip(), flags=re.I)
+    if not t or _SQ(t) == _SQ(stem) or how == "file name": t = ft or t or stem
+    t = re.sub(r"\s+", " ", t).strip(" ._-") or stem
+    if t.islower(): t = t[:1].upper() + t[1:]
+    return nice_artist(artist, known), t, how
