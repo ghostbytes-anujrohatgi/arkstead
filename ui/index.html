@@ -6918,10 +6918,10 @@ async function rvDiscSongs(sj) {
   else if (one) {
     const al = albums[0][0], h0 = got[0], art = artists[0][0], dest = `Music/CD/${art}/${h0.year ? h0.year + " - " : ""}${al}`;
     ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>All ${num(tr.length)} songs are from one album</b><small>${esc(al)}${h0.year ? " (" + esc(h0.year) + ")" : ""} · ${esc(art)} · ${pct}, heard by AcoustID</small></div>
-      <div class="rvacts"><button data-rvmix="${esc(id)}">Name it as a mix…</button><button class="primary" data-rvfile="${esc(id)}">File as ${esc(al)}</button></div></div>
+      <div class="rvacts"><button data-rvloose="${esc(id)}">Keep as loose songs…</button><button data-rvmix="${esc(id)}">Name it as a mix…</button><button class="primary" data-rvfile="${esc(id)}">File as ${esc(al)}</button></div></div>
       <p class="xs muted" style="margin:0">Files to <span class="mono">${esc(dest)}</span>. The audio is checked unchanged afterwards. <button class="linkish" data-dname="${esc(id)}">Change artist or album…</button></p>`;
   } else if (got.length) ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>${num(got.length)} of ${num(tr.length)} songs recognised${albums.length > 1 ? `, from ${num(albums.length)} albums` : ""}</b><small>${albums.length > 1 ? "Looks like a mix or a disc burned from files." : "Some weren't recognised: listen and type those."} ${pct}.</small></div>
-      <div class="rvacts"><button data-rvhear="${esc(id)}">Listen again</button><button class="primary" data-rvmix="${esc(id)}">Name it as a mix…</button></div></div>`;
+      <div class="rvacts"><button data-rvhear="${esc(id)}">Listen again</button><button data-rvloose="${esc(id)}">Keep as loose songs…</button><button class="primary" data-rvmix="${esc(id)}">Name it as a mix…</button></div></div>`;
   else if ((info.heard || []).length) ans = `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>None of the songs were recognised</b><small>AcoustID doesn't know these recordings. Listen with ▶ and type the names from the sleeve.</small></div><div class="rvacts"><button class="primary" data-dname="${esc(id)}">Type the names…</button></div></div>`;
   else ans = `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>Nothing knew this disc as a whole</b><small>It may be a mix or a disc burned from files. Identify each song by its sound, or listen first.</small></div></div>
     <div class="rvacts"><button class="primary" data-rvhear="${esc(id)}">Identify each song by sound</button>${folder ? `<button data-discplay="${esc(folder)}|0" data-whole="1">▶ Play the disc</button>` : ""}<button data-dname="${esc(id)}">Type it from the sleeve…</button></div>`;
@@ -6994,6 +6994,18 @@ document.addEventListener("click", async e => {
       const b = $("#rvBody"); if (b && b.dataset.for === id) b.innerHTML = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>Filed</b><small>${esc(r.disc.dest)} · audio checked unchanged. Moving on…</small></div></div>`;
       rvSubj = rvSubj.filter(x => x.id !== id); if (rvSel === id) rvSel = null; rvRenderSide();
       refresh(); setTimeout(() => loadReview(), 1800); }
+    catch (err) { if (acts && acts.isConnected) acts.innerHTML = was; alert(err.message); }
+    return; }
+  const lo = e.target.closest("[data-rvloose]");
+  if (lo) { const info = $("#rvBody")._info, id = lo.dataset.rvloose; if (!info) return;
+    const hs = {}; (info.heard || []).forEach(t => hs[t.n] = t.heard); const n = info.tracks.length, named = info.tracks.filter(t => hs[t.n]).length;
+    if (!confirm(`Keep ${id} as ${num(n)} loose songs?\n\nEach song gets its own title and artist and no album, so players list it under its artist. ${n - named ? `${num(n - named)} not recognised are saved with artist Unknown (Library › Unknown songs). ` : ""}The files stay together in Music/CD/Loose songs/${id}. The audio is checked unchanged.`)) return;
+    const acts = lo.closest(".rvacts"), was = acts ? acts.innerHTML : "";
+    if (acts) acts.innerHTML = `<span class="rvai spin" style="width:22px;height:22px" aria-hidden="true"></span><span class="small" role="status">Tagging ${num(n)} loose songs, then checking the audio is unchanged. About ${Math.max(10, n * 4)} seconds; you can keep using the app.</span>`;
+    try { const r = await post("/api/disc-name", { id, loose: true, tracks: info.tracks.map(t => { const h = hs[t.n] || {}; return { n: t.n, title: h.title || "", artist: h.artist || "", from: h.album || "" }; }) });
+      toast(`${id} kept as loose songs in ${r.disc.dest}. Audio checked unchanged`);
+      const b = $("#rvBody"); if (b && b.dataset.for === id) b.innerHTML = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>Kept as loose songs</b><small>${esc(r.disc.dest)} · audio checked unchanged. Moving on…</small></div></div>`;
+      rvSubj = rvSubj.filter(x => x.id !== id); if (rvSel === id) rvSel = null; rvRenderSide(); refresh(); setTimeout(() => loadReview(), 1800); }
     catch (err) { if (acts && acts.isConnected) acts.innerHTML = was; alert(err.message); }
     return; }
   const m = e.target.closest("[data-rvmix]");

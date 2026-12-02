@@ -1413,6 +1413,7 @@ def _clean_name(x):
     return re.sub(r'[\x00-\x1f/:\\]', " ", str(x or "")).strip()[:120]
 
 
+LOOSE_FOLDER = "Loose songs"   # Music/CD/Loose songs/<disc id>: a disc's songs kept together on disk, tagged song by song
 UNKNOWN_ARTIST = "Unknown"      # the marker for a song nobody could name yet: Library › Unknown songs lists them
 
 
@@ -1426,6 +1427,8 @@ def api_disc_name(body):
     Audio is checked bit-identical by the station's own commands; every file is in the audit log."""
     did = body.get("id", "")
     if not DISC_RX.match(did): raise ValueError("bad disc id")
+    loose = bool(body.get("loose"))     # songs identified one by one, not an album: Music/CD/Loose songs/<disc>, no album tags
+    if loose: body = dict(body, artist=LOOSE_FOLDER, album=did, year="", conductor="", mix=True)
     artist, album = _clean_name(body.get("artist")), _clean_name(body.get("album"))
     year = re.sub(r"\D", "", str(body.get("year") or ""))[:4]
     conductor = _clean_name(body.get("conductor"))
@@ -1442,12 +1445,13 @@ def api_disc_name(body):
     mix = bool(body.get("mix"))
     titled = list(body.get("tracks") or []) if mix else [t for t in (body.get("tracks") or []) if str(t.get("title") or "").strip()]
     if titled or mix:      # owner's titles win over the online look-up the name step tried
-        spec = {"album_tags": {"COMPILATION": "1"} if mix else {}, "tracks": {}}
+        spec = {"album_tags": {"ALBUM": "", "ALBUMARTIST": "", "COMPILATION": "", "DATE": ""} if loose else {"COMPILATION": "1"} if mix else {}, "tracks": {}}
         for t in titled:
             e = {"title": _clean_name(t.get("title")) or "Track %02d" % int(t["n"])}
             if str(t.get("composer") or "").strip(): e["composer"] = _clean_name(t["composer"])
             if mix: e["artist"] = _unknown_norm(_clean_name(t.get("artist")))
-            if mix and str(t.get("from") or "").strip(): e["comment"] = "From " + _clean_name(t["from"])
+            if loose: e["comment"] = "From %s%s" % (did, (" - originally on " + _clean_name(t["from"])) if str(t.get("from") or "").strip() else "")
+            elif mix and str(t.get("from") or "").strip(): e["comment"] = "From " + _clean_name(t["from"])
             spec["tracks"][str(int(t["n"]))] = e
         sp = os.path.join(SYSTEM, "discs", did, "tracks-sleeve.json")
         with open(sp, "w") as f: json.dump(spec, f, indent=1)

@@ -1452,8 +1452,8 @@ def cmd_tracks(disc_id, spec_path, cover=None):
             p = run(["metaflac", "--remove", "--block-type=PICTURE", path])
             if p.returncode != 0: sys.exit("removing old picture failed on %s: %s" % (f, p.stderr.strip()[:200]))
         args = ["metaflac"]
-        for k, v in tags.items():
-            args += ["--remove-tag=" + k, "--set-tag=%s=%s" % (k, v)]
+        for k, v in tags.items():          # an empty value removes the tag (loose songs: no album)
+            args += ["--remove-tag=" + k] + (["--set-tag=%s=%s" % (k, v)] if str(v) != "" else [])
         if cover:
             args.append("--import-picture-from=3||Front cover||%s" % os.path.join(folder, "cover.jpg"))
         p = run(args + [path])
