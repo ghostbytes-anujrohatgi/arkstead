@@ -401,6 +401,45 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{box-shadow:0 0 0
 @media (max-width:640px){.player{bottom:84px}}
 
 #dPlanCard:not(.open){display:none!important}
+#dList.dcards{display:flex;flex-direction:column;gap:14px;grid-template-columns:none}
+.dplayer{background:var(--sunk);border:1.5px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;position:relative;min-width:0}
+.dplayer.on{border-color:var(--good)}
+.dphead{display:flex;align-items:center;gap:12px;position:relative;flex-wrap:wrap}
+.dpname{flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px}.dpname b{font-size:18px}
+.dmore{width:42px;padding:0;justify-content:center;transform:none!important}
+.dmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:6px;display:flex;flex-direction:column;min-width:250px;box-shadow:0 14px 34px rgba(0,0,0,.4);animation:plFade .16s var(--ease)}
+.dmenu[hidden]{display:none}
+.dmenu button{justify-content:flex-start;border:0;background:none;min-height:38px;transform:none!important;text-align:left;white-space:normal}
+.dmenu button:hover:not(:disabled){background:var(--sunk)}
+.dstore{display:grid;grid-template-columns:minmax(170px,230px) minmax(0,1fr);gap:14px;align-items:start;border-top:1.5px solid var(--line);padding-top:12px}
+@media (max-width:760px){.dstore{grid-template-columns:1fr}}
+.dsinfo{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dsbar{height:8px;border-radius:99px;background:var(--panel);overflow:hidden;display:flex;border:1px solid var(--line)}
+.dsbar i{display:block;height:100%;background:var(--accent);transition:width .4s var(--ease)}.dsbar i.o{background:#5f7391}
+.dsk{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--accent);margin-right:4px}.dsk.o{background:#5f7391}
+.dtiles{display:flex;gap:10px;flex-wrap:wrap;min-width:0}
+.dtile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:150px;padding:8px;border-radius:14px;height:auto;min-height:0;text-align:left;transition:transform .15s var(--ease),border-color .15s}
+.dtile:hover{transform:translateY(-3px)}
+.dtile.trim{border-color:var(--warn)}.dtile.pending{border-style:dashed}
+.dtart{width:132px;height:84px;display:block}.dtart svg{width:100%;height:100%;display:block}
+.dtx{display:flex;flex-direction:column;min-width:0;width:100%;line-height:1.25}
+.dtx b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dtx small{font-size:11.5px;color:var(--muted);white-space:normal}
+.dlive{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--good);margin-right:5px;vertical-align:1px;animation:dvPulse 1.6s ease-in-out infinite}
+@keyframes dvPulse{50%{opacity:.35}}
+.dslot{width:150px;min-height:128px;border:1.5px dashed var(--line);border-radius:14px;background:none;color:var(--accent);font-weight:600;font-size:13px;white-space:normal;transform:none!important}
+.dslot:hover{border-color:var(--accent)}
+.dnudge{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1.5px dashed var(--line);border-radius:16px;padding:12px 14px;font-size:14px}
+.dnudge svg{width:22px;height:22px;stroke:var(--muted);fill:none;stroke-width:2;flex:0 0 auto}
+dialog.dsheet{position:fixed;inset:0 0 0 auto;margin:0;height:100vh;max-height:100vh;width:min(480px,100vw);max-width:100vw;border-radius:20px 0 0 20px;border-right:0;overflow:auto;padding:18px 20px}
+dialog.dsheet[open]{animation:dsSlide .24s var(--ease)!important}
+@keyframes dsSlide{from{transform:translateX(100%)}}
+.dsheadrow{position:sticky;top:-18px;background:var(--panel);padding:6px 0 10px;margin-top:-6px;z-index:2}
+.dsx{width:38px;height:38px;min-height:38px;padding:0;justify-content:center;border-radius:50%;font-size:18px}
+.dsh{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 6px;font-weight:700}
+.dtech{margin-top:16px;border-top:1.5px solid var(--line);padding-top:10px}
+.dtech summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--muted);min-height:32px;display:flex;align-items:center}
+@media (prefers-reduced-motion:reduce){.dtile,.dtile:hover{transform:none}.dlive{animation:none}}
 .dcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
 .shhead{display:flex;gap:14px;align-items:center}
 .shart{width:72px;height:72px;border-radius:12px;background:var(--sunk);display:grid;place-items:center;overflow:hidden;flex:0 0 auto;color:var(--muted)}
@@ -914,8 +953,8 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .plpopl label{display:flex;align-items:center;gap:8px;padding:5px 2px;font-size:13px;cursor:pointer}
 .plpopl .k{margin-left:auto;color:var(--muted);font-size:12px}
 .pltoks{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
-.tok{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 6px 0 10px;border-radius:99px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--accent) 18%,transparent);border:1.5px solid var(--accent);color:var(--ink);transform:none!important;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tok i{font-style:normal;color:var(--muted);padding:0 3px}
+.pltok{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 6px 0 10px;border-radius:99px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--accent) 18%,transparent);border:1.5px solid var(--accent);color:var(--ink);transform:none!important;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pltok i{font-style:normal;color:var(--muted);padding:0 3px}
 .pldrawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);z-index:70;background:var(--panel);border-left:1.5px solid var(--line);box-shadow:-18px 0 44px rgba(0,0,0,.45);padding:14px;overflow:auto}
 .pldrawer.anim{animation:plSlide .24s var(--ease)}
 @keyframes plSlide{from{transform:translateX(100%)}}
@@ -1012,7 +1051,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 
 
   <section class="card span12" data-page="devices">
-    <div class="row"><h2 style="margin:0">Your devices</h2><span style="flex:1"></span><button class="primary" id="dNew">+ Set up a device</button></div>
+    <div class="row"><div><h2 style="margin:0">Your players</h2><span class="small muted" id="dSum"></span></div><span style="flex:1"></span><button class="primary" id="dNew">+ Set up a player</button></div>
     <div class="dcards" id="dList" style="margin-top:14px"></div>
   </section>
   <section class="card span12" data-page="cassettes">
@@ -1045,18 +1084,18 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
     <div id="dPlanBody" style="margin-top:12px"></div>
   </section>
   <section class="card span12" data-page="devices">
-    <h2>Drives you can use</h2>
+    <h2>All drives</h2>
     <table class="dlist"><tbody id="dDrives"></tbody></table>
     <p class="small muted" style="margin-bottom:0">Anything that shows up as a drive works: music players, SD cards, USB sticks for the car. Drives that hold the archive or a source are never written to.</p>
   </section>
   <section class="card span6" data-page="devices">
     <h2>How syncing works</h2>
     <ul class="small" style="margin:0;padding-left:18px;line-height:1.7">
-      <li>A device is filled from one of your <a href="#/views">views</a>. When the view changes, the next sync catches up.</li>
+      <li>A player is filled from its <a href="#/cassettes">cassettes</a>. When a cassette changes, the next sync catches up.</li>
       <li>Devices get <b>copies</b> (links can't reach from an SD card back to the archive). Each copy is checked with sha256.</li>
       <li>Sync is one-way. The archive is never changed by a device.</li>
       <li>Only files the archive put on the device are ever replaced or removed — it keeps a list in <span class="mono">.arkstead-sync.json</span>. Your own files there are left alone.</li>
-      <li>If the view doesn't fit, whole albums are left out by your rule (favorites first, or newest first).</li>
+      <li>If a cassette doesn't fit, songs are left off by your rule (favorites first, or newest first), and the tile says how many fit.</li>
     </ul>
   </section>
   <section class="card span6" data-page="devices" style="border-style:dashed">
@@ -1631,31 +1670,36 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   <img id="cardImg" alt="" style="width:100%;border-radius:14px;background:var(--sunk);aspect-ratio:1/1;object-fit:contain">
   <div class="actions" id="cardActs" style="justify-content:flex-start;flex-wrap:wrap"></div>
 </dialog>
-<dialog class="panel" id="dDlg" aria-labelledby="dTitle" style="width:min(680px,94vw)">
-  <div class="row"><h2 id="dTitle" style="margin:0;color:var(--accent)">Set up a device</h2><button id="dClose" aria-label="Close">Close</button></div>
+<dialog class="panel dsheet" id="dDlg" aria-labelledby="dTitle">
+  <div class="row dsheadrow"><h2 id="dTitle" style="margin:0;color:var(--accent)">Set up a player</h2><button id="dClose" class="dsx" aria-label="Close">×</button></div>
   <label class="f" style="margin-top:14px"><span>Name</span><input id="dName" placeholder="e.g. Snowsky Echo Nano"></label>
+  <h3 class="dsh">What it plays</h3>
+  <div class="f"><span>Formats it plays</span><div id="dFormats" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+      <label class="small" style="display:flex;gap:6px;align-items:center">Highest sample rate <select id="dMaxRate"><option value="0">any</option><option value="44100">44.1 kHz</option><option value="48000">48 kHz</option><option value="96000">96 kHz</option><option value="192000">192 kHz</option></select></label>
+      <label class="small" style="display:flex;gap:6px;align-items:center">Highest bit depth <select id="dMaxBits"><option value="0">any</option><option value="16">16-bit</option><option value="24">24-bit</option></select></label></div>
+    <span class="small muted">Check the player's manual. Files it can't play are converted (if allowed below) or left off, and the sync preview says which.</span></div>
+  <label class="f"><span>When a file is too much for it</span><select id="dConvert"><option value="lossless">Highest quality: only lossless to lossless (e.g. 24-bit/96k FLAC → 16-bit/44.1k FLAC)</option><option value="none">Never convert: copy files as they are</option><option value="lossy">Allow smaller copies (AAC 256 kbps) when a cassette is set to shrink to fit</option></select>
+    <span class="small muted">Conversions use macOS's own converter and are checked by playing length. The archive's files are never changed.</span></label>
+  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">Playlists for each cassette <select id="dPlaylists" style="min-height:34px"><option value="m3u8">.m3u8 (UTF-8, most players)</option><option value="m3u">.m3u (older firmware)</option><option value="off">Don't write playlists</option></select>
+    <span class="muted" style="flex-basis:100%">Turn this on if your player's firmware reads playlists (some need an update first). Arkstead can't tell what each player supports.</span></label>
+  <h3 class="dsh">How it's filled</h3>
+  <label class="f"><span>When a cassette doesn't fit</span><select id="dFit"><option value="favorites">Keep favorites first, then newest additions</option><option value="newest">Keep the newest additions</option><option value="stop">Don't sync — tell me</option></select></label>
+  <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dAuto" checked> Sync automatically when it's plugged in</label>
+  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="dRemove" checked> Take songs off the player when they leave its cassettes (the archive keeps them)</label>
+  <label class="f"><span>Also fill it from a view (the old way; cassettes are simpler)</span><select id="dView"></select><span class="small muted">No good view yet? <a href="#/views" id="dMakeView">Make one</a> — any search can be a view.</span></label>
+  <details class="dtech"><summary>Technical details: drive, folder and folder layout</summary>
   <label class="f"><span>Drive</span><select id="dDrive"></select></label>
-  <label class="f"><span>Also fill it from a view (optional)</span><select id="dView"></select><span class="small muted">No good view yet? <a href="#/views" id="dMakeView">Make one</a> — any search can be a view.</span></label>
   <label class="f"><span>Folder on the device</span><input id="dFolder" value="Music"></label>
   <div class="f"><span>Folder layout on the device</span>
     <select id="dPreset" class="small"></select>
     <input id="dLayout" class="mono" placeholder="{artist}/{album}/{track} {title}" style="margin-top:6px">
     <div id="dTokens" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
     <div class="small muted" id="dLayNote" style="margin-top:4px"></div>
-    <div class="small" style="margin-top:8px"><span class="muted">What it will look like:</span><div id="dLayPrev" class="mono small" style="max-height:150px;overflow:auto;margin-top:4px;white-space:pre"></div></div></div>
-  <label class="f"><span>If it doesn't fit</span><select id="dFit"><option value="favorites">Keep favorites first, then newest additions</option><option value="newest">Keep the newest additions</option><option value="stop">Don't sync — tell me</option></select></label>
-  <div class="f"><span>What it can play</span><div id="dFormats" style="display:flex;gap:10px;flex-wrap:wrap"></div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
-      <label class="small" style="display:flex;gap:6px;align-items:center">Highest sample rate <select id="dMaxRate"><option value="0">any</option><option value="44100">44.1 kHz</option><option value="48000">48 kHz</option><option value="96000">96 kHz</option><option value="192000">192 kHz</option></select></label>
-      <label class="small" style="display:flex;gap:6px;align-items:center">Highest bit depth <select id="dMaxBits"><option value="0">any</option><option value="16">16-bit</option><option value="24">24-bit</option></select></label></div>
-    <span class="small muted">Check the player's manual. Files it can't play are converted (if allowed below) or left off, and the sync preview says which.</span></div>
-  <label class="f"><span>Converting files</span><select id="dConvert"><option value="lossless">Highest quality: only lossless to lossless (e.g. 24-bit/96k FLAC → 16-bit/44.1k FLAC)</option><option value="none">Never convert: copy files as they are</option><option value="lossy">Allow smaller copies (AAC 256 kbps) when a cassette is set to shrink to fit</option></select>
-    <span class="small muted">Conversions use macOS's own converter and are checked by playing length. The archive's files are never changed.</span></label>
-  <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dAuto" checked> Sync automatically when it's plugged in</label>
-  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="dRemove" checked> Remove tracks that left the view (from the device only)</label>
-  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">Playlists for each cassette <select id="dPlaylists" style="min-height:34px"><option value="m3u8">.m3u8 (UTF-8, most players)</option><option value="m3u">.m3u (older firmware)</option><option value="off">Don't write playlists</option></select>
-    <span class="muted" style="flex-basis:100%">Turn this on if your player's firmware reads playlists (some need an update first). Arkstead can't tell what each player supports.</span></label>
-  <div class="actions" style="justify-content:space-between"><button id="dForget" style="color:var(--bad);border-color:var(--bad)">Forget device</button><span style="display:flex;gap:10px"><button id="dCancel">Cancel</button><button class="primary" id="dSave">Save</button></span></div>
+    <div class="small" style="margin-top:8px"><span class="muted">What it will look like:</span><div id="dLayPrev" class="mono small" style="max-height:150px;overflow:auto;margin-top:4px;white-space:pre"></div></div>
+  <p class="small muted" id="dTechTxt" style="margin:6px 0 0"></p>
+  </details>
+  <div class="actions" style="justify-content:space-between"><button id="dForget" style="color:var(--bad);border-color:var(--bad)">Forget this player</button><span style="display:flex;gap:10px"><button id="dCancel">Cancel</button><button class="primary" id="dSave">Save</button></span></div>
 </dialog>
 
 <div class="player" id="player" hidden role="region" aria-label="Player">
@@ -4462,32 +4506,7 @@ const PHONE = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" wid
 async function loadDevices() {
   dev = await get("/api/devices"); deckRender();
   const running = dev.devices.concat(dev.cassettes || []).some(d => d.job && d.job.running);
-  const dOrder = []; dev.devices.filter(d => d.kind !== "card").forEach(d => { dOrder.push(d); dev.devices.filter(c => c.kind === "card" && c.parent === d.id).forEach(c => dOrder.push(c)); });
-  dev.devices.filter(c => c.kind === "card" && !dOrder.includes(c)).forEach(c => dOrder.push(c));
-  $("#dList").innerHTML = dOrder.map(d => {
-    const total = d.total || 0, ours = d.on_device_bytes || 0, free = d.free ?? null, other = free != null ? Math.max(0, total - free - ours) : 0;
-    const j = d.job, run = j && j.running;
-    const view = dev.views.find(v => v.id === d.view);
-    return `<div class="dcard ${d.connected ? "on" : ""}">
-      <div style="display:flex;gap:14px;align-items:center"><div class="dico">${PHONE}</div>
-        <div style="flex:1;min-width:0"><b style="font-size:18px">${esc(d.kind === "card" ? d.label || d.name : d.name)}</b>${d.kind === "card" ? ` <span class="chip vcd" style="min-height:0">removable card in ${esc(d.parent_name || "")}</span> <button class="small" data-cardren="${esc(d.id)}">Rename</button>` : d.card_slot ? ` <span class="chip" style="min-height:0">has a card slot</span>` : ""}<div class="small muted">${esc(d.volume || "")} · ${esc((d.fs || "").toUpperCase())} · folder <span class="mono">${esc(d.folder)}</span>${d.kind === "card" ? ` · <span class="mono">${esc(d.id)}</span>` : ""}</div></div>
-        <span class="chip ${run ? "live" : d.connected ? "ok" : ""}">${run ? "syncing" : d.connected ? "plugged in" : "not plugged in"}</span></div>
-      <div class="small" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="muted">Cassettes</span>${(d.cassettes || []).map(sl => { const c = (dev.cassettes || []).find(x => x.id === sl.id); const f = (d.cassette_fit || {})[sl.id];
-          return c ? `<a class="chip ${f && f.trimmed ? "warn" : ""}" href="#/cassettes" data-cxopen="${esc(c.id)}" title="${f ? `${f.kept} of ${f.total} songs fit (last sync)` : "not written yet"}"><i style="width:9px;height:9px;border-radius:3px;background:${esc(c.color)};display:inline-block"></i>${esc(c.name)}${f && f.trimmed ? ` · ${num(f.kept)} of ${num(f.total)}` : ""}</a>` : ""; }).join("") || `<span class="muted">none</span>`}
-        <button class="small" data-dcass="${esc(d.id)}">Cassettes…</button></div>
-      <div class="small"><span class="muted">View</span> <b>${esc(view ? view.name : d.view ? "missing view" : "none")}</b>${d.auto ? ` · <span class="muted">syncs when plugged in</span>` : ""} · <span class="muted">${({ none: "never converts", lossy: "may make smaller AAC copies", lossless: "lossless conversions only" })[d.convert || "lossless"]}</span></div>
-      ${dev.views.length > 1 ? `<div class="small" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="muted">Quick swap</span>${dev.views.filter(v => v.id !== d.view).map(v => `<button class="chip" data-swapv="${esc(d.id)}|${esc(v.id)}" ${run ? "disabled" : ""}>${esc(v.name)}</button>`).join("")}</div>` : ""}
-      <div class="swapbox" id="swap-${esc(d.id)}" ${swapFor && swapFor.did === d.id ? "" : "hidden"}></div>
-      <div><div class="row small"><span>${fmt(ours)} from the archive · ${num(d.on_device)} files</span><span class="muted">${free != null ? fmt(free) + " free of " + fmt(total) : fmt(total)}</span></div>
-        <div class="cap" title="blue: synced from the archive · grey: other files"><i style="width:${total ? (100 * ours / total).toFixed(1) : 0}%;background:var(--accent)"></i><i style="width:${total ? (100 * other / total).toFixed(1) : 0}%;background:#5f7391"></i></div></div>
-      ${run ? `<div class="small"><div class="bar"><i style="width:${(100 * j.done / Math.max(1, j.total)).toFixed(1)}%"></i></div>${num(j.done)} of ${num(j.total)} · ${num(j.copied)} copied · ${num(j.removed)} removed</div>`
-        : `<div class="small muted">${d.last_sync ? "Last sync " + when(d.last_sync) + " · " + esc(d.last_result || "") : "Never synced"}${j && j.failed && j.failed.length ? ` · <span style="color:var(--bad)">${j.failed.length} failed: ${esc(j.failed[0].error)}</span>` : ""}</div>`}
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button data-dplan="${esc(d.id)}" ${d.connected && !run ? "" : "disabled"}>Preview sync</button>
-        <button class="primary" data-dsync="${esc(d.id)}" ${d.connected && !run ? "" : "disabled"}>Sync now</button>
-        <button data-dedit="${esc(d.id)}">Edit</button>
-        <button data-deject="${esc(d.id)}" ${d.connected && !run ? "" : "disabled"}>Eject</button></div></div>`;
-  }).join("") || `<p class="muted">No devices yet. Plug one in and press “Set up a device”.</p>`;
+  renderDevices();
   $("#dDrives").innerHTML = dev.drives.map(v => `<tr><td><b>${esc(v.name)}</b>${v.in_device ? ` <span class="chip vcd" style="min-height:0">card in ${esc(v.in_device_name)}</span>` : ""}<div class="small muted">${esc(v.fs_name || v.fs)}${v.model ? " · " + esc(v.model) : ""}${v.card ? ` · <span class="chip vcd">${/^SD-/.test(v.card) ? "card" : "cassette"} ${esc(v.card)} from elsewhere</span>` : ""}</div></td>
       <td class="num mono">${fmt(v.free)} free of ${fmt(v.total)}</td>
       <td style="text-align:right;white-space:nowrap">${v.protected ? `<span class="chip warn">holds the archive or a source · never written to</span>` : v.writable ? `${v.in_device ? `<button class="primary" data-cardsetup="${esc(v.in_device)}|${esc(v.uuid)}">Use as ${esc(v.in_device_name)}'s card</button> ` : ""}<button data-dsetup="${esc(v.uuid)}">Use as a separate device</button>` : `<span class="chip">read-only</span>`}</td></tr>`).join("")
@@ -4496,6 +4515,79 @@ async function loadDevices() {
   if (running && curPage === "devices") dPoll = setTimeout(loadDevices, 1200);
   else if (curPage === "devices") dPoll = setTimeout(loadDevices, 15000);     // notice plug-ins
 }
+// ---------------- Devices: one card per player, its memory and card inside, cassettes as tiles
+let dMenu = null, dDismissed = new Set();
+try { dDismissed = new Set(JSON.parse(localStorage.getItem("dDismissed") || "[]")); } catch (e) {}
+const dFmtList = d => { const L = { flac: "FLAC", mp3: "MP3", m4a: "AAC/ALAC", wav: "WAV", aiff: "AIFF", ogg: "Ogg", opus: "Opus" }; return (d.formats || []).map(f => L[f] || f.toUpperCase()); };
+function dStore(d, label) {           // one place music is kept: the player's memory or its card
+  const total = d.total || 0, ours = d.on_device_bytes || 0, free = d.free ?? null, other = free != null ? Math.max(0, total - free - ours) : 0;
+  const run = d.job && d.job.running, live = d.connected || d.parent_connected && d.connected;
+  const sizeTxt = !total ? "size not known yet" : free != null ? `${fmt(total)} · ${fmt(free)} free` : `${fmt(total)} · plug it in to see what's free`;
+  const tiles = (d.cassettes || []).map(sl => {
+    const c = (dev.cassettes || []).find(x => x.id === sl.id); if (!c) return "";
+    const f = (d.cassette_fit || {})[c.id];
+    const st = run ? "being copied now" : !f ? "goes on at the next sync" : d.connected ? (f.trimmed ? `on the player · ${num(f.kept)} of ${num(f.total)} fit` : `on the player · ${num(f.kept)} songs`) : (f.trimmed ? `${num(f.kept)} of ${num(f.total)} fit · not plugged in` : `${num(f.kept)} songs · not plugged in`);
+    const spin = !!(d.connected && f) || run;
+    return `<button type="button" class="dtile ${f && f.trimmed ? "trim" : ""} ${!f ? "pending" : ""}" data-cxopen2="${esc(c.id)}" title="Open ${esc(c.name)}" aria-label="${esc(c.name)} cassette, ${esc(st)}">
+      <span class="dtart">${deckSvg(c.color, c.name, 0.35, spin)}</span><span class="dtx"><b>${esc(c.name)}</b><small>${spin && !run ? `<i class="dlive" aria-hidden="true"></i>` : ""}${esc(st)}</small></span></button>`;
+  }).join("");
+  return `<div class="dstore">
+    <div class="dsinfo"><b class="small">${esc(label)}</b><div class="xs muted">${sizeTxt}</div>
+      ${total && free != null ? `<div class="dsbar" aria-hidden="true"><i style="width:${(100 * ours / total).toFixed(1)}%"></i><i class="o" style="width:${(100 * other / total).toFixed(1)}%"></i></div>
+      <div class="xs muted"><span class="dsk"></span>cassettes ${fmt(ours)}${free != null ? ` · <span class="dsk o"></span>other files ${fmt(other)}` : ""}</div>` : ""}</div>
+    <div class="dtiles">${tiles}<button type="button" class="dslot" data-dcass="${esc(d.id)}">${(d.cassettes || []).length ? "+ add or change cassettes" : "+ put a cassette here"}</button></div>
+  </div>`;
+}
+function dPlayerCard(d, cards) {
+  const all = [d].concat(cards), job = all.map(x => x.job).find(j => j && j.running), conn = d.kind === "card" ? d.connected : d.connected || cards.some(c => c.connected);
+  const target = all.find(x => x.connected) || d;
+  const last = all.map(x => x.last_sync).filter(Boolean).sort().pop();
+  const failed = all.map(x => x.job).find(j => j && !j.running && j.failed && j.failed.length);
+  const status = job ? `Copying · ${num(job.done)} of ${num(job.total)}${job.current ? " · " + esc(job.current) : ""}`
+    : conn ? `Plugged in${d.last_result ? " · last sync: " + esc(d.last_result) : ""}` : `Not plugged in${last ? " · last synced " + when(last) : ""}`;
+  const main = job ? `<button class="primary" disabled>Copying…</button>`
+    : conn ? `<button class="primary" data-dsync="${esc(target.id)}">Sync now</button>`
+    : `<button class="primary" disabled title="Plug it in, then sync">Sync when plugged in</button>`;
+  const open = dMenu === d.id;
+  const pl = d.playlists === "off" ? "Playlists off" : `Playlists: .${d.playlists || "m3u8"}, one per cassette plus its own`;
+  const q = d.convert === "none" ? "copies files as they are" : (d.max_bits || d.max_rate) ? `anything above ${d.max_bits ? d.max_bits + "-bit" : ""}${d.max_bits && d.max_rate ? "/" : ""}${d.max_rate ? d.max_rate / 1000 + " kHz" : ""} is converted` : "plays what it gets";
+  return `<section class="dplayer ${conn ? "on" : ""}" aria-label="${esc(d.name)}">
+    <div class="dphead"><div class="dico">${PHONE}</div>
+      <div class="dpname"><b>${esc(d.kind === "card" ? d.label || d.name : d.name)}</b><span class="small muted">${status}</span></div>
+      ${main}
+      <button class="dmore" data-dmenu="${esc(d.id)}" aria-haspopup="menu" aria-expanded="${open}" aria-label="More for ${esc(d.name)}">⋯</button>
+      <div class="dmenu" role="menu" ${open ? "" : "hidden"}>
+        <button role="menuitem" data-dplan="${esc(target.id)}" ${conn && !job ? "" : "disabled"}>See what a sync would change</button>
+        <button role="menuitem" data-dcass="${esc(d.id)}">Choose cassettes…</button>
+        <button role="menuitem" data-dedit="${esc(d.id)}">Settings…</button>
+        ${cards.map(c => `<button role="menuitem" data-dedit="${esc(c.id)}">Card settings: ${esc(c.label || c.name)}…</button>`).join("")}
+        <button role="menuitem" data-deject="${esc(target.id)}" ${conn && !job ? "" : "disabled"}>Eject safely</button></div></div>
+    ${job ? `<div class="bar" aria-label="Copy progress"><i style="width:${(100 * job.done / Math.max(1, job.total)).toFixed(1)}%"></i></div>` : ""}
+    ${failed ? `<div class="small" style="color:var(--bad)">${num(failed.failed.length)} file${failed.failed.length === 1 ? "" : "s"} couldn't be copied: ${esc(failed.failed[0].error || "")}</div>` : ""}
+    ${dStore(d, d.kind === "card" ? "Card" : cards.length || d.card_slot ? "Built-in memory" : "Storage")}
+    ${cards.map(c => dStore(c, "Card · " + (c.label || c.name))).join("")}
+    ${d.view ? `<div class="small muted">Also fills from the view <b>${esc((dev.views.find(v => v.id === d.view) || {}).name || "missing view")}</b> (the old way). Make it a cassette, then turn it off in Settings.</div>` : ""}
+    <div class="xs muted">${pl} · ${esc(dFmtList(d).join(", "))}; ${q}${d.auto ? " · syncs by itself when plugged in" : ""}</div>
+  </section>`;
+}
+function renderDevices() {
+  const players = dev.devices.filter(d => d.kind !== "card"), cardsOf = id => dev.devices.filter(c => c.kind === "card" && c.parent === id);
+  const lone = dev.devices.filter(c => c.kind === "card" && !players.some(p => p.id === c.parent));
+  const places = players.reduce((a, p) => a + 1 + cardsOf(p.id).length, 0) + lone.length;
+  $("#dSum").textContent = players.length || lone.length ? `${num(players.length + lone.length)} player${players.length + lone.length === 1 ? "" : "s"} · ${num(places)} place${places === 1 ? "" : "s"} to keep music` : "";
+  const nudges = dev.drives.filter(v => v.writable && !v.protected && !dDismissed.has(v.uuid) && !dev.devices.some(d => d.uuid === v.uuid)).map(v => `<div class="dnudge">${PHONE}<span><b>${esc(v.name)}</b> is plugged in and isn't ${v.in_device ? `${esc(v.in_device_name)}'s card` : "a player"} yet.</span><span style="flex:1"></span>
+      ${v.in_device ? `<button class="primary small" data-cardsetup="${esc(v.in_device)}|${esc(v.uuid)}">Use as ${esc(v.in_device_name)}'s card</button>` : `<button class="primary small" data-dsetup="${esc(v.uuid)}">Use it as a player</button>`}<button class="small" data-dnudgeno="${esc(v.uuid)}">Not now</button></div>`).join("");
+  $("#dList").innerHTML = players.map(p => dPlayerCard(p, cardsOf(p.id))).join("") + lone.map(c => dPlayerCard(c, [])).join("") + nudges
+    || `<p class="muted">No players yet. Plug one in (or a USB stick, or an SD card) and press “Set up a player”.</p>`;
+}
+document.addEventListener("click", e => {
+  const m = e.target.closest("[data-dmenu]");
+  if (m) { dMenu = dMenu === m.dataset.dmenu ? null : m.dataset.dmenu; return renderDevices(); }
+  const no = e.target.closest("[data-dnudgeno]");
+  if (no) { dDismissed.add(no.dataset.dnudgeno); try { localStorage.setItem("dDismissed", JSON.stringify([...dDismissed])); } catch (_) {} return renderDevices(); }
+  if (dMenu && curPage === "devices" && (!e.target.closest(".dmenu") || e.target.closest(".dmenu button"))) { dMenu = null; setTimeout(renderDevices); }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && dMenu) { const id = dMenu; dMenu = null; renderDevices(); const b = document.querySelector(`[data-dmenu="${CSS.escape(id)}"]`); if (b) b.focus(); } });
 // ---------------- Cassettes page: a shelf of covers, then one cassette at a time (#/cassettes/<id>)
 let cxSel = null, cxTag = "", cxHist = {}, cxFit = {}, cxShowF = "", cxTab = "songs", cxSongs = {}, cxSongF = "all", cxSongQ = "", cxLeft = {};
 const cxIdFromHash = () => decodeURIComponent((location.hash.match(/^#\/cassettes\/([^/?#]+)/) || [])[1] || "") || null;
@@ -4794,7 +4886,7 @@ function cxFinder(it, sel, pls) {
       ${vals.length ? `<div class="plpopl">${vals.slice(0, 300).map(v => `<label><input type="checkbox" data-cxfv="${k}" value="${esc(v)}" ${f[k].includes(v) ? "checked" : ""}><span>${esc(cxFTxt(k, v))}</span><span class="k">${num(cnt[v])}</span></label>`).join("")}</div>`
         : `<p class="small muted" style="margin:4px 0">${k === "tags" ? `No genres or tags on these songs yet. <button class="linkish small" data-cxopentags="1">Look up genres</button>` : "Nothing to pick from."}</p>`}</div>`;
   }
-  const toks = Object.keys(CXF_LAB).filter(k => f[k].length).map(k => `<button class="tok" data-cxfclr="${k}" aria-label="Remove the ${CXF_LAB[k]} filter">${CXF_LAB[k]}: ${esc(f[k].map(v => cxFTxt(k, v)).join(", "))}<i aria-hidden="true">×</i></button>`).join("");
+  const toks = Object.keys(CXF_LAB).filter(k => f[k].length).map(k => `<button class="pltok" data-cxfclr="${k}" aria-label="Remove the ${CXF_LAB[k]} filter">${CXF_LAB[k]}: ${esc(f[k].map(v => cxFTxt(k, v)).join(", "))}<i aria-hidden="true">×</i></button>`).join("");
   const addable = pool.filter(x => !inSet.has(x.path)).length;
   return `<div class="plfind">
     <div class="row" style="gap:8px"><b class="xs plcap">FIND SONGS · ALL ${num(it.length)} ON THE CASSETTE</b><span style="flex:1"></span><button class="plib" data-cxpladd="0" aria-label="Done adding" title="Done">×</button></div>
@@ -5382,7 +5474,9 @@ document.addEventListener("click", async e => {
 });
 function openDevice(d, uuid) {
   dEdit = d && d.id ? d : null;
-  $("#dTitle").textContent = dEdit ? "Edit device" : "Set up a device";
+  $("#dTitle").textContent = dEdit ? `${dEdit.kind === "card" ? "Card" : dEdit.name} settings` : "Set up a player";
+  $("#dTechTxt").textContent = dEdit ? `${dEdit.volume || ""} · ${String(dEdit.fs || "").toUpperCase()}${dEdit.kind === "card" ? " · " + dEdit.id + " · card in " + (dEdit.parent_name || "") : ""} · folder ${dEdit.folder || "Music"}` : "";
+  document.querySelector("#dDlg .dtech").open = !dEdit;
   const drives = dev.drives.filter(v => !v.protected && v.writable);
   $("#dDrive").innerHTML = (dEdit ? [`<option value="">${esc(dEdit.volume || "")} (current)</option>`] : []).concat(drives.map(v => `<option value="${esc(v.uuid)}" ${v.uuid === uuid ? "selected" : ""}>${esc(v.name)} · ${fmt(v.total)} · ${esc(v.fs_name || v.fs)}</option>`)).join("")
     || `<option value="">Plug a device in first</option>`;
