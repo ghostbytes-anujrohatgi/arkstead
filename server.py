@@ -950,6 +950,8 @@ def api_devices_post(body):
     if a == "device-cassettes": return devices.set_cassettes(body.get("id", ""), body.get("cassettes") or [])
     if a == "fit-report": return devices.fit_report(body.get("id", ""))
     if a == "cassette-adopt": return devices.adopt_cassette(body.get("uuid", ""))
+    if a == "card-setup": return devices.setup_card(body.get("parent", ""), body.get("uuid", ""), body.get("label", ""))
+    if a == "card-rename": return devices.rename_card(body.get("id", ""), body.get("label", ""))
     if a == "cassette-tags":
         import cassettes; return cassettes.set_tags(body.get("id", ""), body.get("tags") or [])
     if a in ("cassette-history", "cassette-version", "cassette-restore", "cassette-share", "cassette-image"):
