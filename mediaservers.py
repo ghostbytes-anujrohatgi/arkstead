@@ -1,11 +1,11 @@
-"""Jellyfin and Plex: connect the media servers that show the archive on a TV, see which folders each library
+"""Jellyfin, Plex and Navidrome: connect the media servers that show the archive on a TV, see which folders each library
 covers, warn if a library can see NSFW, add a library for a view (Jellyfin), and ask them to rescan after new rips.
 
 Arkstead never changes media files through a server and never sends a server anything but scan requests and
 library setup you press. Server keys stay in _system/media-servers.json (owner-only file) and are never shown
 back in the app, given to an assistant, or written to logs.
 """
-import datetime as dt, json, os, threading, time, urllib.error, urllib.parse, urllib.request
+import datetime as dt, hashlib, json, os, secrets, threading, time, urllib.error, urllib.parse, urllib.request
 
 import media
 
@@ -14,8 +14,8 @@ from paths import SYSTEM, ARCHIVE
 ROOT = os.path.dirname(ARCHIVE)                    # covers both the archive and the Views folder
 NSFW = os.path.join(ARCHIVE, "NSFW")
 CONF = os.path.join(SYSTEM, "media-servers.json")
-KINDS = {"jellyfin": "Jellyfin", "plex": "Plex"}
-DEFAULT_PORT = {"jellyfin": 8096, "plex": 32400}
+KINDS = {"jellyfin": "Jellyfin", "plex": "Plex", "navidrome": "Navidrome"}
+DEFAULT_PORT = {"jellyfin": 8096, "plex": 32400, "navidrome": 4533}
 AREAS = [("Music", "music", "Music"), ("Videos", "homevideos", "Videos (home videos)"), ("Photos", "homevideos", "Photos")]
 REFRESH_GAP = 600                                  # after new rips, ask servers to rescan at most every 10 minutes
 _lock = threading.Lock()
@@ -69,6 +69,36 @@ def _req(s, method, path, params=None, timeout=8, token=None):
         raise ValueError("can't reach %s (%s)" % (s["url"], getattr(e, "reason", e)))
 
 
+# ---- Navidrome: the Subsonic API (user + salted password token) for ping and scans, and Navidrome's own API for
+# library folder paths (Subsonic doesn't say which folders it scans; we need them to keep NSFW out).
+def _nd(s, method, params=None, timeout=8, token=None):
+    pw = token if token is not None else s.get("token", "")
+    salt = secrets.token_hex(6)
+    q = {"u": s.get("user", ""), "t": hashlib.md5((pw + salt).encode()).hexdigest(), "s": salt, "v": "1.16.1", "c": "Arkstead", "f": "json"}
+    q.update(params or {})
+    r = _req(s, "GET", "/rest/%s" % method, q, timeout=timeout, token="").get("subsonic-response") or {}
+    if r.get("status") != "ok":
+        err = r.get("error") or {}
+        if err.get("code") in (40, 41): raise ValueError("Navidrome refused the user name or password")
+        if err.get("code") == 50: raise ValueError("that Navidrome user isn't allowed to do this (scans need an admin user)")
+        raise ValueError("Navidrome: %s" % (err.get("message") or "no answer"))
+    return r
+
+
+def _nd_native(s, path):
+    """Navidrome's own API (log in, then read). Older versions without it just return None."""
+    base = s["url"].rstrip("/")
+    try:
+        req = urllib.request.Request(base + "/auth/login", method="POST", data=json.dumps({"username": s.get("user", ""), "password": s.get("token", "")}).encode(),
+                                     headers={"Content-Type": "application/json", "User-Agent": "Arkstead"})
+        with urllib.request.urlopen(req, timeout=8) as r: tok = json.loads(r.read()).get("token")
+        if not tok: return None
+        req = urllib.request.Request(base + path, headers={"x-nd-authorization": "Bearer " + tok, "Accept": "application/json", "User-Agent": "Arkstead"})
+        with urllib.request.urlopen(req, timeout=8) as r: return json.loads(r.read())
+    except Exception:
+        return None
+
+
 def _clean_url(u, kind):
     u = (u or "").strip().rstrip("/")
     if not u: u = "http://127.0.0.1:%d" % DEFAULT_PORT[kind]
@@ -80,6 +110,9 @@ def _clean_url(u, kind):
 
 
 def info(s, token=None):
+    if s["kind"] == "navidrome":
+        r = _nd(s, "ping", token=token)
+        return {"name": "Navidrome" if r.get("type", "navidrome") == "navidrome" else r.get("type"), "version": r.get("serverVersion") or r.get("version"), "os": None}
     if s["kind"] == "jellyfin":
         i = _req(s, "GET", "/System/Info", token=token)
         return {"name": i.get("ServerName"), "version": i.get("Version"), "os": i.get("OperatingSystem")}
@@ -91,7 +124,7 @@ def info(s, token=None):
 def detect():
     """Is a server running on this Mac? (public endpoints, no key)"""
     out = []
-    for kind, path in (("jellyfin", "/System/Info/Public"), ("plex", "/identity")):
+    for kind, path in (("jellyfin", "/System/Info/Public"), ("plex", "/identity"), ("navidrome", "/rest/ping.view?f=json")):
         s = {"kind": kind, "url": "http://127.0.0.1:%d" % DEFAULT_PORT[kind]}
         try:
             _req(s, "GET", path, timeout=1.5, token="")
@@ -133,7 +166,17 @@ def judge(local):
 
 def libraries(s):
     out = []
-    if s["kind"] == "jellyfin":
+    if s["kind"] == "navidrome":
+        native = _nd_native(s, "/api/library")
+        if isinstance(native, list) and native:
+            for l in native:
+                out.append({"id": str(l.get("id")), "name": l.get("name"), "type": "music", "paths": [l["path"]] if l.get("path") else []})
+        else:
+            mf = (_nd(s, "getMusicFolders").get("musicFolders") or {}).get("musicFolder") or []
+            known = [to_server(s, s["music_folder"])] if s.get("music_folder") else []
+            for l in mf:
+                out.append({"id": str(l.get("id")), "name": l.get("name"), "type": "music", "paths": known, "paths_unknown": not known})
+    elif s["kind"] == "jellyfin":
         for l in _req(s, "GET", "/Library/VirtualFolders") or []:
             out.append({"id": l.get("ItemId"), "name": l.get("Name"), "type": l.get("CollectionType") or "mixed", "paths": l.get("Locations") or []})
     else:
@@ -181,7 +224,7 @@ def status(force=False):
 def save_server(body):
     d = load()
     kind = body.get("kind")
-    if kind not in KINDS: raise ValueError("pick Jellyfin or Plex")
+    if kind not in KINDS: raise ValueError("pick Jellyfin, Plex or Navidrome")
     old = next((x for x in d["servers"] if x["id"] == body.get("id")), None)
     s = dict(old or {}, kind=kind, url=_clean_url(body.get("url"), kind), name=(body.get("name") or "").strip()[:60] or KINDS[kind],
              auto_refresh=bool(body.get("auto_refresh", True)))
@@ -189,7 +232,15 @@ def save_server(body):
     s["server_root"] = root if root and root != ROOT else ""
     tok = (body.get("token") or "").strip()
     if tok: s["token"] = tok
-    if not s.get("token"): raise ValueError("paste the %s" % ("API key" if kind == "jellyfin" else "Plex token"))
+    if kind == "navidrome":
+        s["user"] = (body.get("user") or s.get("user") or "").strip()[:80]
+        if not s["user"]: raise ValueError("type the Navidrome user name")
+        mf = (body.get("music_folder") or "").strip().rstrip("/")
+        if mf:
+            if not os.path.isdir(mf): raise ValueError("that music folder isn't on this Mac")
+            if judge(mf)["nsfw"]: raise ValueError("NSFW stays out of media servers: pick Music or a view, not a folder that holds NSFW")
+        s["music_folder"] = mf
+    if not s.get("token"): raise ValueError("paste the %s" % {"jellyfin": "API key", "plex": "Plex token", "navidrome": "password"}[kind])
     i = info(s)                                    # test before saving
     s["server_name"] = i.get("name")
     if not old: s["id"] = "%s-%d" % (kind, int(time.time())); s["added"] = dt.datetime.now().isoformat(timespec="seconds")
@@ -219,6 +270,17 @@ def refresh(sid, lib_id=None, reason="asked"):
     libs = [l for l in libraries(s) if lib_id in (None, l["id"])]
     if lib_id and not libs: raise ValueError("unknown library")
     done, skipped = [], []
+    if s["kind"] == "navidrome":         # Navidrome scans everything at once, so it's all or nothing
+        allv = libraries(s)
+        skipped = [l["name"] for l in allv if l["nsfw"]]
+        unknown = [l["name"] for l in allv if l.get("paths_unknown")]
+        if skipped: pass
+        elif unknown and not any(l["archive"] for l in allv): raise ValueError("tell Arkstead which folder Navidrome scans first (Edit → Music folder), so it can check NSFW stays out")
+        else:
+            _nd(s, "startScan"); done = [l["name"] for l in allv]
+        _cache["t"] = 0
+        audit("media-server-refresh", source=sid, reason="%s · %s%s" % (reason, ", ".join(done) or "nothing", " · skipped (can see NSFW): " + ", ".join(skipped) if skipped else ""))
+        return {"refreshed": done, "skipped_nsfw": skipped}
     for l in libs:
         if l["nsfw"]: skipped.append(l["name"]); continue
         if lib_id is None and not l["archive"]: continue
@@ -239,7 +301,7 @@ def add_library(sid, local, name, typ):
     j = judge(local)
     if j["nsfw"]: raise ValueError("NSFW stays out of media servers")
     if not j["what"]: raise ValueError("that folder isn't part of the archive")
-    if s["kind"] != "jellyfin": raise ValueError("Plex libraries are added in Plex itself")
+    if s["kind"] != "jellyfin": raise ValueError("%s libraries are added in %s itself" % (KINDS[s["kind"]], KINDS[s["kind"]]))
     if typ not in ("music", "movies", "tvshows", "homevideos", "mixed", "musicvideos", "books"): typ = "mixed"
     name = (name or os.path.basename(local)).strip()[:60]
     params = {"name": name, "paths": to_server(s, local), "refreshLibrary": "true"}

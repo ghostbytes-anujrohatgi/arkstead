@@ -1104,7 +1104,7 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   </section>
 
   <section class="card span12" data-page="servers">
-    <div class="row"><h2 style="margin:0">Your media servers</h2><span style="flex:1"></span><button id="msAddJ" class="primary">+ Connect Jellyfin</button><button id="msAddP">+ Connect Plex</button></div>
+    <div class="row"><h2 style="margin:0">Your media servers</h2><span style="flex:1"></span><button id="msAddJ" class="primary">+ Connect Jellyfin</button><button id="msAddP">+ Connect Plex</button><button id="msAddN">+ Connect Navidrome</button></div>
     <p class="small muted" style="margin:8px 0 0">Arkstead only <b>reads</b> what each library covers, asks the server to <b>rescan</b> after new rips, and — when you press it — <b>adds a library</b> for a folder or view. It never changes or deletes media through a server. NSFW is never offered, and a library that can see it is flagged and never rescanned from here. Keys stay on this Mac and are never shown again or given to an assistant.</p>
     <div id="msDetected"></div>
     <div id="msList" style="display:flex;flex-direction:column;gap:14px;margin-top:14px"><div class="muted small">Loading…</div></div>
@@ -1612,10 +1612,12 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <input type="hidden" id="msId"><input type="hidden" id="msKind">
   <label class="f" style="margin-top:14px"><span>Name</span><input id="msName" placeholder="Living room Jellyfin"></label>
   <label class="f"><span>Address</span><input id="msUrl" placeholder="http://127.0.0.1:8096" autocomplete="off" spellcheck="false"><span class="small muted" id="msUrlHelp"></span></label>
+  <label class="f" id="msUserBox" hidden><span>User name</span><input id="msUser" autocomplete="off" spellcheck="false"><span class="small muted">A Navidrome admin user (scans need admin). Arkstead keeps the password in its own owner-only settings file.</span></label>
   <label class="f"><span id="msTokL">API key</span><input id="msTok" type="password" autocomplete="off" spellcheck="false"><span class="small muted" id="msTokHelp"></span></label>
   <details style="margin:4px 0 12px"><summary class="small" style="cursor:pointer">Server runs on another computer, NAS or in Docker?</summary>
     <label class="f" style="margin-top:10px"><span>How the server sees <span class="mono" id="msRootLocal"></span></span><input id="msRoot" class="mono" placeholder="same path (leave empty)" spellcheck="false">
     <span class="small muted">e.g. <span class="mono">/mnt/backup</span> or <span class="mono">/media</span>. Used to match library folders to the archive and to add libraries with the right path. Views are links into the archive, so the server needs both folders.</span></label></details>
+  <label class="f" id="msMfBox" hidden><span>Music folder Navidrome scans (as this Mac sees it)</span><input id="msMf" class="mono" placeholder="only needed for older Navidrome versions" spellcheck="false"><span class="small muted">Newer Navidrome tells Arkstead its folders. Older versions don't, so type the folder here (e.g. the archive's Music folder) so Arkstead can check NSFW stays out. Navidrome also picks up the cassettes' .m3u playlists from it.</span></label>
   <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="msAuto" checked> Rescan its libraries after new rips and view changes (at most every 10 minutes)</label>
   <p class="small" id="msErr" style="color:var(--bad);min-height:1em"></p>
   <div class="actions" style="justify-content:space-between"><button id="msForget" style="color:var(--bad);border-color:var(--bad)">Forget server</button><span style="display:flex;gap:10px"><button id="msCancel">Cancel</button><button class="primary" id="msSave">Test &amp; save</button></span></div>
@@ -2819,6 +2821,7 @@ $("#ocSearch").onclick = () => ocSearch();
 let ms = null;
 const MS_HELP = {
   jellyfin: { tok: "API key", url: "Usually http://<computer>:8096", help: "In Jellyfin: Dashboard → API Keys → + (name it Arkstead) and paste it here." },
+  navidrome: { tok: "Password", url: "Usually http://<computer>:4533", help: "The password of that Navidrome user. It's sent only to your Navidrome, as a salted hash." },
   plex: { tok: "Plex token", url: "Usually http://<computer>:32400", help: "In Plex Web: open any item → ⋯ → Get Info → View XML. The address ends in X-Plex-Token=… — paste that value here." } };
 async function loadServers(force) {
   try { ms = await get("/api/servers" + (force ? "?force=1" : "")); } catch (e) { $("#msList").innerHTML = `<div class="small" style="color:var(--bad)">${esc(e.message)}</div>`; return; }
@@ -2826,7 +2829,7 @@ async function loadServers(force) {
   $("#msList").innerHTML = ms.servers.length ? ms.servers.map(sv => {
     const libs = sv.libraries || [];
     const lrows = libs.map(l => `<tr><td><b>${esc(l.name)}</b><div class="small muted">${esc(l.type || "")}${l.scanning ? " · scanning…" : ""}</div></td>
-      <td>${l.folders.map(f => `<div class="small"><span class="mono">${esc(f.server_path)}</span>${f.what ? ` <span class="chip ${f.nsfw ? "bad" : "ok"}">${esc(f.what)}</span>` : ` <span class="muted">outside the archive</span>`}${f.exists || !f.what ? "" : ` <span class="chip warn">not found here</span>`}</div>`).join("") || `<span class="muted small">no folders</span>`}</td>
+      <td>${l.paths_unknown ? `<span class="small" style="color:var(--warn)">Navidrome didn't say which folder it scans — Edit → Music folder</span>` : ""}${l.folders.map(f => `<div class="small"><span class="mono">${esc(f.server_path)}</span>${f.what ? ` <span class="chip ${f.nsfw ? "bad" : "ok"}">${esc(f.what)}</span>` : ` <span class="muted">outside the archive</span>`}${f.exists || !f.what ? "" : ` <span class="chip warn">not found here</span>`}</div>`).join("") || `<span class="muted small">no folders</span>`}</td>
       <td>${l.nsfw ? `<span class="chip bad" title="Remove that folder from the library in ${esc(ms.kinds[sv.kind])}, then point it at Music, Videos or a view instead">⚠ Can see NSFW</span>` : l.archive ? `<span class="chip ok">✓ archive, no NSFW</span>` : `<span class="small muted">not ours</span>`}</td>
       <td style="text-align:right">${l.archive && !l.nsfw ? `<button class="small" data-msrefresh="${esc(sv.id)}" data-mslib="${esc(l.id)}">Rescan</button>` : ""}</td></tr>`).join("");
     const bad = libs.filter(l => l.nsfw).length;
@@ -2838,7 +2841,7 @@ async function loadServers(force) {
       ${bad ? `<div class="small" style="color:var(--bad)">⚠ ${bad} librar${bad > 1 ? "ies" : "y"} can see the NSFW folder. Your special handling keeps NSFW out of media servers — remove <span class="mono">${esc(ms.nsfw_root)}</span> (or a folder above it) from ${bad > 1 ? "them" : "it"} in ${esc(ms.kinds[sv.kind])}. Arkstead won't rescan ${bad > 1 ? "them" : "it"}.</div>` : ""}
       ${sv.online ? (libs.length ? `<div class="tablewrap" style="max-height:none"><table><thead><tr><th>Library</th><th>Folders</th><th>Archive</th><th></th></tr></thead><tbody>${lrows}</tbody></table></div>` : `<div class="small muted">No libraries yet — add one below.</div>`) : ""}
       <div class="small muted">${sv.auto_refresh ? "Rescans automatically after new rips" : "Automatic rescans off"}${ms.last_auto ? " · last automatic rescan " + when(ms.last_auto) : ""}</div></div>`;
-  }).join("") : `<div class="mcbox"><b>No media server connected yet.</b><span class="small muted">Jellyfin (free, open source) or Plex can show the archive on a TV, phone or tablet. Install one — <a href="https://jellyfin.org/downloads/" target="_blank" rel="noopener">Jellyfin</a> · <a href="https://www.plex.tv/media-server-downloads/" target="_blank" rel="noopener">Plex Media Server</a> — then connect it here.</span></div>`;
+  }).join("") : `<div class="mcbox"><b>No media server connected yet.</b><span class="small muted">Jellyfin (free, open source) or Plex can show the archive on a TV, phone or tablet. Install one — <a href="https://jellyfin.org/downloads/" target="_blank" rel="noopener">Jellyfin</a> · <a href="https://www.plex.tv/media-server-downloads/" target="_blank" rel="noopener">Plex Media Server</a> · <a href="https://www.navidrome.org/docs/installation/" target="_blank" rel="noopener">Navidrome</a> (music only) — then connect it here.</span></div>`;
   const jf = ms.servers.filter(x => x.kind === "jellyfin" && x.online), px = ms.servers.filter(x => x.kind === "plex" && x.online);
   const covBy = sg => ms.servers.flatMap(sv => (sv.libraries || []).filter(l => l.folders.some(f => f.local === sg.local || sg.local.startsWith(f.local + "/") || f.local.startsWith(sg.local + "/"))).map(l => `${sv.name} · ${l.name}`));
   $("#msSugg").innerHTML = ms.suggest.map(sg => { const cb = covBy(sg); return `<tr><td><b>${esc(sg.label)}</b><div class="path muted">${esc(sg.local)}</div>${sg.exists === false ? `<span class="chip warn">view not built yet</span>` : ""}</td>
@@ -2853,7 +2856,8 @@ function openMs(sv, kind, url) {
   $("#msId").value = sv ? sv.id : ""; $("#msKind").value = kind;
   $("#msTitle").textContent = (sv ? "Edit " : "Connect ") + ms.kinds[kind];
   $("#msName").value = sv ? sv.name : ms.kinds[kind]; $("#msUrl").value = sv ? sv.url : (url || "");
-  $("#msUrl").placeholder = `http://127.0.0.1:${kind === "plex" ? 32400 : 8096}`; $("#msUrlHelp").textContent = MS_HELP[kind].url;
+  $("#msUrl").placeholder = `http://127.0.0.1:${{ plex: 32400, navidrome: 4533 }[kind] || 8096}`;
+  $("#msUserBox").hidden = $("#msMfBox").hidden = kind !== "navidrome"; $("#msUser").value = sv ? sv.user || "" : ""; $("#msMf").value = sv ? sv.music_folder || "" : ""; $("#msUrlHelp").textContent = MS_HELP[kind].url;
   $("#msTok").value = ""; $("#msTok").placeholder = sv && sv.has_token ? `saved (${sv.token_hint}) — leave empty to keep` : "";
   $("#msTokL").textContent = MS_HELP[kind].tok; $("#msTokHelp").textContent = MS_HELP[kind].help;
   $("#msRootLocal").textContent = ms.root; $("#msRoot").value = sv ? sv.server_root || "" : "";
@@ -2862,12 +2866,13 @@ function openMs(sv, kind, url) {
 }
 $("#msAddJ").onclick = () => openMs(null, "jellyfin");
 $("#msAddP").onclick = () => openMs(null, "plex");
+$("#msAddN").onclick = () => openMs(null, "navidrome");
 $("#msClose").onclick = $("#msCancel").onclick = () => $("#msDlg").close();
 $("#msSave").onclick = async () => {
   const b = $("#msSave"); b.disabled = true; b.textContent = "Testing…"; $("#msErr").textContent = "";
   try {
     const r = await post("/api/servers", { action: "save", id: $("#msId").value || undefined, kind: $("#msKind").value, name: $("#msName").value, url: $("#msUrl").value,
-      token: $("#msTok").value, server_root: $("#msRoot").value, auto_refresh: $("#msAuto").checked });
+      token: $("#msTok").value, server_root: $("#msRoot").value, auto_refresh: $("#msAuto").checked, user: $("#msUser").value, music_folder: $("#msMf").value });
     $("#msTok").value = ""; $("#msDlg").close(); toast(`Connected to ${r.info && r.info.name || r.name}`); loadServers(true);
   } catch (e) { $("#msErr").textContent = e.message; }
   b.disabled = false; b.textContent = "Test & save";
