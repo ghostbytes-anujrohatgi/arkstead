@@ -677,6 +677,9 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
 .navpeek .pt{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:6px 10px 4px}
 .navpeek a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;color:var(--ink);text-decoration:none;font-size:14px;white-space:nowrap}
 .navpeek a:hover,.navpeek a:focus-visible{background:var(--sunk)}
+#pageTabs a .nb,.navpeek a .nb{margin-left:8px;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--warn);color:#1a1200;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;vertical-align:1px}
+.navpeek a .nb{margin-left:auto}
+#pageTabs a .nb.info,.navpeek a .nb.info{background:var(--sunk);color:var(--muted);border:1.5px solid var(--line)}
 .navpeek a.on{background:color-mix(in srgb,var(--accent) 14%,transparent);font-weight:700}
 .navpeek svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--muted)}
 .ptabs{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--sunk);width:max-content;max-width:100%;overflow-x:auto;margin-top:10px}
@@ -2159,7 +2162,7 @@ function shellRoute() {
     HUBS.forEach(x => { let last = null; try { last = localStorage.getItem("hubLast:" + x.id); } catch (e) {} x.el.setAttribute("href", "#/" + (x.pages.some(p => p.r === last) ? last : x.pages[0].r)); }); }
   const t = $("#pageTabs");
   t.hidden = !h || h.pages.length < 2;
-  if (h) t.innerHTML = h.pages.map(p => `<a href="#/${p.r}" class="${p.r === curPage ? "on" : ""}" ${p.r === curPage ? 'aria-current="page"' : ""}>${p.t}</a>`).join("");
+  if (h) t.innerHTML = h.pages.map(p => `<a href="#/${p.r}" class="${p.r === curPage ? "on" : ""}" ${p.r === curPage ? 'aria-current="page"' : ""}>${p.t}${nbHtml(p.r)}</a>`).join("");
   closePeek();
 }
 let peekFor = null, peekT = null;
@@ -2168,7 +2171,7 @@ function showPeek(h, focus) {
   if (peekFor === h.id && !focus) return;
   closePeek(); peekFor = h.id;
   const p = document.createElement("div"); p.className = "navpeek"; p.setAttribute("role", "menu");
-  p.innerHTML = `<div class="pt">${h.name}</div>` + h.pages.map(x => `<a role="menuitem" href="#/${x.r}" class="${x.r === curPage ? "on" : ""}">${x.svg}${x.t}</a>`).join("");
+  p.innerHTML = `<div class="pt">${h.name}</div>` + h.pages.map(x => `<a role="menuitem" href="#/${x.r}" class="${x.r === curPage ? "on" : ""}">${x.svg}${x.t}${nbHtml(x.r)}</a>`).join("");
   document.body.appendChild(p);
   const r = h.el.getBoundingClientRect(), bottom = innerWidth <= 640;
   if (bottom) { p.style.left = Math.max(8, Math.min(r.left, innerWidth - p.offsetWidth - 8)) + "px"; p.style.top = (r.top - p.offsetHeight - 8) + "px"; }
@@ -4943,13 +4946,24 @@ function discTodo(x) {
   return `<span style="display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap">${b.join("")}</span>`;
 }
 // ---- Review (everything waiting on the owner) + sidebar badge
+// a hub's badge also shows on the page it's about: in the submenu, the pop-out and the page tabs
+var navBadge = window.navBadge || {};
+function nbHtml(r) { const b = (navBadge || {})[r]; return b && b.n ? `<b class="nb${b.info ? " info" : ""}" title="${esc(b.title || "")}">${b.n > 99 ? "99+" : b.n}</b>` : ""; }
+function paintNavBadges() {
+  document.querySelectorAll('.hsub a[data-route], #pageTabs a, .navpeek a').forEach(a => {
+    const r = a.dataset.route || (a.getAttribute("href") || "").replace(/^#\//, "");
+    a.querySelectorAll(".nb").forEach(x => x.remove());
+    const h = nbHtml(r); if (h) a.insertAdjacentHTML("beforeend", h);
+  });
+}
 async function loadReviewBadge(fresh) {
   try {
     const r = await get("/api/review" + (fresh ? "?fresh=1" : ""));
     const b = $("#rvBadge");
     b.hidden = !r.count; b.textContent = r.count > 99 ? "99+" : r.count;
     b.classList.toggle("info", !r.urgent);
-    b.title = r.count ? `${r.count} thing${r.count > 1 ? "s" : ""} waiting on you` : "";
+    b.title = r.count ? `${r.count} thing${r.count > 1 ? "s" : ""} waiting on you, in Home › Needs you` : "";
+    navBadge.review = { n: r.count, info: !r.urgent, title: b.title }; paintNavBadges();
     window._review = r; return r;
   } catch (e) { return null; }
 }
