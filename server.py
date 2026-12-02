@@ -1,0 +1,1548 @@
+#!/usr/bin/env python3
+"""Arkstead: local web UI for the media archive.  http://127.0.0.1:8787  (localhost only)
+
+Reads catalog.db live and launches archiver.py jobs (scan / plan / approve /
+apply) as subprocesses.  Source material is never touched by this server.
+"""
+import datetime as dt, json, os, re, shutil, sqlite3, subprocess, sys, threading, time
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+import sys as _sys; _h = os.path.dirname(os.path.abspath(__file__)); _sys.path.insert(0, _h) if _h not in _sys.path else None
+from paths import SYSTEM, ARCHIVE  # noqa: E402  (one setting for every module)
+DB = os.path.join(SYSTEM, "catalog.db")
+LOGS = os.path.join(SYSTEM, "logs")
+PORT = int(os.environ.get("PORT", 8787))
+PY = shutil.which("python3.12") or "/opt/homebrew/bin/python3.12"
+ENV = dict(os.environ, PATH="/opt/homebrew/bin:" + os.environ.get("PATH", ""))
+TOOLS = ["ffmpeg", "ffprobe", "exiftool", "flac", "metaflac", "lame", "fpcalc", "cd-paranoia",
+         "cdrdao", "ddrescue", "HandBrakeCLI", "sox"]
+
+jobs = {}           # id -> {cmd, source, proc, log, started}
+_cache = {}         # key -> (timestamp, value)
+_cache_locks = {}
+_cache_guard = threading.Lock()
+
+
+def cached(key, ttl, fn):
+    """Return a recent result; only one thread recomputes at a time, others get the last value."""
+    import time as _t
+    now = _t.time()
+    hit = _cache.get(key)
+    if hit and now - hit[0] < ttl:
+        return hit[1]
+    with _cache_guard:
+        lock = _cache_locks.setdefault(key, threading.Lock())
+    if not lock.acquire(blocking=hit is None):   # someone is already computing: serve stale value
+        return hit[1]
+    try:
+        val = fn()
+        _cache[key] = (_t.time(), val)
+        return val
+    finally:
+        lock.release()
+jobs_lock = threading.Lock()
+
+
+def q(sql, *p):
+    c = sqlite3.connect("file:%s?mode=ro" % DB, uri=True, timeout=15)
+    c.row_factory = sqlite3.Row
+    try:
+        return [dict(r) for r in c.execute(sql, p)]
+    finally:
+        c.close()
+
+
+def read_status(name):
+    try:
+        with open(os.path.join(SYSTEM, "status", name + ".json")) as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def tail(path, n=40):
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2); size = f.tell(); f.seek(max(0, size - 16000))
+            return f.read().decode("utf-8", "replace").splitlines()[-n:]
+    except Exception:
+        return []
+
+
+def drives():
+    out = []
+    for v in sorted(os.listdir("/Volumes")):
+        if v in ("Recovery", "Preboot", "VM", "Update"): continue
+        p = os.path.join("/Volumes", v)
+        try:
+            du = shutil.disk_usage(p)
+        except Exception:
+            continue
+        if du.total < 1e9: continue
+        out.append({"name": v, "total": du.total, "used": du.used, "free": du.free,
+                    "archive": os.path.realpath(ARCHIVE).startswith(os.path.realpath(p) + "/")})
+    return out
+
+
+_drive_cache = {"t": 0, "v": None}
+
+
+def disc_status():
+    """Is there a disc in the drive? While the disc station is reading, asking the drive (drutil) blocks for
+    seconds and leaves stuck processes behind, so then we answer from the station's own status instead."""
+    try:
+        with open(os.path.join(SYSTEM, "status", "_disc.json")) as f: st = json.load(f)
+    except Exception:
+        st = {}
+    if st.get("running") and st.get("state") in ("ripping", "imaging", "working", "scanning", "identifying"):
+        return {"present": True, "drive": "busy reading %s" % (st.get("disc") or "a disc"), "media": st.get("kind") or "", "busy": True}
+    if _drive_cache["v"] is not None and time.time() - _drive_cache["t"] < 20:
+        return _drive_cache["v"]
+    try:
+        out = subprocess.run(["drutil", "status"], capture_output=True, text=True, timeout=3).stdout
+    except Exception:
+        return {"present": False, "text": ""}
+    lines = [l.strip() for l in out.splitlines() if l.strip()]
+    typ = next((re.split(r"\s{2,}", l.split(":", 1)[1].strip())[0] for l in lines if l.startswith("Type:")), "")
+    v = {"present": bool(lines), "drive": lines[1] if len(lines) > 1 else "", "media": typ}
+    _drive_cache.update(t=time.time(), v=v)
+    return v
+
+
+# ---------------------------------------------------------------- API
+def api_overview(_):
+    return cached("overview", 4, _overview)
+
+
+def _overview():
+    sources = []
+    if os.path.exists(DB):
+        for s in q("SELECT * FROM sources ORDER BY id"):
+            sid = s["id"]
+            f = q("SELECT COUNT(*) n, COALESCE(SUM(size),0) bytes, SUM(sha256 IS NOT NULL) hashed, "
+                  "SUM(meta IS NOT NULL) meta, SUM(kind IN ('audio','image','video')) media FROM files WHERE source_id=?", sid)[0]
+            p = q("SELECT status, action, COUNT(*) n, COALESCE(SUM(f.size),0) bytes FROM plan JOIN files f ON f.id=plan.file_id "
+                  "WHERE plan.source_id=? GROUP BY 1,2", sid)
+            sources.append({"name": s["name"], "root": s["root"], "config": json.loads(s["config"] or "{}"),
+                            "files": f, "plan": p, "status": read_status(s["name"]),
+                            "report": os.path.exists(os.path.join(SYSTEM, "plans", s["name"] + ".md"))})
+    archived = q("SELECT COUNT(*) n FROM archive")[0]["n"] if os.path.exists(DB) else 0
+    return {"sources": sources, "archived": archived, "drives": drives(), "disc": disc_status(),
+            "tools": {t: bool(shutil.which(t, path=ENV["PATH"])) for t in TOOLS}}
+
+
+def api_summary(qs):
+    name = qs.get("source", [""])[0]
+    return cached("summary:" + name, 8, lambda: _summary(name))
+
+
+def _summary(name):
+    return q("SELECT p.action, COALESCE(p.category,'') category, p.status, COUNT(*) n, COALESCE(SUM(f.size),0) bytes, "
+             "SUM(p.confidence='low') low FROM plan p JOIN files f ON f.id=p.file_id JOIN sources s ON s.id=p.source_id "
+             "WHERE s.name=? GROUP BY 1,2,3 ORDER BY 1, 5 DESC", name)
+
+
+def api_plan(qs):
+    g = lambda k, d="": qs.get(k, [d])[0]
+    where, params = ["s.name=?"], [g("source")]
+    for k in ("action", "category", "confidence", "status"):
+        if g(k): where.append("p.%s=?" % k); params.append(g(k))
+    if g("q"):
+        where.append("(f.relpath LIKE ? OR p.dest LIKE ?)"); params += ["%" + g("q") + "%"] * 2
+    lim, off = min(int(g("limit", "200")), 1000), int(g("offset", "0"))
+    base = "FROM plan p JOIN files f ON f.id=p.file_id JOIN sources s ON s.id=p.source_id WHERE " + " AND ".join(where)
+    total = q("SELECT COUNT(*) n " + base, *params)[0]["n"]
+    rows = q("SELECT p.id, f.relpath, f.size, f.kind, p.action, p.category, p.dest, p.reason, p.confidence, p.status, p.error "
+             + base + " ORDER BY COALESCE(p.dest, f.relpath) LIMIT ? OFFSET ?", *(params + [lim, off]))
+    try:
+        import archiver as ar
+        src = q("SELECT id, config FROM sources WHERE name=?", g("source"))[0]
+        cfg = json.loads(src["config"] or "{}")
+        ovs = {r["prefix"]: r for r in q("SELECT * FROM plan_overrides WHERE source_id=?", src["id"])}
+        for r in rows:
+            r["nsfw"] = ar.is_nsfw(r["relpath"], cfg)
+            o = ar.override_for(ovs, r["relpath"]) if ovs else None
+            if o: r["rule"] = {"prefix": o[0], "action": o[1]["action"], "kind": o[1]["kind"], "dest": o[1]["dest"]}
+    except Exception:
+        pass
+    return {"total": total, "rows": rows}
+
+
+def api_plan_edit(body):
+    """The owner's changes to a plan: NSFW / not NSFW, skip, keep with a destination, treat as another type,
+    back to automatic. Stored as rules per file or folder, then the plan is rebuilt (pending rows only;
+    files already copied are never moved by this)."""
+    import archiver as ar
+    name, op = str(body.get("source") or ""), body.get("op")
+    paths = [str(p) for p in (body.get("paths") or []) if str(p).strip("/")]
+    if not paths: raise ValueError("nothing selected")
+    c = ar.db()
+    src = c.execute("SELECT * FROM sources WHERE name=?", (name,)).fetchone()
+    if not src: raise ValueError("unknown source")
+    if op == "nsfw": ar.set_nsfw(c, src, paths, True)
+    elif op == "not-nsfw": ar.set_nsfw(c, src, paths, False)
+    elif op == "skip": ar.set_overrides(c, src["id"], paths, action="skip")
+    elif op == "keep": ar.set_overrides(c, src["id"], paths, action="copy", dest=body.get("dest") or "")
+    elif op == "kind":
+        if body.get("kind") not in ("audio", "image", "video", "doc", "other"): raise ValueError("unknown type")
+        ar.set_overrides(c, src["id"], paths, kind=body["kind"])
+    elif op == "reset": ar.set_overrides(c, src["id"], paths, reset=True)
+    else: raise ValueError("unknown change")
+    ar.audit_file("plan-edited", source=name, op=op, paths=paths[:50], n=len(paths), dest=body.get("dest"), kind=body.get("kind"),
+                  by="owner (web UI)")
+    c.close()
+    r = subprocess.run([PY, "-I", os.path.join(HERE, "archiver.py"), "plan", name], capture_output=True, text=True, timeout=900)
+    if r.returncode != 0: raise ValueError("re-planning failed: %s" % (r.stderr or r.stdout)[-300:])
+    return {"ok": True}
+
+
+def api_recent(qs):
+    """What came into the archive lately, newest first: each finished disc rip and each copy run
+    (one group per source per day). NSFW items are only counted, never named or previewed."""
+    import uiapi as _u
+    days = max(1, min(int((qs.get("days") or ["30"])[0] or 30), 3650))
+    since = (dt.datetime.now() - dt.timedelta(days=days)).isoformat()
+    groups, nsfw = [], {"files": 0, "bytes": 0}
+    discs = {d["id"]: d for d in dq("SELECT id, kind, state, finished, artist, album, year, dest, label, volume FROM discs")}
+
+    def cover_of(rel):
+        p = os.path.join(ARCHIVE, rel)
+        c = next((c for c in _u.COVER_NAMES if os.path.exists(os.path.join(p, c))), "")
+        return os.path.join(rel, c) if c else ""
+
+    for d in discs.values():
+        if d["state"] != "done" or d["kind"] != "audio-cd" or not d["dest"] or (d["finished"] or "") < since: continue
+        if d["dest"].lower().startswith("nsfw/"): nsfw["files"] += 1; continue
+        n = b = 0
+        try:
+            for e in os.scandir(os.path.join(ARCHIVE, d["dest"])):
+                if e.is_file() and e.name.lower().endswith((".flac", ".mp3", ".m4a", ".wav", ".aiff", ".ogg", ".opus")):
+                    n += 1; b += e.stat().st_size
+        except OSError:
+            continue        # folder gone or drive away: nothing to show
+        groups.append({"when": d["finished"], "source": d["id"], "how": "ripped",
+                       "title": " — ".join(x for x in (d["artist"], d["album"]) if x) or d["id"],
+                       "counts": {"songs": n}, "bytes": b, "albums": [{"path": d["dest"], "cover": cover_of(d["dest"]),
+                       "artist": d["artist"] or "", "album": d["album"] or "", "year": d["year"] or ""}], "items": []})
+
+    rows = q("SELECT s.name AS source, p.done_at, p.dest, p.category, f.kind, f.size, f.relpath FROM plan p "
+             "JOIN files f ON f.id = p.file_id JOIN sources s ON s.id = p.source_id "
+             "WHERE p.status = 'done' AND p.action = 'copy' AND p.done_at >= ? ORDER BY p.done_at DESC", since)
+    by = {}
+    for r in rows:
+        dest = r["dest"] or ""
+        if dest.lower().startswith("nsfw/") or (r["category"] or "").startswith("nsfw"):
+            nsfw["files"] += 1; nsfw["bytes"] += r["size"] or 0; continue
+        if (r["category"] or "").endswith("sidecar"): continue
+        key = (r["source"], r["done_at"][:10])
+        g = by.get(key)
+        if not g:
+            dsc = discs.get(r["source"])
+            title = r["source"]
+            if dsc: title = "%s · %s" % (r["source"], dsc["label"] or dsc["volume"] or dsc["kind"])
+            g = by[key] = {"when": r["done_at"], "source": r["source"], "how": "copied", "title": title,
+                           "counts": {}, "bytes": 0, "albums": [], "items": [], "_alb": set(), "_n": 0}
+        g["bytes"] += r["size"] or 0
+        k = {"image": "photos", "video": "videos", "audio": "songs", "doc": "documents"}.get(r["kind"], "other files")
+        g["counts"][k] = g["counts"].get(k, 0) + 1
+        if r["kind"] == "audio":
+            folder = os.path.dirname(dest)
+            if folder not in g["_alb"] and len(g["albums"]) < 12:
+                g["_alb"].add(folder)
+                parts = folder.split("/")
+                g["albums"].append({"path": folder, "cover": cover_of(folder), "artist": parts[-2] if len(parts) > 1 else "",
+                                    "album": parts[-1], "year": ""})
+        elif r["kind"] in ("image", "video") and len(g["items"]) < 48:
+            name = os.path.basename(dest); ext = os.path.splitext(name)[1].lstrip(".").lower()
+            m = re.search(r"/(\d{4}-\d{2}-\d{2})/", dest)
+            g["items"].append({"path": dest, "name": name, "ext": ext, "kind": "video" if r["kind"] == "video" else "photo",
+                               "size": r["size"], "date": m.group(1) if m else "", "folder": os.path.dirname(dest)})
+    for g in by.values():
+        g.pop("_alb"); g.pop("_n")
+        groups.append(g)
+    groups.sort(key=lambda g: g["when"] or "", reverse=True)
+    return {"days": days, "groups": groups, "nsfw": nsfw}
+
+
+def api_plan_areas(_):
+    """Folders in the archive (two levels) to offer as destinations, plus a few common new ones."""
+    out = set(["Documents", "Comics", "Software", "Other"])
+    try:
+        for a in os.listdir(ARCHIVE):
+            if a.startswith((".", "_")) or not os.path.isdir(os.path.join(ARCHIVE, a)): continue
+            out.add(a)
+            for b in os.listdir(os.path.join(ARCHIVE, a)):
+                if not b.startswith((".", "_")) and os.path.isdir(os.path.join(ARCHIVE, a, b)) and not b[:4].isdigit():
+                    out.add(a + "/" + b)
+    except OSError:
+        pass
+    return {"areas": sorted(out)}
+
+
+def api_report(qs):
+    name = os.path.basename(qs.get("source", [""])[0])
+    try:
+        with open(os.path.join(SYSTEM, "plans", name + ".md"), encoding="utf-8") as f:
+            return {"markdown": f.read()}
+    except FileNotFoundError:
+        return {"markdown": ""}
+
+
+def api_jobs(_):
+    out = []
+    with jobs_lock:
+        for jid, j in sorted(jobs.items(), reverse=True):
+            out.append({"id": jid, "cmd": j["cmd"], "source": j["source"], "started": j["started"],
+                        "running": j["proc"].poll() is None, "code": j["proc"].poll(), "log": tail(j["log"], 25)})
+    return out
+
+
+def start_job(cmd, source, extra=()):
+    if not source or "/" in source:
+        raise ValueError("bad source name")
+    with jobs_lock:
+        for j in jobs.values():
+            if j["source"] == source and j["proc"].poll() is None:
+                raise ValueError("a job is already running for %s" % source)
+        os.makedirs(LOGS, exist_ok=True)
+        jid = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+        log = os.path.join(LOGS, "%s-%s-%s.log" % (jid, source, cmd))
+        args = [PY, "-I", "-u", os.path.join(HERE, "archiver.py")]
+        if cmd == "fingerprint": args = [PY, "-I", "-u", os.path.join(HERE, "fingerprint.py"), "run", source]
+        elif cmd in ("retag", "retag-preview"):
+            args = [PY, "-I", "-u", os.path.join(HERE, "retag.py"), "run" if cmd == "retag" else "preview", source]
+        elif cmd == "approve-apply":     # approve, then copy & verify, in one go
+            import shlex
+            a0 = " ".join(shlex.quote(x) for x in args)
+            args = ["/bin/sh", "-c", "%s approve %s && %s apply %s" % (a0, shlex.quote(source), a0, shlex.quote(source))]
+        elif cmd == "dry-run": args += ["apply", source, "--dry-run"]
+        elif cmd == "retry": args += ["apply", source, "--retry-errors"]
+        else: args += [cmd, source]
+        args += list(extra)
+        fh = open(log, "w")
+        proc = subprocess.Popen(args, stdout=fh, stderr=subprocess.STDOUT, env=ENV, cwd=HERE)
+        jobs[jid] = {"cmd": cmd, "source": source, "proc": proc, "log": log, "started": jid}
+        return jid
+
+
+def api_run(body):
+    cmd, source = body.get("cmd"), body.get("source")
+    if cmd not in ("plan", "report", "approve", "approve-apply", "apply", "dry-run", "retry", "fingerprint", "retag", "retag-preview"):
+        raise ValueError("unknown command")
+    return {"job": start_job(cmd, source)}
+
+
+def api_scan(body):
+    name, path = body.get("name", "").strip(), os.path.abspath(body.get("path", ""))
+    if not os.path.isdir(path):
+        raise ValueError("path is not a folder: %s" % path)
+    if os.path.realpath(path).startswith(os.path.realpath(ARCHIVE)):
+        raise ValueError("source cannot be inside the archive")
+    try:
+        vm = "/Volumes/" + os.path.realpath(path).split("/")[2] if os.path.realpath(path).startswith("/Volumes/") else None
+        if vm and (devices.vol_info(vm) or {}).get("uuid") in mirror.uuids():
+            raise ValueError("that drive is a mirror of the archive, not a source")
+    except ValueError: raise
+    except Exception: pass
+    extra = [path]
+    inc = [x for x in body.get("include", []) if x]
+    nsfw = [x for x in body.get("nsfw", []) if x]
+    if inc: extra += ["--include"] + inc
+    if nsfw: extra += ["--nsfw"] + nsfw
+    return {"job": start_job("scan", name, extra)}
+
+
+# ---------------------------------------------------------------- disc station
+DISC_PID = os.path.join(SYSTEM, "status", "_disc.pid")
+DISCS_DB = os.path.join(SYSTEM, "discs.db")
+
+
+def dq(sql, *p):
+    c = sqlite3.connect("file:%s?mode=ro" % DISCS_DB, uri=True, timeout=5)
+    c.row_factory = sqlite3.Row
+    try:
+        return [dict(r) for r in c.execute(sql, p)]
+    finally:
+        c.close()
+disc_proc = {"p": None}
+
+
+def station_pid():
+    try:
+        pid = int(open(DISC_PID).read().strip())
+        os.kill(pid, 0)
+        return pid
+    except Exception:
+        return None
+
+
+def api_discs(_):
+    return cached("discs", 2, _discs)
+
+
+def _discs():
+    try:
+        with open(os.path.join(SYSTEM, "status", "_disc.json")) as f:
+            st = json.load(f)
+    except Exception:
+        st = {}
+    st["running"] = bool(station_pid())
+    discs = []
+    if os.path.exists(DISCS_DB):
+        try:
+            discs = dq("SELECT id, kind, inserted, finished, state, label, volume, artist, album, year, tracks, "
+                       "dest, image, notes, mb_discid, nsfw FROM discs ORDER BY inserted DESC LIMIT 200")
+        except sqlite3.OperationalError:
+            discs = []
+    try:
+        import partialdisc
+        imgs = os.listdir(os.path.join(ARCHIVE, "_Disc Images"))
+        for x in discs:
+            if (x.get("kind") or "").startswith("data") and x.get("state") in ("error", "partial"):
+                m = sorted(n for n in imgs if n.endswith(".map") and (n.startswith(x["id"] + " - ") or n == x["id"] + ".map"))
+                if m:
+                    sm = partialdisc.summary(os.path.join(ARCHIVE, "_Disc Images", m[-1]))
+                    if sm["rescued"]: x["read_pct"] = sm["pct"]
+    except Exception:
+        pass
+    staging = []
+    try:
+        sroot = os.path.join(SYSTEM, "staging"); states = {x["id"]: x["state"] for x in discs}
+        for did in sorted(os.listdir(sroot)):
+            pth = os.path.join(sroot, did)
+            if not os.path.isdir(pth) or did == st.get("disc"): continue
+            size = sum(os.path.getsize(os.path.join(dp, f)) for dp, _, fs in os.walk(pth) for f in fs)
+            staging.append({"id": did, "bytes": size, "state": states.get(did, "?"),
+                            "clearable": states.get(did) in ("done", "review", "void")})
+    except OSError:
+        pass
+    cur = st.get("disc")
+    log = tail(os.path.join(SYSTEM, "discs", cur, "rip.log"), 30) if cur and "/" not in cur else []
+    try: sets = json.load(open(os.path.join(SYSTEM, "status", "_disc_settings.json")))
+    except Exception: sets = {}
+    sets["acoustid_key_set"] = _acoustid_key_set()
+    return {"status": st, "discs": discs, "log": log, "drive": disc_status(), "settings": sets, "staging": staging}
+
+
+def _acoustid_key_set():
+    try: return bool(open(os.path.join(SYSTEM, "config", "acoustid.key")).read().strip())
+    except Exception: return False
+
+
+def api_disc(body):
+    act = body.get("action")
+    if act == "start":
+        if station_pid(): return {"ok": True, "already": True}
+        os.makedirs(LOGS, exist_ok=True)
+        fh = open(os.path.join(LOGS, "discstation.log"), "a")
+        disc_proc["p"] = subprocess.Popen([PY, "-I", "-u", os.path.join(HERE, "discstation.py"), "run"],
+                                          stdout=fh, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=ENV,
+                                          cwd=HERE, start_new_session=True)   # survives a web-server restart
+        return {"ok": True}
+    if act == "clear-staging":   # our own temp files of a disc that is finished (never a source)
+        did = str(body.get("id") or "")
+        if not DISC_RX.match(did): raise ValueError("bad disc id")
+        row = (dq("SELECT state FROM discs WHERE id=?", did) or [{}])[0]
+        if row.get("state") not in ("done", "review", "void"):
+            raise ValueError("%s isn't finished: its temp files hold tracks read so far and are used when it's re-inserted" % did)
+        path = os.path.join(SYSTEM, "staging", did)
+        if not os.path.isdir(path): return {"ok": True}
+        size = sum(os.path.getsize(os.path.join(dp, f)) for dp, _, fs in os.walk(path) for f in fs)
+        shutil.rmtree(path)
+        import archiver as _arch
+        _arch.audit_file("staging-cleared", source=did, path=path, bytes=size, by="owner (web UI)")
+        return {"ok": True, "bytes": size}
+    if act == "finish":      # use what was read from a stopped/damaged data disc (works from the saved copy)
+        did = str(body.get("id") or "")
+        if not DISC_RX.match(did): raise ValueError("bad disc id")
+        os.makedirs(LOGS, exist_ok=True)
+        fh = open(os.path.join(LOGS, "disc-finish.log"), "a")
+        subprocess.Popen([PY, "-I", "-u", os.path.join(HERE, "discstation.py"), "finish", did], stdout=fh, stderr=subprocess.STDOUT,
+                         stdin=subprocess.DEVNULL, env=ENV, cwd=HERE, start_new_session=True)
+        return {"ok": True}
+    if act == "stop":
+        pid = station_pid()
+        if pid: os.kill(pid, 15)
+        return {"ok": True}
+    if act == "settings":
+        path = os.path.join(SYSTEM, "status", "_disc_settings.json")
+        cur = {}
+        try: cur = json.load(open(path))
+        except Exception: pass
+        if "nsfw_next" in body: cur["nsfw_next"] = bool(body["nsfw_next"])
+        if "delete_image_nsfw" in body: cur["delete_image_nsfw"] = bool(body["delete_image_nsfw"])
+        if body.get("rip_mode") in ("verified-fast", "secure"): cur["rip_mode"] = body["rip_mode"]
+        if "stuck_giveup_min" in body:
+            v = int(body["stuck_giveup_min"])
+            if v not in (0, 5, 15, 30, 60): raise ValueError("pick 0, 5, 15, 30 or 60 minutes")
+            cur["stuck_giveup_min"] = v
+        if "notify" in body: cur["notify"] = bool(body["notify"])
+        if "gnudb_email" in body:
+            em = str(body["gnudb_email"] or "").strip()
+            if em and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", em): raise ValueError("that doesn't look like an e-mail address")
+            if em: cur["gnudb_email"] = em
+            else: cur.pop("gnudb_email", None)
+        if "acoustid_auto" in body: cur["acoustid_auto"] = bool(body["acoustid_auto"])
+        if "acoustid_key" in body:            # shared with Identify music (config/acoustid.key, owner-only)
+            k = str(body["acoustid_key"] or "").strip()
+            kf = os.path.join(SYSTEM, "config", "acoustid.key")
+            if k:
+                if not re.match(r"^[A-Za-z0-9_-]{6,64}$", k): raise ValueError("that doesn't look like an AcoustID application key")
+                os.makedirs(os.path.dirname(kf), exist_ok=True)
+                with open(kf, "w") as f: f.write(k + "\n")
+                os.chmod(kf, 0o600)
+            elif os.path.exists(kf):
+                os.replace(kf, kf + ".removed")   # keep the old key aside rather than delete it
+        tmp = path + ".tmp"
+        with open(tmp, "w") as f: json.dump(cur, f)
+        os.replace(tmp, path)
+        cur = dict(cur, acoustid_key_set=_acoustid_key_set())
+        _cache.pop("discs", None)
+        return {"ok": True, "settings": cur}
+    if act == "acoustid-test":   # fingerprint one track of the most recent ripped CD and ask AcoustID about it
+        import fingerprint
+        key = fingerprint.api_key()
+        if not key: raise ValueError("save an AcoustID key first")
+        rows = dq("SELECT id, artist, album, dest FROM discs WHERE kind='audio-cd' AND dest IS NOT NULL ORDER BY inserted DESC LIMIT 10")
+        for r in rows:
+            folder = os.path.join(ARCHIVE, r["dest"])
+            fl = sorted(f for f in os.listdir(folder) if f.endswith(".flac")) if os.path.isdir(folder) else []
+            if fl: break
+        else: raise ValueError("no ripped CD to test with yet")
+        path = os.path.join(folder, fl[len(fl) // 2])
+        try:
+            dur, fp = fingerprint.fpcalc(path)
+            res = fingerprint.acoustid_lookup(key, dur, fp)
+        except Exception as e:
+            msg = str(e)
+            return {"state": "bad-key" if "client" in msg.lower() or "api key" in msg.lower() else "error", "error": msg[:300], "disc": r["id"]}
+        c = sorted(fingerprint.candidates(res), key=lambda x: -x["score"])
+        top = c[0] if c else None
+        return {"state": "ok" if top else "no-match", "disc": r["id"], "track": fl[len(fl) // 2],
+                "known_as": " - ".join(x for x in (r["artist"], r["album"]) if x),
+                "heard": top and {"artist": top["artist"], "title": top["title"], "album": top["album"], "score": round(top["score"], 2)}}
+    if act == "fingerprint":     # read-only: fingerprint a ripped disc, candidates go to the Name dialog
+        did = body.get("id", "")
+        if not DISC_RX.match(did): raise ValueError("bad disc id")
+        p = subprocess.run([PY, "-I", os.path.join(HERE, "discstation.py"), "fingerprint", did], capture_output=True,
+                           text=True, timeout=300, env=ENV, cwd=HERE)
+        if p.returncode != 0: raise ValueError((p.stderr or p.stdout).strip()[-300:] or "fingerprinting failed")
+        return json.loads(p.stdout.strip().splitlines()[-1])
+    if act == "gnudb-test":      # look up the most recent audio CD on GnuDB with the saved e-mail
+        import onlinelookup
+        try: em = json.load(open(os.path.join(SYSTEM, "status", "_disc_settings.json"))).get("gnudb_email")
+        except Exception: em = None
+        if not em: raise ValueError("save an e-mail address first")
+        r = dq("SELECT id, toc, artist, album FROM discs WHERE kind='audio-cd' AND toc IS NOT NULL ORDER BY inserted DESC LIMIT 1")
+        if not r: raise ValueError("no audio CD to test with yet")
+        did, toc = r[0]["id"], r[0]["toc"]
+        g = onlinelookup.gnudb(toc, em)
+        return {"disc": did, "known_as": " — ".join(x for x in (r[0]["artist"], r[0]["album"]) if x), "state": onlinelookup.gnudb_last["state"],
+                "matches": onlinelookup.gnudb_last.get("matches", 0), "error": onlinelookup.gnudb_last.get("error"),
+                "found": [{"artist": x["artist"], "title": x["title"], "year": x["date"]} for x in g[:3]], "app": onlinelookup.GNUDB_APP}
+    if act in ("skip", "abort"):       # "skip": give up on the current track; "abort": stop this disc, keep what's read, eject
+        if not station_pid(): raise ValueError("the disc station isn't running")
+        with open(os.path.join(SYSTEM, "status", "_disc_cmd.json"), "w") as f:
+            json.dump({"cmd": "skip" if act == "skip" else "stop", "ts": time.time()}, f)
+        return {"ok": True}
+    if act == "eject":
+        subprocess.run(["drutil", "eject"], capture_output=True, timeout=30)
+        return {"ok": True}
+    if act in ("label", "nsfw"):
+        did = str(body.get("id", ""))
+        if not re.match(r"^(CD|DVD)-\d{4}$", did): raise ValueError("bad disc id")
+        c = sqlite3.connect(DISCS_DB, timeout=10)
+        if act == "label":
+            c.execute("UPDATE discs SET label=? WHERE id=?", (str(body.get("label", ""))[:200], did))
+        else:
+            c.execute("UPDATE discs SET nsfw=? WHERE id=?", (1 if body.get("nsfw") else 0, did))
+        c.commit(); c.close()
+        return {"ok": True}
+    raise ValueError("unknown action")
+
+
+KEY_FILE = os.path.join(SYSTEM, "config", "acoustid.key")
+
+
+def api_lost_post(body):
+    """Lost & damaged discs: save / remove (kept aside) / check (background look-up) / mark a track had or bought."""
+    act = body.get("action")
+    if act == "save":
+        r = lost.upsert(body); media.audit("lost-disc-saved", id=r["id"], title=r["title"], tracks=len(r["tracks"]))
+        if body.get("check", True): lost.check(r["id"])
+        return {"ok": True, "disc": r}
+    if act == "check": return {"ok": True, "job": lost.check(body.get("id", ""), bool(body.get("missing")))}
+    if act == "remove": lost.remove(body.get("id", "")); media.audit("lost-disc-removed", id=body.get("id")); return {"ok": True}
+    if act == "mark":
+        lost.mark(body.get("id", ""), int(body.get("n") or 0), body.get("value"))
+        media.audit("lost-track-marked", id=body.get("id"), track=body.get("n"), value=body.get("value") or "undo"); return {"ok": True}
+    if act == "mark-all":
+        n = lost.mark_all(body.get("id", ""), body.get("status", ""), body.get("value", ""))
+        media.audit("lost-tracks-marked", id=body.get("id"), status=body.get("status"), value=body.get("value"), tracks=n); return {"ok": True, "n": n}
+    if act == "rescan":
+        found = lost.rescan(body.get("id") or None)
+        for d in lost.status()["discs"]:           # keep built virtual CDs current
+            if (d.get("virtual") or {}).get("built") and (not body.get("id") or d["id"] == body.get("id")):
+                try: lost.build_virtual(d["id"])
+                except Exception: pass
+        return {"ok": True, "found": found}
+    if act == "virtual-build":
+        r = lost.build_virtual(body.get("id", ""))
+        media.audit("virtual-cd-built", id=body.get("id"), dest_abs=r["folder"], reason="%d%% rebuilt · %d links" % (r["pct"], r["links"]))
+        return {"ok": True, **r}
+    if act == "apple-playlist":
+        r = lost.apple_playlist(body.get("id", ""))
+        media.audit("virtual-cd-playlist", id=body.get("id"), reason="%s · %d of %d tracks" % (r["name"], r["added"], r["wanted"]))
+        return {"ok": True, **r}
+    raise ValueError("unknown action")
+
+
+def api_fp_get(qs):
+    name = qs.get("source", [""])[0]
+    out = {"has_key": os.path.exists(KEY_FILE) and bool(open(KEY_FILE).read().strip()), "albums": [], "counts": {}}
+    try:
+        out["albums"] = q("SELECT a.id, a.dir, a.artist, a.album, a.year, a.coverage, a.avg_score, a.files, a.matched, a.status, "
+                          "a.release_id FROM fp_albums a JOIN sources s ON s.id=a.source_id WHERE s.name=? "
+                          "ORDER BY a.status='pending' DESC, a.coverage DESC", name)
+        out["counts"] = {r["status"]: r["n"] for r in q("SELECT fp.status, COUNT(*) n FROM fingerprints fp JOIN sources s "
+                                                        "ON s.id=fp.source_id WHERE s.name=? GROUP BY 1", name)}
+    except sqlite3.OperationalError:
+        pass
+    return out
+
+
+def api_fp_post(body):
+    act = body.get("action")
+    if act == "key":
+        k = str(body.get("key", "")).strip()
+        if not re.match(r"^[A-Za-z0-9_-]{6,64}$", k): raise ValueError("that doesn't look like an AcoustID application key")
+        os.makedirs(os.path.dirname(KEY_FILE), exist_ok=True)
+        with open(KEY_FILE, "w") as f: f.write(k + "\n")
+        os.chmod(KEY_FILE, 0o600)
+        return {"ok": True}
+    if act in ("accept", "reject", "pending"):
+        st = {"accept": "accepted", "reject": "rejected", "pending": "pending"}[act]
+        c = sqlite3.connect(DB, timeout=60)
+        c.execute("UPDATE fp_albums SET status=? WHERE id=?", (st, int(body.get("id")))); c.commit(); c.close()
+        return {"ok": True}
+    raise ValueError("unknown action")
+
+
+sys.path.insert(0, HERE)
+import uiapi, media, devices  # noqa: E402  audit / library / re-buy / disc logs / rules (read-only)
+GET = {"/api/audit": uiapi.api_audit, "/api/retry": uiapi.api_retry, "/api/disclog": uiapi.api_disclog,
+       "/api/library": uiapi.api_library, "/api/rebuy": uiapi.api_rebuy, "/api/rules": uiapi.api_rules,
+       "/api/plan-areas": api_plan_areas, "/api/recent": api_recent,
+       "/api/lost": lambda qs: lost.status(), "/api/fp": api_fp_get, "/api/overview": api_overview, "/api/summary": api_summary, "/api/plan": api_plan,
+       "/api/report": api_report, "/api/jobs": api_jobs, "/api/discs": api_discs}
+POST = {"/api/plan-edit": api_plan_edit, "/api/lost": lambda b: api_lost_post(b), "/api/fp": api_fp_post, "/api/run": api_run, "/api/scan": api_scan, "/api/disc": api_disc}
+
+
+
+# ---------------- Search & Views (media.py) ----------------
+def _p(qs):
+    try: return json.loads(qs.get("p", ["{}"])[0] or "{}")
+    except ValueError: raise ValueError("bad query")
+
+
+def api_search_fit(qs):
+    import devices
+    return devices.fit_query(_p(qs))
+
+
+def api_search(qs):
+    return media.search(_p(qs), int(qs.get("offset", ["0"])[0]), min(int(qs.get("limit", ["100"])[0]), 500))
+
+
+def api_views(_):
+    vs = media.load_views()
+    try:
+        import lost
+        for v in vs: v["streaming_only"] = lost.for_view(v["query"])["count"]
+    except Exception:
+        pass
+    for v in vs:
+        try:
+            r = media.search(dict(v["query"]), 0, 1); v["bytes"] = r["size"]; v["duration"] = r["duration"]
+        except Exception:
+            pass
+    return {"views": vs, "root": media.VIEWS_ROOT, "nsfw_root": media.NSFW_VIEWS, "tokens": media.TOKENS, "index": media.state}
+
+
+def api_view_streaming(qs):
+    """Songs a view would include that you only have on a streaming service (from lost / damaged discs): never copied to devices."""
+    import lost
+    vid = qs.get("view", [""])[0]
+    v = next((x for x in media.load_views() if x["id"] == vid), None)
+    if not v: raise ValueError("no such view")
+    return dict(lost.for_view(v["query"]), view={"id": v["id"], "name": v["name"]})
+
+
+def api_views_post(body):
+    a = body.get("action")
+    if a == "save": return media.upsert_view(body)
+    if a == "preview": return media.preview_view(body)
+    if a == "build": return media.build_view(body["id"], log=lambda *_: None)
+    if a == "delete": return media.delete_view(body["id"])
+    if a == "export": return media.export_view_structure(body)
+    raise ValueError("unknown action")
+
+
+def api_favorite(body):
+    q = body.get("query") or {}
+    paths = [r["path"] for r in media.files_for(q, body.get("keys"))] if body.get("keys") is not None else body.get("paths", [])
+    return {"changed": media.set_favorite(paths, bool(body.get("on", True)))}
+
+
+def api_export_post(body):
+    return media.start_export(body)
+
+
+def api_export_get(qs):
+    jid = qs.get("id", [""])[0]
+    if jid: return media.exports.get(jid) or {}
+    return sorted(media.exports.values(), key=lambda j: j["id"], reverse=True)
+
+
+def api_index(body):
+    threading.Thread(target=lambda: media.build(log=lambda *_: None), daemon=True).start()
+    return {"started": True}
+
+
+def api_library_rebuild(body):
+    """Library 'Rebuild': forget the cached album list and re-index the archive (search, views). Reads only; files never change."""
+    uiapi.library_forget()
+    if not media.state.get("building"):
+        threading.Thread(target=lambda: media.build(log=lambda *_: None), daemon=True).start()
+    media.audit("library-rebuild", reason="owner pressed Rebuild")
+    return {"started": True, "state": media.state}
+
+
+def api_library_state(_):
+    return {"index": media.state}
+
+
+POST.update({"/api/library-rebuild": api_library_rebuild})
+
+
+def api_rebuy_get(qs):
+    import rebuy
+    r = uiapi.api_rebuy(qs)
+    r["rows"] = [dict(x) for x in r["rows"]]
+    r["scan"] = rebuy.merged(r["rows"])
+    return r
+
+
+def api_rebuy_post(body):
+    import rebuy
+    a = body.get("action")
+    if a == "check":
+        ids = body.get("ids") or None
+        out = rebuy.check(ids, only_unchecked=bool(body.get("only_unchecked")))
+        media.audit("rebuy-check", reason="store look-up for %s album(s)" % out.get("total"))
+        return out
+    if a == "mark":
+        out = rebuy.mark(body.get("id", ""), body.get("value", ""))
+        media.audit("rebuy-marked", dest_abs=body.get("id"), reason=body.get("value") or "undo")
+        return out
+    if a == "mark-all":
+        out = rebuy.mark_all(body.get("status", ""), body.get("value", ""))
+        media.audit("rebuy-marked", reason="%s -> %s for %d albums" % (body.get("status"), body.get("value"), out["n"]))
+        return out
+    if a == "rescan":
+        uiapi.library_forget()
+        if not media.state.get("building"):
+            threading.Thread(target=lambda: media.build(log=lambda *_: None), daemon=True).start()
+        return {"started": True}
+    raise ValueError("unknown action")
+
+
+GET.update({"/api/rebuy": api_rebuy_get})
+POST.update({"/api/rebuy": api_rebuy_post})
+GET.update({"/api/library-state": api_library_state})
+
+
+def api_open_file(body):
+    """Open an archive file in its default Mac app (for videos the browser can't play, e.g. MKV). Read-only."""
+    p = archive_file(str(body.get("path") or ""))
+    subprocess.Popen(["open", p])
+    return {"ok": True}
+
+
+def api_reveal(body):
+    p = os.path.realpath(body.get("path", ""))
+    ok = [os.path.realpath(x) for x in (ARCHIVE, media.VIEWS_ROOT)]
+    if not any(p == r or p.startswith(r + os.sep) for r in ok) or not os.path.exists(p):
+        raise ValueError("can only show folders in the archive or Views")
+    subprocess.Popen(["open", p] if os.path.isdir(p) else ["open", "-R", p])
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- quick play (read-only, archive files only)
+PLAY_TYPES = {"mp3": "audio/mpeg", "m4a": "audio/mp4", "m4b": "audio/mp4", "aac": "audio/aac", "flac": "audio/flac", "wav": "audio/wav",
+              "aif": "audio/aiff", "aiff": "audio/aiff", "ogg": "audio/ogg", "oga": "audio/ogg", "opus": "audio/ogg", "caf": "audio/x-caf",
+              "mp4": "video/mp4", "m4v": "video/mp4", "mov": "video/mp4", "webm": "video/webm", "mkv": "video/x-matroska",
+              "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "heic": "image/heic", "gif": "image/gif", "webp": "image/webp"}
+MEDIA_EXT = media.AUDIO | media.VIDEO
+
+
+def archive_file(rel, want_dir=False):
+    """Resolve a path inside the archive (relative or absolute); refuse anything outside it."""
+    p = os.path.realpath(rel if os.path.isabs(rel) else os.path.join(ARCHIVE, rel))
+    root = os.path.realpath(ARCHIVE)
+    if not (p == root or p.startswith(root + os.sep)) or not os.path.exists(p) or os.path.isdir(p) != want_dir:
+        raise ValueError("not a %s in the archive" % ("folder" if want_dir else "file"))
+    return p
+
+
+def api_playlist(qs):
+    """Playable files for a folder (an album) or a single file, in track order."""
+    rel = (qs.get("path") or [""])[0]
+    full = os.path.realpath(os.path.join(ARCHIVE, rel))
+    if os.path.isdir(full):
+        d = archive_file(rel, True)
+        files = []                      # the folder and its sub-folders (artist → albums → discs), in name order
+        for root, dirs, names in os.walk(d):
+            dirs[:] = sorted(x for x in dirs if not x.startswith((".", "_Views")))
+            files += [os.path.relpath(os.path.join(root, f), ARCHIVE) for f in sorted(names)
+                      if not f.startswith(".") and f.rsplit(".", 1)[-1].lower() in MEDIA_EXT]
+            if len(files) >= 1000: break
+        files = files[:1000]
+    else:
+        files = [os.path.relpath(archive_file(rel), ARCHIVE)]
+    out = []
+    for f in files:
+        ext = f.rsplit(".", 1)[-1].lower()
+        out.append({"path": f, "name": os.path.splitext(os.path.basename(f))[0], "kind": "video" if ext in media.VIDEO else "audio",
+                    "type": PLAY_TYPES.get(ext), "ext": ext})
+    return {"items": out}
+
+
+def api_open(body):
+    """Open an archive file in its default app (Music, QuickTime, VLC, IINA…). Opening only reads it."""
+    p = archive_file(body.get("path", ""))
+    subprocess.Popen(["open", p])
+    return {"ok": True}
+
+
+def api_devices(_):
+    return devices.status()
+
+
+def api_devices_post(body):
+    a = body.get("action")
+    if a == "save": return devices.upsert(body)
+    if a == "forget": return devices.forget(body["id"])
+    if a == "plan": return devices.summary(devices.plan(body["id"], body.get("view"), bool(body.get("allow_risky"))))
+    if a == "layout-preview": return devices.layout_preview(body)
+    if a == "rescue": return devices.rescue(body["id"], body.get("which", "at_risk"), body.get("rels"))
+    if a == "swap": return devices.swap_view(body["id"], body["view"], bool(body.get("sync")))
+    if a == "sync": return devices.start_sync(body["id"], allow_risky=bool(body.get("allow_risky")))
+    if a == "eject": return devices.eject(body["id"])
+    if a == "cassette-save":
+        import cassettes; return cassettes.save_cassette(body)
+    if a == "cassette-delete":
+        import cassettes; return cassettes.delete(body.get("id", ""))
+    if a == "cassette-reveal-share":
+        import cassettes; return cassettes.reveal_share(body.get("id", ""))
+    if a == "cassette-follow":
+        import cassettes; return cassettes.follow_again(body.get("id", ""))
+    if a == "device-cassettes": return devices.set_cassettes(body.get("id", ""), body.get("cassettes") or [])
+    if a == "fit-report": return devices.fit_report(body.get("id", ""))
+    if a == "cassette-adopt": return devices.adopt_cassette(body.get("uuid", ""))
+    if a == "cassette-tags":
+        import cassettes; return cassettes.set_tags(body.get("id", ""), body.get("tags") or [])
+    if a in ("cassette-history", "cassette-version", "cassette-restore", "cassette-share", "cassette-image"):
+        import cassettes
+        cid = body.get("id", "")
+        if a == "cassette-history": return cassettes.history(cid)
+        if a == "cassette-version": return cassettes.version(cid, body.get("v"))
+        if a == "cassette-restore": return cassettes.restore(cid, body.get("v"))
+        if a == "cassette-share": return cassettes.share(cid, body.get("fmt") or "jpg")
+        cassettes.image(cid, body.get("fmt") or "jpg"); return {"ok": True}
+    raise ValueError("unknown action")
+
+
+def api_devjob(qs):
+    return devices.jobs.get(qs.get("id", [""])[0]) or {}
+
+
+GET.update({"/api/devices": api_devices, "/api/devjob": api_devjob})
+POST.update({"/api/devices": api_devices_post})
+GET.update({"/api/view-streaming": api_view_streaming})
+
+
+# ---------------------------------------------------------------- player: ear adjustment (per-ear gain + EQ, general EQ, presets)
+EQ_FILE = os.path.join(SYSTEM, "player-eq.json")
+EQ_EAR_BANDS, EQ_MAIN_BANDS = 6, 10
+
+
+def _eq_clean(x):
+    """Keep only known keys, numbers clamped to ±12 dB, so a bad request can't write junk."""
+    x = x if isinstance(x, dict) else {}
+    num = lambda v, lo=-12.0, hi=12.0: max(lo, min(hi, round(float(v or 0), 1)))
+    bands = lambda b, n: [num(v) for v in (list(b or []) + [0] * n)[:n]]
+    ear = lambda e: {"gain": num((e or {}).get("gain")), "bands": bands((e or {}).get("bands"), EQ_EAR_BANDS)}
+    return {"on": bool(x.get("on", True)), "mono": bool(x.get("mono")), "balance": num(x.get("balance"), -1, 1),
+            "L": ear(x.get("L")), "R": ear(x.get("R")),
+            "main": {"pre": num((x.get("main") or {}).get("pre")), "bands": bands((x.get("main") or {}).get("bands"), EQ_MAIN_BANDS)}}
+
+
+def _eq_load():
+    try:
+        with open(EQ_FILE) as f: return json.load(f)
+    except Exception:
+        return {"current": _eq_clean({}), "preset": "Flat", "presets": {}}
+
+
+def _eq_save(d):
+    tmp = EQ_FILE + ".tmp"
+    with open(tmp, "w") as f: json.dump(d, f, indent=1)
+    os.replace(tmp, EQ_FILE)
+
+
+def api_eq(_):
+    return _eq_load()
+
+
+def api_eq_post(body):
+    d = _eq_load()
+    a = body.get("action")
+    name = _clean_name(body.get("name") or "")[:40]
+    if a == "current":
+        d["current"] = _eq_clean(body.get("settings")); d["preset"] = name or None
+    elif a == "save-preset":
+        if not name: raise ValueError("give the preset a name")
+        d.setdefault("presets", {})[name] = _eq_clean(body.get("settings")); d["preset"] = name
+        d["current"] = d["presets"][name]
+    elif a == "delete-preset":
+        if name not in d.get("presets", {}): raise ValueError("no such preset")
+        d.setdefault("removed_presets", []).append({"name": name, "settings": d["presets"].pop(name), "at": dt.datetime.now().isoformat(timespec="seconds")})
+        d["removed_presets"] = d["removed_presets"][-20:]       # set aside, not lost
+        if d.get("preset") == name: d["preset"] = None
+    else:
+        raise ValueError("unknown action")
+    _eq_save(d)
+    return d
+
+
+GET.update({"/api/player-eq": api_eq})
+POST.update({"/api/player-eq": api_eq_post})
+GET.update({"/api/search-fit": api_search_fit, "/api/search": api_search, "/api/views": api_views, "/api/export": api_export_get})
+POST.update({"/api/views": api_views_post, "/api/favorite": api_favorite, "/api/export": api_export_post,
+             "/api/index": api_index, "/api/reveal": api_reveal, "/api/open-file": api_open_file})
+def api_album(qs):
+    """Track list for one album folder from the index: titles, lengths, format. Read-only."""
+    rel = (qs.get("path") or [""])[0].strip("/")
+    archive_file(rel, True)                                       # refuses paths outside the archive
+    c = sqlite3.connect("file:%s?mode=ro" % os.path.join(SYSTEM, "index.db"), uri=True, timeout=5); c.row_factory = sqlite3.Row
+    rows = [dict(r) for r in c.execute(
+        "SELECT path, name, ext, size, duration, codec, bits, rate, kbps, quality, artist, album, title, track, year, nsfw "
+        "FROM items WHERE type='music' AND (folder=? OR folder LIKE ?) ORDER BY folder, track, path", (rel, rel + "/%"))]
+    c.close()
+    return {"path": rel, "tracks": rows[:500], "total": sum(r["duration"] or 0 for r in rows), "bytes": sum(r["size"] or 0 for r in rows)}
+
+
+GET.update({"/api/playlist": api_playlist, "/api/album": api_album})
+
+
+def api_share(qs):
+    """Info + open-in links for an album, song or film (never the file or its location)."""
+    import share
+    g = lambda k: (qs.get(k) or [""])[0]
+    if g("kind") not in ("album", "track", "movie"): raise ValueError("unknown kind")
+    return share.share(g("kind"), g("path"), g("lookup") == "1")
+
+
+GET.update({"/api/share": api_share})
+
+
+def api_servers(qs):
+    import mediaservers
+    return mediaservers.status(force=(qs.get("force") or [""])[0] == "1")
+
+
+def api_servers_post(body):
+    import mediaservers
+    a = body.get("action")
+    if a == "save": return mediaservers.save_server(body)
+    if a == "forget": return mediaservers.forget(body.get("id", ""))
+    if a == "refresh": return mediaservers.refresh(body.get("id", ""), body.get("library") or None)
+    if a == "add-library": return mediaservers.add_library(body.get("id", ""), body.get("local", ""), body.get("name", ""), body.get("type", "mixed"))
+    raise ValueError("unknown action")
+
+
+GET.update({"/api/servers": api_servers})
+
+
+def api_gallery(qs):
+    import gallery
+    g = lambda k, d="": (qs.get(k) or [d])[0]
+    return gallery.listing(g("type"), g("q"), g("year"), g("month"), g("ext"), g("sort", "new"), int(g("offset", "0") or 0), min(500, int(g("limit", "200") or 200)), g("nsfw") == "1")
+
+
+GET.update({"/api/gallery": api_gallery})
+
+
+def api_appdata(qs):
+    import appdata
+    return appdata.info()
+
+
+def api_appdata_post(body):
+    import appdata
+    a = body.get("action")
+    if a == "backup": return appdata.backup(body.get("dest", ""))
+    if a == "move": return appdata.prepare_move(body.get("dest", ""))
+    if a == "restore": return appdata.prepare_restore(body.get("backup", ""), body.get("dest", ""))
+    if a == "check": return appdata.check_backup(body.get("backup", ""))
+    if a == "busy": return {"busy": appdata.busy_reasons()}
+    if a == "switch": return appdata.switch(body.get("target", ""), bool(body.get("restart", True)))
+    if a == "choose": return appdata.choose_folder(body.get("prompt") or "Choose a folder")
+    raise ValueError("unknown action")
+
+
+GET.update({"/api/appdata": api_appdata, "/api/where": lambda qs: {"archive": ARCHIVE}})
+def api_tags(qs):
+    import tags
+    return tags.review(qs.get("tag", ["instrumental"])[0])
+
+
+def api_tags_post(body):
+    import tags
+    a = body.get("action")
+    if a == "lookup": return tags.run_lookups(bool(body.get("redo")))
+    if a == "set":
+        paths = [str(x) for x in body.get("paths") or []][:20000]
+        if body.get("folder"):
+            c = media.db(ro=True)
+            paths += [r[0] for r in c.execute("SELECT path FROM items WHERE folder=? AND nsfw=0", (body["folder"],))]
+            c.close()
+        return tags.set_state(paths, body.get("tag") or "", bool(body.get("on")))
+    if a == "counts": return {"tags": tags.counts()}
+    raise ValueError("unknown action")
+
+
+GET.update({"/api/tags": api_tags})
+POST.update({"/api/tags": api_tags_post})
+POST.update({"/api/appdata": api_appdata_post})
+POST.update({"/api/servers": api_servers_post})
+POST.update({"/api/open": api_open})
+
+
+# ---------------------------------------------------------------- AI & MCP page
+MCP_PY = os.path.join(HERE, "mcp_server.py")
+MCP_CONF = os.path.join(SYSTEM, "mcp.json")
+
+
+def _mcp_registered():
+    """Read-only look at the Claude configs: is an 'arkstead' server listed (or the old 'media-archive')?  Never writes them."""
+    out = {}
+    home = os.path.expanduser("~")
+    try:
+        with open(os.path.join(home, ".claude.json"), encoding="utf-8") as f: cc = json.load(f)
+        found = any(k in (cc.get("mcpServers") or {}) for k in ("arkstead", "media-archive"))
+        found = found or any(k in ((p or {}).get("mcpServers") or {}) for p in (cc.get("projects") or {}).values() for k in ("arkstead", "media-archive"))
+        out["claude_code"] = found
+    except Exception:
+        out["claude_code"] = None
+    try:
+        with open(os.path.join(home, "Library/Application Support/Claude/claude_desktop_config.json"), encoding="utf-8") as f: cd = json.load(f)
+        out["claude_desktop"] = any(k in (cd.get("mcpServers") or {}) for k in ("arkstead", "media-archive"))
+    except Exception:
+        out["claude_desktop"] = None
+    return out
+
+
+def api_mcp(qs):
+    import importlib, mcp_server
+    importlib.reload(mcp_server)
+    c = mcp_server.conf()
+    py = "/opt/homebrew/bin/python3.12" if os.path.exists("/opt/homebrew/bin/python3.12") else sys.executable
+    tools = [{"name": n, "write": w, "description": d, "destructive": n in ("delete_view", "sync_device", "swap_device_view"),
+              "params": sorted((s.get("properties") or {}).keys())} for n, w, _, d, s in mcp_server.TOOLS]
+    calls = [r for r in uiapi._load_audit() if r.get("_g") == "mcp"][:40]
+    desktop = {"mcpServers": {"arkstead": {"command": py, "args": ["-I", MCP_PY]}}}
+    return {"conf": c, "tools": tools, "name": mcp_server.NAME, "version": mcp_server.VERSION, "path": MCP_PY, "python": py,
+            "claude_code": 'claude mcp add --scope user arkstead -- %s -I "%s"' % (py, MCP_PY),
+            "claude_desktop": json.dumps(desktop, indent=2),
+            "desktop_config": "~/Library/Application Support/Claude/claude_desktop_config.json",
+            "registered": _mcp_registered(), "calls": calls, "protocols": mcp_server.PROTOCOLS}
+
+
+def _mcp_selftest():
+    py = sys.executable
+    msgs = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "selftest", "version": "1"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "archive_overview", "arguments": {}}}]
+    t0 = time.time()
+    p = subprocess.run([py, "-I", MCP_PY], input="\n".join(json.dumps(m) for m in msgs) + "\n", capture_output=True, text=True, timeout=60)
+    got = {}
+    for l in p.stdout.splitlines():
+        try: m = json.loads(l)
+        except ValueError: continue
+        got[m.get("id")] = m
+    steps = []
+    init = got.get(1, {}).get("result")
+    steps.append({"step": "Handshake", "ok": bool(init), "note": ("protocol " + init["protocolVersion"]) if init else (p.stderr[-300:] or "no reply")})
+    tl = got.get(2, {}).get("result")
+    steps.append({"step": "List tools", "ok": bool(tl), "note": ("%d tools offered" % len(tl["tools"])) if tl else "no reply"})
+    tc = got.get(3, {}).get("result")
+    ok = bool(tc) and not tc.get("isError")
+    steps.append({"step": "Call archive_overview", "ok": ok, "note": "answered from the live archive" if ok else str((tc or got.get(3, {}).get("error") or {}))[:300]})
+    return {"ok": all(s["ok"] for s in steps), "steps": steps, "ms": int((time.time() - t0) * 1000)}
+
+
+def api_mcp_post(body):
+    a = body.get("action")
+    if a == "save":
+        import mcp_server
+        c = mcp_server.conf()
+        for k in ("allow_writes", "allow_nsfw"):
+            if k in body: c[k] = bool(body[k])
+        tmp = MCP_CONF + ".tmp"
+        with open(tmp, "w") as f: json.dump(c, f, indent=2)
+        os.replace(tmp, MCP_CONF)
+        return {"conf": c}
+    if a == "selftest": return _mcp_selftest()
+    raise ValueError("unknown action")
+
+
+# ---------------------------------------------------------------- name an unidentified disc
+DISC_RX = re.compile(r"^(CD|DVD)-\d{4}$")
+
+
+def _disc_row(did):
+    c = sqlite3.connect("file:%s?mode=ro" % os.path.join(SYSTEM, "discs.db"), uri=True, timeout=5); c.row_factory = sqlite3.Row
+    r = c.execute("SELECT * FROM discs WHERE id=?", (did,)).fetchone(); c.close()
+    return dict(r) if r else None
+
+
+def api_discinfo(qs):
+    """Everything the Name-this-disc dialog needs: track lengths from the TOC, current file names, online candidates."""
+    did = qs.get("id", [""])[0]
+    if not DISC_RX.match(did): raise ValueError("bad disc id")
+    d = _disc_row(did)
+    if not d: raise ValueError("unknown disc")
+    lens = []
+    try:
+        v = [int(x) for x in (d.get("toc") or "").split()]
+        first, last, lead, offs = v[0], v[1], v[2], v[3:]
+        lens = [round(((offs[i + 1] if i + 1 < len(offs) else lead) - offs[i]) / 75) for i in range(len(offs))]
+    except Exception: pass
+    files = {}
+    folder = os.path.join(ARCHIVE, d["dest"]) if d.get("dest") else None
+    if folder and os.path.isdir(folder):
+        for f in sorted(os.listdir(folder)):
+            m = re.match(r"^(\d\d) - (.*)\.flac$", f)
+            if m: files[int(m.group(1))] = m.group(2)
+    n = max(d.get("tracks") or 0, len(lens), max(files) if files else 0)
+    tracks = [{"n": i, "seconds": lens[i - 1] if i <= len(lens) else None,
+               "title": "" if re.match(r"^Track \d+$", files.get(i, "")) else files.get(i, "")} for i in range(1, n + 1)]
+    cands = []
+    try:
+        with open(os.path.join(SYSTEM, "discs", did, "online.json")) as f: cands = json.load(f)[:15]
+    except Exception: pass
+    return {"disc": d, "tracks": tracks, "candidates": cands, "folder": d.get("dest"),
+            "busy": d.get("state") == "working"}
+
+
+def _clean_name(x):
+    return re.sub(r'[\x00-\x1f/:\\]', " ", str(x or "")).strip()[:120]
+
+
+def api_disc_name(body):
+    """Name a disc: tag + move its folder to Music/CD/<Artist>/<Year - Album> (inside the archive), then apply titles.
+    Audio is checked bit-identical by the station's own commands; every file is in the audit log."""
+    did = body.get("id", "")
+    if not DISC_RX.match(did): raise ValueError("bad disc id")
+    artist, album = _clean_name(body.get("artist")), _clean_name(body.get("album"))
+    year = re.sub(r"\D", "", str(body.get("year") or ""))[:4]
+    conductor = _clean_name(body.get("conductor"))
+    if not artist or not album: raise ValueError("artist and album are needed")
+    d = _disc_row(did)
+    if not d: raise ValueError("unknown disc")
+    if d.get("state") == "working": raise ValueError("%s is still being ripped — name it when it finishes" % did)
+    st = os.path.join(HERE, "discstation.py")
+    py = "/opt/homebrew/bin/python3.12"
+    out = []
+    r = subprocess.run([py, "-I", st, "name", did, artist, album, year, conductor], capture_output=True, text=True, timeout=300)
+    out.append((r.stdout + r.stderr).strip())
+    if r.returncode: raise ValueError(out[-1][-400:] or "naming failed")
+    titled = [t for t in (body.get("tracks") or []) if str(t.get("title") or "").strip()]
+    if titled:      # owner's titles win over the online look-up the name step tried
+        spec = {"album_tags": {}, "tracks": {}}
+        for t in titled:
+            e = {"title": _clean_name(t["title"])}
+            if str(t.get("composer") or "").strip(): e["composer"] = _clean_name(t["composer"])
+            spec["tracks"][str(int(t["n"]))] = e
+        sp = os.path.join(SYSTEM, "discs", did, "tracks-sleeve.json")
+        with open(sp, "w") as f: json.dump(spec, f, indent=1)
+        r = subprocess.run([py, "-I", st, "tracks", did, sp], capture_output=True, text=True, timeout=300)
+        out.append((r.stdout + r.stderr).strip())
+        if r.returncode: raise ValueError("named, but titles failed: " + out[-1][-300:])
+    return {"ok": True, "disc": _disc_row(did), "log": "\n".join(x for x in out if x)}
+
+
+def api_disc_search(qs):
+    """Owner typed an artist and/or album: search Deezer, iTunes and MusicBrainz by name, score every hit
+    against this disc's track lengths, and keep them with the disc's other candidates (nothing is filed)."""
+    import onlinelookup
+    did = qs.get("id", [""])[0]
+    if not DISC_RX.match(did): raise ValueError("bad disc id")
+    artist, album = _clean_name(qs.get("artist", [""])[0]), _clean_name(qs.get("album", [""])[0])
+    if not (artist or album): raise ValueError("type an artist or an album to search for")
+    d = _disc_row(did)
+    if not d: raise ValueError("unknown disc")
+    found = onlinelookup.search_text(artist, album, d.get("toc") or "")
+    p = os.path.join(SYSTEM, "discs", did, "online.json")
+    try:
+        with open(p) as f: old = json.load(f)
+    except Exception: old = []
+    key = lambda c: (c.get("source"), str(c.get("id")), c.get("disc", 1))
+    seen = {key(c) for c in found}
+    merged = found + [c for c in old if key(c) not in seen]
+    merged.sort(key=lambda c: (c.get("score") is None, c.get("score") if c.get("score") is not None else 0))
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "w") as f: json.dump(merged, f, indent=1)
+    media.audit("disc-search", id=did, artist=artist, album=album, found=len(found))
+    return {"ok": True, "found": len(found), "candidates": merged[:15]}
+
+
+_review_cache = {"t": 0, "v": None}
+
+
+def api_review(qs):
+    """Everything waiting on the owner, one list: discs to name or fix, untitled tracks, look-alikes to pick,
+    lost-disc tracks to check, copies waiting for approval. Cached for 10 s (the sidebar badge polls it)."""
+    if _review_cache["v"] is not None and time.time() - _review_cache["t"] < 10 and not qs.get("fresh"):
+        return _review_cache["v"]
+    items = []
+    rows = []
+    if os.path.exists(DISCS_DB):
+        try: rows = dq("SELECT id, kind, state, artist, album, year, tracks, dest, notes, inserted FROM discs ORDER BY inserted DESC")
+        except sqlite3.OperationalError: rows = []
+    for x in rows:
+        if x["state"] in ("void", "working"): continue
+        did = x["id"]
+        cands = []
+        try:
+            with open(os.path.join(SYSTEM, "discs", did, "online.json")) as f: cands = json.load(f)
+        except Exception: pass
+        close = [c for c in cands if c.get("score") is not None and c["score"] < 5]
+        base = {"id": did, "group": "discs", "when": x["inserted"]}
+        if x["state"] in ("error", "partial", "needs-makemkv"):
+            items.append(dict(base, kind="disc-fix", tone="bad", title=("%s partly read — re-insert to read the rest" % did) if x["state"] == "partial" and x["kind"] != "audio-cd" else "%s didn't finish" % did,
+                              why=(x["notes"] or x["state"])[:200], action="disc")); continue
+        if x["kind"] == "audio-cd" and x["dest"] and not x["artist"]:
+            why = ("%d possible match%s found online — pick one" % (len(cands), "es" if len(cands) != 1 else "")) if cands \
+                else "No ID service knew it — search by name, or type it from the sleeve"
+            items.append(dict(base, kind="disc-name", tone="warn", title="%s · %s tracks, unidentified" % (did, x["tracks"] or "?"),
+                              why=why, action="name", matches=len(cands), close=len(close))); continue
+        if x["state"] == "review":
+            if x["kind"] == "audio-cd":
+                items.append(dict(base, kind="disc-check", tone="warn", title="%s · %s — %s" % (did, x["artist"] or "?", x["album"] or "?"),
+                                  why="Identified by a fuzzy match or fingerprint — check the name", action="name"))
+            else:
+                items.append(dict(base, kind="disc-check", tone="warn", title="%s · %s" % (did, (x["kind"] or "disc").replace("-", " ")),
+                                  why=(x["notes"] or "Finished with something to check — see the log")[:200], action="disc"))
+            continue
+        if x["kind"] == "audio-cd" and x["dest"]:
+            folder = os.path.join(ARCHIVE, x["dest"])
+            try: fl = [f for f in os.listdir(folder) if f.endswith(".flac")]
+            except Exception: fl = []
+            untitled = [f for f in fl if re.match(r"^\d\d - Track \d+\.flac$", f)]
+            if untitled:
+                items.append(dict(base, kind="disc-titles", tone="info", title="%s · %s — %s" % (did, x["artist"], x["album"]),
+                                  why="%d of %d tracks have no title yet" % (len(untitled), len(fl)), action="name"))
+    try:
+        for d in lost.status()["discs"]:
+            s = d.get("summary", {})
+            if s.get("check"):
+                items.append({"id": d["id"], "group": "lost", "kind": "lost-check", "tone": "warn", "action": "lost",
+                              "title": "%s · %s" % (d["id"], d.get("title", "")),
+                              "why": "%d possible match%s to check" % (s["check"], "es" if s["check"] > 1 else "")})
+            if s.get("subscription"):
+                items.append({"id": d["id"], "group": "lost", "kind": "lost-accept", "tone": "info", "action": "lost",
+                              "title": "%s · %s — %d%% recovered" % (d["id"], d.get("title", ""), d.get("pct", 0)),
+                              "why": "%d track%s on Apple Music — accept them to count as recovered" % (s["subscription"], "s" if s["subscription"] > 1 else "")})
+            if s.get("unchecked"):
+                items.append({"id": d["id"], "group": "lost", "kind": "lost-unchecked", "tone": "info", "action": "lost",
+                              "title": "%s · %s" % (d["id"], d.get("title", "")),
+                              "why": "%d track%s not looked up yet" % (s["unchecked"], "s" if s["unchecked"] > 1 else "")})
+    except Exception:
+        pass
+    import hashlib
+    dis = _review_dismissed()
+    shown, cleared = [], []
+    for it in items:
+        it["key"] = "%s:%s:%s" % (it["kind"], it["id"], hashlib.sha1((it.get("why") or "").encode()).hexdigest()[:8])   # a changed problem shows again
+        d = dis.get(it["key"])
+        if d: cleared.append(dict(it, cleared=d)); continue
+        shown.append(it)
+    items = shown
+    counts = {}
+    for it in items: counts[it["group"]] = counts.get(it["group"], 0) + 1
+    v = {"items": items, "count": len(items), "counts": counts, "cleared": cleared,
+         "urgent": sum(1 for it in items if it["tone"] in ("bad", "warn"))}
+    _review_cache.update(t=time.time(), v=v)
+    return v
+
+
+REVIEW_DISMISSED = os.path.join(SYSTEM, "review-cleared.json")
+
+
+def _review_dismissed():
+    try:
+        with open(REVIEW_DISMISSED) as f: return json.load(f)
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def api_review_post(body):
+    """Accept a failed/partial disc as it is, clear a notice, or bring one back. Only hides the notice:
+    disc records, files and the audit log are untouched (a re-inserted disc still retries what's missing)."""
+    a, keys = body.get("action"), body.get("keys") or ([body["key"]] if body.get("key") else [])
+    if a not in ("accept", "clear", "restore") or not keys: raise ValueError("unknown action")
+    cur = {it["key"]: it for it in api_review({"fresh": ["1"]})["items"]}
+    d = _review_dismissed()
+    n = 0
+    for k in keys:
+        if a == "restore":
+            if d.pop(k, None) is not None: n += 1; media.audit("review-restored", source=k.split(":")[1])
+            continue
+        it = cur.get(k)
+        if not it: continue
+        if a == "accept" and it["kind"] != "disc-fix": raise ValueError("only a disc that didn't finish can be accepted as it is")
+        d[k] = {"action": a, "at": dt.datetime.now().isoformat(timespec="seconds"), "title": it["title"], "why": it.get("why")}
+        media.audit("review-accepted" if a == "accept" else "review-cleared", source=it["id"],
+                    reason="%s — %s" % (it["title"], (it.get("why") or "")[:160]))
+        n += 1
+    tmp = REVIEW_DISMISSED + ".tmp"
+    with open(tmp, "w") as f: json.dump(d, f, indent=1)
+    os.replace(tmp, REVIEW_DISMISSED)
+    _review_cache["v"] = None
+    return {"n": n}
+
+
+GET.update({"/api/discinfo": api_discinfo, "/api/disc-search": api_disc_search, "/api/review": api_review})
+POST.update({"/api/review": api_review_post})
+POST.update({"/api/disc-name": api_disc_name})
+
+
+# ---------------------------------------------------------------- mirror drives (second copy)
+import mirror
+import lost  # noqa: E402
+
+
+def api_mirror(qs):
+    return mirror.status()
+
+
+def api_mirror_post(body):
+    a = body.get("action")
+    if a == "save": return mirror.upsert(body)
+    if a == "forget": return mirror.forget(body["id"])
+    if a == "plan":
+        jid = "plan-" + body["id"]
+        def go():
+            try: mirror.jobs[jid] = {"id": jid, "mirror": body["id"], "plan": True, "running": False, "result": mirror.summary(mirror.plan(body["id"]))}
+            except Exception as e: mirror.jobs[jid] = {"id": jid, "mirror": body["id"], "plan": True, "running": False, "error": str(e)}
+        mirror.jobs[jid] = {"id": jid, "mirror": body["id"], "plan": True, "running": True}
+        threading.Thread(target=go, daemon=True).start()
+        return {"job": jid}
+    if a == "run": return mirror.run(body["id"])
+    if a == "stop": return mirror.stop(body["id"])
+    if a == "verify": return mirror.verify(body["id"], int(body.get("n") or 200))
+    if a == "eject": return mirror.eject(body["id"])
+    raise ValueError("unknown action")
+
+
+def api_mirror_job(qs):
+    j = mirror.jobs.get(qs.get("id", [""])[0])
+    return {k: v for k, v in (j or {}).items() if k != "stop"}
+
+
+GET.update({"/api/mirror": api_mirror, "/api/mirrorjob": api_mirror_job})
+POST.update({"/api/mirror": api_mirror_post})
+
+
+GET.update({"/api/mcp": api_mcp})
+POST.update({"/api/mcp": api_mcp_post})
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+    def _send(self, code, body, ctype="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body, default=str).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers(); self.wfile.write(data)
+
+    def _send_file_cached(self, path, ctype, max_age=86400, revalidate=False):
+        """Static-ish files (page, covers, previews): the browser keeps them and only asks "changed?" (304)."""
+        st = os.stat(path)
+        tag = '"%x-%x"' % (int(st.st_mtime), st.st_size)
+        cc = "private, no-cache" if revalidate else "private, max-age=%d" % max_age
+        if self.headers.get("If-None-Match") == tag:
+            self.send_response(304); self.send_header("ETag", tag); self.send_header("Cache-Control", cc); self.end_headers(); return
+        with open(path, "rb") as f: data = f.read()
+        self.send_response(200); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(data)))
+        self.send_header("ETag", tag); self.send_header("Cache-Control", cc); self.end_headers(); self.wfile.write(data)
+
+    def _send_missing(self, msg):
+        """'No preview / no cover' is remembered by the browser for an hour instead of being asked again and again."""
+        data = json.dumps({"error": msg}).encode()
+        self.send_response(404); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "private, max-age=3600"); self.end_headers(); self.wfile.write(data)
+
+    def _stream(self, path):
+        """Send a file with HTTP Range support so audio/video can seek. Read-only."""
+        size = os.path.getsize(path)
+        ctype = PLAY_TYPES.get(path.rsplit(".", 1)[-1].lower(), "application/octet-stream")
+        start, end = 0, size - 1
+        m = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range") or "")
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                start = int(m.group(1)); end = int(m.group(2)) if m.group(2) else size - 1
+            else:
+                start = max(0, size - int(m.group(2)))
+            end = min(end, size - 1)
+            if start > end: 
+                self.send_response(416); self.send_header("Content-Range", "bytes */%d" % size); self.end_headers(); return
+            self.send_response(206); self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        else:
+            self.send_response(200)
+        self.send_header("Content-Type", ctype); self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1)); self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        with open(path, "rb") as f:
+            f.seek(start); left = end - start + 1
+            try:
+                while left > 0:
+                    chunk = f.read(min(1 << 20, left))
+                    if not chunk: break
+                    self.wfile.write(chunk); left -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+    def _host_ok(self):
+        h = (self.headers.get("Host") or "").split(":")[0]
+        return h in ("127.0.0.1", "localhost")
+
+    def do_GET(self):
+        if not self._host_ok(): return self._send(403, {"error": "forbidden"})
+        u = urlparse(self.path)
+        if u.path in ("/", "/index.html"):          # re-checked on every load (304 when unchanged), so updates show at once
+            return self._send_file_cached(os.path.join(HERE, "ui", "index.html"), "text/html; charset=utf-8", revalidate=True)
+        if u.path == "/api/cover":                 # album art for the Library page (Music/ only)
+            try:
+                full = uiapi.cover_file(parse_qs(u.query))
+                return self._send_file_cached(full, "image/png" if full.lower().endswith(".png") else "image/jpeg", revalidate=True)
+            except Exception as e:
+                return self._send_missing(str(e))
+        if u.path == "/api/thumb":                 # photo / home-video previews (Quick Look, cached; never NSFW)
+            try:
+                import gallery
+                qs = parse_qs(u.query)
+                full = gallery.thumb((qs.get("path") or [""])[0], (qs.get("s") or ["360"])[0], (qs.get("nsfw") or [""])[0] == "1")
+                return self._send_file_cached(full, "image/png", max_age=7 * 86400)
+            except Exception as e:
+                return self._send_missing(str(e))
+        if u.path == "/api/cassette-image":         # a cassette's cover (made on first ask)
+            try:
+                import cassettes
+                qs = parse_qs(u.query); fmt = (qs.get("fmt") or ["jpg"])[0]
+                full = cassettes.image((qs.get("id") or [""])[0], fmt)
+                return self._send_file_cached(full, "image/heic" if fmt == "heic" else "image/jpeg", revalidate=True)
+            except Exception as e:
+                return self._send_missing(str(e))
+        if u.path == "/api/play":
+            try: return self._stream(archive_file((parse_qs(u.query).get("path") or [""])[0]))
+            except (ValueError, OSError) as e: return self._send(404, {"error": str(e)})
+        fn = GET.get(u.path)
+        if not fn: return self._send(404, {"error": "not found"})
+        try:
+            self._send(200, fn(parse_qs(u.query)))
+        except Exception as e:
+            self._send(500, {"error": str(e)})
+
+    def do_POST(self):
+        # custom header forces a CORS preflight, so other websites can't trigger jobs
+        if not self._host_ok() or self.headers.get("X-Archive") != "1":
+            return self._send(403, {"error": "forbidden"})
+        fn = POST.get(urlparse(self.path).path)
+        if not fn: return self._send(404, {"error": "not found"})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            self._send(200, fn(json.loads(self.rfile.read(n) or b"{}")))
+        except ValueError as e:
+            self._send(400, {"error": str(e)})
+        except Exception as e:
+            self._send(500, {"error": str(e)})
+
+
+def _data_missing_server():
+    """The data folder is on a drive that isn't plugged in: say so, and offer to go back to the default folder.
+    Never quietly start fresh records somewhere else."""
+    import paths
+    from http.server import BaseHTTPRequestHandler
+    page = ("<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=20><title>Arkstead · data folder missing</title><body style='font:16px -apple-system,sans-serif;"
+            "background:#0b1220;color:#eef3fa;max-width:640px;margin:60px auto;padding:0 16px'><h1>Arkstead's data folder isn't available</h1>"
+            "<p>It's set to <code>%s</code>. Plug in that drive — this page checks every 20 seconds and turns into Arkstead.</p>"
+            "<p>Or go back to the default folder <code>%s</code> (it holds the data as it was when you moved it):</p>"
+            "<form method=post action='/use-default'><button style='font-size:16px;padding:10px 16px'>Use the default folder</button></form>") % (paths.SYSTEM, paths.DEFAULT_SYSTEM)
+
+    class M(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            if paths.available(): os.execv(sys.executable, [sys.executable, "-I", os.path.join(HERE, "server.py")])
+            b = page.encode(); self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.end_headers(); self.wfile.write(b)
+        def do_POST(self):
+            if self.path == "/use-default" and (self.headers.get("Host") or "").split(":")[0] in ("127.0.0.1", "localhost") \
+                    and (self.headers.get("Origin") or "http://127.0.0.1:%d" % PORT).endswith(":%d" % PORT):
+                os.replace(paths.LOCATION_FILE, paths.LOCATION_FILE + ".unused-%s" % time.strftime("%Y%m%d-%H%M%S"))
+                self.send_response(303); self.send_header("Location", "/"); self.end_headers(); self.wfile.flush()
+                os.execv(sys.executable, [sys.executable, "-I", os.path.join(HERE, "server.py")])
+            self.send_response(403); self.end_headers()
+    print("data folder missing: %s" % paths.SYSTEM, flush=True)
+    ThreadingHTTPServer(("127.0.0.1", PORT), M).serve_forever()
+
+
+if __name__ == "__main__":
+    import paths as _paths
+    if not _paths.CONFIGURED:
+        sys.exit("Arkstead doesn't know where your archive is yet.\n"
+                 "Start it with:  ARKSTEAD_ARCHIVE=\"/Volumes/YourDrive/Media Archive\" python3.12 -I server.py\n"
+                 "(or keep the code in <archive>/_system/archiver and it finds the archive by itself).")
+    if not _paths.available(): _data_missing_server()
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
+    except OSError as e:
+        if e.errno == 48:
+            sys.exit("Arkstead is already running at http://127.0.0.1:%d  (open that in a browser; "
+                     "or use PORT=8788 to start a second copy)" % PORT)
+        raise
+    print("Arkstead on http://127.0.0.1:%d" % PORT, flush=True)
+    media.watcher()          # keeps the search index and auto-updating views current
+    devices.watcher()        # syncs a device when it's plugged in (if set to)
+    mirror.watcher()         # runs a mirror when its drive is plugged in (if set to)
+    import mediaservers; mediaservers.watcher()   # asks Jellyfin/Plex to rescan after new rips (if set to)
+    import gallery; gallery.warm()                 # makes photo/video previews in the background
+    def _warm_pages():                             # fill the slow pages' caches right away, so the first visit is quick
+        time.sleep(5)
+        for fn in (lambda: api_overview({}), lambda: uiapi.api_library({}), lambda: uiapi.api_rebuy({}),
+                   lambda: api_review({"fresh": ["1"]}), lambda: api_appdata({})):
+            try: fn()
+            except Exception: pass
+    threading.Thread(target=_warm_pages, daemon=True).start()
+    if os.environ.get("ARCHIVE_AUTOSTART_STATION") == "1" and not station_pid():
+        api_disc({"action": "start"})      # background service: be ready for discs right after login
+        print("disc station started", flush=True)
+    srv.serve_forever()

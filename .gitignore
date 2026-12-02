@@ -1,0 +1,27 @@
+# where your data lives (set on the Settings page) — personal, never committed
+data-location.json
+
+# Arkstead's own records if someone runs it with the data beside the code
+*.db
+*.db-shm
+*.db-wal
+logs/
+status/
+config/
+reports/
+plans/
+discs/
+cassettes/
+set-aside/
+*.json.tmp
+
+# build output and local tooling
+bin/
+__pycache__/
+*.pyc
+.claude/
+.DS_Store
+
+# backups made while editing
+*.before-*
+*.bak

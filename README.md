@@ -1,1 +1,71 @@
-# arkstead
+# Arkstead
+
+A home media archive that runs on your own Mac. Arkstead rips your CDs and DVDs, copies photos, home videos and music in from old drives, checks every file twice, and files it all into one archive drive. Then it helps you use what you have: browse and play it, build playlists that you can carry ("cassettes"), keep music players in sync, and point Jellyfin or Plex at it.
+
+It never deletes or moves your originals. It only ever copies, and every action goes in an audit log.
+
+## What it does
+
+- **Disc station.** Put a disc in and Arkstead identifies it by its track layout (MusicBrainz, GnuDB, Deezer, iTunes, all free). It rips audio CDs to FLAC with cd-paranoia, images DVDs, verifies the copy, files it and ejects the disc. Damaged discs are read as far as they go and can be resumed later.
+- **Sources → Archive.** Copy from any number of drives and folders into one archive. A plan shows what happens to each file before anything is copied. Sources are only ever read.
+- **Library and search.** Browse, play and view everything. Filter by quality, format, year, tags or favorites. Export or copy what you pick.
+- **Song tags.** Free genre look-ups, plus your own tags (for example "instrumental"). You review them, and your choices always win.
+- **Views.** Folder layouts built from links (for example `{artist}/{year} - {album}`). They take no extra space and update themselves.
+- **Cassettes and devices.** Playlists that follow a view or a search, with version history. Put them on any music player, SD card or USB stick. A player that's short on space gets a trimmed copy, converted lossless-to-lossless only if you allow it.
+- **Media servers.** Jellyfin and Plex see the parts of the archive you choose. NSFW material is always kept out.
+- **Backups.** A verified mirror of the whole archive on a second drive. Nothing is ever deleted from it.
+- **AI & MCP.** An MCP server so an assistant like Claude can search the archive, build views and sync devices, under the same guardrails, with every call audited.
+
+## Requirements
+
+- macOS (it uses `diskutil`, `drutil`, `afconvert`, Quick Look and Finder).
+- Python 3.12. The standard library only, with no pip installs.
+- Optional tools, installed with Homebrew, that unlock more features:
+
+  | Tool | What for |
+  | --- | --- |
+  | `flac`, `metaflac` | CD rips, tags |
+  | `cd-paranoia` | Reading audio CDs |
+  | `ffmpeg`, `ffprobe` | Video details, thumbnails, conversions |
+  | `dvdbackup`, `ddrescue` | DVD images and damaged discs |
+  | `fpcalc` | Identifying loose tracks by sound (AcoustID) |
+  | `mkvpropedit`, `exiftool` | Video and photo tags |
+
+## Run it
+
+```bash
+git clone https://github.com/ghostbytes-anujrohatgi/arkstead.git
+cd arkstead
+ARKSTEAD_ARCHIVE="/Volumes/YourDrive/Media Archive" python3.12 -I server.py
+```
+
+Open http://127.0.0.1:8787. Arkstead keeps its own records (catalog, disc records, settings, logs) in `_system` inside the archive folder. You can move them from the Settings page later.
+
+You can also keep the code at `<archive>/_system/archiver`, and it finds the archive by itself.
+
+The cover-cleanup helper is written in Swift. Build it with:
+
+```bash
+mkdir -p bin && swiftc -O tools/covertool.swift -o bin/covertool
+```
+
+### MCP server (optional)
+
+```bash
+claude mcp add arkstead -- python3.12 -I /path/to/arkstead/mcp_server.py
+```
+
+## Rules it always follows
+
+- Originals are never deleted or moved. Everything is a copy, checked with sha256.
+- NSFW material stays out of media servers and devices. How it's handled is a personal setting that an AI can't change.
+- Only files Arkstead put on a device are ever replaced. Your own files there are left alone.
+- Online look-ups use free services with no account and no key. Only the album or track being looked up is sent. The exception is GnuDB, which asks every app for a contact e-mail, so it stays off until you add your own in Settings.
+
+## Support the project
+
+Arkstead is free. If it saves your collection, a tip helps keep it going (links coming soon).
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE). Free to use, change and share for anything that isn't commercial: personal use, hobby projects, research, schools, charities and public institutions. Selling Arkstead or using it in a paid product or service needs a separate license. Open an issue to ask.

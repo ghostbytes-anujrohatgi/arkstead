@@ -1,0 +1,383 @@
+"""Cassettes: use counts, version history (with restore), a cover image and a share bundle.
+
+Everything lives in <data folder>/cassettes/<id>/ :
+  versions.json  every distinct song list the cassette has had (newest last), with titles kept so a song that later
+                 leaves the archive can still be named
+  stats.json     how often it was plugged in, written, shared, and when
+  share/         the last share bundle (cover image + song list) — safe to delete, made again on the next share
+
+Arkstead can't see what a player actually plays (players keep no shared play history), so "use" means what
+Arkstead itself sees: plug-ins, writes and shares.  Never names or shows NSFW items (the index already leaves
+them out of cassettes).
+"""
+import datetime as dt, hashlib, json, os, re, shutil, subprocess, tempfile, threading
+from xml.sax.saxutils import escape
+
+import media
+from paths import SYSTEM, ARCHIVE
+
+ROOT = os.path.join(SYSTEM, "cassettes")
+MAX_VERSIONS = 60
+_lock = threading.Lock()
+
+
+def _now(): return dt.datetime.now().isoformat(timespec="seconds")
+
+
+def _dir(cid):
+    if not re.match(r"^[A-Za-z0-9_-]{1,40}$", cid or ""): raise ValueError("bad cassette id")
+    p = os.path.join(ROOT, cid); os.makedirs(p, exist_ok=True); return p
+
+
+def _read(cid, name, default):
+    try:
+        with open(os.path.join(_dir(cid), name)) as f: return json.load(f)
+    except (OSError, ValueError): return default
+
+
+def _write(cid, name, data):
+    p = os.path.join(_dir(cid), name); tmp = p + ".tmp"
+    with open(tmp, "w") as f: json.dump(data, f, indent=1)
+    os.replace(tmp, p)
+
+
+STORE = os.path.join(SYSTEM, "cassettes.json")
+COLORS = ("#5cc8ff", "#7ad6c8", "#ffc24a", "#ff8a7a", "#a99bff", "#9be36b", "#f2f2f2", "#ff7ac8")
+
+
+def load_all():
+    try:
+        with open(STORE) as f: return json.load(f)
+    except (OSError, ValueError): return []
+
+
+def save_all(cs):
+    tmp = STORE + ".tmp"
+    with open(tmp, "w") as f: json.dump(cs, f, indent=1)
+    os.replace(tmp, STORE)
+
+
+def _cassette(cid):
+    c = next((x for x in load_all() if x["id"] == cid), None)
+    if not c: raise ValueError("no such cassette")
+    return c
+
+
+def _query_of(c):
+    """The query a cassette stands for: its own search / fixed list, or its view's."""
+    if c.get("query"): return c["query"]
+    v = next((x for x in media.load_views() if x["id"] == c.get("view")), None)
+    return v["query"] if v else None
+
+
+def source_info(c):
+    q = c.get("query") or {}
+    if q.get("paths"): return {"kind": "list", "name": c.get("source_name") or "A fixed list"}
+    if c.get("query"): return {"kind": "search", "name": c.get("source_name") or "Search", "query": c["query"]}
+    v = next((x for x in media.load_views() if x["id"] == c.get("view")), None)
+    return {"kind": "view", "view": c.get("view"), "name": v["name"] if v else "missing view"}
+
+
+def clean_tags(tags):
+    """Free-form tags (e.g. car, kids, workout): lower-case, short, no duplicates."""
+    if isinstance(tags, str): tags = tags.split(",")
+    out = []
+    for t in tags or []:
+        t = re.sub(r"\s+", " ", str(t)).strip().lower()[:24]
+        if t and t not in out: out.append(t)
+    return out[:12]
+
+
+def save_cassette(body):
+    """Make or change a cassette: a named, dynamic list of songs from a view or a search."""
+    cs = load_all()
+    old = next((x for x in cs if x["id"] == body.get("id")), None)
+    name = (body.get("name") or body.get("label") or "").strip()[:60]
+    if not name: raise ValueError("give the cassette a name")
+    q, view = body.get("query"), body.get("view")
+    if q:
+        if not isinstance(q, dict): raise ValueError("bad search")
+    elif view:
+        if not any(x["id"] == view for x in media.load_views()): raise ValueError("that view no longer exists")
+    elif not old:
+        raise ValueError("pick a view or a search to fill the cassette from")
+    if not old:
+        n = max([int(x["id"][3:]) for x in cs if re.match(r"^CS-\d{4}$", x["id"])] + [0]) + 1
+        old = {"id": "CS-%04d" % n, "created": _now()}
+    c = dict(old, name=name, color=body.get("color") if body.get("color") in COLORS else old.get("color") or COLORS[len(cs) % len(COLORS)],
+             tags=clean_tags(body["tags"]) if "tags" in body else old.get("tags", []), updated=_now())
+    if q: c["query"] = q; c["source_name"] = (body.get("source_name") or "Search").strip()[:60]; c.pop("view", None)
+    elif view: c["view"] = view; c.pop("query", None); c.pop("source_name", None)
+    save_all([x for x in cs if x["id"] != c["id"]] + [c])
+    media.audit("cassette-saved", source=c["id"], reason="%s · %s" % (name, source_info(c)["name"]))
+    snapshot(c, "changed by you" if body.get("id") else "made")
+    return c
+
+
+def set_tags(cid, tags):
+    cs = load_all()
+    c = next((x for x in cs if x["id"] == cid), None)
+    if not c: raise ValueError("no such cassette")
+    c["tags"] = clean_tags(tags); save_all(cs)
+    return {"id": cid, "tags": c["tags"]}
+
+
+def delete(cid):
+    """Take a cassette off the shelf. Its history stays in cassettes/<id>/; devices stop carrying it at their next sync."""
+    import devices
+    cs = load_all()
+    if not any(x["id"] == cid for x in cs): raise ValueError("no such cassette")
+    save_all([x for x in cs if x["id"] != cid])
+    ds = devices.load()
+    for d in ds:
+        d["cassettes"] = [x for x in d.get("cassettes", []) if x.get("id") != cid]
+    devices.save(ds)
+    media.audit("cassette-removed", source=cid, reason="taken off the shelf · songs leave devices at their next sync")
+    return {"removed": cid}
+
+
+def summary_all():
+    """Every cassette with its size, tags, use counts and the devices that carry it."""
+    import devices
+    ds = devices.load()
+    out = []
+    for c in load_all():
+        vs = _read(c["id"], "versions.json", [])
+        last = vs[-1] if vs else None
+        on = [{"id": d["id"], "name": d["name"], "fit": (d.get("cassette_fit") or {}).get(c["id"])} for d in ds
+              if any(x.get("id") == c["id"] for x in d.get("cassettes", []))]
+        st = stats(c["id"]); st.pop("recent", None)
+        out.append(dict(c, source=source_info(c), count=last["count"] if last else 0, bytes=last["bytes"] if last else 0,
+                        duration=last.get("duration", 0) if last else 0, versions=len(vs), stats=st, devices=on))
+    return out
+
+
+# ---------------------------------------------------------------- what's on it
+def songs(d):
+    """Every item the cassette's source stands for right now (before the "does it fit" rule), in order."""
+    rows = rows_of(d)
+    return [{"path": r["path"], "title": r.get("title") or os.path.splitext(r.get("name") or "")[0], "artist": r.get("artist") or "",
+             "album": r.get("album") or "", "type": r.get("type"), "size": r.get("size") or 0, "duration": r.get("duration") or 0}
+            for r in rows]
+
+
+def rows_of(d):
+    """Full index rows for a cassette's songs, in its order (NSFW never included)."""
+    q = _query_of(d)
+    if not q: return []
+    q = dict(q); q.pop("nsfw", None); q.pop("nsfw_only", None)
+    rows = [r for r in media.files_for(q) if not r.get("nsfw")]
+    if q.get("paths"):          # a restored version keeps its own order
+        order = {p: i for i, p in enumerate(q["paths"])}
+        rows.sort(key=lambda r: order.get(r["path"], 1 << 30))
+    return rows
+
+
+def _hash(paths): return hashlib.sha256("\n".join(paths).encode()).hexdigest()[:16]
+
+
+# ---------------------------------------------------------------- versions
+def snapshot(d, reason):
+    """Record the cassette's song list as a new version, if it changed since the last one."""
+    try:
+        items = songs(d)
+    except Exception:
+        return None
+    paths = [x["path"] for x in items]
+    with _lock:
+        vs = _read(d["id"], "versions.json", [])
+        h = _hash(paths)
+        if vs and vs[-1]["hash"] == h:
+            return vs[-1]["v"]
+        n = (vs[-1]["v"] + 1) if vs else 1
+        vs.append({"v": n, "ts": _now(), "reason": reason, "name": d.get("name"), "source": source_info(d)["name"],
+                   "hash": h, "count": len(items), "bytes": sum(x["size"] for x in items),
+                   "duration": sum(x["duration"] or 0 for x in items),
+                   "items": [[x["path"], x["title"], x["artist"], x["album"], x["size"]] for x in items]})
+        vs = vs[-MAX_VERSIONS:]
+        _write(d["id"], "versions.json", vs)
+        return n
+
+
+def history(cid):
+    """All versions, newest first, each compared with the one before it and with the archive as it is now."""
+    d = _cassette(cid)
+    snapshot(d, "looked at")            # so the newest entry is always the list as it is today
+    vs = _read(cid, "versions.json", [])
+    cur = set(x[0] for x in vs[-1]["items"]) if vs else set()
+    out, prev = [], None
+    for v in vs:
+        ps = [x[0] for x in v["items"]]; s = set(ps)
+        gone = [p for p in ps if not os.path.exists(os.path.join(ARCHIVE, p))]
+        out.append({k: v[k] for k in ("v", "ts", "reason", "name", "source", "count", "bytes", "duration")} | {
+            "added": len(s - prev) if prev is not None else len(s), "removed": len(prev - s) if prev is not None else 0,
+            "missing_now": len(gone), "not_in_current": len(s - cur), "current": v is vs[-1]})
+        prev = s
+    return {"id": cid, "name": d.get("name"), "versions": out[::-1], "stats": stats(cid)}
+
+
+def version(cid, n):
+    """One version's full list, each item flagged: gone from the archive, or no longer on the cassette's list today."""
+    vs = _read(cid, "versions.json", [])
+    v = next((x for x in vs if x["v"] == int(n)), None)
+    if not v: raise ValueError("no such version")
+    cur = set(x[0] for x in vs[-1]["items"]) if vs else set()
+    items = [{"path": p, "title": t, "artist": a, "album": al, "size": sz,
+              "missing": not os.path.exists(os.path.join(ARCHIVE, p)), "not_in_current": p not in cur} for p, t, a, al, sz in v["items"]]
+    return {k: v[k] for k in ("v", "ts", "reason", "name", "source", "count", "bytes")} | {"items": items}
+
+
+def restore(cid, n):
+    """Make the cassette's list exactly what it was in version n (songs that left the archive can't come back).
+    The cassette then fills from that fixed list instead of its search or view; the next write puts it on the card."""
+    d = _cassette(cid)
+    snapshot(d, "before restoring version %s" % n)
+    v = version(cid, n)
+    keep = [x["path"] for x in v["items"] if not x["missing"]]
+    if not keep: raise ValueError("none of that version's songs are in the archive any more")
+    cs = load_all()
+    for x in cs:
+        if x["id"] == cid:
+            if not (x.get("query") or {}).get("paths"):
+                x["previous_source"] = {k: x[k] for k in ("view", "query", "source_name") if k in x}
+            x.pop("view", None)
+            x["query"] = {"group": "track", "paths": keep}
+            x["source_name"] = "Version %s (%s)" % (n, v["ts"][:10])
+            d = x
+    save_all(cs)
+    nv = snapshot(d, "restored version %s" % n)
+    media.audit("cassette-restored", source=cid, reason="version %s · %d songs · %d no longer in the archive" % (n, len(keep), v["count"] - len(keep)))
+    return {"restored": n, "songs": len(keep), "missing": v["count"] - len(keep), "version": nv}
+
+
+def follow_again(cid):
+    """After a restore: go back to following the view or search it came from."""
+    cs = load_all()
+    c = next((x for x in cs if x["id"] == cid), None)
+    if not c or not c.get("previous_source"): raise ValueError("nothing to go back to")
+    for k in ("view", "query", "source_name"): c.pop(k, None)
+    c.update(c.pop("previous_source"))
+    save_all(cs)
+    nv = snapshot(c, "follows %s again" % source_info(c)["name"])
+    return {"ok": True, "version": nv}
+
+
+# ---------------------------------------------------------------- use counts
+def bump(cid, event, **extra):
+    """event: plugin | write | share | image"""
+    with _lock:
+        s = _read(cid, "stats.json", {})
+        key = {"plugin": "plugins", "write": "writes", "share": "shares", "image": "images"}.get(event, event)
+        s[key] = s.get(key, 0) + 1
+        if event == "write":
+            s["songs_written"] = s.get("songs_written", 0) + int(extra.get("copied") or 0)
+            s["bytes_written"] = s.get("bytes_written", 0) + int(extra.get("bytes") or 0)
+        s.setdefault("first", _now())
+        s.setdefault("last", {})[event] = _now()
+        log = s.setdefault("log", [])
+        log.append(dict({"ts": _now(), "event": event}, **{k: v for k, v in extra.items() if isinstance(v, (int, float, str))}))
+        s["log"] = log[-200:]
+        _write(cid, "stats.json", s)
+        return s
+
+
+def stats(cid):
+    s = _read(cid, "stats.json", {})
+    return {k: s.get(k, 0) for k in ("plugins", "writes", "shares", "images", "songs_written", "bytes_written")} | {
+        "first": s.get("first"), "last": s.get("last", {}), "recent": s.get("log", [])[-20:][::-1]}
+
+
+# ---------------------------------------------------------------- cover image
+def _fmt_dur(sec):
+    m = int(sec // 60)
+    return "%d h %d min" % (m // 60, m % 60) if m >= 60 else "%d min" % m
+
+
+def _svg(d, items):
+    color = d.get("color") or "#5cc8ff"
+    name = escape((d.get("name") or d["id"])[:28])
+    dur = sum(x["duration"] or 0 for x in items)
+    sub = "%d songs%s" % (len(items), " · " + _fmt_dur(dur) if dur else "")
+    lines = []
+    for i, x in enumerate(items[:7]):
+        t = escape(("%s — %s" % (x["title"], x["artist"]) if x["artist"] else x["title"])[:52])
+        lines.append('<text x="140" y="%d" font-size="30" fill="#c9d4e3">%02d&#160;&#160;%s</text>' % (730 + i * 40, i + 1, t))
+    if len(items) > 7:
+        lines.append('<text x="140" y="%d" font-size="28" fill="#7f90a8">+ %d more</text>' % (730 + 7 * 40, len(items) - 7))
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" font-family="Helvetica Neue, Helvetica, Arial">'
+            '<rect width="1080" height="1080" fill="#0b1220"/>'
+            '<g transform="translate(140 110)">'
+            '<rect width="800" height="512" rx="48" fill="%s"/>'
+            '<rect x="56" y="48" width="688" height="136" rx="20" fill="#f4f1e8"/>'
+            '<text x="88" y="124" font-size="60" font-weight="700" fill="#16202f">%s</text>'
+            '<text x="88" y="166" font-size="28" font-weight="600" fill="#4a5870">%s</text>'
+            '<rect x="160" y="216" width="480" height="200" rx="100" fill="#0b1220"/>'
+            '<circle cx="288" cy="316" r="72" fill="#3b2b24"/><circle cx="512" cy="316" r="60" fill="#3b2b24"/>'
+            '<circle cx="288" cy="316" r="40" fill="#eef3fa"/><circle cx="512" cy="316" r="40" fill="#eef3fa"/>'
+            '<circle cx="288" cy="316" r="12" fill="#0b1220"/><circle cx="512" cy="316" r="12" fill="#0b1220"/>'
+            '<path d="M184 512 L224 448 H576 L616 512 Z" fill="#000" opacity=".18"/>'
+            '</g>%s'
+            '<text x="940" y="1040" font-size="22" fill="#5f7391" text-anchor="end">a cassette from Arkstead</text></svg>') % (
+        color, name, escape(sub), "".join(lines))
+
+
+def image(cid, fmt="jpg"):
+    """A small square cover (1080 px) for the cassette, as JPEG or HEIC. Made with macOS's own tools (Quick Look + sips)."""
+    if fmt not in ("jpg", "heic"): raise ValueError("jpg or heic")
+    d = _cassette(cid)
+    items = songs(d)
+    out = os.path.join(_dir(cid), "cover.%s" % fmt)
+    key = _hash([d.get("name") or "", d.get("color") or ""] + [x["path"] for x in items])
+    stamp = out + ".key"
+    if os.path.exists(out) and os.path.exists(stamp) and open(stamp).read() == key:
+        return out
+    with tempfile.TemporaryDirectory(dir=_dir(cid)) as td:
+        svg = os.path.join(td, "cover.svg")
+        with open(svg, "w", encoding="utf-8") as f: f.write(_svg(d, items))
+        subprocess.run(["qlmanage", "-t", "-s", "1080", "-o", td, svg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        png = svg + ".png"
+        if not os.path.exists(png): raise ValueError("macOS couldn't draw the cover")
+        args = ["sips", "-s", "format", "jpeg" if fmt == "jpg" else "heic"] + (["-s", "formatOptions", "84"] if fmt == "jpg" else [])
+        r = subprocess.run(args + [png, "--out", out], capture_output=True, text=True, timeout=60)
+        if r.returncode or not os.path.exists(out): raise ValueError("couldn't save the %s: %s" % (fmt.upper(), r.stderr.strip()[-200:]))
+    with open(stamp, "w") as f: f.write(key)
+    bump(cid, "image", fmt=fmt)
+    return out
+
+
+# ---------------------------------------------------------------- share
+def song_list_text(d, items):
+    lines = ["%s — a cassette (%d songs)" % (d.get("name") or d["id"], len(items)), ""]
+    for i, x in enumerate(items, 1):
+        bits = [x["title"]] + ([x["artist"]] if x["artist"] else [])
+        lines.append("%d. %s%s" % (i, " — ".join(bits), " (%s)" % x["album"] if x["album"] else ""))
+    lines += ["", "Made with Arkstead"]
+    return "\n".join(lines)
+
+
+def share(cid, fmt="jpg"):
+    """Make the share bundle: the song list as text plus the cover image. The page hands both to the system share
+    sheet (AirDrop, Messages, Mail…); the files are also kept in share/ for Finder's Share button."""
+    d = _cassette(cid)
+    items = songs(d)
+    text = song_list_text(d, items)
+    img = image(cid, fmt)
+    sd = os.path.join(_dir(cid), "share")
+    os.makedirs(sd, exist_ok=True)
+    safe = re.sub(r'[\\/:*?"<>|]+', "-", d.get("name") or cid).strip() or cid
+    for f in os.listdir(sd):
+        try: os.unlink(os.path.join(sd, f))
+        except OSError: pass
+    with open(os.path.join(sd, "%s - songs.txt" % safe), "w", encoding="utf-8") as f: f.write(text)
+    shutil.copyfile(img, os.path.join(sd, "%s.%s" % (safe, fmt)))
+    bump(cid, "share", songs=len(items))
+    media.audit("cassette-shared", source=cid, reason="%d songs · list + cover made for sharing" % len(items))
+    return {"title": d.get("name"), "text": text, "count": len(items), "folder": sd, "file": "%s.%s" % (safe, fmt)}
+
+
+def reveal_share(cid):
+    """Open the share folder in Finder (its Share button reaches AirDrop, Messages, Mail…)."""
+    sd = os.path.join(_dir(cid), "share")
+    if not os.path.isdir(sd) or not os.listdir(sd): share(cid)
+    subprocess.Popen(["open", sd])
+    return {"ok": True}
