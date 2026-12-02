@@ -332,7 +332,7 @@ def api_library(_):
     rebuy = {(r["artist"], r["album"]) for r in _rebuy_rows() if r.get("rebuy_candidate") == "yes"}
     for a in albums: a["rebuy"] = (a["artist"], a["album"]) in rebuy
     others = _by_mtime("others", ARCHIVE, lambda: {k: _count(k) for k in ("Photos", "Videos", "NSFW")})
-    return {"albums": albums, "photos": others["Photos"], "videos": others["Videos"], "nsfw": others["NSFW"]}
+    return {"albums": albums, "photos": others["Photos"], "videos": others["Videos"], "nsfw": dict(others["NSFW"], path=os.path.join(ARCHIVE, "NSFW"))}
 
 
 def cover_file(qs):
