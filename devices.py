@@ -104,9 +104,38 @@ def vol_info(mount):
     info = {"mount": mount, "name": os.path.basename(mount), "uuid": p.get("VolumeUUID") or p.get("DiskUUID") or "",
             "fs": (p.get("FilesystemType") or "").lower(), "fs_name": p.get("FilesystemUserVisibleName") or p.get("FilesystemName") or "",
             "internal": bool(p.get("Internal")), "removable": bool(p.get("Removable") or p.get("RemovableMedia") or p.get("Ejectable")),
-            "writable": bool(p.get("WritableVolume", True)), "total": du.total, "free": du.free, "model": p.get("MediaName") or p.get("IORegistryEntryName") or ""}
+            "writable": bool(p.get("WritableVolume", True)), "total": du.total, "free": du.free, "model": p.get("MediaName") or p.get("IORegistryEntryName") or "",
+            "disk": p.get("ParentWholeDisk") or ""}
     _vol_cache[key] = info
     return info
+
+
+_usb_cache = {"t": 0, "map": {}}
+
+
+def usb_map():
+    """Which USB device each whole disk belongs to: a player with a card slot shows up as two disks on one USB device."""
+    if time.time() - _usb_cache["t"] < 4: return _usb_cache["map"]
+    out = {}
+    try:
+        tree = plistlib.loads(subprocess.run(["ioreg", "-r", "-c", "IOUSBHostDevice", "-l", "-a"], capture_output=True, timeout=10).stdout or b"<plist><array/></plist>")
+    except Exception:
+        tree = []
+    def disks(n, acc):
+        for ch in n.get("IORegistryEntryChildren", []) or []:
+            if ch.get("IOObjectClass") == "IOUSBHostDevice": continue        # a hub's other devices are not this one
+            b = ch.get("BSD Name")
+            if isinstance(b, str) and re.match(r"^disk\d+$", b): acc.add(b)
+            disks(ch, acc)
+        return acc
+    def walk(n):
+        if n.get("IOObjectClass") == "IOUSBHostDevice":
+            key = "%s:%s:%s" % (n.get("idVendor", ""), n.get("idProduct", ""), n.get("USB Serial Number") or n.get("kUSBSerialNumberString") or "")
+            for b in disks(n, set()): out[b] = {"usb": key, "usb_name": n.get("USB Product Name") or ""}
+        for ch in n.get("IORegistryEntryChildren", []) or []: walk(ch)       # through hub ports to the devices on them
+    for n in (tree if isinstance(tree, list) else [tree]): walk(n)
+    _usb_cache.update(t=time.time(), map=out)
+    return out
 
 
 def protected_uuids():
@@ -141,6 +170,7 @@ def volumes():
         if not i or i["internal"] and not i["removable"]: continue
         i = dict(i, protected=i["uuid"] in prot)
         i["free"] = shutil.disk_usage(m).free
+        i.update(usb_map().get(i.get("disk") or "", {}))
         tok = read_token(m)
         i["card"] = tok.get("card_id") if tok else None
         i["card_label"] = tok.get("label") if tok else None
@@ -163,8 +193,8 @@ def save(ds):
 
 def mount_of(d, vs=None):
     for v in (vs if vs is not None else volumes()):
-        if d.get("kind") == "cassette":
-            if v.get("card") == d["id"]: return v          # a cassette is known by the token on the card, not the slot or drive
+        if d.get("kind") in ("cassette", "card"):
+            if v.get("card") == d["id"]: return v          # a card is known by the label file on it, not the slot, drive or format
         elif d.get("uuid") and v["uuid"] == d["uuid"] and not v.get("card"): return v
     return None
 
@@ -246,6 +276,66 @@ def save_cassette(body):
     try:
         import cassettes; cassettes.snapshot(d, "changed by you" if old else "made")
     except Exception: pass
+    return d
+
+
+# ---------------------------------------------------------------- SD cards in a player (removable storage)
+def _next_sd_id(ds):
+    n = max([int(x["id"][3:]) for x in ds if re.match(r"^SD-\d{4}$", x.get("id", ""))] + [0]) + 1
+    return "SD-%04d" % n
+
+
+def write_card_token(mount, d, event=None, extra=None):
+    """The label file on a removable card: who it is, which player it belongs to, and its history.
+    Read whenever a card goes in, so a card is recognised in any player, slot or reader."""
+    t = read_token(mount) or {}
+    hist = (t.get("history") or [])[-49:]
+    if event: hist.append(dict({"ts": dt.datetime.now().isoformat(timespec="seconds"), "event": event}, **(extra or {})))
+    t.update(app="Arkstead", kind="card", card_id=d["id"], label=d.get("label") or d["name"], player=d.get("parent_name") or "",
+             player_id=d.get("parent"), folder=d.get("folder"), created=d.get("created"), history=hist,
+             note="Written by Arkstead. This card belongs to a player; it holds songs Arkstead put here. Delete this file to forget it.")
+    if extra: t.update({k: v for k, v in extra.items() if k in ("last_sync", "songs", "bytes", "cassettes", "view")})
+    tmp = os.path.join(mount, CARD_TOKEN + ".tmp")
+    with open(tmp, "w") as f: json.dump(t, f, indent=1)
+    os.replace(tmp, os.path.join(mount, CARD_TOKEN))
+    try: os.unlink(os.path.join(mount, "._" + CARD_TOKEN))
+    except OSError: pass
+    return t
+
+
+def setup_card(parent_id, uuid, label=""):
+    """Use a card in a player as that player's removable storage. Only a small label file is written now."""
+    ds = load()
+    par = next((x for x in ds if x["id"] == parent_id and x.get("kind") not in ("cassette", "card")), None)
+    if not par: raise ValueError("no such player")
+    v = next((x for x in volumes() if x["uuid"] == uuid), None)
+    if not v: raise ValueError("put the card in and try again")
+    if v["protected"]: raise ValueError("%s holds the archive or a source — never written to" % v["name"])
+    if not v["writable"]: raise ValueError("%s is read-only (check the card's lock switch)" % v["name"])
+    if v.get("card") and any(x["id"] == v["card"] for x in ds): raise ValueError("that card is already set up")
+    if any(x.get("uuid") == v["uuid"] for x in ds): raise ValueError("that drive is already set up as a device")
+    n = sum(1 for x in ds if x.get("kind") == "card" and x.get("parent") == parent_id) + 1
+    label = (label or "").strip()[:40] or ("SD card %d" % n if n > 1 else "SD card")
+    d = {k: par[k] for k in ("folder", "layout", "formats", "max_rate", "max_bits", "convert", "remove") if k in par}
+    d.update(id=_next_sd_id(ds), kind="card", parent=parent_id, parent_name=par["name"], label=label, name="%s · %s" % (par["name"], label),
+             fit="favorites", auto=True, cassettes=[], view=None, uuid=v["uuid"], volume=v["name"], fs=v["fs"], total=v["total"],
+             created=dt.datetime.now().isoformat(timespec="seconds"))
+    for x in ds:
+        if x["id"] == parent_id: x["card_slot"] = True; x["usb"] = v.get("usb") or x.get("usb")
+    save(ds + [d])
+    write_card_token(v["mount"], d, "set up", {"size": v["total"]})
+    audit("card-setup", source=d["id"], dest_abs=v["mount"], reason="%s · removable storage in %s" % (label, par["name"]))
+    return d
+
+
+def rename_card(cid, label):
+    ds = load()
+    d = next((x for x in ds if x["id"] == cid and x.get("kind") == "card"), None)
+    if not d: raise ValueError("no such card")
+    d["label"] = (label or "").strip()[:40] or d.get("label"); d["name"] = "%s · %s" % (d.get("parent_name", ""), d["label"])
+    save(ds)
+    mv = mount_of(d)
+    if mv: write_card_token(mv["mount"], d, "renamed")
     return d
 
 
@@ -629,8 +719,9 @@ def swap_view(did, view_id, sync_now=False):
     """Point a device at another view.  Nothing on the device changes until the next sync (now, or when it's plugged in)."""
     ds = load()
     d = next(x for x in ds if x["id"] == did)
-    if not any(v["id"] == view_id for v in media.load_views()): raise ValueError("no such view")
-    old = d.get("view"); d["view"] = view_id
+    if view_id and not any(v["id"] == view_id for v in media.load_views()): raise ValueError("no such view")
+    if not view_id and not d.get("cassettes"): raise ValueError("put a cassette on it before taking its view off")
+    old = d.get("view"); d["view"] = view_id or None
     save(ds)
     audit("device-view-swapped", device=d["name"], reason="view %s -> %s" % (old, view_id))
     out = {"device": d["name"], "view": view_id, "synced": False}
@@ -764,6 +855,13 @@ def start_sync(did, reason="manual", allow_risky=False):
         write_manifest(root, man)
         if fat_fs:
             _clean_appledouble(vol["mount"], root, dict(man.get("files", {}), **{n: {} for n in man.get("playlists", [])}))
+        if p["device"].get("kind") == "card":
+            fl = man.get("files", {})
+            try:
+                write_card_token(vol["mount"], p["device"], "synced", {"last_sync": man["synced"], "songs": len(fl), "bytes": sum(x.get("size", 0) for x in fl.values()),
+                                                                      "cassettes": [c["name"] for c in p.get("cassettes", [])], "view": p.get("view")})
+            except Exception as e:
+                job["failed"].append({"path": CARD_TOKEN, "error": str(e)})
         if p["device"].get("kind") == "cassette":
             import hashlib
             fl = man.get("files", {})
@@ -851,8 +949,31 @@ def status():
                 for x in ds:
                     if x["id"] == d["id"]: x["last_budget"] = b; changed = True
     if changed: save(ds)
-    known = {d.get("uuid") for d in ds if d.get("kind") != "cassette"}
-    cards = {d["id"] for d in ds if d.get("kind") == "cassette"}
+    known = {d.get("uuid") for d in ds if d.get("kind") not in ("cassette", "card")}
+    cards = {d["id"] for d in ds if d.get("kind") in ("cassette", "card")}
+    # a player's USB device: remembered so a card in it can be recognised as belonging to it
+    for d in out:
+        if d.get("connected") and d.get("kind") not in ("cassette", "card"):
+            v = mount_of(d, vs)
+            if v and v.get("usb") and d.get("usb") != v["usb"]:
+                for x in ds:
+                    if x["id"] == d["id"]: x["usb"] = v["usb"]; changed = True
+                d["usb"] = v["usb"]
+    if changed: save(ds)
+    by_usb = {d["usb"]: d for d in out if d.get("usb") and d.get("kind") not in ("cassette", "card")}
+    for v in vs:
+        par = by_usb.get(v.get("usb") or "")
+        if par and v["uuid"] != par.get("uuid") and not v["protected"]:
+            v["in_device"] = par["id"]; v["in_device_name"] = par["name"]
+    for d in out:
+        if d.get("kind") == "card":
+            par = next((x for x in out if x["id"] == d.get("parent")), {})
+            d["parent_connected"] = bool(par.get("connected"))
+            v = mount_of(d, vs)
+            d["token"] = read_token(v["mount"]) if v else None
+        elif d.get("connected"):
+            d["new_cards"] = [{"uuid": v["uuid"], "name": v["name"], "total": v["total"], "free": v["free"], "fs_name": v.get("fs_name"), "writable": v["writable"],
+                               "foreign": bool(v.get("card"))} for v in vs if v.get("in_device") == d["id"] and v["uuid"] not in known and not (v.get("card") in cards)]
     for d in out:
         if d.get("kind") == "cassette":
             d["source"] = _source_info(d)
@@ -885,6 +1006,17 @@ def watcher(every=5):
                 new = now - _seen
                 vs_now = volumes()
                 for d in load():
+                    if d.get("kind") == "card":
+                        mv = mount_of(d, vs_now)
+                        if mv and mv["uuid"] in new:
+                            try:
+                                import cassettes
+                                for slot in d.get("cassettes", []): cassettes.bump(slot["id"], "plugin", device=d["name"])
+                            except Exception: pass
+                            if d.get("auto", True) and (d.get("cassettes") or d.get("view")):
+                                try: start_sync(d["id"], reason="card inserted")
+                                except Exception as e: audit("device-failed", source=d["id"], error="auto-sync: %s" % e)
+                        continue
                     if d.get("kind") == "cassette":
                         mv = mount_of(d, vs_now)
                         if mv and mv["uuid"] in new:

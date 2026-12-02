@@ -398,6 +398,10 @@ details.buy>summary::-webkit-details-marker{display:none}
 #cxTable th button{background:none;border:0;padding:0;min-height:0;font:inherit;color:inherit;cursor:pointer}
 #cxTable tr.on td{background:var(--sunk)}
 #cxTable td{vertical-align:middle}
+#cxTable th,#cxTable td{white-space:nowrap}
+#cxTable td .cxhit{display:block}
+#cxTable td:nth-child(3){white-space:normal;min-width:120px}
+#cxTable td:nth-child(3) .chip{white-space:nowrap;margin:2px 0}
 .cxsw{width:14px;height:14px;border-radius:4px;display:inline-block;vertical-align:-2px;margin-right:8px}
 .cxhit{display:block;font-size:12px;color:var(--accent);margin-top:2px}
 .ccsum{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
@@ -615,6 +619,55 @@ dialog.panel .f>span{font-size:13px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.aring.spin{animation:none}}
 .actpop{position:fixed;z-index:60;width:min(380px,calc(100vw - 32px));background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 16px 44px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:10px}
 .actpop[hidden]{display:none}
+.devpill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 9px;border-radius:99px;background:var(--sunk);border:1.5px solid var(--good);font-size:13px;font-weight:600;min-height:36px;max-width:260px;margin-right:8px}
+.devpill svg{width:18px;height:18px;stroke:var(--good);fill:none;stroke-width:2;flex:0 0 auto}
+.devpill #devTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.devpill.arrive{animation:dvArrive .7s var(--ease)}
+@keyframes dvArrive{0%{transform:translateY(-14px) scale(.85);opacity:0}55%{transform:translateY(2px) scale(1.04);opacity:1}100%{transform:none}}
+.devpill.arrive svg{animation:dvWiggle .6s .35s var(--ease)}
+@keyframes dvWiggle{0%,100%{transform:none}25%{transform:rotate(-10deg)}60%{transform:rotate(8deg)}}
+.dvring{width:16px;height:16px;border-radius:50%;background:conic-gradient(var(--accent) calc(var(--p,0)*1%),var(--line) 0)}
+.devpop{width:min(400px,calc(100vw - 32px));max-height:min(78vh,720px);overflow:auto}
+.dpdev{display:flex;flex-direction:column;gap:10px}
+.dpdev+.dpdev{border-top:1.5px solid var(--line);padding-top:12px}
+.dpdev.dpcard{margin-left:14px;border-top-style:dashed}
+.dpnew{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;border:1.5px dashed var(--accent);animation:dpIn .4s var(--ease) both}
+.dpnew svg{width:22px;height:22px;stroke:var(--accent);fill:none;stroke-width:2;flex:0 0 auto}
+.devpill.hasnew{border-color:var(--accent)}
+.devpill.hasnew::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);animation:dpPulse 1.6s ease-in-out infinite}
+@keyframes dpPulse{50%{opacity:.25}}
+.dpcap{height:6px;border-radius:99px;background:var(--line);overflow:hidden;display:flex}
+.dpcap i{display:block;height:100%}
+.dpslot{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px;border-radius:12px;background:var(--sunk)}
+.dpart{width:64px;display:block;line-height:0}
+.dpart svg{width:64px;height:auto;display:block;overflow:visible}
+.dpslot a{color:var(--ink);text-decoration:none;font-weight:700}
+.dpslot a:hover{text-decoration:underline}
+.dpchoose{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s var(--ease)}
+.dpchoose.open{grid-template-rows:1fr}
+.dpchoose>div{overflow:hidden}
+.dpgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 2px 2px}
+.dppick{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);font-size:12px;font-weight:600;min-height:0;color:var(--ink);text-align:center}
+.dppick svg{width:58px;height:auto;transition:transform .2s var(--ease)}
+.dppick:hover:not(:disabled){border-color:var(--accent);transform:none}
+.dppick:hover svg{transform:translateY(-3px) rotate(-3deg)}
+.dpchoose.open .dppick{animation:dpIn .32s var(--ease) both}
+.dpchoose.open .dppick:nth-child(2){animation-delay:.04s}.dpchoose.open .dppick:nth-child(3){animation-delay:.08s}.dpchoose.open .dppick:nth-child(4){animation-delay:.12s}.dpchoose.open .dppick:nth-child(5){animation-delay:.16s}.dpchoose.open .dppick:nth-child(n+6){animation-delay:.2s}
+@keyframes dpIn{from{opacity:0;transform:translateY(8px) scale(.94)}to{opacity:1;transform:none}}
+.dpart.eject svg{animation:cxEject .32s var(--ease) forwards}
+@keyframes cxEject{0%{transform:none}35%{transform:translateY(3px)}100%{transform:translateY(-26px) rotate(-6deg);opacity:0}}
+.dpart.insert svg{animation:cxInsert .5s var(--ease) both}
+@keyframes cxInsert{0%{transform:translateY(-26px) rotate(5deg);opacity:0}60%{transform:translateY(3px) rotate(0);opacity:1}80%{transform:translateY(-1px)}100%{transform:none}}
+.dpart.insert .reel,.dpart.spin .reel{transform-box:fill-box;transform-origin:center;animation:cxReel .9s .25s linear 2}
+@keyframes cxReel{to{transform:rotate(1turn)}}
+.dpslot.flash{animation:dpFlash 1s var(--ease)}
+@keyframes dpFlash{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
+.dpsync.nudge{animation:dpNudge .9s var(--ease) 2}
+@keyframes dpNudge{0%,100%{transform:none}30%{transform:scale(1.06)}60%{transform:scale(.98)}}
+@media (prefers-reduced-motion:reduce){.devpill.arrive,.devpill.arrive svg,.dpart.eject svg,.dpart.insert svg,.dpart.insert .reel,.dpart.spin .reel,.dpchoose.open .dppick,.dpslot.flash,.dpsync.nudge{animation:none!important}.dpchoose{transition:none}}
+.ccpick{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:10px 0 2px}
+.ccpick label{display:flex;flex-direction:column;gap:3px;flex:1;min-width:200px}
+.ccpick select{width:100%}
 .btnlink{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:13px}
 .btnlink:hover{border-color:var(--accent)}
 .cxsearch{flex:1;min-width:260px;position:relative;display:flex}
@@ -745,10 +798,12 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <div><h1 id="pageTitle">Arkstead</h1>
   <span class="sub" id="sub">loading…</span><p class="muted" id="pageDesc" style="margin:4px 0 0;max-width:70ch"></p><nav class="ptabs" id="pageTabs" aria-label="Pages in this place" hidden></nav></div>
   <span style="flex:1"></span>
+  <button type="button" class="devpill" id="devPill" hidden aria-expanded="false" aria-controls="devPop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><circle cx="12" cy="15" r="2.6"/><path d="M9.5 6.5h5"/></svg><span id="devTxt"></span><span class="dvring" id="devRing" hidden aria-hidden="true"></span></button>
   <button type="button" class="actpill" id="actPill" hidden aria-expanded="false" aria-controls="actPop" aria-live="polite"><span class="aring" aria-hidden="true"></span><span id="actTxt"></span></button>
   <label class="small muted"><input type="checkbox" id="hidensfw"> hide NSFW names</label>
 </header>
 <div class="actpop" id="actPop" role="dialog" aria-label="What's running" hidden></div>
+<div class="actpop devpop" id="devPop" role="dialog" aria-label="Plugged-in players" hidden></div>
 <main>
 
 
@@ -1294,6 +1349,9 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
 </dialog>
 <dialog class="panel" id="ccDlg" aria-labelledby="ccTitle" style="width:min(820px,96vw)">
   <div class="row"><h2 id="ccTitle" style="margin:0;color:var(--accent)">Compare</h2><button id="ccClose">Close</button></div>
+  <div class="ccpick"><label><span class="small muted">From</span><select id="ccA" aria-label="Compare from"></select></label>
+    <button class="ib" id="ccFlip" title="Swap the two sides" aria-label="Swap the two sides"><svg viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg></button>
+    <label><span class="small muted">To</span><select id="ccB" aria-label="Compare to"></select></label></div>
   <p class="small muted" id="ccSub" style="margin:4px 0 0"></p>
   <div class="tabs ccsum" id="ccF" role="group" aria-label="Show"></div>
   <input type="search" id="ccQ" placeholder="Search these changes" style="width:100%;margin-bottom:8px" aria-label="Search these changes">
@@ -1843,6 +1901,130 @@ document.addEventListener("click", e => {
   else if (e.target.closest("#actPop a")) $("#actPop").hidden = true;
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#actPop").hidden) { $("#actPop").hidden = true; $("#actPill").setAttribute("aria-expanded", "false"); $("#actPill").focus(); } });
+// ---- removable cards in a player (e.g. a microSD in the Echo Nano): set up once; known again by the label file on the card
+async function cardSetup(parent, uuid, from) {
+  const pn = (((dpLive || dev || {}).devices || []).find(d => d.id === parent) || {}).name || "the player";
+  const label = prompt(`Name this card (it's tracked by a small label file, so you can swap cards in ${pn} and each is recognised):`, "SD card");
+  if (label === null) return;
+  try { const d = await post("/api/devices", { action: "card-setup", parent, uuid, label }); toast(`${d.label} is now ${pn}'s card. Put a cassette or a view on it.`);
+    dpOpen[d.id] = ""; }
+  catch (e) { return alert(e.message); }
+  await pollDevicePill(); if (!$("#devPop").hidden) renderDevPop();
+  if (curPage === "devices") loadDevices(); else if (curPage === "cassettes") loadCassettes();
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-cardsetup],[data-cardren]"); if (!b) return;
+  e.stopPropagation();
+  if (b.dataset.cardsetup) { const [p, u] = b.dataset.cardsetup.split("|"); return cardSetup(p, u); }
+  const d = ((dev || {}).devices || []).find(x => x.id === b.dataset.cardren) || {};
+  const l = prompt("Card name", d.label || ""); if (!l) return;
+  try { await post("/api/devices", { action: "card-rename", id: b.dataset.cardren, label: l }); loadDevices(); } catch (err) { alert(err.message); }
+}, true);
+// ---- plugged-in players: a pill in the top bar; its menu shows each player's view and cassettes, and swaps them on the spot
+let dpLive = null, dpSeen = null, dpOpen = {};
+async function pollDevicePill() {
+  if (document.hidden) return;
+  try { dpLive = await get("/api/devices"); } catch (_) { return; }
+  const on = (dpLive.devices || []).filter(d => d.connected && d.kind !== "card"), pill = $("#devPill");
+  const ids = new Set(on.map(d => d.id));
+  const fresh = dpSeen ? on.filter(d => !dpSeen.has(d.id)) : [];
+  dpSeen = ids;
+  pill.hidden = !on.length;
+  if (!on.length) { $("#devPop").hidden = true; return; }
+  const run = on.find(d => d.job && d.job.running);
+  $("#devTxt").textContent = on.length === 1 ? on[0].name : `${on.length} players`;
+  $("#devRing").hidden = !run; if (run) $("#devRing").style.setProperty("--p", Math.round(100 * run.job.done / Math.max(1, run.job.total)));
+  pill.title = on.map(d => `${d.name}: ${(d.cassettes || []).length} cassette${(d.cassettes || []).length === 1 ? "" : "s"}${run === d ? " · syncing" : ""}${(d.new_cards || []).length ? " · a new card is in it" : ""}`).join("\n");
+  const nc = on.some(d => (d.new_cards || []).length); pill.classList.toggle("hasnew", nc);
+  if (fresh.length) { pill.classList.remove("arrive"); void pill.offsetWidth; pill.classList.add("arrive"); toast(`${fresh.map(d => d.name).join(", ")} plugged in`); }
+  if (!$("#devPop").hidden && !$("#devPop").dataset.busy) renderDevPop();
+}
+function dpPlace() { const r = $("#devPill").getBoundingClientRect(), p = $("#devPop"); p.style.top = (r.bottom + 8) + "px"; p.style.left = Math.max(12, Math.min(r.left, innerWidth - p.offsetWidth - 12)) + "px"; }
+function dpSlotHtml(d, sl, cls) {
+  const c = (dpLive.cassettes || []).find(x => x.id === sl.id) || { id: sl.id, name: sl.id, count: 0 };
+  const f = ((c.devices || []).find(x => x.id === d.id) || {}).fit;
+  return `<div class="dpslot" data-dpslot="${esc(d.id)}|${esc(c.id)}"><span class="dpart ${cls || ""}">${cassetteSvg(c.color || "#5cc8ff")}</span>
+    <div style="min-width:0"><a href="#/cassettes/${encodeURIComponent(c.id)}" data-dpgo="1">${esc(c.name)}</a><div class="small muted">${num(c.count)} songs${f ? f.trimmed ? ` · <span style="color:var(--warn)">${num(f.kept)} fit</span>` : " · all fit" : ""}</div></div>
+    <button class="small" data-dpswap="${esc(d.id)}|${esc(c.id)}" aria-expanded="${dpOpen[d.id] === c.id}">Swap</button></div>`;
+}
+function dpChooser(d, from) {
+  const have = new Set((d.cassettes || []).map(x => x.id));
+  const cands = (dpLive.cassettes || []).filter(x => !have.has(x.id));
+  return `<div class="dpchoose ${dpOpen[d.id] === from ? "open" : ""}" data-dpch="${esc(d.id)}|${esc(from)}"><div>
+    ${cands.length ? `<div class="small muted" style="padding-top:8px">${from ? "Swap it for" : "Put on"}…</div><div class="dpgrid">${cands.map(x => `<button class="dppick" data-dpto="${esc(d.id)}|${esc(from)}|${esc(x.id)}" title="${esc(x.name)} · ${num(x.count)} songs">${cassetteSvg(x.color || "#5cc8ff")}<span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)}</span></button>`).join("")}</div>`
+      : `<p class="small muted" style="margin:8px 0 0">No other cassette yet. <a href="#/cassettes" data-dpgo="1">Make one</a></p>`}
+    ${from ? `<div style="padding-top:8px"><button class="small" data-dpout="${esc(d.id)}|${esc(from)}">Take it out</button></div>` : ""}</div></div>`;
+}
+function renderDevPop() {
+  if (!dpLive) return;
+  const on = [];
+  (dpLive.devices || []).filter(d => d.connected && d.kind !== "card").forEach(d => { on.push(d); (dpLive.devices || []).filter(c => c.kind === "card" && c.parent === d.id && c.connected).forEach(c => on.push(c)); });
+  const vname = id => ((dpLive.views || []).find(v => v.id === id) || {}).name || id;
+  $("#devPop").innerHTML = on.map(d => {
+    const total = d.total || 0, free = d.free, ours = d.on_device_bytes || 0, other = total && free != null ? Math.max(0, total - free - ours) : 0;
+    const j = d.job || {}, run = j.running;
+    const card = d.kind === "card";
+    const nc = (d.new_cards || []).map(v => `<div class="dpnew"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M10 3v4M13 3v4"/></svg><div style="min-width:0;flex:1"><b class="small">A card is in it</b><div class="small muted">${esc(v.name)} · ${fmt(v.free)} free of ${fmt(v.total)}${v.foreign ? " · set up elsewhere" : ""}</div></div>${v.writable ? `<button class="primary small" data-cardsetup="${esc(d.id)}|${esc(v.uuid)}">Use it</button>` : `<span class="chip">read-only</span>`}</div>`).join("");
+    return `<section class="dpdev ${card ? "dpcard" : ""}"><div class="row" style="gap:8px">${card ? `<span class="small muted">└</span><b style="font-size:14px">${esc(d.label || d.name)}</b><span class="chip vcd" style="min-height:0">card</span>` : `<b style="font-size:15px">${esc(d.name)}</b><span class="chip ok" style="min-height:0">plugged in</span>`}<span style="flex:1"></span>${card ? "" : `<a class="small" href="#/devices" data-dpgo="1">Device page →</a>`}</div>${nc}
+      ${total ? `<div><div class="dpcap" title="blue: from the archive · grey: other files"><i style="width:${(100 * ours / total).toFixed(1)}%;background:var(--accent)"></i><i style="width:${(100 * other / total).toFixed(1)}%;background:#5f7391"></i></div><div class="small muted" style="margin-top:4px">${free != null ? `${fmt(free)} free of ${fmt(total)}` : fmt(total)} · ${num(d.on_device || 0)} songs on it</div></div>` : ""}
+      <label class="small" style="display:flex;gap:8px;align-items:center">View <select data-dpview="${esc(d.id)}" aria-label="View on ${esc(d.name)}" style="min-height:32px;flex:1"><option value="">${(d.cassettes || []).length ? "None, just its cassettes" : "None"}</option>${(dpLive.views || []).map(v => `<option value="${esc(v.id)}" ${d.view === v.id ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>
+      <div class="small muted" style="margin-bottom:-4px">Cassettes in it</div>
+      ${(d.cassettes || []).map(sl => dpSlotHtml(d, sl) + dpChooser(d, sl.id)).join("") || `<p class="small muted" style="margin:0">No cassette in it.</p>`}
+      <div><button class="small" data-dpswap="${esc(d.id)}|" aria-expanded="${dpOpen[d.id] === ""}">+ Put in a cassette</button></div>${dpChooser(d, "")}
+      <div class="row" style="gap:8px">${run ? `<span class="small"><span class="dvring" style="display:inline-block;vertical-align:-3px;--p:${Math.round(100 * j.done / Math.max(1, j.total))}"></span> Syncing · ${num(j.done)} of ${num(j.total)}</span>` : `<span class="small muted">${d.last_sync ? "Last sync " + when(d.last_sync) : "Not synced yet"}</span>`}<span style="flex:1"></span>
+        <button class="primary small dpsync" data-dpsync="${esc(d.id)}" ${run ? "disabled" : ""}>Sync now</button></div></section>`;
+  }).join("");
+}
+async function dpApply(did, from, to) {
+  const d = (dpLive.devices || []).find(x => x.id === did); if (!d) return;
+  const slots = JSON.parse(JSON.stringify(d.cassettes || []));
+  if (from && to) { const s0 = slots.find(x => x.id === from); if (s0) s0.id = to; }
+  else if (to) slots.push({ id: to, order: "favorites", favorites_only: false, smaller: false, leave_off: [] });
+  else slots.splice(slots.findIndex(x => x.id === from), 1);
+  const pop = $("#devPop"), slot = from && pop.querySelector(`[data-dpslot="${CSS.escape(did + "|" + from)}"]`);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  pop.dataset.busy = "1";
+  dpOpen[did] = undefined; pop.querySelectorAll(`[data-dpch^="${CSS.escape(did)}|"]`).forEach(x => x.classList.remove("open"));
+  if (slot && !reduce) { slot.querySelector(".dpart").classList.add("eject"); await new Promise(r => setTimeout(r, 320)); }
+  try { await cxSetDeviceCassettes(did, slots); }
+  catch (err) { delete pop.dataset.busy; alert(err.message); return renderDevPop(); }
+  d.cassettes = slots;
+  try { dpLive = await get("/api/devices"); } catch (_) {}
+  delete pop.dataset.busy;
+  renderDevPop();
+  if (to) { const ns = pop.querySelector(`[data-dpslot="${CSS.escape(did + "|" + to)}"]`);
+    if (ns) { ns.querySelector(".dpart").classList.add("insert"); ns.classList.add("flash"); } }
+  const sb = pop.querySelector(`[data-dpsync="${CSS.escape(did)}"]`); if (sb) sb.classList.add("nudge");
+  const nm = id => ((dpLive.cassettes || []).find(x => x.id === id) || {}).name || id;
+  toast(from && to ? `Swapped ${nm(from)} for ${nm(to)} on ${d.name}. Sync to put the songs on.` : to ? `${nm(to)} goes on ${d.name} at the next sync` : `${nm(from)} comes off ${d.name} at the next sync`);
+  if (curPage === "cassettes") loadCassettes(); else if (curPage === "devices") loadDevices();
+}
+$("#devPill").addEventListener("click", () => { const pop = $("#devPop"), open = pop.hidden; pop.hidden = !open; $("#devPill").setAttribute("aria-expanded", open); $("#actPop").hidden = true;
+  if (open) { renderDevPop(); dpPlace(); pop.querySelector("a,button")?.focus(); } });
+document.addEventListener("click", async e => {
+  const pop = $("#devPop");
+  if (pop.hidden) return;
+  if (!e.target.closest("#devPop,#devPill")) { pop.hidden = true; $("#devPill").setAttribute("aria-expanded", "false"); return; }
+  if (e.target.closest("[data-dpgo]")) { pop.hidden = true; return; }
+  const b = e.target.closest("[data-dpswap],[data-dpto],[data-dpout],[data-dpsync]"); if (!b) return;
+  if (b.dataset.dpswap !== undefined) { const [did, from] = b.dataset.dpswap.split("|"); dpOpen[did] = dpOpen[did] === from ? undefined : from;
+    pop.querySelectorAll(`[data-dpch^="${CSS.escape(did)}|"]`).forEach(x => x.classList.toggle("open", x.dataset.dpch === did + "|" + dpOpen[did]));
+    pop.querySelectorAll(`[data-dpswap^="${CSS.escape(did)}|"]`).forEach(x => x.setAttribute("aria-expanded", x.dataset.dpswap === did + "|" + dpOpen[did])); return; }
+  if (b.dataset.dpto) { const [did, from, to] = b.dataset.dpto.split("|"); return dpApply(did, from, to); }
+  if (b.dataset.dpout) { const [did, from] = b.dataset.dpout.split("|"); return dpApply(did, from, null); }
+  if (b.dataset.dpsync) { b.disabled = true; try { await post("/api/devices", { action: "sync", id: b.dataset.dpsync }); toast("Syncing"); } catch (err) { alert(err.message); } setTimeout(pollDevicePill, 800); }
+});
+document.addEventListener("change", async e => {
+  const did = e.target.dataset && e.target.dataset.dpview; if (did === undefined) return;
+  const d = (dpLive.devices || []).find(x => x.id === did) || {};
+  try { await post("/api/devices", { action: "swap", id: did, view: e.target.value }); toast(e.target.value ? `${d.name} follows ${e.target.selectedOptions[0].text} from its next sync` : `${d.name} has no view now`);
+    const sb = $("#devPop").querySelector(`[data-dpsync="${CSS.escape(did)}"]`); if (sb) { sb.classList.remove("nudge"); void sb.offsetWidth; sb.classList.add("nudge"); }
+    dpLive = await get("/api/devices"); }
+  catch (err) { alert(err.message); renderDevPop(); }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#devPop").hidden) { $("#devPop").hidden = true; $("#devPill").setAttribute("aria-expanded", "false"); $("#devPill").focus(); } });
+addEventListener("resize", () => { if (!$("#devPop").hidden) dpPlace(); });
+setInterval(pollDevicePill, 6000); setTimeout(pollDevicePill, 600);
 // ---- grouped plan: sources by what they need, files by where they go
 const plOpen = (() => { try { return JSON.parse(localStorage.getItem("plOpen") || "{}"); } catch (_) { return {}; } })();
 function plSrcState(s) {
@@ -3624,13 +3806,15 @@ const PHONE = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" wid
 async function loadDevices() {
   dev = await get("/api/devices");
   const running = dev.devices.concat(dev.cassettes || []).some(d => d.job && d.job.running);
-  $("#dList").innerHTML = dev.devices.map(d => {
+  const dOrder = []; dev.devices.filter(d => d.kind !== "card").forEach(d => { dOrder.push(d); dev.devices.filter(c => c.kind === "card" && c.parent === d.id).forEach(c => dOrder.push(c)); });
+  dev.devices.filter(c => c.kind === "card" && !dOrder.includes(c)).forEach(c => dOrder.push(c));
+  $("#dList").innerHTML = dOrder.map(d => {
     const total = d.total || 0, ours = d.on_device_bytes || 0, free = d.free ?? null, other = free != null ? Math.max(0, total - free - ours) : 0;
     const j = d.job, run = j && j.running;
     const view = dev.views.find(v => v.id === d.view);
     return `<div class="dcard ${d.connected ? "on" : ""}">
       <div style="display:flex;gap:14px;align-items:center"><div class="dico">${PHONE}</div>
-        <div style="flex:1;min-width:0"><b style="font-size:18px">${esc(d.name)}</b><div class="small muted">${esc(d.volume || "")} · ${esc((d.fs || "").toUpperCase())} · folder <span class="mono">${esc(d.folder)}</span></div></div>
+        <div style="flex:1;min-width:0"><b style="font-size:18px">${esc(d.kind === "card" ? d.label || d.name : d.name)}</b>${d.kind === "card" ? ` <span class="chip vcd" style="min-height:0">removable card in ${esc(d.parent_name || "")}</span> <button class="small" data-cardren="${esc(d.id)}">Rename</button>` : d.card_slot ? ` <span class="chip" style="min-height:0">has a card slot</span>` : ""}<div class="small muted">${esc(d.volume || "")} · ${esc((d.fs || "").toUpperCase())} · folder <span class="mono">${esc(d.folder)}</span>${d.kind === "card" ? ` · <span class="mono">${esc(d.id)}</span>` : ""}</div></div>
         <span class="chip ${run ? "live" : d.connected ? "ok" : ""}">${run ? "syncing" : d.connected ? "plugged in" : "not plugged in"}</span></div>
       <div class="small" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="muted">Cassettes</span>${(d.cassettes || []).map(sl => { const c = (dev.cassettes || []).find(x => x.id === sl.id); const f = (d.cassette_fit || {})[sl.id];
           return c ? `<a class="chip ${f && f.trimmed ? "warn" : ""}" href="#/cassettes" data-cxopen="${esc(c.id)}" title="${f ? `${f.kept} of ${f.total} songs fit (last sync)` : "not written yet"}"><i style="width:9px;height:9px;border-radius:3px;background:${esc(c.color)};display:inline-block"></i>${esc(c.name)}${f && f.trimmed ? ` · ${num(f.kept)} of ${num(f.total)}` : ""}</a>` : ""; }).join("") || `<span class="muted">none</span>`}
@@ -3648,9 +3832,9 @@ async function loadDevices() {
         <button data-dedit="${esc(d.id)}">Edit</button>
         <button data-deject="${esc(d.id)}" ${d.connected && !run ? "" : "disabled"}>Eject</button></div></div>`;
   }).join("") || `<p class="muted">No devices yet. Plug one in and press “Set up a device”.</p>`;
-  $("#dDrives").innerHTML = dev.drives.map(v => `<tr><td><b>${esc(v.name)}</b><div class="small muted">${esc(v.fs_name || v.fs)}${v.model ? " · " + esc(v.model) : ""}${v.card ? ` · <span class="chip vcd">cassette ${esc(v.card)} from elsewhere</span>` : ""}</div></td>
+  $("#dDrives").innerHTML = dev.drives.map(v => `<tr><td><b>${esc(v.name)}</b>${v.in_device ? ` <span class="chip vcd" style="min-height:0">card in ${esc(v.in_device_name)}</span>` : ""}<div class="small muted">${esc(v.fs_name || v.fs)}${v.model ? " · " + esc(v.model) : ""}${v.card ? ` · <span class="chip vcd">${/^SD-/.test(v.card) ? "card" : "cassette"} ${esc(v.card)} from elsewhere</span>` : ""}</div></td>
       <td class="num mono">${fmt(v.free)} free of ${fmt(v.total)}</td>
-      <td style="text-align:right;white-space:nowrap">${v.protected ? `<span class="chip warn">holds the archive or a source · never written to</span>` : v.writable ? `<button data-dsetup="${esc(v.uuid)}">Use as a device</button>` : `<span class="chip">read-only</span>`}</td></tr>`).join("")
+      <td style="text-align:right;white-space:nowrap">${v.protected ? `<span class="chip warn">holds the archive or a source · never written to</span>` : v.writable ? `${v.in_device ? `<button class="primary" data-cardsetup="${esc(v.in_device)}|${esc(v.uuid)}">Use as ${esc(v.in_device_name)}'s card</button> ` : ""}<button data-dsetup="${esc(v.uuid)}">Use as a separate device</button>` : `<span class="chip">read-only</span>`}</td></tr>`).join("")
     || `<tr><td class="muted">No other drives plugged in.</td></tr>`;
   clearTimeout(dPoll);
   if (running && curPage === "devices") dPoll = setTimeout(loadDevices, 1200);
@@ -3824,7 +4008,7 @@ function renderCxPage() {
           <button role="menuitem" data-cedit="${esc(c.id)}">Change what fills it</button>
           <button role="menuitem" data-cxcard="${esc(c.id)}">See the card</button>
           <button role="menuitem" data-cxexp="1">Export the songs…</button>
-          <button role="menuitem" data-cxtab="history">Compare versions</button>
+          <button role="menuitem" data-cxcmpopen="1">Compare…</button>
           <button role="menuitem" class="bad" data-cxdel="1">Take it off the shelf…</button></div></div></div>
     <nav class="cxtabs" role="tablist" aria-label="${esc(c.name)}">${[["songs", "Songs", num(c.count)], ["players", "Players", nd ? num(nd) : ""], ["history", "History", pl(c.versions || 1, "version")], ["share", "Share", ""]]
       .map(([k, l, n]) => `<button role="tab" data-cxtab="${k}" aria-selected="${cxTab === k}">${l}${n ? `<span>${n}</span>` : ""}</button>`).join("")}</nav>
@@ -3859,7 +4043,7 @@ function renderCxPanel() {
             ${f && f.trimmed ? `<span class="small muted">${f.by_rule ? `${num(f.by_rule)} left off by your rules · ` : ""}${f.cant_play ? `${num(f.cant_play)} it can't play · ` : ""}${f.left_space ? `${num(f.left_space)} for space${f.estimated ? " (space as of its last plug-in)" : ""}` : ""}. The cassette itself doesn't change.</span>` : ""}
             <label class="small" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">When it doesn't fit, <select data-cxtrim="${esc(d.id)}" aria-label="How to trim on ${esc(d.name)}">${CX_TRIM.map(([k, l]) => `<option value="${k}" ${(sl.order || "favorites") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
             ${rules ? `<span class="small muted">Also: ${esc(rules)}.</span>` : ""}
-            <span style="display:flex;gap:8px;flex-wrap:wrap">${off ? `<button class="small" data-cxleft="${esc(d.id)}">See the ${num(off)} left off</button>` : ""}<button class="small" data-dcass="${esc(d.id)}">Change rules</button><button class="small" data-cxoff="${esc(d.id)}">Take off this player</button></span></div>`; }).join("") || `<p class="small muted" style="margin:0">Not on a player yet.</p>`}</div>
+            <span style="display:flex;gap:8px;flex-wrap:wrap">${off ? `<button class="small" data-cxleft="${esc(d.id)}">See the ${num(off)} left off</button>` : ""}<button class="small" data-cxcmpdev="${esc(d.id)}">Compare with the cassette</button><button class="small" data-dcass="${esc(d.id)}">Change rules</button><button class="small" data-cxoff="${esc(d.id)}">Take off this player</button></span></div>`; }).join("") || `<p class="small muted" style="margin:0">Not on a player yet.</p>`}</div>
       ${others.length ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px"><select id="cxAddDev" aria-label="Player">${others.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</select><button class="primary" data-cxadd="${esc(c.id)}">Put on this player</button></div>` : dev.devices.length ? "" : `<p class="small muted">Set up a player on the <a href="#/devices">Devices</a> page first.</p>`}
       <p class="small muted">Every player gets the whole cassette unless it's short on space; then it gets a trimmed copy by its own rules. Songs go on at the player's next sync.</p>`;
     return;
@@ -4014,7 +4198,7 @@ $("#cardClose").onclick = () => $("#cardDlg").close();
 $("#ccClose").onclick = () => $("#ccDlg").close(); $("#cxeClose").onclick = () => $("#cxeDlg").close();
 $("#ccQ").oninput = () => renderCc();
 $("#ccF").onclick = e => { const b = e.target.closest("[data-ccf]"); if (b) { ccState.f = b.dataset.ccf; renderCc(); } };
-$("#ccExport").onclick = () => { const { c, A, B, rows } = ccState; cxExportOpen(c, true, rows, `${c.name} v${A.v} to v${B.v}`); };
+$("#ccExport").onclick = () => { const { c, A, B, rows } = ccState; cxExportOpen(c, true, rows, `${A.long} to ${B.long}`); };
 $("#cxeDlg").onclick = e => { const b = e.target.closest("[data-cxe]"); if (b) cxExportGo(b.dataset.cxe); };
 $("#cardDlg").addEventListener("click", e => { if (e.target.closest("[data-cedit]")) $("#cardDlg").close(); }, true);
 let cvState = { items: [], f: "all" }, cvPrefill = "";
@@ -4057,8 +4241,35 @@ $("#cxExportAll").onclick = () => {
 const csvCell = v => { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
 function dlFile(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: type + ";charset=utf-8" })); a.download = name.replace(/[\\/:*?"<>|]+/g, "-"); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 let ccState = null;
-async function cxCompare(c, va, vb) {
-  const [A, B] = await Promise.all([va, vb].map(v => post("/api/devices", { action: "cassette-version", id: c.id, v })));
+async function ccLoad(c, spec) {
+  const [k, a] = [spec.slice(0, 1), spec.slice(2)];
+  if (k === "v") { const V = await post("/api/devices", { action: "cassette-version", id: c.id, v: a === "now" ? "current" : +a });
+    return Object.assign(V, { long: `${c.name} v${V.v}`, when: when(V.ts) }); }
+  if (k === "c") { const o = (dev.cassettes || []).find(x => x.id === a) || { name: a };
+    const V = await post("/api/devices", { action: "cassette-version", id: a, v: "current" });
+    return Object.assign(V, { long: `${o.name} (now)`, when: "today" }); }
+  const d = (dev.devices || []).find(x => x.id === a) || { name: a };
+  const [V, r] = await Promise.all([post("/api/devices", { action: "cassette-version", id: c.id, v: "current" }), post("/api/devices", { action: "fit-report", id: a })]);
+  const left = new Set((r.left_out || []).filter(x => x.cassette === c.id).map(x => x.group));
+  const items = V.items.filter(x => !left.has(x.path));
+  return Object.assign({}, V, { items, count: items.length, long: `${c.name} on ${d.name}`, when: r.estimated ? "as of its last plug-in" : "now" });
+}
+async function ccOptions(c) {
+  const h = cxHist[c.id] || (cxHist[c.id] = await post("/api/devices", { action: "cassette-history", id: c.id }));
+  const vs = h.versions.map(v => [`v:${v.v}`, `${c.name} · v${v.v}${v.current ? " (now)" : " · " + when(v.ts)}`]);
+  const ds = (c.devices || []).map(d => [`d:${d.id}`, `${c.name} as it goes on ${d.name}`]);
+  const os = (dev.cassettes || []).filter(x => x.id !== c.id).map(x => [`c:${x.id}`, `${x.name} (another cassette)`]);
+  const og = (l, arr) => arr.length ? `<optgroup label="${esc(l)}">${arr.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</optgroup>` : "";
+  return og("Versions of this cassette", vs) + og("What a player gets", ds) + og("Other cassettes", os);
+}
+async function cxCompare(c, va, vb) { return cxCompareSpec(c, `v:${va}`, `v:${vb}`); }
+async function cxCompareSpec(c, sa, sb) {
+  const opts = await ccOptions(c);
+  $("#ccA").innerHTML = $("#ccB").innerHTML = opts; $("#ccA").value = sa; $("#ccB").value = sb;
+  ccState = { c, sa, sb, rows: [], f: "changes" };
+  if (!$("#ccDlg").open) $("#ccDlg").showModal();
+  $("#ccList").innerHTML = `<p class="muted">Comparing…</p>`;
+  const [A, B] = await Promise.all([ccLoad(c, sa), ccLoad(c, sb)]);
   const ia = new Map(A.items.map((x, i) => [x.path, i])), ib = new Map(B.items.map((x, i) => [x.path, i]));
   const both = B.items.filter(x => ia.has(x.path)).map(x => x.path), orderA = A.items.filter(x => ib.has(x.path)).map(x => x.path);
   const posA = new Map(orderA.map((p, i) => [p, i]));
@@ -4066,11 +4277,13 @@ async function cxCompare(c, va, vb) {
   B.items.forEach((x, i) => { if (!ia.has(x.path)) rows.push(Object.assign({ st: x.missing ? "missing" : "added", pos: i + 1 }, x)); });
   A.items.forEach((x, i) => { if (!ib.has(x.path)) rows.push(Object.assign({ st: x.missing ? "missing" : "removed", pos: i + 1 }, x)); });
   both.forEach((p, i) => { const x = B.items[ib.get(p)]; const moved = posA.get(p) !== i; rows.push(Object.assign({ st: x.missing ? "missing" : moved ? "moved" : "same", from: ia.get(p) + 1, pos: ib.get(p) + 1 }, x)); });
-  ccState = { c, A, B, rows, f: "changes" };
-  $("#ccTitle").textContent = `${c.name}: v${A.v} → v${B.v}`;
-  $("#ccSub").textContent = `${when(A.ts)} → ${when(B.ts)} · ${num(A.count)} → ${num(B.count)} songs`;
-  renderCc(); $("#ccDlg").showModal();
+  ccState = { c, sa, sb, A, B, rows, f: ccState && ccState.f || "changes" };
+  $("#ccTitle").textContent = `Compare`;
+  $("#ccSub").textContent = `${A.long} (${A.when}, ${num(A.count)} songs) → ${B.long} (${B.when}, ${num(B.count)} songs)`;
+  renderCc();
 }
+$("#ccA").onchange = $("#ccB").onchange = () => { const { c } = ccState; cxCompareSpec(c, $("#ccA").value, $("#ccB").value).catch(e => alert(e.message)); };
+$("#ccFlip").onclick = () => { const { c, sa, sb } = ccState; cxCompareSpec(c, sb, sa).catch(e => alert(e.message)); };
 const CC = { added: ["+", "added", "var(--good)"], removed: ["−", "removed", "var(--bad)"], missing: ["!", "no longer in the archive", "var(--warn)"], moved: ["↕", "moved", "var(--accent)"], same: ["", "in both", "var(--muted)"] };
 function renderCc() {
   const { rows, f } = ccState, n = k => rows.filter(r => r.st === k).length, ch = rows.filter(r => r.st !== "same").length;
@@ -4138,9 +4351,13 @@ document.addEventListener("keydown", async e => {
   try { await post("/api/devices", { action: "cassette-tags", id: c.id, tags: (c.tags || []).concat(e.target.value.split(",")) }); loadCassettes(); } catch (err) { alert(err.message); }
 });
 document.addEventListener("click", async e => {
-  let t = e.target.closest("[data-cxpick],[data-cxback],[data-cxtab],[data-cxmenu],[data-cxdel],[data-cxshow],[data-cxsf],[data-cxleft],[data-cxshgo],[data-cxcopy],[data-cxsel],[data-cxtag],[data-cxuntag],[data-cxshare],[data-cxfollow],[data-cxadd],[data-cxoff],[data-cxv],[data-cxsongs],[data-cxcard],[data-cxrestore],[data-dcass],[data-dcleave],[data-cxopen],[data-cxopen2],[data-cxsongs2],[data-cxcard2],[data-cxhits],[data-cxsort],[data-cxmode],[data-cxdiff],[data-cxcmp],[data-cxexp]");
+  let t = e.target.closest("[data-cxcmpopen],[data-cxcmpdev],[data-cxpick],[data-cxback],[data-cxtab],[data-cxmenu],[data-cxdel],[data-cxshow],[data-cxsf],[data-cxleft],[data-cxshgo],[data-cxcopy],[data-cxsel],[data-cxtag],[data-cxuntag],[data-cxshare],[data-cxfollow],[data-cxadd],[data-cxoff],[data-cxv],[data-cxsongs],[data-cxcard],[data-cxrestore],[data-dcass],[data-dcleave],[data-cxopen],[data-cxopen2],[data-cxsongs2],[data-cxcard2],[data-cxhits],[data-cxsort],[data-cxmode],[data-cxdiff],[data-cxcmp],[data-cxexp]");
   if (!t) return;
   if (!t.dataset.cxmenu && $("#cxMenu")) { $("#cxMenu").hidden = true; }
+  if (t.dataset.cxcmpopen || t.dataset.cxcmpdev) { const c = (dev.cassettes || []).find(x => x.id === cxSel); if (!c) return;
+    const nv = c.last_v || c.versions || 1, d0 = (c.devices || [])[0];
+    const sa = t.dataset.cxcmpdev ? `v:${nv}` : nv > 1 ? `v:${nv - 1}` : `v:${nv}`, sb = t.dataset.cxcmpdev ? `d:${t.dataset.cxcmpdev}` : nv > 1 ? `v:${nv}` : d0 ? `d:${d0.id}` : `v:${nv}`;
+    return cxCompareSpec(c, sa, sb).catch(err => alert(err.message)); }
   if (t.dataset.cxpick) { if (cxSel !== t.dataset.cxpick) { cxSel = t.dataset.cxpick; cxSongF = "all"; cxSongQ = ""; } return renderCxList(); }
   if (t.dataset.cxback) return cxGo(null);
   if (t.dataset.cxtab) { cxTab = t.dataset.cxtab; return renderCxPanel(); }
