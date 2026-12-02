@@ -854,6 +854,17 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
 .owp.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
 .ocgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .occ{display:flex;flex-direction:column;gap:4px;text-align:left;white-space:normal;padding:8px;transform:none!important;border-radius:12px;height:auto;justify-content:flex-start}.occ img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--line)}
+.cxpl{display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:16px;align-items:start}
+@media (max-width:860px){.cxpl{grid-template-columns:1fr}}
+.cxpllist{display:flex;flex-direction:column;gap:6px}
+.cxplrow{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;white-space:normal;height:auto;padding:8px 12px;border-radius:12px;transform:none!important}
+.cxplrow.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.cxplnew{display:flex;gap:6px;margin-top:4px}.cxplnew input{flex:1;min-width:0}
+.cxplcols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+@media (max-width:1100px){.cxplcols{grid-template-columns:1fr}}
+.cxplset{list-style:none;margin:6px 0 0;padding:0}.cxplset li{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1.5px solid var(--line)}
+.cxplset li.miss{opacity:.6}.cxplset button{transform:none!important;padding:2px 8px;min-height:28px}
+.cxplpool{max-height:460px;overflow:auto;margin-top:6px}.cxplpool label{display:flex;align-items:center;gap:8px;padding:6px 2px;border-top:1.5px solid var(--line);cursor:pointer}
 </style>
 </head>
 <body>
@@ -4537,7 +4548,7 @@ function renderCxPage() {
           <button role="menuitem" data-cxexp="1">Export the songs…</button>
           <button role="menuitem" data-cxcmpopen="1">Compare…</button>
           <button role="menuitem" class="bad" data-cxdel="1">Take it off the shelf…</button></div></div></div>
-    <nav class="cxtabs" role="tablist" aria-label="${esc(c.name)}">${[["songs", "Songs", num(c.count)], ["players", "Players", nd ? num(nd) : ""], ["history", "History", pl(c.versions || 1, "version")], ["share", "Share", ""]]
+    <nav class="cxtabs" role="tablist" aria-label="${esc(c.name)}">${[["songs", "Songs", num(c.count)], ["playlists", "Playlists", num(1 + (c.playlists || []).length)], ["players", "Players", nd ? num(nd) : ""], ["history", "History", pl(c.versions || 1, "version")], ["share", "Share", ""]]
       .map(([k, l, n]) => `<button role="tab" data-cxtab="${k}" aria-selected="${cxTab === k}">${l}${n ? `<span>${n}</span>` : ""}</button>`).join("")}</nav>
     <div id="cxPanel" role="tabpanel"></div>`;
   cxEnsureFit(c);
@@ -4560,6 +4571,15 @@ function renderCxPanel() {
         .catch(e => $("#cxsT").innerHTML = `<tbody><tr><td class="muted">${esc(e.message)}</td></tr></tbody>`);
     } else renderCxSongs();
     return;
+  }
+  if (cxTab === "playlists") {
+    if (!cxSongs[c.id]) {
+      P.innerHTML = `<p class="small muted">Loading the songs…</p>`;
+      post("/api/devices", { action: "cassette-version", id: c.id, v: "current" }).then(v => { cxSongs[c.id] = v.items.map((x, i) => Object.assign({ n: i + 1 }, x)); if (cxSel === c.id && cxTab === "playlists") renderCxPanel(); })
+        .catch(e => P.innerHTML = `<p class="small muted">${esc(e.message)}</p>`);
+      return;
+    }
+    return renderCxPlaylists(c, P);
   }
   if (cxTab === "players") {
     const others = dev.devices.filter(d => !(c.devices || []).some(x => x.id === d.id));
@@ -4610,6 +4630,79 @@ function renderCxSongs() {
       ${ds.length ? `<td>${ds.map(d => { const l = L(d); return l && l.has(x.path) ? `<span class="pd"><span style="color:var(--warn)">○</span>left off ${esc(d.name)}</span>` : `<span class="pd"><span style="color:var(--good)">●</span>${esc(d.name)}</span>`; }).join("")}</td>` : ""}
       <td>${x.path && !x.missing ? playBtn(x.path, x.title) : ""}</td></tr>`).join("")}${rows.length > CAP ? `<tr><td colspan="7" class="small muted">Showing the first ${CAP} of ${num(rows.length)}. Search to narrow it.</td></tr>` : ""}</tbody>` : "";
 }
+// ---- playlists inside a cassette: smaller sets of its own songs that travel with it
+let cxPlSel = null, cxPlQ = "";
+const cxPlExt = () => { const on = (dev.devices || []).map(d => d.playlists || "m3u8").filter(x => x !== "off"); return on.includes("m3u") ? "m3u" : "m3u8"; };
+function renderCxPlaylists(c, P) {
+  const it = cxSongs[c.id], by = Object.fromEntries(it.filter(x => x.path).map(x => [x.path, x]));
+  const pls = c.playlists || [], sel = pls.find(p => p.id === cxPlSel) || null, ext = cxPlExt();
+  const carriers = (c.devices || []).map(d => dev.devices.find(x => x.id === d.id)).filter(Boolean);
+  const plOn = carriers.filter(d => (d.playlists || "m3u8") !== "off");
+  const where = !carriers.length ? "Put the cassette on a player and these playlists go with it."
+    : plOn.length ? `On ${plOn.map(d => esc(d.name)).join(", ")} at the next sync, next to the songs.` + (plOn.length < carriers.length ? ` Not on ${carriers.filter(d => !plOn.includes(d)).map(d => esc(d.name)).join(", ")} (playlists are off in its settings).` : "")
+    : `Playlists are off on ${carriers.map(d => esc(d.name)).join(", ")}. Turn them on in the player's settings on <a href="#/devices">Devices</a>.`;
+  const secs = l => l.reduce((a, p) => a + ((by[p] || {}).secs || 0), 0);
+  let left = `<div class="cxpllist" role="list">
+      <button class="cxplrow ${sel ? "" : "on"}" data-cxpl="" role="listitem"><b>All songs</b><span class="small muted">${num(it.length)} · ${esc(c.name)}.${ext}</span></button>
+      ${pls.map(p => { const n = p.paths.filter(x => by[x]).length; return `<button class="cxplrow ${sel && sel.id === p.id ? "on" : ""}" data-cxpl="${esc(p.id)}" role="listitem"><b>${esc(p.name)}</b><span class="small muted">${num(n)} song${n === 1 ? "" : "s"}${secs(p.paths) ? " · " + fmtDurL(secs(p.paths)) : ""} · ${esc(c.name)} - ${esc(p.name)}.${ext}</span></button>`; }).join("")}
+      <form class="cxplnew" data-cxplnew="1"><input id="cxPlNew" placeholder="New playlist, e.g. Party" aria-label="New playlist name" maxlength="50"><button class="primary small">Add</button></form>
+    </div><p class="small muted">${where}</p>`;
+  let right;
+  if (!sel) right = `<h3 style="margin:0 0 6px">All songs</h3><p class="small muted">The whole cassette, in its own order. It's made for you and follows the cassette as it changes. Add playlists on the left for smaller sets — a party mix, a workout — picked from these songs.</p>`;
+  else {
+    const inSet = new Set(sel.paths), mine = sel.paths.map(p => by[p] || { path: p, title: "(no longer on the cassette)", missing: true });
+    const words = cxPlQ.toLowerCase().split(/\s+/).filter(Boolean);
+    const pool = it.filter(x => x.path && !x.missing && words.every(w => [x.title, x.artist, x.album].join(" ").toLowerCase().includes(w)));
+    right = `<div class="row" style="gap:8px;flex-wrap:wrap"><input id="cxPlName" value="${esc(sel.name)}" aria-label="Playlist name" maxlength="50" style="flex:1;min-width:160px;font-weight:600"><button class="small bad" data-cxpldel="1">Delete playlist</button></div>
+      <div class="cxplcols">
+        <div><div class="row"><b class="small">In “${esc(sel.name)}” · ${num(mine.length)}</b>${mine.length ? `<button class="small" data-cxplclear="1">Empty it</button>` : ""}</div>
+          <ol class="cxplset">${mine.map((x, i) => `<li class="${x.missing ? "miss" : ""}"><span class="mono small muted">${i + 1}</span><span style="flex:1;min-width:0"><b>${esc(x.title)}</b> <span class="small muted">${esc(x.artist || "")}</span></span>
+            <button class="small" data-cxplmv="${i}|-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button class="small" data-cxplmv="${i}|1" ${i < mine.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><button class="small" data-cxplrm="${i}" aria-label="Take ${esc(x.title)} out">×</button></li>`).join("") || `<li class="small muted" style="border:0">Tick songs on the right to add them.</li>`}</ol></div>
+        <div><div class="row" style="gap:6px"><b class="small">From the cassette</b><input type="search" id="cxPlQ" value="${esc(cxPlQ)}" placeholder="Find a song" aria-label="Find a song on the cassette" style="flex:1;min-height:32px">${words.length && pool.length ? `<button class="small" data-cxpladdall="1">Add ${num(pool.filter(x => !inSet.has(x.path)).length)} shown</button>` : ""}</div>
+          <div class="cxplpool">${pool.slice(0, 400).map(x => `<label><input type="checkbox" data-cxplck="${esc(x.path)}" ${inSet.has(x.path) ? "checked" : ""}><span style="flex:1;min-width:0"><b>${esc(x.title)}</b> <span class="small muted">${esc(x.artist || "")}${x.album ? " · " + esc(x.album) : ""}</span></span><span class="mono small muted">${mmss(x.secs)}</span></label>`).join("") || `<p class="small muted">No songs match.</p>`}
+          ${pool.length > 400 ? `<p class="small muted">Showing 400 of ${num(pool.length)}. Search to narrow it.</p>` : ""}</div></div></div>`;
+  }
+  const keep = document.activeElement && document.activeElement.id === "cxPlQ" ? document.activeElement.selectionStart : null;
+  P.innerHTML = `<div class="cxpl">${`<div>${left}</div>`}<div class="cxplmain">${right}</div></div>`;
+  if (keep != null && $("#cxPlQ")) { $("#cxPlQ").focus(); $("#cxPlQ").setSelectionRange(keep, keep); }
+}
+let cxPlTimer = null, cxPlBusy = Promise.resolve();
+function cxPlSave(c, pls) {        // show the change at once; save a moment later (quick ticks become one save)
+  pls.forEach(p => { if (!p.id) p.id = "p" + Date.now().toString(36) + Math.floor(Math.random() * 36).toString(36); });
+  c.playlists = pls;
+  if (cxSel === c.id && cxTab === "playlists") { renderCxPanel(); const t = document.querySelector('.cxtabs [data-cxtab="playlists"] span'); if (t) t.textContent = num(1 + pls.length); }
+  clearTimeout(cxPlTimer);
+  return new Promise(res => { cxPlTimer = setTimeout(() => { cxPlBusy = cxPlBusy.then(() => post("/api/devices", { action: "cassette-playlists", id: c.id, playlists: c.playlists })
+    .catch(e => { alert(e.message); return loadCassettes(); })).then(res); }, 350); });
+}
+const cxCur = () => (dev.cassettes || []).find(x => x.id === cxSel);
+const cxPlClone = c => (c.playlists || []).map(p => ({ id: p.id, name: p.name, paths: p.paths.slice() }));
+document.addEventListener("submit", e => {
+  if (!e.target.matches("[data-cxplnew]")) return; e.preventDefault();
+  const c = cxCur(), name = $("#cxPlNew").value.trim(); if (!c || !name) return;
+  const pls = cxPlClone(c); pls.push({ name, paths: [] });
+  const np = { name, paths: [] }; pls.push(np); cxPlSel = null; cxPlQ = "";
+  cxPlSave(c, pls); cxPlSel = np.id; renderCxPanel();
+});
+document.addEventListener("click", e => {
+  const c = cxCur(); if (!c || cxTab !== "playlists") return;
+  const pick = e.target.closest("[data-cxpl]"); if (pick) { cxPlSel = pick.dataset.cxpl || null; cxPlQ = ""; return renderCxPanel(); }
+  const pls = cxPlClone(c), sel = pls.find(p => p.id === cxPlSel); if (!sel) return;
+  const mv = e.target.closest("[data-cxplmv]"), rm = e.target.closest("[data-cxplrm]");
+  if (mv) { const [i, d] = mv.dataset.cxplmv.split("|").map(Number); [sel.paths[i], sel.paths[i + d]] = [sel.paths[i + d], sel.paths[i]]; return cxPlSave(c, pls); }
+  if (rm) { sel.paths.splice(+rm.dataset.cxplrm, 1); return cxPlSave(c, pls); }
+  if (e.target.closest("[data-cxplclear]")) { if (!confirm(`Take every song out of “${sel.name}”? The songs stay on the cassette.`)) return; sel.paths = []; return cxPlSave(c, pls); }
+  if (e.target.closest("[data-cxpldel]")) { if (!confirm(`Delete the playlist “${sel.name}”? The songs stay on the cassette; players lose this playlist at their next sync.`)) return; cxPlSel = null; return cxPlSave(c, pls.filter(p => p !== sel)); }
+  if (e.target.closest("[data-cxpladdall]")) { const w = cxPlQ.toLowerCase().split(/\s+/).filter(Boolean); (cxSongs[c.id] || []).filter(x => x.path && !x.missing && w.every(t => [x.title, x.artist, x.album].join(" ").toLowerCase().includes(t))).forEach(x => { if (!sel.paths.includes(x.path)) sel.paths.push(x.path); }); return cxPlSave(c, pls); }
+});
+document.addEventListener("change", e => {
+  const c = cxCur(); if (!c || cxTab !== "playlists") return;
+  const pls = cxPlClone(c), sel = pls.find(p => p.id === cxPlSel); if (!sel) return;
+  if (e.target.matches("[data-cxplck]")) { const p = e.target.dataset.cxplck; sel.paths = e.target.checked ? sel.paths.concat(sel.paths.includes(p) ? [] : [p]) : sel.paths.filter(x => x !== p); return cxPlSave(c, pls); }
+  if (e.target.id === "cxPlName") { const n = e.target.value.trim(); if (!n || n === sel.name) return; sel.name = n; return cxPlSave(c, pls); }
+});
+let cxPlT; document.addEventListener("input", e => { if (e.target.id !== "cxPlQ") return; cxPlQ = e.target.value; clearTimeout(cxPlT); cxPlT = setTimeout(renderCxPanel, 200); });
+
 async function cxRenderVersions(c) {
   try {
     const h = cxHist[c.id] || (cxHist[c.id] = await post("/api/devices", { action: "cassette-history", id: c.id }));

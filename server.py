@@ -985,6 +985,8 @@ def api_devices_post(body):
     if a == "card-rename": return devices.rename_card(body.get("id", ""), body.get("label", ""))
     if a == "cassette-tags":
         import cassettes; return cassettes.set_tags(body.get("id", ""), body.get("tags") or [])
+    if a == "cassette-playlists":
+        import cassettes; return cassettes.set_playlists(body.get("id", ""), body.get("playlists") or [])
     if a in ("cassette-history", "cassette-version", "cassette-restore", "cassette-share", "cassette-image"):
         import cassettes
         cid = body.get("id", "")
