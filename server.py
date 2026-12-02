@@ -1994,32 +1994,97 @@ def _tidy_rows(source):
     songs' tags as they are now (names found with Listen or Needs you count) or else their file names."""
     import tidy, archiver as _ar
     plan = [dict(r) for r in q("""SELECT p.id, p.dest FROM plan p JOIN sources s ON s.id=p.source_id
-                                  WHERE s.name=? AND p.status='done' AND p.dest LIKE 'Music/%/_Unidentified/%' ORDER BY p.dest""", source)]
+                                  WHERE s.name=? AND p.status='done' AND (p.dest LIKE 'Music/%/_Unidentified/%'
+                                        OR p.dest LIKE 'Music/%/%/Loose songs/%') ORDER BY p.dest""", source)]
+    plan = [r for r in plan if r["dest"].split("/")[2] != tidy.LOOSE]      # Music/CD/Loose songs/<disc>: an audio CD's own songs
     tags = {}
     try:
         c = media.db(ro=True)
         for r in plan:
-            t = c.execute("SELECT artist, title, type FROM items WHERE path=?", (r["dest"],)).fetchone()
+            t = c.execute("SELECT artist, title, type, album, track, folder FROM items WHERE path=?", (r["dest"],)).fetchone()
             if t: tags[r["dest"]] = t
         c.close()
     except sqlite3.Error: pass
-    known = tidy.known_artists(); out, stays = [], []
+    known = tidy.known_artists(); out, stays, clashes = [], [], []; ident = _identified_albums(); spell = {}; taken = set()
+    leaving = {r["dest"].lower() for r in plan}
     for r in plan:
         t = tags.get(r["dest"])
         if not t or t["type"] != "music": continue
         if not os.path.isfile(os.path.join(ARCHIVE, r["dest"])): continue
-        f = os.path.basename(r["dest"]); hh = tidy.song_home(t["artist"], t["title"], f, known)
+        f = os.path.basename(r["dest"]); filed = "/_Unidentified/" not in r["dest"]
+        # the album the song is from, when Identify found it (its "From" column, approved by the owner); an MP3's old
+        # tags are often a ripper's guess ("Class Of 1983 Dis"), so those don't count: the owner can still type one
+        album, track = ident.get(r["dest"], ("", None))
+        if filed and not album: continue                  # already under its artist, nothing better to do
+        if filed: hh = (r["dest"].split("/")[2], t["title"] or os.path.splitext(f)[0], "filed")    # keep the names it has
+        else: hh = tidy.song_home(t["artist"], t["title"], f, known)
         if not hh: stays.append(f); continue
         artist, title = _ar.clean(hh[0], 120), _ar.clean(hh[1], 120)
-        nd = "Music/%s/%s/%s/%s%s" % (r["dest"].split("/")[1], artist, tidy.LOOSE, title, os.path.splitext(f)[1].lower())
+        album = _album_spelling(artist, _ar.clean(album, 120), r["dest"].split("/")[1], spell) if album else ""
+        nd = _tidy_dest(r["dest"].split("/")[1], artist, album, track, title, os.path.splitext(f)[1].lower())
+        if nd == r["dest"]: continue
+        if nd.lower() in taken or (os.path.exists(os.path.join(ARCHIVE, nd)) and nd.lower() not in leaving):
+            clashes.append({"file": f, "dest": r["dest"], "to": nd}); continue      # another copy of this song is already there
+        taken.add(nd.lower())
         out.append(dict(id=r["id"], dest=r["dest"], new_dest=nd, file=f, from_folder="/".join(r["dest"].split("/")[3:-1]),
-                        artist=artist, title=title, how=hh[2]))
+                        artist=artist, title=title, album=album, track=track, how=hh[2]))
+    _tidy_clashes[source] = clashes
     return out, stays
+
+
+_ident_cache_v = {}
+_tidy_clashes = {}
+
+
+def _identified_albums():
+    """{archive path: (album, track)} for songs whose names were applied from Identify with an album, following the
+    songs through later moves (both are in the audit log)."""
+    lp = os.path.join(SYSTEM, "logs", "audit.jsonl")
+    try: m = os.path.getmtime(lp)
+    except OSError: return {}
+    if _ident_cache_v.get("m") == m: return _ident_cache_v["v"]
+    pre = ARCHIVE + "/"; cur = {}
+    with open(lp, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if '"identify-applied"' not in line and '"moved"' not in line: continue
+            try: d = json.loads(line)
+            except ValueError: continue
+            if d.get("event") == "identify-applied":
+                t = d.get("tags") or {}; p = d.get("dest_abs") or ""
+                if p.startswith(pre) and t.get("Album"): cur[p[len(pre):]] = (t["Album"], t.get("Track"))
+                elif p.startswith(pre): cur.pop(p[len(pre):], None)
+            elif d.get("event") == "moved":
+                a, b = d.get("src_abs") or "", d.get("dest_abs") or ""
+                if a.startswith(pre) and b.startswith(pre) and a[len(pre):] in cur: cur[b[len(pre):]] = cur.pop(a[len(pre):])
+    _ident_cache_v.update(m=m, v=cur)
+    return cur
+
+
+def _album_spelling(artist, album, shelf, spell):
+    """One folder per album: reuse an existing folder spelled differently ("Left To Lose" / "Left to Lose")."""
+    k = (artist.lower(), re.sub(r"[^a-z0-9]", "", album.lower()))
+    if k in spell: return spell[k]
+    try:
+        for n in os.listdir(os.path.join(ARCHIVE, "Music", shelf, artist)):
+            if (artist.lower(), re.sub(r"[^a-z0-9]", "", n.lower())) == k: album = n; break
+    except OSError: pass
+    spell[k] = album
+    return album
+
+
+def _tidy_dest(shelf, artist, album, track, title, ext):
+    """Music/<shelf>/<Artist>/<Album>/<NN - Title> for a song whose album is known, else .../<Artist>/Loose songs/<Title>."""
+    import tidy
+    if not album: return "Music/%s/%s/%s/%s%s" % (shelf, artist, tidy.LOOSE, title, ext)
+    try: n = int(str(track or "").split("/")[0])
+    except ValueError: n = 0
+    return "Music/%s/%s/%s/%s%s%s" % (shelf, artist, album, "%02d - " % n if n else "", title, ext)
 
 
 def _tidy_sources():
     return [dict(r) for r in q("""SELECT s.name source, COUNT(*) n FROM plan p JOIN sources s ON s.id=p.source_id
-                                 WHERE p.status='done' AND p.dest LIKE 'Music/%/_Unidentified/%' GROUP BY s.name""")]
+                                 WHERE p.status='done' AND (p.dest LIKE 'Music/%/_Unidentified/%' OR p.dest LIKE 'Music/%/%/Loose songs/%')
+                                 GROUP BY s.name""")]
 
 
 def api_tidy(qs):
@@ -2033,7 +2098,7 @@ def api_tidy(qs):
             if n: srcs.append({"source": x["source"], "n": n})
         return {"sources": srcs, "job": dict(_tidy_job)}
     rows, stays = _tidy_rows(source)
-    return {"source": source, "rows": rows, "stays": stays}
+    return {"source": source, "rows": rows, "stays": stays, "clashes": _tidy_clashes.get(source, [])}
 
 
 _tidy_job = {"state": "idle"}
@@ -2064,10 +2129,11 @@ def _tidy_run(source, rows, keep, edits):
         for i in keep:
             r = rows[i]; e = edits.get(i) or {}
             artist = _ar.clean(e.get("artist") or r["artist"], 120); title = _ar.clean(e.get("title") or r["title"], 120)
-            parts = r["new_dest"].split("/")
-            nd = "/".join(parts[:2] + [artist, parts[-2], "%s%s" % (title, os.path.splitext(parts[-1])[1])])
+            album = _ar.clean(e["album"], 120) if "album" in e and e["album"].strip() else ("" if "album" in e else r.get("album") or "")
+            nd = _tidy_dest(r["new_dest"].split("/")[1], artist, album, r.get("track"), title, os.path.splitext(r["new_dest"])[1])
+            if nd == r["dest"]: continue
             c.execute("UPDATE plan SET new_dest=? WHERE id=?", (nd, i))
-            want[i] = (r["dest"], nd, artist, title)
+            want[i] = (r["dest"], nd, artist, title, album)
         c.commit(); c.close()
         p = subprocess.Popen([sys.executable, "-I", os.path.join(HERE, "archiver.py"), "relayout", source], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         while p.poll() is None:                          # moving: count the songs that have left their old place
@@ -2076,14 +2142,15 @@ def _tidy_run(source, rows, keep, edits):
         out, err = p.communicate()
         J.update(phase="tagging", done=0)
         moved = []
-        for i, (old, new, artist, title) in want.items():
+        for i, (old, new, artist, title, album) in want.items():
             full = os.path.join(ARCHIVE, new)
             if not os.path.isfile(full) or os.path.exists(os.path.join(ARCHIVE, old)):
                 J["failed"].append({"file": os.path.basename(old), "error": "not moved"}); J["done"] += 1; continue
             moved.append((old, new))
             try:
-                h = retag.write_tags(full, {"Title": title, "Artist": artist}); J["tagged"] += 1
-                media.audit("tidy-tagged", source=source, dest_abs=full, sha256=h, tags={"Title": title, "Artist": artist}, by="owner (web UI)")
+                tg = dict({"Title": title, "Artist": artist}, **({"Album": album} if album else {}))
+                h = retag.write_tags(full, tg); J["tagged"] += 1
+                media.audit("tidy-tagged", source=source, dest_abs=full, sha256=h, tags=tg, by="owner (web UI)")
             except Exception as e:
                 J["failed"].append({"file": os.path.basename(new), "error": "moved, tags not written: %s" % str(e)[:160]})
             J["done"] += 1; J["moved"] = len(moved)
@@ -2095,7 +2162,7 @@ def _tidy_run(source, rows, keep, edits):
                 fc.commit(); fc.close()
             except sqlite3.Error: pass
         uiapi.library_forget(); _review_cache["v"] = None
-        media.audit("tidy", source=source, reason="filed %d loose songs under their artists" % len(moved))
+        media.audit("tidy", source=source, reason="filed %d songs under their artists and albums" % len(moved))
         J.update(state="done", moved=len(moved), error=err[-600:] if p.returncode else "", finished=time.time())
     except Exception as e:
         J.update(state="error", error=str(e)[:400], finished=time.time())
