@@ -181,6 +181,17 @@ def t_library(a):
 def t_rebuy(a): return api("GET", "/api/rebuy")
 def t_rules(a): return api("GET", "/api/rules")
 def t_refresh(a): return api("POST", "/api/index", {})
+def t_lost(a):
+    r = api("GET", "/api/lost")
+    return {"discs": [{k: d.get(k) for k in ("id", "title", "artist", "year", "condition", "pct", "virtual") if k in d} | {"tracks": len(d.get("tracks") or [])} for d in r.get("discs", [])]}
+def t_lost_add(a):
+    return api("POST", "/api/lost", {"action": "save", "title": a["title"], "artist": a.get("artist", ""), "year": a.get("year", ""),
+                                     "condition": a.get("condition", "lost"), "tracks": a["tracks"], "check": True})
+def t_name_disc(a):
+    d = api("GET", "/api/disclog", params={"id": a["id"]}).get("disc") or {}
+    if d.get("nsfw") and not conf()["allow_nsfw"]: raise ApiError("That disc is NSFW and hidden from assistants by your setting.")
+    return api("POST", "/api/disc-name", {"id": a["id"], "artist": a["artist"], "album": a["album"], "year": a.get("year", ""),
+                                          "tracks": [{"n": i + 1, "title": t} if isinstance(t, str) else t for i, t in enumerate(a.get("tracks") or [])]})
 
 
 S = lambda props, req=(): {"type": "object", "properties": props, "required": list(req)}
@@ -223,6 +234,13 @@ TOOLS = [
  ("disc_station_status", False, t_discs, "The disc station: what it's doing now, recent discs and discs that need a retry.", S({"limit": {"type": "integer", "default": 20}})),
  ("disc_log_evaluation", False, t_disclog, "A disc's rip log evaluated: verdict, highlights, warnings and errors (known-harmless drive messages left out).", S({"id": {"type": "string", "description": "e.g. CD-0011"}}, ["id"])),
  ("archive_rules", False, t_rules, "How files are sorted: guardrails, rules and special-handling settings (read-only for assistants).", S({})),
+ ("list_lost_discs", False, t_lost, "Lost & damaged discs the user keeps track of: title, condition, how much has been found again, virtual CD state.", S({})),
+ ("add_lost_disc", True, t_lost_add, "Record a lost or damaged disc and its track list (e.g. read from a sleeve photo). The app then looks for the tracks in the archive and online. Never copies or buys anything.",
+  S({"title": {"type": "string"}, "artist": {"type": "string"}, "year": {"type": "string"}, "condition": {"enum": ["lost", "damaged", "scratched", "cracked"]},
+     "tracks": {"type": "string", "description": "one track per line, e.g. '1. Artist - Title 3:45' (artist optional)"}}, ["title", "tracks"])),
+ ("name_disc", True, t_name_disc, "Name a ripped disc that couldn't be identified (e.g. from a sleeve photo the user shared): tags it and files it under Music/CD/Artist/Year - Album inside the archive. Audio is not changed; every file move is audited. Use the disc id from disc_station_status.",
+  S({"id": {"type": "string", "description": "e.g. CD-0029"}, "artist": {"type": "string"}, "album": {"type": "string"}, "year": {"type": "string"},
+     "tracks": {"type": "array", "items": {"type": "string"}, "description": "track titles in order (optional)"}}, ["id", "artist", "album"])),
  ("refresh_index", False, t_refresh, "Re-scan the archive for new or changed files (updates search and auto-updating views). Changes no files.", S({})),
 ]
 BY = {t[0]: t for t in TOOLS}
@@ -230,6 +248,35 @@ INSTRUCTIONS = ("Arkstead: the user's personal archive of CDs, DVDs, photos and 
                 "nothing in the archive is deleted; exports and device syncs only copy out (verified); Views are links only. "
                 "NSFW items are hidden unless the user allowed them. Approving copy plans, changing rules/special handling and "
                 "controlling the disc drive are not available to assistants — ask the user to do those in the app (http://127.0.0.1:8787).")
+
+
+BACKLOG = os.path.join(SYSTEM, "UX-BACKLOG.md")
+PROMPTS = [{"name": "what_needs_me", "description": "Check today's discs and tell me what needs me"}]
+PROMPT_TEXT = {"what_needs_me": "Use disc_station_status and disc_log_evaluation to check the discs from today (and anything still needing a retry). "
+               "Tell me in a short list which discs need me (to name, re-clean, retry, approve a plan) and why, newest first. Don't change anything."}
+
+
+def resource_list():
+    out = []
+    try:
+        for d in (api("GET", "/api/discs").get("discs") or [])[:30]:
+            if d.get("nsfw") and not conf()["allow_nsfw"]: continue
+            out.append({"uri": "arkstead://disc/%s/log" % d["id"], "name": "%s rip log" % d["id"], "mimeType": "text/plain",
+                        "description": " · ".join(x for x in (d.get("artist"), d.get("album"), d.get("state")) if x)})
+    except ApiError: pass
+    if os.path.exists(BACKLOG):
+        out.append({"uri": "arkstead://backlog", "name": "Arkstead backlog", "mimeType": "text/markdown", "description": "What's planned and what's done"})
+    return out
+
+
+def resource_read(uri):
+    if uri == "arkstead://backlog":
+        with open(BACKLOG, encoding="utf-8") as f: return {"uri": uri, "mimeType": "text/markdown", "text": f.read()}
+    m = re.match(r"arkstead://disc/([A-Z]+-\d+)/log$", uri)
+    if not m: raise ValueError("unknown resource")
+    r = api("GET", "/api/disclog", params={"id": m.group(1)})
+    if (r.get("disc") or {}).get("nsfw") and not conf()["allow_nsfw"]: raise ApiError("That disc is NSFW and hidden from assistants by your setting.")
+    return {"uri": uri, "mimeType": "text/plain", "text": "\n".join(l.get("text", "") for l in r.get("lines", []))[:200000]}
 
 
 def tool_list():
@@ -262,13 +309,20 @@ def handle(m):
     meth, i, p = m.get("method"), m.get("id"), m.get("params") or {}
     if meth == "initialize":
         v = p.get("protocolVersion")
-        return reply(i, {"protocolVersion": v if v in PROTOCOLS else PROTOCOLS[0], "capabilities": {"tools": {"listChanged": False}},
+        return reply(i, {"protocolVersion": v if v in PROTOCOLS else PROTOCOLS[0], "capabilities": {"tools": {"listChanged": False}, "resources": {}, "prompts": {}},
                          "serverInfo": {"name": NAME, "title": "Arkstead", "version": VERSION}, "instructions": INSTRUCTIONS})
     if meth in ("notifications/initialized", "notifications/cancelled") or (i is None and meth.startswith("notifications/")): return
     if meth == "ping": return reply(i, {})
     if meth == "tools/list": return reply(i, {"tools": tool_list()})
-    if meth == "resources/list": return reply(i, {"resources": []})
-    if meth == "prompts/list": return reply(i, {"prompts": []})
+    if meth == "resources/list": return reply(i, {"resources": resource_list()})
+    if meth == "resources/read":
+        try: return reply(i, {"contents": [resource_read(p.get("uri", ""))]})
+        except (ApiError, ValueError, OSError) as e: return reply(i, error={"code": -32002, "message": str(e)})
+    if meth == "prompts/list": return reply(i, {"prompts": PROMPTS})
+    if meth == "prompts/get":
+        pr = next((x for x in PROMPTS if x["name"] == p.get("name")), None)
+        if not pr: return reply(i, error={"code": -32602, "message": "unknown prompt"})
+        return reply(i, {"description": pr["description"], "messages": [{"role": "user", "content": {"type": "text", "text": PROMPT_TEXT[pr["name"]]}}]})
     if meth == "tools/call":
         name, args = p.get("name"), p.get("arguments") or {}
         try:

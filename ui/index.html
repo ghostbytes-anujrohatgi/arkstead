@@ -122,6 +122,8 @@ main>.card:nth-child(2){animation-delay:30ms}main>.card:nth-child(3){animation-d
 .pill.warn{color:var(--warn);border-color:currentColor;background:color-mix(in srgb,var(--warn) 12%,transparent)}
 .pill.nsfw{color:var(--nsfw);border-color:currentColor}
 .banner{margin:12px 0 8px;padding:14px 16px;border-radius:14px;border:1.5px solid var(--line-strong);font-size:16px;font-weight:600;line-height:1.35;animation:rise .24s var(--ease) both}
+.health{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 12px;font-size:13px}
+.health .hp{color:var(--muted)}.health .hp.ok::first-letter{color:var(--good)}.health .hp.warn{color:var(--warn)}.health .hp.bad{color:var(--bad);font-weight:700}
 .banner small{display:block;font-weight:400;font-size:13px;color:var(--muted);margin-top:3px}
 .banner.busy{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}.banner.busy b{color:var(--warn)}
 .banner.ready{border-color:var(--good);background:color-mix(in srgb,var(--good) 10%,transparent)}.banner.ready b{color:var(--good)}
@@ -1086,7 +1088,7 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
     <p class="small muted" style="margin:6px 0 0">Insert a disc. It is detected, ripped or imaged, checked, then ejected automatically. Write the disc ID shown here on the sleeve. Audio CDs → FLAC + MusicBrainz tags. Data discs → ISO image + a plan to review. Video DVDs → lossless full-disc backup + an MKV of the main feature (decrypted with libdvdcss).</p>
     <pre class="log" id="discLog" hidden></pre>
     <div id="discStaging" class="small muted" style="margin-top:10px" hidden></div>
-    <div class="row" style="margin-top:12px"><span id="discNeed" class="small"></span>
+    <div class="row" style="margin-top:12px"><span id="discMusic" class="chip" hidden title="Apple Music reads an inserted CD and fights the ripper for the drive, so the station quits Music if it opens during a rip. A Music window you already had open is left alone.">♪ Apple Music is held off while this CD rips</span><span id="discNeed" class="small"></span>
       <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="discNeedOnly"> Show only discs that need you</label></div>
     <div class="tablewrap" style="margin-top:8px;max-height:340px"><table>
       <thead><tr><th>ID</th><th>Type</th><th>Result</th><th>Contents</th><th>Your label / sleeve notes</th><th>NSFW</th><th>When</th><th style="text-align:right">What to do</th></tr></thead>
@@ -1187,6 +1189,7 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
 
   <!-- ======== Overview ======== -->
   <section class="card span12" data-page="overview" style="display:flex;flex-direction:column;gap:14px">
+    <div class="health" id="ovHealth" aria-label="Health"></div>
     <div class="tiles" id="ovTiles"></div>
   </section>
   <section class="card span6" data-page="overview"><h2>Needs your attention</h2><div id="ovAttention" class="small muted">Nothing right now.</div></section>
@@ -1225,6 +1228,7 @@ html.sb-min .gotob{justify-content:center;padding:0}html.sb-min .gotob span,html
   <!-- ======== Identify music ======== -->
   <section class="card span12" data-page="music">
     <h2>Look-up services · tried in order, all free</h2>
+    <div id="idNeedSetup" class="banner busy" hidden style="margin-bottom:12px"></div>
     <div class="tiles" style="margin-bottom:16px">
       <div class="tile"><b style="font-size:15px">MusicBrainz</b><span>disc ID + tags</span><div style="margin-top:8px"><span class="chip ok">on</span></div></div>
       <div class="tile"><b style="font-size:15px">Cover Art Archive</b><span>covers for MusicBrainz</span><div style="margin-top:8px"><span class="chip ok">on</span></div></div>
@@ -1838,10 +1842,13 @@ async function refresh() {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 
+function jobTook(a, b) { const s = Math.max(0, Math.round((new Date(b) - new Date(a)) / 1000)); return s < 60 ? s + " s" : s < 3600 ? Math.round(s / 60) + " min" : (s / 3600).toFixed(1) + " h"; }
 function renderJobs(jobs) {
   if (!jobs.length) return;
   $("#jobs").innerHTML = jobs.map(j => `<div style="margin-bottom:14px">
-    <div class="row"><b>${esc(j.cmd)} · ${esc(j.source)}</b><span class="pill ${j.running ? "warn" : j.code ? "bad" : "ok"}">${j.running ? "running" : "exit " + j.code}</span></div>
+    <div class="row"><b>${esc(j.cmd)} · ${esc(j.source)}</b><span class="pill ${j.running ? "warn" : j.code ? "bad" : "ok"}">${j.running ? "running" : j.code ? "failed (exit " + j.code + ")" : "finished"}</span>
+      <span class="small muted">${j.started_at ? (j.running ? "started " + when(j.started_at) + " · " + elapsed(j.started_at) : j.ended ? "took " + jobTook(j.started_at, j.ended) : "") : ""}</span></div>
+    ${!j.running && j.result ? `<div class="small" style="margin:4px 0"><span class="muted">Result:</span> ${esc(j.result)}</div>` : ""}
     <pre class="log">${esc(j.log.join("\n"))}</pre></div>`).join("");
 }
 
@@ -2486,6 +2493,8 @@ function gotoBase(q) {
   }
   (gtCache?.views || []).forEach(v => { if (!v.query?.nsfw && m(v.name)) out.push({ k: "view", t: v.name, w: `${num(v.count || 0)} links`, go: () => { location.hash = "#/views"; setTimeout(() => openView(v), 300); } }); });
   GT_ACTIONS.forEach(([t, f]) => { if (m(t)) out.push({ k: "action", t, go: f }); });
+  const dm = q.match(/^(cd|dvd|bd|lost|vcd)-?(\d{1,5})$/i);
+  if (dm) { const id = `${dm[1].toUpperCase()}-${dm[2].padStart(4, "0")}`; out.unshift({ k: "disc", t: `Open ${id}`, w: "disc history", go: () => { location.hash = "#/history/" + id; } }); }
   return out;
 }
 function renderGoto(extra) {
@@ -2551,6 +2560,13 @@ async function loadOverview() {
     ["Archive free", a.free != null ? fmt(a.free) : "—"], ["Albums", num(lib.albums.length)], ["My CDs", num(shelf("CD"))],
     ["Hi-Res & lossless", num(shelf("Hi-Res"))], ["MP3", num(shelf("MP3"))], ["Photos", num(lib.photos.files)],
     ["Home videos", num(lib.videos.files)], ["Logged actions", num(au.total)]].map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join("");
+  get("/api/health").then(h => { const it = [];
+    it.push(h.station ? `<span class="hp ok">● Disc station running${h.station_state ? " · " + esc(h.station_state) : ""}</span>` : `<span class="hp bad">● Disc station not running</span>`);
+    it.push(`<span class="hp ok">● App server up</span>`);
+    if (h.free_pct != null) it.push(`<span class="hp ${h.free_pct < 15 ? "bad" : h.free_pct < 25 ? "warn" : "ok"}">● Archive ${h.free_pct}% free (${fmt(h.free)})${h.free_pct < 15 ? " — running low" : ""}</span>`);
+    it.push(h.tools_missing.length ? `<span class="hp warn">● Missing tools: ${h.tools_missing.map(esc).join(", ")}</span>` : `<span class="hp ok">● Tools all found</span>`);
+    it.push(h.mirrors ? (h.last_verify ? `<span class="hp ok">● Last integrity check ${when(h.last_verify)}${h.last_verify_result ? " · " + esc(h.last_verify_result) : ""}</span>` : `<span class="hp warn">● Mirror never checked</span>`) : `<span class="hp muted">● No mirror set up</span>`);
+    $("#ovHealth").innerHTML = it.join(""); }).catch(() => {});
   const att = [];
   const rv = await loadReviewBadge(true);
   const RVT = { bad: "bad", warn: "warn", info: "" };
@@ -2594,7 +2610,7 @@ function renderLibrary() {
   document.querySelectorAll("#libTabs button").forEach(b => b.classList.toggle("on", b.dataset.lib === libTab));
   $("#libMode").hidden = $("#libSelect").hidden = libTab === "recent";
   const q = $("#libQ").value.toLowerCase();
-  $("#libNsfw").innerHTML = `NSFW · ${num(lib.nsfw.files)} files · ${fmt(lib.nsfw.bytes)} — kept in its own folder and out of media servers (your special-handling setting).`;
+  $("#libNsfw").innerHTML = `NSFW · ${num(lib.nsfw.files)} files · ${fmt(lib.nsfw.bytes)} — kept in its own folder and out of media servers (your special-handling setting).${lib.nsfw.path ? ` <a href="#" class="small" data-reveal-abs="${esc(lib.nsfw.path)}">Show in Finder</a>` : ""}`;
   $("#libQ").placeholder = libTab === "music" ? "Search artist, album, year" : "Search name or date (e.g. 2017-08)";
   if (libTab === "recent") { $("#libFiltBar").hidden = $("#libFilt").hidden = true; return renderRecent(); }
   if (libTab !== "music") { $("#libFiltBar").hidden = $("#libFilt").hidden = true; return renderGallery(); }
@@ -2603,11 +2619,12 @@ function renderLibrary() {
     $("#libShelves").innerHTML = ""; $("#libGrid").innerHTML = `<div class="tile" style="grid-column:1/-1"><span>${libTab === "photos" ? "Photos" : "Home videos"}</span><b>${num(x.files)} files · ${fmt(x.bytes)}</b><span>Filed by capture date in ${libTab === "photos" ? "Photos/Year/Year-Month-Day" : "Videos/Home/Year/Year-Month-Day"}. A photo browser comes later; open the folder in Finder for now.</span></div>`;
     return;
   }
-  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["virtual", "Virtual CDs"]];
+  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["unid", "Unidentified"], ["virtual", "Virtual CDs"]];
+  const unid = a => !a.artist || /^(unknown|various unknown|untitled|audio cd|track \d)/i.test(a.artist) || /^(unknown|untitled|audio cd|cd-\d{3,})/i.test(a.album || "");
   const vc = (lib.virtual || []).filter(d => !q || (d.artist + " " + d.title + " " + (d.year || "")).toLowerCase().includes(q));
-  const n = k => k === "virtual" ? (lib.virtual || []).length : k === "" ? lib.albums.length : k === "rebuy" ? lib.albums.filter(a => a.rebuy).length : lib.albums.filter(a => a.shelf === k).length;
+  const n = k => k === "virtual" ? (lib.virtual || []).length : k === "" ? lib.albums.length : k === "rebuy" ? lib.albums.filter(a => a.rebuy).length : k === "unid" ? lib.albums.filter(unid).length : lib.albums.filter(a => a.shelf === k).length;
   $("#libShelves").innerHTML = shelves.map(([k, t]) => `<button class="chip ${libShelf === k ? "on" : ""}" data-shelf="${k}">${t} · ${n(k)}</button>`).join("");
-  let al = libShelf === "virtual" ? [] : lib.albums.filter(a => !libShelf || (libShelf === "rebuy" ? a.rebuy : a.shelf === libShelf));
+  let al = libShelf === "virtual" ? [] : lib.albums.filter(a => !libShelf || (libShelf === "rebuy" ? a.rebuy : libShelf === "unid" ? unid(a) : a.shelf === libShelf));
   if (q) al = al.filter(a => (a.artist + " " + a.album + " " + a.year).toLowerCase().includes(q));
   al.sort((a, b) => b.added - a.added);
   let mode = "grid"; try { mode = localStorage.getItem("libMode") || "grid"; } catch (e) {}
@@ -3081,6 +3098,8 @@ async function openAlbum(path) {
     const r = await get("/api/album?path=" + encodeURIComponent(path));
     const t0 = r.tracks[0] || {}, multiArtist = new Set(r.tracks.map(t => t.artist)).size > 1;
     const fmtq = t => t.codec === "flac" || t.codec === "alac" ? `${(t.codec || "").toUpperCase()} ${t.bits || 16}/${((t.rate || 44100) / 1000).toFixed(1).replace(/\.0$/, "")}` : `${(t.ext || t.codec || "").toUpperCase()} ${t.kbps ? t.kbps + " kbps" : ""}`;
+    $("#alSrc") && $("#alSrc").remove();
+    if (r.disc) $("#alChips").insertAdjacentHTML("afterend", `<div id="alSrc" class="small" style="margin:6px 0"><span class="muted">Ripped from</span> <a href="#/history/${esc(r.disc)}" data-dhgo="${esc(r.disc)}">${esc(r.disc)} · disc history and rip log →</a></div>`);
     $("#alChips").innerHTML = [`${r.tracks.length} tracks`, fmtDur(r.total), fmt(r.bytes), t0.codec ? fmtq(t0) : "", a.shelf === "CD" ? "CD rip" : a.tag || ""].filter(Boolean).map((x, i) => `<span class="chip ${i === 4 ? "ok" : ""}">${esc(x)}</span>`).join("");
     $("#alRows").innerHTML = r.tracks.map((t, i) => `<tr style="--i:${i}"><td class="mono muted" style="width:34px">${t.track || i + 1}</td>
       <td><b>${esc(t.title || t.name)}</b>${multiArtist && t.artist ? `<div class="small muted">${esc(t.artist)}</div>` : ""}</td>
@@ -5201,6 +5220,7 @@ const TSTATE = { ok: ["two reads matched", "t-ok"], "careful-ok": ["careful re-r
 let nowId = null, nowT = 0, nowBusy = false, nowData = null;
 function renderNow(d) {
   const st = d.status || {}, on = st.running;
+  { const m = $("#discMusic"); if (m) m.hidden = !(on && st.state === "ripping" && !/dvd|data|video/i.test(st.kind || "")); }
   const busy = on && ["ripping", "imaging", "working", "scanning"].includes(st.state);
   const id = (busy ? st.disc : st.last || st.disc) || (d.discs[0] || {}).id;
   if (st.state === "identifying") {
@@ -5420,7 +5440,10 @@ async function dnDoSearch() {
   btn.disabled = false; btn.textContent = "Search";
 }
 $("#dnSearch").onclick = dnDoSearch;
-["dnSA", "dnSB"].forEach(i => $("#" + i).addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); dnDoSearch(); } }));
+["dnSA", "dnSB"].forEach(i => $("#" + i).addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(window._dnT); dnDoSearch(); } }));
+["dnSA", "dnSB"].forEach(i => $("#" + i).addEventListener("input", () => { clearTimeout(window._dnT);
+  if ((($("#dnSA").value || "") + ($("#dnSB").value || "")).trim().length < 3) return;
+  window._dnT = setTimeout(dnDoSearch, 450); }));
 $("#dnListen").onclick = async () => {
   const b = $("#dnListen"); b.disabled = true; b.textContent = "Listening to 3 tracks…"; $("#dnErr").textContent = "";
   try {
@@ -5754,6 +5777,8 @@ function renderLookup(sets) {
   $("#luFpState").innerHTML = k ? `<span class="chip ok">key saved</span>` : `<span class="chip warn">needs a free key</span>`;
   $("#fpKeyChip").innerHTML = k ? `<span class="chip ok">key saved</span>` : `<span class="chip warn">needs key</span>`;
   if (!k && !$("#luFpHow").dataset.touched) $("#luFpHow").open = true;
+  { const need = [!em && "GnuDB (your e-mail)", !k && "AcoustID (a free key)"].filter(Boolean), b = $("#idNeedSetup");
+    if (b) { b.hidden = !need.length; b.innerHTML = need.length ? `<b>${need.length} look-up service${need.length > 1 ? "s need" : " needs"} setting up:</b> ${need.join(" and ")}. Discs still get found without ${need.length > 1 ? "them" : "it"}, just less often. <a href="#/disc/lookup">Set up →</a>` : ""; } }
   if (document.activeElement !== $("#luAuto")) $("#luAuto").checked = sets.acoustid_auto !== false;
 }
 $("#luFpHow").addEventListener("toggle", () => $("#luFpHow").dataset.touched = 1);

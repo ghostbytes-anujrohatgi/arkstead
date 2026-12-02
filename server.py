@@ -323,8 +323,15 @@ def api_jobs(_):
     out = []
     with jobs_lock:
         for jid, j in sorted(jobs.items(), reverse=True):
-            out.append({"id": jid, "cmd": j["cmd"], "source": j["source"], "started": j["started"],
-                        "running": j["proc"].poll() is None, "code": j["proc"].poll(), "log": tail(j["log"], 25)})
+            running = j["proc"].poll() is None
+            lg = tail(j["log"], 25)
+            ended = None
+            if not running:
+                try: ended = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(os.path.getmtime(j["log"])))
+                except OSError: pass
+            result = next((l.strip() for l in reversed(lg) if l.strip()), "")
+            out.append({"id": jid, "cmd": j["cmd"], "source": j["source"], "started": j["started"], "started_at": j.get("t0"),
+                        "ended": ended, "result": result[:200], "running": running, "code": j["proc"].poll(), "log": lg})
     return out
 
 
@@ -352,7 +359,7 @@ def start_job(cmd, source, extra=()):
         args += list(extra)
         fh = open(log, "w")
         proc = subprocess.Popen(args, stdout=fh, stderr=subprocess.STDOUT, env=ENV, cwd=HERE)
-        jobs[jid] = {"cmd": cmd, "source": source, "proc": proc, "log": log, "started": jid}
+        jobs[jid] = {"cmd": cmd, "source": source, "proc": proc, "log": log, "started": jid, "t0": time.strftime("%Y-%m-%dT%H:%M:%S")}
         return jid
 
 
@@ -1042,7 +1049,12 @@ def api_album(qs):
         "SELECT path, name, ext, size, duration, codec, bits, rate, kbps, quality, artist, album, title, track, year, nsfw "
         "FROM items WHERE type='music' AND (folder=? OR folder LIKE ?) ORDER BY folder, track, path", (rel, rel + "/%"))]
     c.close()
-    return {"path": rel, "tracks": rows[:500], "total": sum(r["duration"] or 0 for r in rows), "bytes": sum(r["size"] or 0 for r in rows)}
+    disc = None
+    try:
+        hit = dq("SELECT id FROM discs WHERE dest IN (?, ?) OR dest LIKE ? ORDER BY finished DESC LIMIT 1", rel, os.path.join(ARCHIVE, rel), "%/" + rel)
+        disc = hit[0]["id"] if hit else None
+    except Exception: pass
+    return {"path": rel, "disc": disc, "tracks": rows[:500], "total": sum(r["duration"] or 0 for r in rows), "bytes": sum(r["size"] or 0 for r in rows)}
 
 
 GET.update({"/api/playlist": api_playlist, "/api/album": api_album})
@@ -1105,6 +1117,30 @@ def api_appdata_post(body):
 
 
 GET.update({"/api/appdata": api_appdata, "/api/where": lambda qs: {"archive": ARCHIVE}})
+
+
+def api_health(_):
+    """One line of 'is everything OK': station process, archive space, tools, last mirror check."""
+    try:
+        with open(os.path.join(SYSTEM, "status", "_disc.json")) as f: st = json.load(f)
+    except Exception: st = {}
+    try: age = time.time() - os.path.getmtime(os.path.join(SYSTEM, "status", "_disc.json"))
+    except OSError: age = None
+    station = subprocess.run(["pgrep", "-f", "discstation.py"], capture_output=True).returncode == 0
+    a = next((d for d in drives() if d["archive"]), None)
+    try:
+        import mirror
+        ms = mirror.load()
+        lv = max((m.get("last_verify") or "" for m in ms), default="") or None
+        lvr = next((m.get("last_verify_result") for m in ms if m.get("last_verify") == lv), None) if lv else None
+    except Exception: ms, lv, lvr = [], None, None
+    missing = [t for t in TOOLS if not shutil.which(t, path=ENV["PATH"])]
+    return {"station": station, "station_state": st.get("state") if station else None, "status_age": age,
+            "free": a and a["free"], "total": a and a["total"], "free_pct": a and round(100 * a["free"] / a["total"], 1),
+            "tools_missing": missing, "mirrors": len(ms), "last_verify": lv, "last_verify_result": lvr}
+
+
+GET.update({"/api/health": api_health})
 def api_tags(qs):
     import tags
     return tags.review(qs.get("tag", ["instrumental"])[0])
