@@ -2664,10 +2664,12 @@ document.addEventListener("click", async e => {
 }, true);
 // ---- plugged-in players: a pill in the top bar; its menu shows each player's view and cassettes, and swaps them on the spot
 let dpLive = null, dpSeen = null, dpOpen = {}, dpTab = {}, dpSel = {}, dpDrag = null;
+// plugged-in players, plus a player's card that's in a card reader on its own (the player isn't plugged in)
+function dpTops(all) { return all.filter(d => d.connected && (d.kind !== "card" || !all.some(p => p.id === d.parent && p.connected))); }
 async function pollDevicePill() {
   if (document.hidden) return;
   try { dpLive = await get("/api/devices"); } catch (_) { return; }
-  const on = (dpLive.devices || []).filter(d => d.connected && d.kind !== "card"), pill = $("#devPill");
+  const on = dpTops(dpLive.devices || []), pill = $("#devPill");
   const ids = new Set(on.map(d => d.id));
   const fresh = dpSeen ? on.filter(d => !dpSeen.has(d.id)) : [];
   dpSeen = ids;
@@ -2699,7 +2701,7 @@ function dpTileHtml(t, sl) {
 function renderDevPop() {
   if (!dpLive) return;
   const all = dpLive.devices || [];
-  const players = all.filter(d => d.connected && d.kind !== "card");
+  const players = dpTops(all);
   $("#devPop").innerHTML = players.map(p => {
     const cards = all.filter(c => c.kind === "card" && c.parent === p.id && c.connected);
     const targets = [p].concat(cards);
@@ -6699,6 +6701,7 @@ document.addEventListener("click", async e => {
     return previewDevice(did);
   }
   if (b.dataset.dsync) { try { await post("/api/devices", { action: "sync", id: b.dataset.dsync }); } catch (err) { alert(err.message); } return loadDevices(); }
+  if (b.dataset.dstop) { b.disabled = true; b.textContent = "Stopping…"; try { await post("/api/devices", { action: "sync-stop", id: b.dataset.dstop }); toast("Stopping after the song being copied. What's copied stays."); } catch (err) { alert(err.message); } return loadDevices(); }
   if (b.dataset.dedit) return openDevice(dev.devices.find(d => d.id === b.dataset.dedit));
   if (b.dataset.dsetup) return openDevice(null, b.dataset.dsetup);
   if (b.dataset.deject) { try { const r = await post("/api/devices", { action: "eject", id: b.dataset.deject }); toast(`${r.ejected} ejected — safe to unplug`); } catch (err) { alert(err.message); } return loadDevices(); }
