@@ -3404,23 +3404,28 @@ function renderLibrary() {
     $("#libShelves").innerHTML = ""; $("#libGrid").innerHTML = `<div class="tile" style="grid-column:1/-1"><span>${libTab === "photos" ? "Photos" : "Home videos"}</span><b>${num(x.files)} files · ${fmt(x.bytes)}</b><span>Filed by capture date in ${libTab === "photos" ? "Photos/Year/Year-Month-Day" : "Videos/Home/Year/Year-Month-Day"}. A photo browser comes later; open the folder in Finder for now.</span></div>`;
     return;
   }
-  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["fav", "★ Favorites"], ["unid", "Unidentified"], ["unknown", "Unknown songs"], ["nocover", "No cover"], ["twice", "On two shelves"], ["virtual", "Virtual CDs"], ["ghost", "Complete your albums"], ["burned", "Burned from MP3s"]];
+  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["fav", "★ Favorites"], ["unid", "Unidentified"], ["floating", "Floating songs"], ["unknown", "Unknown songs"], ["nocover", "No cover"], ["twice", "On two shelves"], ["virtual", "Virtual CDs"], ["ghost", "Complete your albums"], ["burned", "Burned from MP3s"]];
   const twin = libTwins(lib.albums), special = { nocover: a => !a.cover && !unid(a) && !/^_/.test(a.artist || ""), twice: a => twin.has(a.path), fav: a => a.favs > 0, ghost: a => a.of && a.have < a.of, burned: a => a.burned };
   const unid = a => !a.artist || /^_/.test(a.artist) || /\/_unidentified(\/|$)/i.test(a.path) || /^(unknown|various unknown|untitled|audio cd|track \d)/i.test(a.artist) || /^(unknown|untitled|audio cd|cd-\d{3,})/i.test(a.album || "");
+  // songs with no album live in <Artist>/Floating songs: one folder per artist, so they'd show as dozens of "Floating songs" albums.
+  // They're kept off the album shelves and shown together under their own shelf (one card in All).
+  const isFloat = a => /(^|\/)Floating songs(\/|$)/.test(a.path || ""), albs = lib.albums.filter(a => !isFloat(a)), flo = lib.albums.filter(isFloat);
+  special.floating = isFloat;
   const vc = (lib.virtual || []).filter(d => !q || (d.artist + " " + d.title + " " + (d.year || "")).toLowerCase().includes(q));
   if (unk === null) { unk = false; loadUnknown().then(() => { if (libTab === "music") renderLibrary(); }); }
   special.unknown = () => false;
-  const n = k => k === "unknown" ? (unk ? unk.count : 0) : k === "virtual" ? (lib.virtual || []).length : k === "" ? lib.albums.length : k === "rebuy" ? lib.albums.filter(a => a.rebuy).length : k === "unid" ? lib.albums.filter(unid).length : special[k] ? lib.albums.filter(special[k]).length : lib.albums.filter(a => a.shelf === k).length;
+  const n = k => k === "unknown" ? (unk ? unk.count : 0) : k === "virtual" ? (lib.virtual || []).length : k === "floating" ? flo.reduce((t, a) => t + (a.tracks || 0), 0) : k === "" ? albs.length : k === "rebuy" ? albs.filter(a => a.rebuy).length : k === "unid" ? albs.filter(unid).length : special[k] ? albs.filter(special[k]).length : albs.filter(a => a.shelf === k).length;
   $("#libShelves").innerHTML = shelves.filter(([k]) => !special[k] || n(k) || libShelf === k).map(([k, t]) => `<button class="chip ${libShelf === k ? "on" : ""}" data-shelf="${k}">${t} · ${n(k)}</button>`).join("");
   $("#libShelfNote").hidden = !special[libShelf];
   $("#libShelfNote").innerHTML = libShelf === "nocover" ? `<div class="banner busy" style="margin:0"><b>${n("nocover")} album${n("nocover") === 1 ? "" : "s"} without a cover.</b> <span class="small">“Find cover” searches Deezer and iTunes by artist and album name only, and you pick the picture. Or use Edit cover… in the album to photograph the sleeve.</span></div>`
     : libShelf === "burned" ? `<div class="banner busy" style="margin:0"><b>CDs that were burned from MP3s</b> <span class="small">Their sound stops sharply around 16–20 kHz, the mark of an MP3. The rip is still a perfect copy of the disc, but it's only as good as the MP3s it was made from. When you have a better copy of a song, that copy plays instead.</span></div>`
     : libShelf === "ghost" ? `<div class="banner busy" style="margin:0"><b>Albums with ghost songs</b> <span class="small">Each of these is a real album you have part of. The songs you don't have show greyed out in the album, with where you might already have them. Nothing is bought or downloaded.</span></div>`
+    : libShelf === "floating" ? `<div class="banner busy" style="margin:0"><b>Floating songs: songs that aren't on an album</b> <span class="small">One card per artist. Open one to see and play its songs. When a song turns out to be from an album, Identify or Sort into artists moves it into that album.</span></div>`
     : libShelf === "twice" ? `<div class="banner busy" style="margin:0"><b>The same album in more than one place</b> <span class="small">(for example your CD rip and an old MP3). Nothing is deleted. A low-quality copy that has a lossless twin already counts as replaced in Re-buy.</span></div>` : "";
   if ($("#libUnidBar")) $("#libUnidBar").hidden = libShelf !== "unid";
   $("#libMode").hidden = libShelf === "unknown";
   if (libShelf === "unknown") { $("#libFiltBar").hidden = $("#libFilt").hidden = true; $("#libGrid").classList.add("tableview"); return renderUnknown(); }
-  let al = libShelf === "virtual" ? [] : lib.albums.filter(a => !libShelf || (libShelf === "rebuy" ? a.rebuy : libShelf === "unid" ? unid(a) : special[libShelf] ? special[libShelf](a) : a.shelf === libShelf));
+  let al = libShelf === "virtual" ? [] : libShelf === "floating" ? flo : albs.filter(a => !libShelf || (libShelf === "rebuy" ? a.rebuy : libShelf === "unid" ? unid(a) : special[libShelf] ? special[libShelf](a) : a.shelf === libShelf));
   if (libShelf === "twice") al.sort((a, b) => libKey(a).localeCompare(libKey(b)));
   if (q) al = al.filter(a => (a.artist + " " + a.album + " " + a.year).toLowerCase().includes(q));
   if (libShelf !== "twice") al = libSorted(al);
@@ -3436,20 +3441,31 @@ function renderLibrary() {
   const vcs = (libShelf === "" || libShelf === "virtual") ? vc.map(d => ({ _vc: d, album: d.title, artist: d.artist, year: d.year, tracks: d.tracks.length, favs: 0, added: (Date.parse(d.added || "") || 0) / 1000 })) : [];
   if (vcs.length && libShelf !== "twice") al = libSorted(al.concat(vcs));          // Virtual CDs sort like any album
   else al = vcs.concat(al);
+  const flq = q ? flo.filter(a => (a.artist + " " + a.album).toLowerCase().includes(q)) : flo;
+  if (libShelf === "" && flq.length) al.unshift({ _fl: true, artists: flq.length, tracks: flq.reduce((t, a) => t + (a.tracks || 0), 0) });
   $("#libGrid").innerHTML = al.map(a => {
+    if (a._fl) return `<div class="album flo" data-shelf="floating" tabindex="0" role="button" aria-label="Floating songs: ${num(a.tracks)} songs not on an album, by ${num(a.artists)} artists" style="cursor:pointer">
+      <div class="art"><svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
+      <b>Floating songs</b><div class="small muted">${num(a.tracks)} songs not on an album · ${num(a.artists)} artists</div></div>`;
     if (a._vc) { const d = a._vc; return `<div class="album virt" title="Virtual CD rebuilt from a ${esc(d.condition)} disc — open Lost &amp; damaged" onclick="location.hash='#/lost'" style="cursor:pointer">
       <div class="art"><svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2.4"/><circle cx="12" cy="12" r="2.5"/></svg></div>
       <b>${esc(d.title)}</b><div class="small muted">${esc(d.artist)}${d.year ? " · " + esc(d.year) : ""} · ${d.tracks.length} tracks · ${esc(d.condition)} original</div>
       <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip vcd">Virtual CD · ${d.pct || 0}% rebuilt</span></div></div>`; }
     const badge = a.shelf === "CD" ? `<span class="chip ok">CD rip</span>` : a.rebuy ? `<span class="chip warn">${esc(a.tag || "MP3")} · re-buy?</span>`
       : `<span class="chip ${a.shelf === "Hi-Res" ? "act" : ""}">${esc(a.tag || a.shelf)}</span>`;
-    const ini = esc(a.album.split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase());
+    const nm = libShelf === "floating" ? (a.artist || a.album) : a.album;      // every floating folder is called "Floating songs": use the artist
+    const ini = esc(nm.split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase());
     const art = a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : ini;
-    return `<div class="album" title="${esc(a.path)}" data-album="${esc(a.path)}" tabindex="0" role="button" aria-label="${esc(a.album)} by ${esc(a.artist)} — show tracks"><div class="aact">${a.cover ? "" : `<button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}" title="Find a cover online" aria-label="Find a cover for ${esc(a.album)}">🖼</button>`}${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div><div class="art" style="${a.cover ? "" : `background:linear-gradient(135deg,hsl(${hue(a.album)} 50% 36%),hsl(${hue(a.album) + 25} 55% 18%))`}">${art}</div>
-      <b>${esc(a.album)}</b><div class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks${a.favs ? `<span class="albfav" title="${num(a.favs)} favorite song${a.favs === 1 ? "" : "s"}">★ ${num(a.favs)}</span>` : ""}</div><div style="margin-top:6px">${badge}${a.burned ? ` <span class="chip warn" title="This CD was most likely burned from MP3s: its sound is cut off like an MP3's">from MP3s</span>` : ""}${a.of && a.have < a.of ? ` <span class="chip albhave" title="${num(a.of - a.have)} ghost song${a.of - a.have === 1 ? "" : "s"}: on the album, not in your archive">${GHOST_SVG}${num(a.have)} of ${num(a.of)}</span>` : ""}${libShelf === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libShelf === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
+    return `<div class="album" title="${esc(a.path)}" data-album="${esc(a.path)}" tabindex="0" role="button" aria-label="${esc(a.album)} by ${esc(a.artist)} — show tracks"><div class="aact">${a.cover ? "" : `<button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}" title="Find a cover online" aria-label="Find a cover for ${esc(a.album)}">🖼</button>`}${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div><div class="art" style="${a.cover ? "" : `background:linear-gradient(135deg,hsl(${hue(nm)} 50% 36%),hsl(${hue(nm) + 25} 55% 18%))`}">${art}</div>
+      ${libShelf === "floating" ? `<b>${esc(a.artist)}</b><div class="small muted">${num(a.tracks)} floating song${a.tracks === 1 ? "" : "s"}` : `<b>${esc(a.album)}</b><div class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks`}${a.favs ? `<span class="albfav" title="${num(a.favs)} favorite song${a.favs === 1 ? "" : "s"}">★ ${num(a.favs)}</span>` : ""}</div><div style="margin-top:6px">${badge}${a.burned ? ` <span class="chip warn" title="This CD was most likely burned from MP3s: its sound is cut off like an MP3's">from MP3s</span>` : ""}${a.of && a.have < a.of ? ` <span class="chip albhave" title="${num(a.of - a.have)} ghost song${a.of - a.have === 1 ? "" : "s"}: on the album, not in your archive">${GHOST_SVG}${num(a.have)} of ${num(a.of)}</span>` : ""}${libShelf === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libShelf === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
   }).join("");
   if (!al.length) $("#libGrid").innerHTML = `<p class="muted">No albums match.</p>`;
 }
+
+// the one "Floating songs" card in All opens the Floating songs shelf
+const _floOpen = e => { const c = e.target.closest(".album.flo"); if (!c || (e.type === "keydown" && e.key !== "Enter" && e.key !== " ")) return;
+  e.preventDefault(); libShelf = "floating"; renderLibrary(); window.scrollTo({ top: 0 }); };
+document.addEventListener("click", _floOpen); document.addEventListener("keydown", _floOpen);
 
 let libSort = { k: "added", dir: -1 };
 try { const s = JSON.parse(localStorage.getItem("libSort") || "null"); if (s && s.k) libSort = s; } catch (e) {}
