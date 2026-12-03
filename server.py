@@ -1015,11 +1015,19 @@ def api_playlist(qs):
         files = files[:1000]
     else:
         files = [os.path.relpath(archive_file(rel), ARCHIVE)]
+    stk = {}
+    if not (qs.get("exact") or [""])[0]:            # a song with better copies elsewhere plays the best one
+        try:
+            import albums; stk = albums.stacks()
+        except Exception: stk = {}
     out = []
     for f in files:
-        ext = f.rsplit(".", 1)[-1].lower()
-        out.append({"path": f, "name": os.path.splitext(os.path.basename(f))[0], "kind": "video" if ext in media.VIDEO else "audio",
-                    "type": PLAY_TYPES.get(ext), "ext": ext})
+        s = stk.get(f); play = s["best"] if s and s["best"] != f and os.path.isfile(os.path.join(ARCHIVE, s["best"])) else f
+        ext = play.rsplit(".", 1)[-1].lower()
+        it = {"path": play, "name": os.path.splitext(os.path.basename(f))[0], "kind": "video" if ext in media.VIDEO else "audio",
+              "type": PLAY_TYPES.get(ext), "ext": ext}
+        if play != f: it.update(asked=f, better=next((c["label"] for c in s["copies"] if c["path"] == play), ""))
+        out.append(it)
     return {"items": out}
 
 
@@ -1168,12 +1176,50 @@ def api_album(qs):
     favs = {r[0] for r in c.execute("SELECT path FROM favorites WHERE path LIKE ?", (rel + "/%",))} if rows else set()
     for r in rows: r["fav"] = r["path"] in favs
     c.close()
+    import albums
+    try: stk = albums.stacks()
+    except Exception: stk = {}
+    for r in rows:
+        s = stk.get(r["path"])
+        if s: r["stack"] = {"n": s["n"], "best": s["best"] == r["path"], "plays": s["best"], "copies": s["copies"]}
+    try: comp = albums.status(rel)
+    except Exception: comp = None
     disc = None
     try:
         hit = dq("SELECT id FROM discs WHERE dest IN (?, ?) OR dest LIKE ? ORDER BY finished DESC LIMIT 1", rel, os.path.join(ARCHIVE, rel), "%/" + rel)
         disc = hit[0]["id"] if hit else None
     except Exception: pass
-    return {"path": rel, "disc": disc, "tracks": rows[:500], "total": sum(r["duration"] or 0 for r in rows), "bytes": sum(r["size"] or 0 for r in rows)}
+    return {"path": rel, "disc": disc, "tracks": rows[:500], "total": sum(r["duration"] or 0 for r in rows), "bytes": sum(r["size"] or 0 for r in rows),
+            "complete": comp}
+
+
+def api_complete(qs):
+    """Complete your albums: albums with ghost songs (tracks the album has that the archive doesn't), or one album's status."""
+    import albums
+    f = (qs.get("folder") or [""])[0].strip("/")
+    if f: archive_file(f, True); return {"status": albums.status(f), "job": dict(albums.job)}
+    return {"albums": albums.incomplete(), "job": dict(albums.job)}
+
+
+def api_complete_post(body):
+    import albums
+    f = str(body.get("folder") or "").strip("/")
+    archive_file(f, True)
+    a = body.get("action")
+    if a == "link":
+        artist, album = _clean_name(body.get("artist")), _clean_name(body.get("album"))
+        if not album: raise ValueError("which album is this?")
+        s = albums.link(f, artist, album, n_hint=int(body.get("n") or 0))
+        media.audit("album-tracklist", source=f, reason="%s — %s: %d of %d tracks here" % (s["artist"], s["album"], s["have"], s["total"]))
+        uiapi.library_forget(); return {"status": s}
+    if a == "unlink":
+        albums.unlink(f); media.audit("album-tracklist-removed", source=f); uiapi.library_forget(); return {"ok": True}
+    raise ValueError("unknown action")
+
+
+GET.update({"/api/complete": api_complete})
+POST.update({"/api/complete": api_complete_post})
+threading.Thread(target=lambda: __import__("albums").stacks(), daemon=True).start()     # warm the stacks (first run checks lossless files)
 
 
 GET.update({"/api/playlist": api_playlist, "/api/album": api_album})
@@ -1420,7 +1466,7 @@ def _clean_name(x):
     return re.sub(r'[\x00-\x1f/:\\]', " ", str(x or "")).strip()[:120]
 
 
-LOOSE_FOLDER = "Loose songs"   # Music/CD/Loose songs/<disc id>: a disc's songs kept together on disk, tagged song by song
+LOOSE_FOLDER = "Floating songs"   # Music/CD/Floating songs/<disc id>: a disc's songs kept together on disk, tagged song by song
 UNKNOWN_ARTIST = "Unknown"      # the marker for a song nobody could name yet: Library › Unknown songs lists them
 
 
@@ -1434,7 +1480,7 @@ def api_disc_name(body):
     Audio is checked bit-identical by the station's own commands; every file is in the audit log."""
     did = body.get("id", "")
     if not DISC_RX.match(did): raise ValueError("bad disc id")
-    loose = bool(body.get("loose"))     # songs identified one by one, not an album: Music/CD/Loose songs/<disc>, no album tags
+    loose = bool(body.get("loose"))     # songs identified one by one, not an album: Music/CD/Floating songs/<disc>, no album tags
     if loose: body = dict(body, artist=LOOSE_FOLDER, album=did, year="", conductor="", mix=True)
     artist, album = _clean_name(body.get("artist")), _clean_name(body.get("album"))
     year = re.sub(r"\D", "", str(body.get("year") or ""))[:4]
@@ -1465,7 +1511,17 @@ def api_disc_name(body):
         r = subprocess.run([py, "-I", st, "tracks", did, sp], capture_output=True, text=True, timeout=300)
         out.append((r.stdout + r.stderr).strip())
         if r.returncode: raise ValueError("named, but titles failed: " + out[-1][-300:])
-    return {"ok": True, "disc": _disc_row(did), "log": "\n".join(x for x in out if x)}
+    nd = _disc_row(did)
+    if not loose and not mix and nd and nd.get("dest"):     # an album: look up its full track list, so missing tracks show as ghost songs
+        try:
+            import albums
+            info = api_discinfo({"id": [did]})
+            names = {int(t["n"]): _clean_name(t.get("title")) for t in body.get("tracks") or [] if str(t.get("title") or "").strip()}
+            fb = [{"n": t["n"], "title": names.get(t["n"]) or t.get("title") or "Track %02d" % t["n"], "artist": artist, "secs": t.get("seconds")} for t in info["tracks"]]
+            albums.link_many([{"folder": os.path.relpath(os.path.join(ARCHIVE, nd["dest"]), ARCHIVE), "artist": artist, "album": album,
+                               "n": len(fb), "fallback": fb}], source="disc %s" % did)
+        except Exception: pass
+    return {"ok": True, "disc": nd, "log": "\n".join(x for x in out if x)}
 
 
 def api_disc_search(qs):
@@ -1990,13 +2046,13 @@ def api_favorites(qs):
 
 
 def _tidy_rows(source):
-    """Loose songs of a data disc still in its _Unidentified folder, with where each would go, worked out from the
+    """Floating songs of a data disc still in its _Unidentified folder, with where each would go, worked out from the
     songs' tags as they are now (names found with Listen or Needs you count) or else their file names."""
     import tidy, archiver as _ar
     plan = [dict(r) for r in q("""SELECT p.id, p.dest FROM plan p JOIN sources s ON s.id=p.source_id
                                   WHERE s.name=? AND p.status='done' AND (p.dest LIKE 'Music/%/_Unidentified/%'
-                                        OR p.dest LIKE 'Music/%/%/Loose songs/%') ORDER BY p.dest""", source)]
-    plan = [r for r in plan if r["dest"].split("/")[2] != tidy.LOOSE]      # Music/CD/Loose songs/<disc>: an audio CD's own songs
+                                        OR p.dest LIKE 'Music/%/%/Floating songs/%') ORDER BY p.dest""", source)]
+    plan = [r for r in plan if r["dest"].split("/")[2] != tidy.LOOSE]      # Music/CD/Floating songs/<disc>: an audio CD's own songs
     tags = {}
     try:
         c = media.db(ro=True)
@@ -2065,15 +2121,15 @@ def _album_spelling(artist, album, shelf, spell):
     k = (artist.lower(), re.sub(r"[^a-z0-9]", "", album.lower()))
     if k in spell: return spell[k]
     try:
-        for n in os.listdir(os.path.join(ARCHIVE, "Music", shelf, artist)):
-            if (artist.lower(), re.sub(r"[^a-z0-9]", "", n.lower())) == k: album = n; break
+        for n in os.listdir(os.path.join(ARCHIVE, "Music", shelf, artist)):        # "1999 - Affirmation" is the same album
+            if (artist.lower(), re.sub(r"[^a-z0-9]", "", re.sub(r"^\d{4} - ", "", n).lower())) == k: album = n; break
     except OSError: pass
     spell[k] = album
     return album
 
 
 def _tidy_dest(shelf, artist, album, track, title, ext):
-    """Music/<shelf>/<Artist>/<Album>/<NN - Title> for a song whose album is known, else .../<Artist>/Loose songs/<Title>."""
+    """Music/<shelf>/<Artist>/<Album>/<NN - Title> for a song whose album is known, else .../<Artist>/Floating songs/<Title>."""
     import tidy
     if not album: return "Music/%s/%s/%s/%s%s" % (shelf, artist, tidy.LOOSE, title, ext)
     try: n = int(str(track or "").split("/")[0])
@@ -2083,12 +2139,12 @@ def _tidy_dest(shelf, artist, album, track, title, ext):
 
 def _tidy_sources():
     return [dict(r) for r in q("""SELECT s.name source, COUNT(*) n FROM plan p JOIN sources s ON s.id=p.source_id
-                                 WHERE p.status='done' AND (p.dest LIKE 'Music/%/_Unidentified/%' OR p.dest LIKE 'Music/%/%/Loose songs/%')
+                                 WHERE p.status='done' AND (p.dest LIKE 'Music/%/_Unidentified/%' OR p.dest LIKE 'Music/%/%/Floating songs/%')
                                  GROUP BY s.name""")]
 
 
 def api_tidy(qs):
-    """Loose songs on data discs, waiting to be filed under their artists: what would move where (nothing moves yet)."""
+    """Floating songs on data discs, waiting to be filed under their artists: what would move where (nothing moves yet)."""
     if (qs.get("job") or [""])[0]: return dict(_tidy_job)
     source = (qs.get("source") or [""])[0]
     if not source:
@@ -2105,7 +2161,7 @@ _tidy_job = {"state": "idle"}
 
 
 def api_tidy_post(body):
-    """File the ticked loose songs under their artists (archive copies only), then write Artist/Title tags to match.
+    """File the ticked floating songs under their artists (archive copies only), then write Artist/Title tags to match.
     Runs in the background; GET /api/tidy?job=1 tells how far it got."""
     if _tidy_job.get("state") == "running": raise ValueError("already filing songs (%s)" % _tidy_job.get("source"))
     source = str(body.get("source") or "")
@@ -2163,6 +2219,13 @@ def _tidy_run(source, rows, keep, edits):
             except sqlite3.Error: pass
         uiapi.library_forget(); _review_cache["v"] = None
         media.audit("tidy", source=source, reason="filed %d songs under their artists and albums" % len(moved))
+        try:                                            # albums the songs went into: look up their full track lists (ghost songs)
+            import albums
+            seen = {}
+            for i, (old, new, artist, title, album) in want.items():
+                if album and (old, new) in moved: seen.setdefault(os.path.dirname(new), {"folder": os.path.dirname(new), "artist": artist, "album": album})
+            if seen: albums.link_many(list(seen.values()), source="sort %s" % source)
+        except Exception: pass
         J.update(state="done", moved=len(moved), error=err[-600:] if p.returncode else "", finished=time.time())
     except Exception as e:
         J.update(state="error", error=str(e)[:400], finished=time.time())
