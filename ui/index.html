@@ -67,7 +67,11 @@ button.chip:hover{transform:translateY(-1px)}
 .alhead{display:flex;gap:16px;align-items:flex-start}
 .alart{width:112px;height:112px;flex-shrink:0;border-radius:14px;overflow:hidden;background:var(--sunk);display:flex;align-items:center;justify-content:center;color:var(--muted);animation:pop .35s var(--ease)}
 .alart img{width:100%;height:100%;object-fit:cover}
-.alpage .alart{width:200px;height:200px}.alpage .alhead .row{flex-wrap:nowrap;align-items:flex-start;gap:12px}.alpage #alClose{order:-1;flex-shrink:0}.alpage #alTitle{font-size:30px}
+.alpage .alart{width:200px;height:200px}.alpage .alhead .row{flex-wrap:nowrap;align-items:flex-start;gap:12px}.alpage .alhead .row>span{order:-1}
+dialog.sheet{position:fixed;inset:0 0 0 auto;margin:0;height:100dvh!important;max-height:100dvh!important;width:min(720px,100vw);border-radius:20px 0 0 20px;border-right:0;animation:sheetin .28s var(--ease)}
+dialog.sheet .alhead .row{flex-wrap:nowrap;align-items:flex-start;gap:12px}
+@keyframes sheetin{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){dialog.sheet{animation:none}}.alpage #alTitle{font-size:30px}
 @media (max-width:640px){.alpage .alhead{flex-direction:column}.alpage .alart{width:100%;height:auto;aspect-ratio:1;max-width:320px}}
 .altracks td{padding:8px 6px;border-bottom:1.5px solid var(--line)}
 .altracks tr:hover td{background:var(--sunk)}
@@ -2062,9 +2066,9 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   <div class="progrow" id="tdProg" hidden><span id="tdProgTxt">Starting…</span><div class="pbar"><i id="tdProgBar" style="width:0"></i></div></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button id="tdCancel">Cancel</button><button class="primary" id="tdGo">File songs</button></div>
 </dialog>
-<dialog class="panel" id="alDlg" aria-labelledby="alTitle" style="width:min(760px,96vw)">
+<dialog class="panel sheet" id="alDlg" aria-labelledby="alTitle">
   <div class="alhead"><div class="alart" id="alArt"></div>
-    <div style="min-width:0;flex:1"><div class="row"><h2 id="alTitle" style="margin:0;color:var(--ink)"></h2><button id="alClose" aria-label="Back">‹ Back</button></div>
+    <div style="min-width:0;flex:1"><div class="row"><h2 id="alTitle" style="margin:0;color:var(--ink)"></h2><span style="display:flex;gap:6px;flex-shrink:0"><button id="alFull" class="small" title="Open this album as its own page">Full page ↗</button><button id="alClose" aria-label="Close">Close</button></span></div>
       <div class="small muted" id="alSub"></div><div id="alChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="primary" id="alPlay">Play album</button><button id="alShare" title="Send the album's name and links so someone can open it in their own music app">Share…</button><span id="alFavWrap"></span><button id="alFinder">Show in Finder</button><button id="alIdent" title="Name the songs in this folder by their sound (AcoustID); you check the names first">Identify songs…</button><button id="alTrash" class="trashb" title="Move this album's archive copy to the Trash. You can get it back from the Trash.">Move to Trash…</button><button id="alCover" title="Straighten, crop and colour-correct the cover, or use a photo of the sleeve">Edit cover…</button></div></div></div>
   <div class="tablewrap" style="margin-top:14px"><table class="altracks"><tbody id="alRows"></tbody></table></div>
@@ -4066,15 +4070,24 @@ function alFavPaint() {
   w.innerHTML = ps.length ? `<button class="favb big ${nsfw ? "devil" : ""} ${all ? "on" : ""}" id="alFav" aria-pressed="${all}">${nsfw ? DEVIL_SVG : STAR_SVG}${all ? "Favorited" : "Favorite album"}</button>` : "";
 }
 document.addEventListener("click", e => { if (!e.target.closest("#alFav")) return; const ps = alTracks.map(t => t.path); favSet(ps, !ps.every(p => FAV.has(p))).catch(err => alert(err.message)); });
-// Albums have their own page (#/album/<folder>): links anywhere go there, and Back returns to where you were.
-function openAlbum(path) {
-  const h = "#/album/" + encodeURIComponent(path);
-  if (location.hash === h) return alRender(path);
-  location.hash = h;
+// An album opens in a panel that slides out over the page you're on (your place in the list stays); "Full page" gives it
+// its own page (#/album/<folder>), which links and Back also use. The same controls move between the two.
+function alMount(toPage) {
+  const from = toPage ? $("#alDlg") : $("#albumPage"), to = toPage ? $("#albumPage") : $("#alDlg");
+  while (from.firstChild) to.appendChild(from.firstChild);
+  $("#alClose").textContent = toPage ? "‹ Back" : "Close"; $("#alClose").setAttribute("aria-label", toPage ? "Back" : "Close");
+  $("#alFull").hidden = toPage;
+}
+function openAlbum(path, page) {
+  if (page || curPage === "album") { const h = "#/album/" + encodeURIComponent(path); if (location.hash === h) return alRender(path); location.hash = h; return; }
+  alMount(false);
+  if (!$("#alDlg").open) $("#alDlg").showModal();
+  alRender(path);
 }
 function loadAlbumPage() {
   const pg = $("#albumPage");
-  if (!pg.firstChild) { const d = $("#alDlg"); while (d.firstChild) pg.appendChild(d.firstChild); }      // the album's controls live on the page now
+  if ($("#alDlg").open) $("#alDlg").close();
+  alMount(true);
   const path = decodeURIComponent(location.hash.replace(/^#\/album\/?/, "").split("?")[0] || "");
   if (!path) { location.hash = "#/library"; return; }
   alRender(path);
@@ -4089,11 +4102,11 @@ async function alRender(path) {
   $("#alArt").innerHTML = a.cover ? `<img alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`;
   $("#alChips").innerHTML = ""; $("#alRows").innerHTML = `<tr><td class="muted">Loading tracks…</td></tr>`; alTracks = []; alFavPaint();
   $("#alIdent").hidden = !/^Music\//.test(path);
-  document.title = a.album + " · Arkstead"; $("#pageTitle").textContent = "Album"; $("#pageDesc").textContent = "";
+  if (curPage === "album") { document.title = a.album + " · Arkstead"; $("#pageTitle").textContent = "Album"; $("#pageDesc").textContent = ""; }
   try {
     const r = await get("/api/album?path=" + encodeURIComponent(path));
     if (alCur !== a) return;                                        // another album was opened meanwhile
-    if (!a.artist && r.tracks[0]) { const t = r.tracks[0]; $("#alSub").textContent = [t.artist, t.year].filter(Boolean).join(" · "); if (t.album) { $("#alTitle").textContent = t.album; document.title = t.album + " · Arkstead"; } }
+    if (!a.artist && r.tracks[0]) { const t = r.tracks[0]; $("#alSub").textContent = [t.artist, t.year].filter(Boolean).join(" · "); if (t.album) { $("#alTitle").textContent = t.album; if (curPage === "album") document.title = t.album + " · Arkstead"; } }
     alTracks = r.tracks; r.tracks.forEach(t => t.fav ? FAV.add(t.path) : FAV.delete(t.path)); alFavPaint();
     const t0 = r.tracks[0] || {}, multiArtist = new Set(r.tracks.map(t => t.artist)).size > 1;
     const fmtq = t => t.codec === "flac" || t.codec === "alac" ? `${(t.codec || "").toUpperCase()} ${t.bits || 16}/${((t.rate || 44100) / 1000).toFixed(1).replace(/\.0$/, "")}` : `${(t.ext || t.codec || "").toUpperCase()} ${t.kbps ? t.kbps + " kbps" : ""}`;
@@ -4109,7 +4122,8 @@ async function alRender(path) {
     alComplete(r, a);
   } catch (e) { $("#alRows").innerHTML = `<tr><td style="color:var(--bad)">${esc(e.message)}</td></tr>`; }
 }
-$("#alClose").onclick = alBack;
+$("#alClose").onclick = () => $("#alDlg").open ? $("#alDlg").close() : alBack();
+$("#alFull").onclick = () => alCur && openAlbum(alCur.path, true);
 // ---- Stacks: copies of one song; the best one plays
 function stkBadge(t) {
   const s = t.stack; if (!s || s.n < 2) return "";
@@ -4281,7 +4295,7 @@ $("#alIdent").onclick = async () => { if (!alCur) return; const p = alCur.path; 
   unk = { groups: [], count: 0 }; renderLibrary(); await loadUnknown(p); renderLibrary();
   setTimeout(() => { const g = [...document.querySelectorAll("[data-unkhear]")].find(b => b.dataset.unkhear === p); if (g) g.closest(".unkg").scrollIntoView({ block: "start", behavior: "smooth" }); }, 50); };
 $("#alTrash").onclick = async () => { if (!alCur) return;
-  try { if (await trashPaths([alCur.path], `the album “${alCur.album}” (${num(alTracks.length)} songs)`)) { lib = null; location.hash = "#/library"; } }
+  try { if (await trashPaths([alCur.path], `the album “${alCur.album}” (${num(alTracks.length)} songs)`)) { lib = null; if ($("#alDlg").open) { $("#alDlg").close(); if (curPage === "library") loadLibrary(); } else location.hash = "#/library"; } }
   catch (e) { alert(e.message); } };
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-tracks]"); if (t) { e.stopPropagation(); return openAlbum(t.dataset.tracks); }
