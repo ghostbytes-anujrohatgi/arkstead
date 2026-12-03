@@ -792,6 +792,7 @@ def api_lost_post(body):
         r = lost.build_virtual(body.get("id", ""))
         media.audit("virtual-cd-built", id=body.get("id"), dest_abs=r["folder"], reason="%d%% rebuilt · %d links" % (r["pct"], r["links"]))
         return {"ok": True, **r}
+    if act == "open-in-music": return lost.open_in_music(body.get("url", ""))
     if act == "apple-playlist":
         r = lost.apple_playlist(body.get("id", ""))
         media.audit("virtual-cd-playlist", id=body.get("id"), reason="%s · %d of %d tracks" % (r["name"], r["added"], r["wanted"]))

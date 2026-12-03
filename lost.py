@@ -438,18 +438,16 @@ on run argv
       set tName to item i of argv
       set tArtist to item (i + 1) of argv
       set hits to {}
+      -- only a song by the same artist: a near name alone ("Believe") finds other people's songs
       try
         if tArtist is "" then
           set hits to (every track of library playlist 1 whose name is tName)
         else
           set hits to (every track of library playlist 1 whose name is tName and artist contains tArtist)
+          if hits is {} then set hits to (every track of library playlist 1 whose name starts with tName and artist contains tArtist)
+          if hits is {} then set hits to (every track of library playlist 1 whose name is tName and album artist contains tArtist)
         end if
       end try
-      if hits is {} then
-        try
-          set hits to (every track of library playlist 1 whose name contains tName)
-        end try
-      end if
       if hits is {} then
         set end of out to "0"
       else
@@ -463,6 +461,14 @@ on run argv
   return out as text
 end run
 '''
+
+
+def open_in_music(url):
+    """Show one Apple Music song in the Music app (its own page there has the + / Add to Library button)."""
+    if not re.match(r"^https://(music|itunes)\.apple\.com/[\w\-./%?=&]+$", url or ""): raise ValueError("not an Apple Music link")
+    import subprocess
+    subprocess.run(["open", "music://" + url.split("://", 1)[1]], check=True, timeout=20)
+    return {"ok": True}
 
 
 def apple_playlist(did):
