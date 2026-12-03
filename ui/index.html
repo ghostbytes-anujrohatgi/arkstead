@@ -727,6 +727,13 @@ button,.btnlike{white-space:nowrap}
 .impdrop b{color:var(--ink);font-size:18px}.impdrop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
 .improw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 0;border-bottom:1.5px solid var(--line)}.improw:last-child{border-bottom:0}
 .gtrow{cursor:pointer}.gtrow:hover{background:var(--sunk)}.gtrow.picked{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.owsvcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.owsvc{display:flex;flex-direction:column;gap:6px;padding:12px;border:1.5px solid var(--line);border-radius:14px}.owsvc.on{border-color:var(--good)}
+.owkey{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.svcs{display:flex;flex-wrap:wrap;gap:4px}
+.svc{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:600;padding:2px 7px;border-radius:7px;border:1px solid var(--line);color:var(--muted);text-decoration:none;white-space:nowrap}
+.svc.yes{color:var(--good);border-color:color-mix(in srgb,var(--good) 45%,transparent)}.svc.no{color:var(--muted)}.svc.off{opacity:.55}
+.svc.unk a{color:inherit;text-decoration:none}.svc.unk button{min-height:0;padding:0 4px;font-size:11px;border-radius:5px;line-height:1.4}
 .pickbar>*{width:auto!important;margin:0!important}
 .gtile.picked{outline:3px solid var(--accent);outline-offset:-3px}.gtile.picked::after{content:"✓";position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--bg,#000);font-weight:800;display:grid;place-items:center;font-size:14px}
 .pickbar{height:auto!important;min-height:0!important;top:auto!important;position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:55;width:max-content;max-width:calc(100vw - 32px);display:flex!important;flex-direction:row!important;grid-column:1/-1;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:14px;background:var(--panel);border:1.5px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.4)}
@@ -1761,10 +1768,10 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   <section class="card span12" data-page="ownership" style="display:flex;flex-direction:column;gap:14px" hidden>
     <div class="tiles" id="owTiles"></div>
     <div id="owScan"></div>
-    <div id="owSubs" class="chips"></div>
+    <div id="owSubs"></div>
     <div id="owPlan"></div>
     <div class="row"><div class="tabs" id="owTabs"></div><input id="owQ" type="search" placeholder="Filter albums" aria-label="Filter albums" style="max-width:220px"></div>
-    <div class="tablewrap"><table id="owTable"><thead><tr><th>Album</th><th>Your copy</th><th>Apple Music</th><th>Suggestion</th><th></th></tr></thead><tbody id="owRows"></tbody></table></div>
+    <div class="tablewrap"><table id="owTable"><thead><tr><th>Album</th><th>Your copy</th><th>Where it streams</th><th>Suggestion</th><th></th></tr></thead><tbody id="owRows"></tbody></table></div>
     <div id="owFilms" class="small muted"></div>
   </section>
 
@@ -4452,10 +4459,16 @@ document.addEventListener("dragend", () => { rbvDrag = null; });
 
 // ---------- Ownership ----------
 let ow = null, owF = "", owPoll = 0;
-const OW_COV = { covered: ["ok", "On Apple Music"], only_you: ["warn", "Only you have it"], unchecked: ["", "Not checked yet"], close: ["warn", "Close match · check"] };
-const OW_PLAN = { stream: ["Stream instead of re-buying", "Your copy is low quality and Apple Music has it. Accepting means it leaves the Re-buy carts; your files stay."],
-  "buy-or-keep": ["Buy a better copy, or keep yours", "Low quality and nobody streams it — your copy matters. It's in the Re-buy carts."],
-  protect: ["Keep these backed up", "Good copies that aren't on your subscription. If they're lost, they're gone."] };
+const OW_COV = { covered: ["ok", "On your subscription"], only_you: ["warn", "Only you have it"], unchecked: ["", "Not checked yet"], unknown: ["", "Can't tell yet"] };
+const OW_PLAN = { stream: ["Stream instead of re-buying", "Your copy is low quality and a service you pay for has it. Accepting means it leaves the Re-buy carts; your files stay."],
+  "buy-or-keep": ["Buy a better copy, or keep yours", "Low quality and none of your subscriptions has it: your copy matters. It's in the Re-buy carts."],
+  protect: ["Keep these backed up", "Good copies none of your subscriptions has. If they're lost, they're gone."] };
+const OW_SHORT = { "apple-music": "Apple", spotify: "Spotify", tidal: "Tidal", "youtube-music": "YouTube", "amazon-music": "Amazon", deezer: "Deezer" };
+const OW_SEARCH = { "apple-music": "https://music.apple.com/us/search?term=", spotify: "https://open.spotify.com/search/", tidal: "https://tidal.com/search?q=",
+  "youtube-music": "https://music.youtube.com/search?q=", "amazon-music": "https://music.amazon.com/search/", deezer: "https://www.deezer.com/search/" };
+const OW_KEYS = { spotify: ["developer.spotify.com/dashboard", "https://developer.spotify.com/dashboard", "Create app (any name; Redirect URI http://127.0.0.1), tick Web API, then copy the Client ID and Client secret."],
+  tidal: ["developer.tidal.com", "https://developer.tidal.com/dashboard", "Create an app, then copy its Client ID and Client secret."] };
+let owKeyFor = "";
 async function loadOwnership() {
   clearTimeout(owPoll);
   try { ow = await get("/api/ownership"); } catch (e) { $("#owRows").innerHTML = `<tr><td colspan="5" class="bad">${esc(e.message)}</td></tr>`; return; }
@@ -4463,41 +4476,74 @@ async function loadOwnership() {
   if (curPage === "ownership" && ow.job.state === "running") owPoll = setTimeout(loadOwnership, 4000);
 }
 function renderOwnership() {
-  const c = ow.counts, j = ow.job;
-  $("#owTiles").innerHTML = [["Albums you own", c.albums, ""], ["On Apple Music", c.covered, "var(--good)"], ["Only you have", c.only_you, "var(--warn)"], ["Not checked yet", c.unchecked + c.close, ""]]
-    .map(([t, n, col]) => `<div class="tile"><span>${t}</span><b style="color:${col || "inherit"}">${num(n)}</b></div>`).join("");
+  const c = ow.counts, j = ow.job, mine = ow.subscriptions.filter(x => x.on);
+  $("#owTiles").innerHTML = [["Albums you own", c.albums, ""], [mine.length ? "On your subscriptions" : "Pick your subscriptions below", mine.length ? c.covered : "—", "var(--good)"], ["Only you have", c.only_you, "var(--warn)"], ["Can't tell / not checked", c.unknown + c.unchecked, ""]]
+    .map(([t, n, col]) => `<div class="tile"><span>${t}</span><b style="color:${col || "inherit"}">${typeof n === "number" ? num(n) : n}</b></div>`).join("");
   const left = c.unchecked;
   $("#owScan").innerHTML = `<div class="lost-card" style="margin:0"><div class="row" style="flex-wrap:wrap;gap:10px">
-      <div style="display:flex;align-items:center;gap:12px;flex:1;min-width:260px"><div class="bar" style="flex:1;max-width:420px" role="progressbar" aria-valuenow="${ow.checked_pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Albums checked"><i style="width:${ow.checked_pct}%"></i></div><b>${ow.checked_pct}% checked</b>${ow.covered_pct != null ? `<span class="small muted">· ${ow.covered_pct}% of checked albums are on Apple Music</span>` : ""}</div>
-      ${j.state === "running" ? `<span class="small muted">Checking Apple · ${j.done} of ${j.total}…</span>` : left ? `<button class="primary" data-owcheck="1">Check ${left} album${left === 1 ? "" : "s"} on Apple Music · about ${Math.max(1, Math.round(left * 3.3 / 60))} min</button>` : `<button data-owcheck="all">Check all again</button>`}</div>
-    <div class="small muted">Sends only artist and album names to Apple's public search — no account, nothing about your files.</div></div>`;
-  $("#owSubs").innerHTML = `<span class="small muted">Your subscriptions:</span>` + ow.subscriptions.map(s => s.connected
-      ? `<span class="chip ${s.on ? "ok" : ""}">${esc(s.name)} · ${s.on ? "on" : "off"}</span>`
-      : `<a class="chip" href="#/integrations" title="Needs a developer app and sign-in — see Integrations">${esc(s.name)} · not connected</a>`).join("");
+      <div style="display:flex;align-items:center;gap:12px;flex:1;min-width:260px"><div class="bar" style="flex:1;max-width:420px" role="progressbar" aria-valuenow="${ow.checked_pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Albums checked"><i style="width:${j.state === "running" ? Math.round(100 * j.done / (j.total || 1)) : ow.checked_pct}%"></i></div><b>${j.state === "running" ? `${j.done} of ${j.total}` : ow.checked_pct + "% checked"}</b></div>
+      ${j.state === "running" ? `<span class="small muted">Checking every service · ${j.done} of ${j.total} albums… (shows in the top bar; you can leave this page)</span>`
+        : `<span style="display:flex;gap:8px;flex-wrap:wrap">${left ? `<button class="primary" data-owcheck="1">Check ${left} album${left === 1 ? "" : "s"} on every service · about ${Math.max(1, Math.round(left * 9 / 60))} min</button>` : ""}<button data-owcheck="all">${left ? "Re-check all" : "Check all again"}</button></span>`}</div>
+    ${j.state === "error" ? `<div class="small" style="color:var(--bad)">${esc(j.error || "")}</div>` : ""}
+    <div class="small muted">Only artist and album names go to Apple, Deezer, MusicBrainz and (once connected) Spotify and Tidal. No account of yours, nothing about your files.</div></div>`;
+  const kf = document.querySelector("[data-owkeyform]"), kv = kf ? { id: kf.elements.id.value, secret: kf.elements.secret.value, focus: document.activeElement && document.activeElement.name } : null;   // a refresh mustn't wipe what you typed
+  $("#owSubs").innerHTML = `<h3 class="h2" style="margin:0 0 6px">Which do you pay for?</h3><div class="owsvcs">${ow.subscriptions.map(x => `<div class="owsvc ${x.on ? "on" : ""}">
+      <label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" data-owsub="${x.id}" ${x.on ? "checked" : ""}> ${esc(x.name)}</label>
+      <div class="bar" style="height:6px" title="${x.yes} of ${c.albums} albums found"><i style="width:${x.pct}%"></i></div>
+      <span class="small">${x.pct}% of your albums${x.no ? ` · ${num(x.no)} not on it` : ""}${x.unknown ? ` · <span class="muted">${num(x.unknown)} can't tell</span>` : ""}</span>
+      <span class="small muted">Checked by ${esc(x.how)}${x.keys ? ` · <button class="linkish" data-owkeys="${x.id}">${x.connected ? "change key" : "connect for exact answers"}</button>` : ""}</span>
+      ${owKeyFor === x.id ? `<form class="owkey" data-owkeyform="${x.id}"><span class="small">Make a free developer app at <a href="${OW_KEYS[x.id][1]}" target="_blank" rel="noopener">${OW_KEYS[x.id][0]}</a>. ${OW_KEYS[x.id][2]} The key stays on this Mac.</span>
+        <input name="id" placeholder="Client ID" autocomplete="off" required><input name="secret" type="password" placeholder="Client secret" autocomplete="off" required>
+        <span style="display:flex;gap:6px"><button class="primary small" type="submit">Connect</button>${x.connected ? `<button class="small" type="button" data-owkeyoff="${x.id}">Disconnect</button>` : ""}<button class="small" type="button" data-owkeys="">Cancel</button></span></form>` : ""}
+    </div>`).join("")}</div>`;
+  const kf2 = document.querySelector("[data-owkeyform]");
+  if (kf2 && kv) { kf2.elements.id.value = kv.id; kf2.elements.secret.value = kv.secret; if (kv.focus && kf2.elements[kv.focus]) kf2.elements[kv.focus].focus(); }
   const p = ow.plan;
   $("#owPlan").innerHTML = `<div class="owplan">${Object.keys(OW_PLAN).map(k => `<button class="lost-card owp ${owF === "plan:" + k ? "on" : ""}" data-owf="plan:${k}" style="margin:0;text-align:left"><b>${num(p[k] || 0)}</b><span><b>${OW_PLAN[k][0]}</b><span class="small muted">${OW_PLAN[k][1]}</span></span></button>`).join("")}</div>
-    ${p.stream ? `<div class="row" style="justify-content:flex-start;gap:10px;margin-top:8px"><button data-rball="subscription|streaming" data-owafter="1">Accept all ${p.stream} on Apple Music</button><span class="small muted">Marks them “streaming” in Re-buy. Nothing is deleted.</span></div>` : ""}`;
-  const tabs = [["", "All", c.albums], ["covered", "On Apple Music", c.covered], ["only_you", "Only you have", c.only_you], ["unchecked", "Not checked", c.unchecked], ["close", "Close match", c.close]];
+    ${p.stream ? `<div class="row" style="justify-content:flex-start;gap:10px;margin-top:8px"><button data-rball="subscription|streaming" data-owafter="1">Accept all ${p.stream} as streaming</button><span class="small muted">Marks them “streaming” in Re-buy. Nothing is deleted.</span></div>` : ""}`;
+  const tabs = [["", "All", c.albums], ["covered", "On your subscription", c.covered], ["only_you", "Only you have", c.only_you], ["unknown", "Can't tell", c.unknown], ["unchecked", "Not checked", c.unchecked]];
   $("#owTabs").innerHTML = tabs.filter(t => !t[0] || t[2]).map(([k, l, n]) => `<button data-owf="${k}" class="${owF === k ? "on" : ""}">${l} · ${n}</button>`).join("");
   const q = ($("#owQ").value || "").toLowerCase();
   const rows = ow.albums.filter(a => (!owF || (owF.startsWith("plan:") ? a.plan === owF.slice(5) : a.coverage === owF)) && (!q || `${a.artist} ${a.album}`.toLowerCase().includes(q)));
   const tc = { low: "warn", ok: "", good: "ok", lossless: "act", "hi-res": "act" };
-  $("#owRows").innerHTML = rows.map(a => { const cv = OW_COV[a.coverage], ap = a.apple;
+  const order = ow.subscriptions.slice().sort((x, y) => y.on - x.on).map(x => x.id);
+  $("#owRows").innerHTML = rows.slice(0, 400).map(a => { const cv = OW_COV[a.coverage];
+    const svc = order.map(k => { const v = a.services[k] || {}, on = mine.some(m => m.id === k), t = OW_SHORT[k];
+      const term = encodeURIComponent(`${a.artist} ${a.album}`.trim());
+      if (v.state === "yes") return `<a class="svc yes ${on ? "" : "off"}" href="${esc(v.url || OW_SEARCH[k] + term)}" target="_blank" rel="noopener" title="${esc(t)} has it${v.via ? " (" + esc(v.via) + ")" : ""}">✓ ${t}</a>`;
+      if (v.state === "no") return `<span class="svc no ${on ? "" : "off"}" title="${esc(t)} doesn't have it (${esc(v.via || "")})">✗ ${t}</span>`;
+      return on ? `<span class="svc unk"><a href="${OW_SEARCH[k] + term}" target="_blank" rel="noopener" title="Can't tell: search ${esc(t)} yourself, then answer">? ${t}</a><button data-owans="${esc(a.id)}\u0001${k}\u0001yes" title="It's on ${esc(t)}">✓</button><button data-owans="${esc(a.id)}\u0001${k}\u0001no" title="Not on ${esc(t)}">✗</button></span>` : ""; }).join("");
     return `<tr><td><b>${esc(a.album)}</b><div class="small muted">${esc(a.artist || "")}${a.year ? " · " + esc(a.year) : ""}</div></td>
       <td><span class="chip ${tc[a.tier] || ""}">${esc(a.tier)}</span></td>
-      <td><span class="chip ${cv[0]}">${cv[1]}</span>${ap && ap.url ? ` <a class="small" href="${esc(ap.url)}" target="_blank" rel="noopener">open ↗</a>` : ""}${ap && a.coverage === "close" ? `<div class="small muted">Apple: ${esc(ap.album)}</div>` : ""}</td>
+      <td><span class="chip ${cv[0]}" style="margin-bottom:4px">${cv[1]}</span><div class="svcs">${svc}</div></td>
       <td class="small">${a.mark ? `<span class="chip ok">${esc(a.mark === "streaming" ? "streaming" : a.mark === "keep" ? "keeping mine" : a.mark)}</span>` : a.plan ? esc(OW_PLAN[a.plan][0]) : "—"}</td>
-      <td><div class="rowact">${a.coverage === "close" ? `<button class="small primary" data-rbmark="${esc(a.id)}\u0001confirm" data-owafter="1">Right album</button><button class="small" data-rbmark="${esc(a.id)}\u0001reject" data-owafter="1">Wrong</button>` : ""}${a.plan === "stream" && !a.mark ? `<button class="small" data-rbmark="${esc(a.id)}\u0001streaming" data-owafter="1">Stream it</button>` : ""}${playBtn(a.id, a.album)}${finderBtn(a.id)}</div></td></tr>`; }).join("")
+      <td><div class="rowact">${a.plan === "stream" && !a.mark ? `<button class="small" data-rbmark="${esc(a.id)}\u0001streaming" data-owafter="1">Stream it</button><button class="small" data-rbmark="${esc(a.id)}\u0001keep" data-owafter="1">Keep mine</button>` : ""}<button class="small" data-owone="${esc(a.id)}" title="Check this album again on every service">Re-check</button></div></td></tr>`; }).join("")
     || `<tr><td colspan="5" class="muted">No albums here.</td></tr>`;
   $("#owFilms").innerHTML = ow.films ? `${ow.films} film${ow.films === 1 ? "" : "s"} in the archive. Film coverage needs a streaming catalogue service, which isn't set up.`
     : "Films: none in the archive yet. Ripped video DVDs will show here; checking film coverage needs a streaming catalogue service, which isn't set up.";
 }
+const owPost = async (body, btn) => { try { return await post("/api/ownership", body, btn ? { btn } : undefined); } catch (err) { alert(err.message); } };
 document.addEventListener("click", async e => {
   const f = e.target.closest("[data-owf]"); if (f) { owF = owF === f.dataset.owf && f.dataset.owf.startsWith("plan:") ? "" : f.dataset.owf; return renderOwnership(); }
-  const b = e.target.closest("[data-owcheck]"); if (b) { b.disabled = true;
-    try { const r = await post("/api/rebuy", { action: "check", all_albums: true, only_unchecked: b.dataset.owcheck === "1" }); toast(`Checking ${r.total} album${r.total === 1 ? "" : "s"} on Apple Music`); } catch (err) { alert(err.message); }
-    return loadOwnership(); }
+  const b = e.target.closest("[data-owcheck]"); if (b) { b.disabled = true; const r = await owPost({ action: "check", all: b.dataset.owcheck === "all" }); if (r) toast(r.job.total ? `Checking ${r.job.total} albums on every service` : "Nothing new to check"); return loadOwnership(); }
+  const one = e.target.closest("[data-owone]"); if (one) { one.disabled = true; await owPost({ action: "check", all: true, ids: [one.dataset.owone] }); toast("Checking that album…"); return loadOwnership(); }
+  const k = e.target.closest("[data-owkeys]"); if (k) { owKeyFor = k.dataset.owkeys; return renderOwnership(); }
+  const ko = e.target.closest("[data-owkeyoff]"); if (ko) { await owPost({ action: "keys", service: ko.dataset.owkeyoff }); owKeyFor = ""; toast("Disconnected"); return loadOwnership(); }
+  const an = e.target.closest("[data-owans]"); if (an) { const [folder, service, state] = an.dataset.owans.split("\u0001"); await owPost({ action: "answer", folder, service, state }); return loadOwnership(); }
   if (e.target.closest("[data-owafter]") && curPage === "ownership") setTimeout(loadOwnership, 400);
+});
+document.addEventListener("change", async e => {
+  const s = e.target.closest("[data-owsub]"); if (!s) return;
+  const subs = [...document.querySelectorAll("[data-owsub]")].filter(x => x.checked).map(x => x.dataset.owsub);
+  await owPost({ action: "subs", subs }); loadOwnership();
+});
+document.addEventListener("submit", async e => {
+  const f = e.target.closest("[data-owkeyform]"); if (!f) return;
+  e.preventDefault();
+  const btn = f.querySelector("button[type=submit]"); btn.disabled = true; btn.textContent = "Checking…";
+  const r = await owPost({ action: "keys", service: f.dataset.owkeyform, id: f.elements.id.value, secret: f.elements.secret.value });
+  btn.disabled = false; btn.textContent = "Connect";
+  if (r && r.connected) { owKeyFor = ""; toast("Connected. Re-check all to get exact answers."); loadOwnership(); }
 });
 document.addEventListener("input", e => { if (e.target.id === "owQ") renderOwnership(); });
 
