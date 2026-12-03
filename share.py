@@ -50,13 +50,13 @@ def item(kind, path):
     """What we know about the thing being shared (from the search index). Refuses private things."""
     path = (path or "").strip("/")
     if kind == "album":
-        rs = _rows("SELECT artist, album, year, nsfw, top, type FROM items WHERE type='music' AND (folder=? OR folder LIKE ?)", (path, path + "/%"))
+        rs = _rows("SELECT artist, album, year, nsfw, top, type, duration FROM items WHERE type='music' AND (folder=? OR folder LIKE ?)", (path, path + "/%"))
         if not rs: raise ValueError("that album isn't in the index yet")
         if any(r["nsfw"] or (r["top"] or "").startswith("NSFW") for r in rs): raise ValueError("private items can't be shared")
         arts = {r["artist"] for r in rs if r["artist"]}
         pick = lambda k: max((r[k] for r in rs if r[k]), key=lambda v: sum(1 for r in rs if r[k] == v), default="")
         return {"kind": "album", "title": _clean_title(pick("album") or os.path.basename(path)),
-                "artist": pick("artist") if len(arts) <= 2 else "Various Artists", "year": pick("year"), "tracks": len(rs)}
+                "artist": pick("artist") if len(arts) <= 2 else "Various Artists", "year": pick("year"), "tracks": len(rs), "duration": sum(r["duration"] or 0 for r in rs)}
     rs = _rows("SELECT artist, album, title, name, year, nsfw, top, type, shelf, duration FROM items WHERE path=?", (path,))
     if not rs: raise ValueError("that file isn't in the index yet")
     r = rs[0]
@@ -156,17 +156,26 @@ def links(it, ap):
     return out
 
 
+def _len(secs):
+    secs = int(secs or 0)
+    if not secs: return ""
+    h, m = divmod(secs // 60, 60)
+    return "%d h %d min" % (h, m) if h else "%d:%02d" % (secs // 60, secs % 60)
+
+
 def message(it, ls):
+    """Everything about it, then a link per service: what you'd send a friend."""
+    yr = " (%s)" % it["year"] if it.get("year") else ""
     if it["kind"] == "movie":
-        head = "🎬 %s%s" % (it["title"], " (%s)" % it["year"] if it.get("year") else "")
+        lines = ["🎬 %s%s" % (it["title"], yr)]
     elif it["kind"] == "album":
-        head = "💿 %s — %s%s" % (it["title"], it["artist"], " (%s)" % it["year"] if it.get("year") else "")
+        lines = ["💿 %s" % it["title"], " · ".join(x for x in (it["artist"] + yr, "%d songs" % it["tracks"] if it.get("tracks") else "", _len(it.get("duration"))) if x)]
     else:
-        head = "🎵 %s — %s%s" % (it["title"], it["artist"], " · from %s" % it["album"] if it.get("album") else "")
-    best = next((l for l in ls if l["how"] == "exact"), None)
-    lines = [head]
-    if best: lines.append(("Open it: " if best["app"] == "Any music app" else "%s: " % best["app"]) + best["url"])
-    else: lines.append("Search for it in your music app" if it["kind"] != "movie" else "Find where to watch: " + ls[1]["url"])
+        lines = ["🎵 %s" % it["title"], " · ".join(x for x in (it["artist"], (it["album"] + yr) if it.get("album") else it.get("year") or "", _len(it.get("duration"))) if x)]
+    lines.append("")
+    want = ("Any music app", "Apple Music", "Spotify", "YouTube Music") if it["kind"] != "movie" else ("Apple TV", "JustWatch", "YouTube (trailer)")
+    for l in ls:
+        if l["app"] in want: lines.append("%s: %s" % ("Open in any app" if l["app"] == "Any music app" else l["app"], l["url"]))
     return "\n".join(lines)
 
 
@@ -180,4 +189,4 @@ def share(kind, path, look=False):
     else: ap = None
     ls = links(it, ap)
     looked = look or bool(cached) or ap is not None
-    return {"item": it, "apple": ap, "links": ls, "message": message(it, ls), "looked_up": looked}
+    return {"item": it, "apple": ap, "links": ls, "message": message(it, ls), "head": message(it, ls).split("\n\n")[0], "looked_up": looked}

@@ -107,6 +107,9 @@ def date_from(rel, mtime):
     return dt.datetime.fromtimestamp(mtime).strftime("%Y-%m-%d")
 
 
+DISC_ID = re.compile(r"^(CD|DVD|BD)-\d{3,5}$", re.I)
+
+
 def row_for(rel, st):
     parts = rel.split("/")
     top, ext = parts[0], os.path.splitext(rel)[1].lower().lstrip(".")
@@ -134,6 +137,9 @@ def row_for(rel, st):
             r["quality"] = tier(r["codec"], r["bits"], r["rate"], r["kbps"], ext)
             r["artist"] = t.get("album_artist") or t.get("albumartist") or t.get("artist")
             r["album"], r["title"] = t.get("album"), t.get("title") or r["name"]
+            if r["album"] and DISC_ID.match(r["album"].strip()):     # "CD-0029" is the disc it came from, not its album
+                m = re.search(r"originally on (.+)$", str(t.get("comment") or t.get("description") or ""))
+                r["album"] = m.group(1).strip() if m else None
             tr = re.match(r"\d+", str(t.get("track") or ""))
             r["track"] = int(tr.group()) if tr else None
             y = re.match(r"\d{4}", str(t.get("date") or t.get("year") or ""))
@@ -147,7 +153,7 @@ def row_for(rel, st):
     if typ == "music":     # fall back to the archive's own Artist/Year - Album folders
         if not r["album"] or not r["artist"]:
             fp = r["folder"].split("/")
-            if len(fp) >= 4:
+            if len(fp) >= 4 and not fp[2].startswith("_") and fp[3] != "Floating songs" and not DISC_ID.match(fp[3]):
                 r["artist"] = r["artist"] or fp[2]
                 m = re.match(r"(\d{4}) - (.*)", fp[3])
                 r["album"] = r["album"] or (m.group(2) if m else fp[3])
@@ -409,7 +415,18 @@ def set_favorite(paths, on):
         if on: c.execute("INSERT OR IGNORE INTO favorites VALUES(?,?)", (p, ts))
         else: c.execute("DELETE FROM favorites WHERE path=?", (p,))
     c.commit(); c.close()
+    audit("favorite" if on else "unfavorite", paths=list(paths)[:500], n=len(paths), by="owner (web UI)")     # a record, so lost stars can be put back
     return len(paths)
+
+
+def repath(pairs):
+    """Files we moved inside the archive: their favorites and song tags follow them (call before forget())."""
+    c = db()
+    for o, n in pairs:
+        for t in ("favorites", "song_tags"):
+            try: c.execute("UPDATE OR IGNORE %s SET path=? WHERE path=?" % t, (n, o))
+            except sqlite3.OperationalError: pass
+    c.commit(); c.close()
 
 
 
