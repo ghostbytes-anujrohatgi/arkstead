@@ -839,6 +839,7 @@ def start_sync(did, reason="manual", allow_risky=False):
         root = p["root"]
         os.makedirs(root, exist_ok=True)
         man = read_manifest(root); files = man.setdefault("files", {})
+        job["on_count"] = len(files); job["on_bytes"] = sum(x.get("size", 0) for x in files.values())   # live, for the space bar
         man.update(device=did, view=p["view"], note="Written by Arkstead. Only files listed here are ever changed or removed.")
         n = 0
         for r in p["remove"]:
@@ -846,7 +847,8 @@ def start_sync(did, reason="manual", allow_risky=False):
             full = os.path.join(root, r["rel"])
             try:
                 if os.path.isfile(full) and not os.path.islink(full): os.unlink(full)
-                files.pop(r["rel"], None); job["removed"] += 1
+                gone = files.pop(r["rel"], None); job["removed"] += 1
+                if gone: job["on_count"] -= 1; job["on_bytes"] -= gone.get("size", 0)
                 audit("device-removed", source=did, dest_abs=full, reason="left the view · removed from the device only")
                 d = os.path.dirname(full)
                 while d.startswith(root + os.sep) and not os.listdir(d):
@@ -857,11 +859,13 @@ def start_sync(did, reason="manual", allow_risky=False):
         for w in p["add"] + p["update"]:
             if job.get("stop"): break
             job["current"] = os.path.splitext(os.path.basename(w["rel"]))[0][:80]
+            t_file = time.time()
             dst = os.path.join(root, w["rel"])
             try:
                 if os.path.exists(dst) and w["rel"] not in files:
                     if not w.get("conv") and os.path.getsize(dst) == w["src_size"]:      # ours, from a sync that was cut off
                         files[w["rel"]] = {"src": os.path.relpath(w["src"], ARCHIVE), "size": w["src_size"], "src_size": w["src_size"], "mtime": w["mtime"], "sha256": None}
+                        job["on_count"] += 1; job["on_bytes"] += w["src_size"]
                         job["copied"] += 1; job["done"] += 1; n += 1; job["bytes_done"] += w["size"]; continue
                     raise IOError("a file you put there already has this name — left alone")
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -887,7 +891,12 @@ def start_sync(did, reason="manual", allow_risky=False):
                     if fat_fs: os.utime(dst, (w["mtime"], w["mtime"]))      # times only: copying macOS extras makes "._" files players show as broken songs
                     else: shutil.copystat(w["src"], dst)
                 except OSError: pass
+                old = files.get(w["rel"])
                 files[w["rel"]] = {"src": os.path.relpath(w["src"], ARCHIVE), "size": w["size"], "src_size": w["src_size"], "mtime": w["mtime"], "sha256": h}
+                job["on_count"] += 0 if old else 1; job["on_bytes"] += w["size"] - (old or {}).get("size", 0)
+                el = time.time() - t_file
+                if el > 0.05:                                   # bytes a second, smoothed over the last few songs
+                    sp = w["size"] / el; job["speed"] = sp if not job.get("speed") else 0.6 * job["speed"] + 0.4 * sp
                 if w.get("conv"): files[w["rel"]]["converted"] = "aac-256" if w["conv"]["to"] == "aac" else "flac-%d-%d" % (w["conv"]["bits"], w["conv"]["rate"])
                 job["copied"] += 1
                 audit("device-copied", source=did, src_abs=w["src"], dest_abs=dst, sha256=h, size=w["size"])
@@ -1010,6 +1019,9 @@ def status():
                         total=v["total"] if v else d.get("total"), on_device=len(man.get("files", {})),
                         on_device_bytes=sum(x.get("size", 0) for x in man.get("files", {}).values()),
                         job=next((j for j in sorted(jobs.values(), key=lambda j: j["id"], reverse=True) if j["device"] == d["id"]), None)))
+        j = out[-1]["job"]
+        if j and j.get("running") and "on_bytes" in j:        # mid-sync: the manifest is only saved every 25 songs
+            out[-1].update(on_device=j["on_count"], on_device_bytes=j["on_bytes"])
     changed = False
     for d in out:
         if d.get("connected") and d.get("free") is not None:

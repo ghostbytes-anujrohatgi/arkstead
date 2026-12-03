@@ -2816,6 +2816,7 @@ document.addEventListener("change", async e => {
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#devPop").hidden) { $("#devPop").hidden = true; $("#devPill").setAttribute("aria-expanded", "false"); $("#devPill").focus(); } });
 addEventListener("resize", () => { if (!$("#devPop").hidden) dpPlace(); });
 setInterval(pollDevicePill, 6000); setTimeout(pollDevicePill, 600);
+setInterval(() => { if (dpLive && (dpLive.devices || []).some(d => d.job && d.job.running)) pollDevicePill(); }, 1500);   // live progress and space while copying
 // ---- grouped plan: sources by what they need, files by where they go
 const plOpen = (() => { try { return JSON.parse(localStorage.getItem("plOpen") || "{}"); } catch (_) { return {}; } })();
 function plSrcState(s) {
@@ -5516,11 +5517,12 @@ function dStore(d, label) {           // one place music is kept: the player's m
     <div class="dtiles">${tiles}<button type="button" class="dslot" data-dcass="${esc(d.id)}">${(d.cassettes || []).length ? "+ add or change cassettes" : "+ put a cassette here"}</button></div>
   </div>`;
 }
-function syncLeft(j) {                 // " · about 9 min left", from how fast it has copied so far
+function syncLeft(j) {                 // " · 9.7 MB/s · about 9 min left"
   const el = j.t0 ? Date.now() / 1000 - j.t0 : 0;
   if (!j.bytes_done || el < 8 || !j.bytes) return "";
-  const s = (j.bytes - j.bytes_done) / (j.bytes_done / el);
-  return s < 60 ? " · under a minute left" : s < 3600 ? ` · about ${Math.ceil(s / 60)} min left` : ` · about ${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min left`;
+  const rate = j.speed || j.bytes_done / el, s = Math.max(0, j.bytes - j.bytes_done) / rate;
+  const sp = rate >= 1048576 ? `${(rate / 1048576).toFixed(rate >= 10485760 ? 0 : 1)} MB/s` : `${Math.round(rate / 1024)} KB/s`;
+  return ` · ${sp} · ` + (s < 60 ? "under a minute left" : s < 3600 ? `about ${Math.ceil(s / 60)} min left` : `about ${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min left`);
 }
 function dPlayerCard(d, cards) {
   const all = [d].concat(cards), job = all.map(x => x.job).find(j => j && j.running), conn = d.kind === "card" ? d.connected : d.connected || cards.some(c => c.connected);
