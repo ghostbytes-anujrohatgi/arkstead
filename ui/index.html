@@ -2718,7 +2718,7 @@ function renderDevPop() {
     const tabs = targets.length > 1 ? `<div class="dptabs" role="tablist" aria-label="Storage in ${esc(p.name)}">${targets.map(x => `<button role="tab" aria-selected="${x.id === t.id}" class="${x.id === t.id ? "on" : ""}" data-dptab="${esc(p.id)}|${esc(x.id)}" data-dpdrop="${esc(x.id)}|" title="Drop a cassette here to put it on this storage">${tabName(x)}<span>${(x.cassettes || []).length} cassette${(x.cassettes || []).length === 1 ? "" : "s"} · ${x.free != null ? fmt(x.free) + " free" : ""}</span></button>`).join("")}</div>` : "";
     const hint = selC ? `<div class="dphint" aria-live="polite"><span>${cands.length ? `Tap a cassette below to swap it for <b>${esc(selC.name)}</b>, or` : `<b>${esc(selC.name)}</b>:`}</span><button class="small" data-dpout="${esc(t.id)}|${esc(sel)}">Take it out</button>${cxUseSelect(selC, ((t.cassettes || []).find(x => x.id === sel) || {}).use, `data-dpuse="${esc(t.id)}|${esc(sel)}"`)}<a class="small" href="#/cassettes/${encodeURIComponent(sel)}" data-dpgo="1">Open it →</a><button class="small" data-dpsel="${esc(t.id)}|${esc(sel)}">Cancel</button></div>`
       : `<div class="dphint">${cands.length ? `Tap a cassette to put it in, or drag it onto a slot. Drop one on a cassette that's in to swap them.` : `Every cassette is already in it.`}</div>`;
-    return `<section class="dpdev"><div class="row" style="gap:8px"><b style="font-size:15px">${esc(p.name)}</b><span class="chip ok" style="min-height:0">plugged in</span><span style="flex:1"></span><a class="small" href="#/devices" data-dpgo="1">Device page →</a></div>${nc}${tabs}
+    return `<section class="dpdev"><div class="row" style="gap:8px"><b style="font-size:15px">${esc(p.name)}</b><span class="chip ok" style="min-height:0">plugged in</span><span style="flex:1"></span><button class="small" data-dpeject="${esc(targets.filter(x => x.connected).map(x => x.id).join(","))}" ${targets.some(x => x.job && x.job.running) ? "disabled" : ""} title="Eject ${esc(p.name)}${targets.length > 1 ? " and its card" : ""}: safe to unplug" style="min-height:28px;padding:0 10px;display:inline-flex;gap:4px;align-items:center"><svg viewBox="0 0 24 24" aria-hidden="true" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l7 8H5z"/><path d="M5 18h14"/></svg>Eject</button><a class="small" href="#/devices" data-dpgo="1">Device page →</a></div>${nc}${tabs}
       ${total ? `<div><div class="dpcap" title="blue: from the archive · grey: other files"><i style="width:${(100 * ours / total).toFixed(1)}%;background:var(--accent)"></i><i style="width:${(100 * other / total).toFixed(1)}%;background:#5f7391"></i></div><div class="small muted" style="margin-top:4px">${free != null ? `<b style="color:var(--ink)">${fmt(free)} free</b> of ${fmt(total)}` : fmt(total)} · ${num(t.on_device || 0)} songs on it · holds as many cassettes as fit</div></div>` : ""}
       <div class="dpdeck" aria-label="Cassettes in ${esc(t.kind === "card" ? t.label || t.name : p.name)}">${(t.cassettes || []).map(sl => dpTileHtml(t, sl)).join("")}
         <div class="dptile empty" role="button" tabindex="0" data-dpdrop="${esc(t.id)}|" data-dpempty="${esc(t.id)}" title="Drop a cassette here"><b>+</b>${(t.cassettes || []).length ? "Room for more" : "Empty"}<span class="sub">${cands.length ? "drop or tap below" : "no other cassette yet"}</span></div></div>
@@ -2761,7 +2761,8 @@ document.addEventListener("click", async e => {
   if (pop.hidden) return;
   if (!e.target.closest("#devPop,#devPill")) { pop.hidden = true; $("#devPill").setAttribute("aria-expanded", "false"); return; }
   if (e.target.closest("[data-dpgo]")) { pop.hidden = true; return; }
-  const b = e.target.closest("[data-dptab],[data-dpout],[data-dpto],[data-dpsel],[data-dpslot],[data-dpempty],[data-dpsync],[data-dpstop]"); if (!b) return;
+  const b = e.target.closest("[data-dptab],[data-dpout],[data-dpto],[data-dpsel],[data-dpslot],[data-dpempty],[data-dpsync],[data-dpstop],[data-dpeject]"); if (!b) return;
+  if (b.dataset.dpeject) { b.disabled = true; try { const r = await post("/api/devices", { action: "eject", id: b.dataset.dpeject }); toast(`${r.ejected} ejected — safe to unplug`); } catch (err) { alert(err.message); } return setTimeout(pollDevicePill, 600); }
   if (b.dataset.dpstop) { b.disabled = true; try { await post("/api/devices", { action: "sync-stop", id: b.dataset.dpstop }); toast("Stopping after the song being copied. What's copied stays."); } catch (err) { alert(err.message); } return setTimeout(pollDevicePill, 600); }
   if (b.dataset.dptab) { const [pid, tid] = b.dataset.dptab.split("|"); dpTab[pid] = tid; return renderDevPop(); }
   if (b.dataset.dpout) { e.stopPropagation(); const [did, from] = b.dataset.dpout.split("|"); return dpApply(did, from, null); }
@@ -5485,7 +5486,9 @@ document.addEventListener("click", async e => {
 let dev = null, dEdit = null, dPlanFor = null, dPoll = null;
 const PHONE = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>`;
 async function loadDevices() {
-  dev = await get("/api/devices"); deckRender();
+  try { dev = await get("/api/devices"); }
+  catch (e) { clearTimeout(dPoll); if (curPage === "devices") dPoll = setTimeout(loadDevices, 2000); return; }   // a hiccup never stops the refresh
+  deckRender();
   const running = dev.devices.concat(dev.cassettes || []).some(d => d.job && d.job.running);
   renderDevices();
   $("#dDrives").innerHTML = dev.drives.map(v => `<tr><td><b>${esc(v.name)}</b>${v.in_device ? ` <span class="chip vcd" style="min-height:0">card in ${esc(v.in_device_name)}</span>` : ""}<div class="small muted">${esc(v.fs_name || v.fs)}${v.model ? " · " + esc(v.model) : ""}${v.card ? ` · <span class="chip vcd">${/^SD-/.test(v.card) ? "card" : "cassette"} ${esc(v.card)} from elsewhere</span>` : ""}</div></td>
@@ -5513,7 +5516,7 @@ function dStore(d, label) {           // one place music is kept: the player's m
       <span class="dtart">${deckSvg(c.color, c.name, 0.35, spin)}</span><span class="dtx"><b>${esc(c.name)}</b><small>${spin && !run ? `<i class="dtlive" aria-hidden="true"></i>` : ""}${esc(st)}</small></span></button>`;
   }).join("");
   return `<div class="dstore">
-    <div class="dsinfo"><b class="small">${esc(label)}</b><div class="xs muted">${sizeTxt}</div>
+    <div class="dsinfo"><b class="small" style="display:flex;gap:6px;align-items:center">${esc(label)}${d.kind === "card" && d.connected ? `<button class="linkish xs" data-deject="${esc(d.id)}" ${d.job && d.job.running ? "disabled" : ""} title="Eject only this card: safe to take it out" style="text-decoration:none;display:inline-flex;gap:3px;align-items:center;font-weight:600"><svg viewBox="0 0 24 24" aria-hidden="true" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l7 8H5z"/><path d="M5 18h14"/></svg>Eject</button>` : ""}</b><div class="xs muted">${sizeTxt}</div>
       ${total && free != null ? `<div class="dsbar" aria-hidden="true"><i style="width:${(100 * ours / total).toFixed(1)}%"></i><i class="o" style="width:${(100 * other / total).toFixed(1)}%"></i></div>
       <div class="xs muted"><span class="dsk"></span>cassettes ${fmt(ours)}${free != null ? ` · <span class="dsk o"></span>other files ${fmt(other)}` : ""}</div>` : ""}</div>
     <div class="dtiles">${tiles}<button type="button" class="dslot" data-dcass="${esc(d.id)}">${(d.cassettes || []).length ? "+ add or change cassettes" : "+ put a cassette here"}</button></div>
@@ -5543,13 +5546,15 @@ function dPlayerCard(d, cards) {
     <div class="dphead"><div class="dico">${PHONE}</div>
       <div class="dpname"><b>${esc(d.kind === "card" ? d.label || d.name : d.name)}</b><span class="small muted">${status}</span></div>
       ${main}
+      ${conn ? `<button class="dmore" data-deject="${esc(syncIds)}" ${job ? "disabled" : ""} aria-label="Eject ${esc(d.name)}${cards.length ? " and its card" : ""}" title="Eject ${esc(d.name)}${cards.some(c => c.connected) ? " (built-in memory and card)" : ""}: safe to unplug"><svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l7 8H5z"/><path d="M5 18h14"/></svg></button>` : ""}
       <button class="dmore" data-dmenu="${esc(d.id)}" aria-haspopup="menu" aria-expanded="${open}" aria-label="More for ${esc(d.name)}">⋯</button>
       <div class="dmenu" role="menu" ${open ? "" : "hidden"}>
         <button role="menuitem" data-dplan="${esc(target.id)}" ${conn && !job ? "" : "disabled"}>See what a sync would change</button>
         <button role="menuitem" data-dcass="${esc(d.id)}">Choose cassettes…</button>
         <button role="menuitem" data-dedit="${esc(d.id)}">Settings…</button>
         ${cards.map(c => `<button role="menuitem" data-dedit="${esc(c.id)}">Card settings: ${esc(c.label || c.name)}…</button>`).join("")}
-        <button role="menuitem" data-deject="${esc(target.id)}" ${conn && !job ? "" : "disabled"}>Eject safely</button></div></div>
+        <button role="menuitem" data-deject="${esc(syncIds)}" ${conn && !job ? "" : "disabled"}>Eject ${cards.some(c => c.connected) ? "everything (memory and card)" : "safely"}</button>
+        ${cards.filter(c => c.connected).map(c => `<button role="menuitem" data-deject="${esc(c.id)}" ${job ? "disabled" : ""}>Eject just the card: ${esc(c.label || c.name)}</button>`).join("")}</div></div>
     ${job ? `<div class="bar" aria-label="Copy progress"><i style="width:${(100 * job.done / Math.max(1, job.total)).toFixed(1)}%"></i></div>` : ""}
     ${failed ? `<div class="small" style="color:var(--bad)">${num(failed.failed.length)} file${failed.failed.length === 1 ? "" : "s"} couldn't be copied: ${esc(failed.failed[0].error || "")}</div>` : ""}
     ${dStore(d, d.kind === "card" ? "Card" : cards.length || d.card_slot ? "Built-in memory" : "Storage")}
@@ -6704,7 +6709,7 @@ document.addEventListener("click", async e => {
   if (b.dataset.dstop) { b.disabled = true; b.textContent = "Stopping…"; try { await post("/api/devices", { action: "sync-stop", id: b.dataset.dstop }); toast("Stopping after the song being copied. What's copied stays."); } catch (err) { alert(err.message); } return loadDevices(); }
   if (b.dataset.dedit) return openDevice(dev.devices.find(d => d.id === b.dataset.dedit));
   if (b.dataset.dsetup) return openDevice(null, b.dataset.dsetup);
-  if (b.dataset.deject) { try { const r = await post("/api/devices", { action: "eject", id: b.dataset.deject }); toast(`${r.ejected} ejected — safe to unplug`); } catch (err) { alert(err.message); } return loadDevices(); }
+  if (b.dataset.deject) { b.disabled = true; try { const r = await post("/api/devices", { action: "eject", id: b.dataset.deject }); toast(`${r.ejected} ejected — safe to unplug${r.errors && r.errors.length ? ` (${r.errors.join("; ")})` : ""}`); } catch (err) { alert(err.message); } return loadDevices(); }
   if (b.dataset.ltok) { const i = $("#" + b.dataset.lp + "Layout"), p = i.selectionStart ?? i.value.length; i.value = i.value.slice(0, p) + b.dataset.ltok + i.value.slice(i.selectionEnd ?? p); i.focus(); laySync(b.dataset.lp); layPreview(b.dataset.lp); return; }
   if (b.dataset.dtok) { const i = $("#dLayout"), p = i.selectionStart ?? i.value.length; i.value = i.value.slice(0, p) + b.dataset.dtok + i.value.slice(i.selectionEnd ?? p); i.focus(); }
 });
