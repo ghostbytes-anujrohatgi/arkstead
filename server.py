@@ -1867,6 +1867,9 @@ def _identify_apply(folder_rel, full, items, song_only=False):
         if not f or not os.path.isfile(p): failed.append({"file": f, "error": "not found"}); continue
         keys = (("Title", "title"), ("Artist", "artist")) if song_only else (("Title", "title"), ("Artist", "artist"), ("Album", "album"), ("AlbumArtist", "album_artist"), ("Year", "year"), ("Track", "track"))
         tags = {k: _clean_name(it.get(v)) for k, v in keys if str(it.get(v) or "").strip()}
+        if re.match(r"^(various( artists)?|va|v\.a\.)$", tags.get("AlbumArtist", ""), re.I):
+            tags["AlbumArtist"] = tags.get("Artist", "")       # a compilation's "Various Artists" would hide who sings it
+        if not tags.get("AlbumArtist"): tags.pop("AlbumArtist", None)
         if not tags.get("Title"): failed.append({"file": f, "error": "no title"}); continue
         try:
             h = retag.write_tags(p, tags)

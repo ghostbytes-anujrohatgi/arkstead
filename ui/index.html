@@ -7793,7 +7793,8 @@ async function rvRenderDetail() {
   if (sj.group === "library") { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvLibSongs(sj); }
   if (isDisc && d && !audio) {
     const src = (state.overview?.sources || []).find(s => s.name === id), pend = src ? planCounts(src).pending : 0;
-    box.innerHTML = head + `<div class="rvacts"><button class="primary" data-reject="${esc(id)}">Reject: nothing to keep…</button>${pend ? `<button data-run="approve-apply" data-src="${esc(id)}">Copy the ${num(pend)} files</button><button data-planfor="${esc(id)}">Review plan</button>` : ""}</div>`
+    const canUse = ["error", "partial"].includes(d.state) && d.read_pct;      // a part-read data disc: catalogue what was read, from the saved copy
+    box.innerHTML = head + `<div class="rvacts">${canUse ? `<button class="primary" data-dfinish="${esc(id)}" title="Catalogue the files that were read completely (${d.read_pct}% of the disc was read). Re-inserting the disc later still reads the rest.">Use what was read</button>` : ""}<button class="${canUse ? "" : "primary"}" data-reject="${esc(id)}">Reject: nothing to keep…</button>${pend ? `<button data-run="approve-apply" data-src="${esc(id)}">Copy the ${num(pend)} files</button><button data-planfor="${esc(id)}">Review plan</button>` : ""}</div>`
       + sj.its.filter(x => !/^plan/.test(x.kind)).map(it => `<p class="small muted" style="margin:0">${esc(it.detail || it.why)}</p>`).join("")
       + `<div class="rvpk rvpkd"><p class="small muted" style="margin:0">Reading the file list…</p></div>`;
     return rvPeek(id, box.querySelector(".rvpk"));
