@@ -642,6 +642,9 @@ details.buy>summary::-webkit-details-marker{display:none}
 .qcsw button.on{border-color:var(--ink)}
 .qcbtn{min-height:34px;padding:0 12px;font-size:13px}
 @media (prefers-reduced-motion:reduce){.qcart.busy .reel,.qcart.made svg,.qcart.picked .cart,.qcpick{animation:none}}
+.apmiss ol{margin:6px 0 0;padding-left:22px;display:grid;gap:2px}
+.apmiss li{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.apmiss li>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dcrow{padding:12px 14px;border-radius:12px;background:var(--sunk);display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
 /* cassettes-on-a-player dialog: a deck you slot cassettes into */
 #dcDlg{width:min(720px,96vw)}
@@ -8338,7 +8341,8 @@ function loVcd(d) {
   const v = d.vcd || {}, s = v.sources || {}, pl = v.playlist;
   const SRC = [["archive", "in your archive"], ["apple-music", "on Apple Music"], ["bought", "bought, not imported"], ["have", "you have, not found"], ["missing", "still missing"], ["skipped", "skipped"]];
   const from = SRC.filter(([k]) => s[k]).map(([k, t]) => `<b>${s[k]}</b> ${t}`).join(" · ");
-  const miss = pl && pl.missing && pl.missing.length ? `<div class="small"><span style="color:var(--warn)">${pl.missing.length} not in your Music library yet</span> — open each, press <b>+</b> (Add to Library), then Sync again: ${pl.missing.map(m => m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.title)}</a>` : esc(m.title)).join(", ")}</div>` : "";
+  const miss = pl && pl.missing && pl.missing.length ? `<div class="small apmiss"><div><span style="color:var(--warn)">${pl.missing.length} not in your Music library yet.</span> The Music app can only put songs from your library in a playlist: open each one, press <b>+</b> (Add to Library), then <b>Sync Apple Music playlist</b> again.</div>
+      <ol>${pl.missing.map(m => `<li><span><b>${esc(m.title)}</b> <span class="muted">· ${esc(m.artist || "")}</span></span>${m.url ? `<button class="linkish small" data-loopenm="${esc(m.url)}">Open in Music</button>` : `<span class="muted">not on Apple Music</span>`}</li>`).join("")}</ol></div>` : "";
   return `<div class="vcdbox"><div class="row" style="gap:10px;flex-wrap:wrap"><span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="chip vcd">◎ Virtual CD</span><span class="small">Rebuilt from: ${from || "nothing yet"}</span></span>
       <span class="vacts"><button data-lovcd="${esc(d.id)}">${v.built ? "Update folder" : "Build virtual CD"}</button><button data-loapl="${esc(d.id)}">${pl ? "Sync Apple Music playlist" : "Make Apple Music playlist"}</button></span></div>
     <div class="small muted">${v.built ? `Folder of links (no copies): <span class="mono">${esc(v.folder)}</span> · updated ${when(v.built)}` : "Builds a folder of links to the tracks in your archive, a playlist file and a list of where every track now comes from. Updates itself when you rescan after importing purchases."}${pl ? ` · Apple Music playlist “${esc(pl.name)}”: ${pl.added} track${pl.added === 1 ? "" : "s"}, synced ${when(pl.synced)}` : ""}</div>${miss}</div>`;
@@ -8362,9 +8366,10 @@ $("#loSave").onclick = async () => {
   } catch (e) { $("#loErr").textContent = e.message; }
 };
 document.addEventListener("click", async e => {
-  const b = e.target.closest("[data-locheck],[data-loedit],[data-loremove],[data-lomark],[data-loall],[data-lorescan],[data-lovcd],[data-loapl]"); if (!b) return;
+  const b = e.target.closest("[data-locheck],[data-loedit],[data-loremove],[data-lomark],[data-loall],[data-lorescan],[data-lovcd],[data-loapl],[data-loopenm]"); if (!b) return;
   try {
     if (b.dataset.lovcd) { b.disabled = true; const r = await post("/api/lost", { action: "virtual-build", id: b.dataset.lovcd }); toast(`Virtual CD ready: ${r.pct}% rebuilt, ${r.links} track${r.links === 1 ? "" : "s"} linked from the archive`); }
+    if (b.dataset.loopenm) { await post("/api/lost", { action: "open-in-music", url: b.dataset.loopenm }); b.textContent = "Opened ✓"; return; }
     if (b.dataset.loapl) { b.disabled = true; b.textContent = "Talking to Music…"; const r = await post("/api/lost", { action: "apple-playlist", id: b.dataset.loapl }); toast(`Apple Music playlist “${r.name}”: ${r.added} of ${r.wanted} tracks${r.missing.length ? ` — ${r.missing.length} need adding to your library first` : ""}`); }
     if (b.dataset.loall) { const [id, status, value] = b.dataset.loall.split("|"); const r = await post("/api/lost", { action: "mark-all", id, status, value }); toast(`Accepted ${r.n} track${r.n === 1 ? "" : "s"} on Apple Music`); }
     if (b.dataset.lorescan) { b.disabled = true; const r = await post("/api/lost", { action: "rescan", id: b.dataset.lorescan }); toast(r.found ? `Found ${r.found} more track${r.found > 1 ? "s" : ""} in the archive` : "No new tracks in the archive yet — import the purchases first"); }
