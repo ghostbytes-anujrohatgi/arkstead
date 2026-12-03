@@ -908,7 +908,7 @@ def api_views_post(body):
 
 def api_favorite(body):
     q = body.get("query") or {}
-    paths = [r["path"] for r in media.files_for(q, body.get("keys"))] if body.get("keys") is not None else body.get("paths", [])
+    paths = body["paths"] if body.get("paths") else [r["path"] for r in media.files_for(q, body.get("keys"))] if q else []    # keys None = every match
     return {"changed": media.set_favorite(paths, bool(body.get("on", True)))}
 
 
@@ -2309,6 +2309,8 @@ _nsfw_job = {"state": "idle"}
 def api_nsfw_mark(body):
     if _nsfw_job.get("state") == "running": raise ValueError("still moving the last ones, try again in a moment")
     on = bool(body.get("on"))
+    if not body.get("paths") and body.get("query"):         # ticked rows in Find & select (albums or files)
+        body["paths"] = [r["path"] for r in media.files_for(body["query"], body.get("keys"))]
     paths = [str(p).strip("/") for p in (body.get("paths") or []) if str(p).strip("/")][:2000]
     if not paths: raise ValueError("nothing selected")
     c = sqlite3.connect(DB, timeout=30); c.row_factory = sqlite3.Row
