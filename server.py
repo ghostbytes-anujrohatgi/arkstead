@@ -1121,6 +1121,7 @@ def api_devices_post(body):
     if a == "sync":
         ids = [x for x in str(body["id"]).split(",") if x]
         return devices.start_sync_all(ids, allow_risky=bool(body.get("allow_risky"))) if len(ids) > 1 else devices.start_sync(ids[0], allow_risky=bool(body.get("allow_risky")))
+    if a == "sync-stop": return devices.stop_sync([x for x in str(body.get("id") or "").split(",") if x])
     if a == "eject": return devices.eject(body["id"])
     if a == "cassette-read":            # someone's shared cassette: an ARK1: code, pasted or in a picture
         import cassettes

@@ -7,7 +7,8 @@ Safety:
   * The archive is only read.  Nothing is ever written to the archive drive or to a drive that holds a source.
   * On the device we only touch files listed in our own manifest (<folder>/.arkstead-sync.json).
     Your own files on the device are never removed or overwritten.
-  * Every copy is checked with sha256 before it replaces anything, and is written to the audit log.
+  * Copies to a player are size-checked (they're spare copies; the archive keeps the original); copies back into
+    the archive are checked with sha256. Every copy is written to the audit log.
 """
 import datetime as dt, json, os, plistlib, re, shutil, sqlite3, subprocess, threading, time
 
@@ -803,11 +804,21 @@ def start_sync_all(ids, reason="manual", allow_risky=False):
         prev = first
         for did in rest:
             while prev.get("running"): time.sleep(1)
+            if prev.get("stopped"): break                 # you pressed Stop: the rest don't start
             try: prev = start_sync(did, reason, allow_risky)
             except Exception as e:
                 audit("device-sync-skipped", source=did, reason=str(e)[:200]); prev = {}
     if rest: threading.Thread(target=chain, daemon=True).start()
     return dict(first, queued=rest)
+
+
+def stop_sync(ids):
+    """Stop copying after the song that's being copied now. Songs already copied stay on the device (and are listed in
+    its manifest), so the next sync carries on from there. Nothing in the archive is touched."""
+    ids = set(x for x in ids or [] if x); n = 0
+    for j in jobs.values():
+        if j.get("device") in ids and j.get("running"): j["stop"] = True; n += 1
+    return {"stopping": n}
 
 
 def start_sync(did, reason="manual", allow_risky=False):
@@ -819,7 +830,7 @@ def start_sync(did, reason="manual", allow_risky=False):
     jid = time.strftime("%Y%m%d-%H%M%S")
     job = {"id": jid, "device": did, "name": p["device"]["name"], "reason": reason, "running": True,
            "total": len(p["add"]) + len(p["update"]) + len(p["remove"]), "done": 0, "copied": 0, "removed": 0,
-           "failed": [], "bytes": p["bytes_add"], "started": dt.datetime.now().isoformat(timespec="seconds")}
+           "failed": [], "bytes": p["bytes_add"], "bytes_done": 0, "started": dt.datetime.now().isoformat(timespec="seconds"), "t0": time.time()}
     jobs[jid] = job
 
     fat_fs = (vol.get("fs") or "") in ("msdos", "exfat", "fat32")
@@ -831,6 +842,7 @@ def start_sync(did, reason="manual", allow_risky=False):
         man.update(device=did, view=p["view"], note="Written by Arkstead. Only files listed here are ever changed or removed.")
         n = 0
         for r in p["remove"]:
+            if job.get("stop"): break
             full = os.path.join(root, r["rel"])
             try:
                 if os.path.isfile(full) and not os.path.islink(full): os.unlink(full)
@@ -843,9 +855,14 @@ def start_sync(did, reason="manual", allow_risky=False):
                 job["failed"].append({"path": r["rel"], "error": str(e)})
             job["done"] += 1
         for w in p["add"] + p["update"]:
+            if job.get("stop"): break
+            job["current"] = os.path.splitext(os.path.basename(w["rel"]))[0][:80]
             dst = os.path.join(root, w["rel"])
             try:
                 if os.path.exists(dst) and w["rel"] not in files:
+                    if not w.get("conv") and os.path.getsize(dst) == w["src_size"]:      # ours, from a sync that was cut off
+                        files[w["rel"]] = {"src": os.path.relpath(w["src"], ARCHIVE), "size": w["src_size"], "src_size": w["src_size"], "mtime": w["mtime"], "sha256": None}
+                        job["copied"] += 1; job["done"] += 1; n += 1; job["bytes_done"] += w["size"]; continue
                     raise IOError("a file you put there already has this name — left alone")
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 tmp = dst + ".part"
@@ -856,12 +873,14 @@ def start_sync(did, reason="manual", allow_risky=False):
                         raise IOError("couldn't convert: %s" % (r.stderr.strip()[-160:] or "afconvert failed"))
                     if not _same_length(w["src"], tmp):
                         os.unlink(tmp); raise IOError("converted copy has the wrong length")
-                    h = media._sha(tmp)
+                    h = None
                 else:
-                    h = media._sha(w["src"])
+                    # a player only ever gets copies (the archive keeps the original), so no checksum read-back here:
+                    # a size check catches a short write. Checksums stay for archive copies and "copy back to archive".
+                    h = None
                     shutil.copyfile(w["src"], tmp)
-                    if media._sha(tmp) != h:
-                        os.unlink(tmp); raise IOError("checksum mismatch after copy")
+                    if os.path.getsize(tmp) != w["src_size"]:
+                        os.unlink(tmp); raise IOError("the copy came out the wrong size")
                 os.replace(tmp, dst)
                 w["size"] = os.path.getsize(dst)
                 try:
@@ -875,8 +894,20 @@ def start_sync(did, reason="manual", allow_risky=False):
             except Exception as e:
                 job["failed"].append({"path": w["rel"], "error": str(e)})
                 audit("device-failed", source=did, src_abs=w["src"], dest_abs=dst, error=str(e))
-            job["done"] += 1; n += 1
+            job["done"] += 1; n += 1; job["bytes_done"] += w["size"]
             if n % 25 == 0: write_manifest(root, man)
+        job.pop("current", None)
+        if job.get("stop"):
+            man["synced"] = dt.datetime.now().isoformat(timespec="seconds")
+            write_manifest(root, man)
+            if fat_fs: _clean_appledouble(vol["mount"], root, dict(man.get("files", {}), **{n: {} for n in man.get("playlists", [])}))
+            job.update(running=False, stopped=True, finished=man["synced"])
+            ds = load()
+            for d in ds:
+                if d["id"] == did: d["last_result"] = "stopped by you · %d copied · %d removed" % (job["copied"], job["removed"])
+            save(ds)
+            audit("device-sync-stopped", source=did, dest_abs=root, reason="stopped by you after %d of %d" % (job["done"], job["total"]))
+            return
         # one playlist per cassette (players that read .m3u8 show it as a playlist); old ones are removed
         old_pl = set(man.get("playlists") or [])
         for name, rels in p.get("playlists", {}).items():
