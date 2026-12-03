@@ -722,6 +722,7 @@ button,.btnlike{white-space:nowrap}
 .impdrop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:200px;border:2px dashed var(--line);border-radius:18px;background:var(--panel);color:var(--muted);cursor:pointer;text-align:center;padding:20px}
 .impdrop b{color:var(--ink);font-size:18px}.impdrop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
 .improw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 0;border-bottom:1.5px solid var(--line)}.improw:last-child{border-bottom:0}
+.gtrow{cursor:pointer}.gtrow:hover{background:var(--sunk)}.gtrow.picked{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .pickbar>*{width:auto!important;margin:0!important}
 .gtile.picked{outline:3px solid var(--accent);outline-offset:-3px}.gtile.picked::after{content:"✓";position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--bg,#000);font-weight:800;display:grid;place-items:center;font-size:14px}
 .pickbar{height:auto!important;min-height:0!important;top:auto!important;position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:55;width:max-content;max-width:calc(100vw - 32px);display:flex!important;flex-direction:row!important;grid-column:1/-1;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:14px;background:var(--panel);border:1.5px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.4)}
@@ -1424,7 +1425,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
       <div class="card selbar" id="sSel" hidden>
         <b id="sSelN"></b><span class="small muted" id="sSelInfo"></span><a href="#" id="sSelAll" class="small"></a><span style="flex:1"></span>
         <button class="primary" id="sPickAdd" title="Keep these songs in Picked, then change the search and add more">+ Add to picked</button>
-        <button id="sExport">Export / copy…</button><button id="sFavOn">★ Favorite</button><button id="sFavOff">Unfavorite</button><button id="sTrash" class="trashb" title="Move the ticked archive copies to the Trash">Move to Trash…</button>
+        <button id="sExport">Export / copy…</button><button id="sFavOn">★ Favorite</button><button id="sFavOff">Unfavorite</button><button id="sNsfwOn" title="Move the ticked archive copies into the NSFW folder">Mark NSFW</button><button id="sNsfwOff" title="Move the ticked archive copies out of the NSFW folder">Not NSFW</button><button id="sTrash" class="trashb" title="Move the ticked archive copies to the Trash">Move to Trash…</button>
         <button disabled title="Coming next: re-filing inside the archive needs the rules engine so moved copies stay consistent">Move in archive</button>
         <button id="sClear">Clear</button>
       </div>
@@ -3813,9 +3814,9 @@ async function renderGallery(more) {
   if (!galRows.length) body = `<p class="muted">Nothing matches.</p>`;
   else if (mode === "table") {
     body = `<div class="tablewrap" style="max-height:none"><table class="libt"><thead><tr><th style="width:56px"></th><th>Name</th><th>Date</th><th class="hide-sm">Type</th>${kind === "video" ? `<th class="num">Length</th>` : `<th class="hide-sm">Size (px)</th>`}<th class="num">File size</th><th></th></tr></thead><tbody>
-      ${galRows.map((x, i) => `<tr><td><img class="sthumb ${hideN ? "blur" : ""}" loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}${nq}" data-glb="${i}"></td><td class="${hideN ? "blur" : ""}"><b>${esc(x.name)}</b><div class="path muted">${esc(x.folder)}</div></td><td>${esc(x.date || x.year || "")}</td>
+      ${galRows.map((x, i) => `<tr class="gtrow ${galPick && galPick.has(x.path) ? "picked" : ""}" data-glbrow="${i}" tabindex="0"><td>${galPick ? `<input type="checkbox" aria-label="Select" ${galPick.has(x.path) ? "checked" : ""} style="margin-right:6px;pointer-events:none">` : ""}<img class="sthumb ${hideN ? "blur" : ""}" loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}${nq}" data-glb="${i}"></td><td class="${hideN ? "blur" : ""}"><b>${esc(x.name)}</b><div class="path muted">${esc(x.folder)}</div></td><td>${esc(x.date || x.year || "")}</td>
         <td class="hide-sm">${esc((x.ext || "").toUpperCase())}</td>${kind === "video" ? `<td class="num mono">${x.duration ? fmtDur(x.duration) : ""}</td>` : `<td class="hide-sm mono small">${x.width ? x.width + "×" + x.height : ""}</td>`}
-        <td class="num mono">${fmt(x.size)}</td><td><div class="acts">${favBtn(x.path, nsfwTab)}${finderBtn(x.path)}<button class="ib trashb" data-trash="${esc(x.path)}" title="Move to Trash" aria-label="Move to Trash"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg></button></div></td></tr>`).join("")}</tbody></table></div>`;
+        <td class="num mono">${fmt(x.size)}</td><td><div class="acts">${favBtn(x.path, nsfwTab)}<button class="small" data-nsfwone="${esc(x.path)}" title="${nsfwTab ? "Not NSFW: move it to Photos or Videos" : "Move it into the NSFW folder"}">${nsfwTab ? "Not NSFW" : "NSFW"}</button>${finderBtn(x.path)}<button class="ib trashb" data-trash="${esc(x.path)}" title="Move to Trash" aria-label="Move to Trash"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg></button></div></td></tr>`).join("")}</tbody></table></div>`;
   } else {
     let last = null, h = "";
     galRows.forEach((x, i) => {
@@ -3841,9 +3842,16 @@ document.addEventListener("click", e => {
   if (e.target.id === "galMore") { e.target.disabled = true; return renderGallery(true); }
   if (e.target.id === "galPickBtn") { galPick = galPick ? null : new Set(); return renderGallery(); }
   const g = e.target.closest("[data-glb]");
-  if (g && galPick) { const x = galRows[+g.dataset.glb]; galPick.has(x.path) ? galPick.delete(x.path) : galPick.add(x.path); g.closest(".gtile, tr") && (g.closest(".gtile") || g).classList.toggle("picked", galPick.has(x.path)); const b = $("#galPickBar"); if (b) b.outerHTML = galPickBar(libTab === "nsfw"); return; }
+  if (g && galPick) { const x = galRows[+g.dataset.glb]; galPick.has(x.path) ? galPick.delete(x.path) : galPick.add(x.path); (g.closest(".gtile") || g.closest("tr") || g).classList.toggle("picked", galPick.has(x.path)); const cb = g.closest("tr") && g.closest("tr").querySelector("input[type=checkbox]"); if (cb) cb.checked = galPick.has(x.path); document.querySelectorAll("body>#galPickBar").forEach(b => b.outerHTML = galPickBar(libTab === "nsfw")); return; }
   if (e.target.id === "galPickBtn" && !galPick) return;
   if (g) return openLightbox(galRows, +g.dataset.glb);
+  const one = e.target.closest("[data-nsfwone]"); if (one) { e.stopPropagation(); return nsfwMark([one.dataset.nsfwone], !one.dataset.nsfwone.startsWith("NSFW/")); }
+  const tr = e.target.closest("[data-glbrow]");
+  if (tr && !e.target.closest("button, a, input, select")) {
+    const x = galRows[+tr.dataset.glbrow];
+    if (galPick) { galPick.has(x.path) ? galPick.delete(x.path) : galPick.add(x.path); tr.classList.toggle("picked", galPick.has(x.path)); const cb = tr.querySelector("input[type=checkbox]"); if (cb) cb.checked = galPick.has(x.path); document.querySelectorAll("body>#galPickBar").forEach(b => b.outerHTML = galPickBar(libTab === "nsfw")); return; }
+    return openLightbox(galRows, +tr.dataset.glbrow);
+  }
   const nm = e.target.closest("[data-nsfwmark]"); if (nm) { const on = nm.dataset.nsfwmark === "1"; return nsfwMark([...galPick], on); }
   if (e.target.id === "galPickAll") { galRows.forEach(x => galPick.add(x.path)); return renderGallery(); }
   const sl = e.target.closest("[data-slb]"); if (sl) { e.stopPropagation(); const list = sRows.filter(r => (r.type === "photo" || r.type === "video") && !(r.path || "").startsWith("NSFW")).map(r => ({ path: r.path, name: r.name, date: r.date, size: r.size, width: r.width, height: r.height, ext: r.ext, duration: r.duration, folder: r.folder, kind: r.type }));
@@ -3945,7 +3953,7 @@ function lbShow() {
   $("#lbFavWrap").innerHTML = favBtn(x.path, x.nsfw, x.name).replace('class="favb', 'class="ib favb');
   $("#lbTitle").textContent = x.name;
   const isN = (x.path || "").startsWith("NSFW/");
-  $("#lbNsfw").hidden = !(x.kind === "photo" || x.kind === "video" || /^(jpe?g|png|gif|webp|heic|mov|mp4|m4v)$/i.test(x.ext || "")) || /^Music\//.test(x.path || "");
+  $("#lbNsfw").hidden = /^Music\//.test(x.path || "");
   $("#lbNsfw").textContent = isN ? "Not NSFW" : "Mark NSFW";
   $("#lbInfo").textContent = [niceDate(x.date), (x.ext || "").toUpperCase(), x.width ? x.width + "×" + x.height : "", x.duration ? fmtDur(x.duration) : "", fmt(x.size), `${lbI + 1} of ${lbList.length}`].filter(Boolean).join(" · ");
 }
@@ -5033,12 +5041,24 @@ function renderSel() {
   $("#sSelAll").textContent = sAll ? "select only this page" : sRes.matched > sSel.size ? `select all ${num(sRes.matched)} matching` : "";
 }
 const selBody = () => ({ query: sq, keys: sAll ? null : [...sSel] });
+async function sNsfw(on) {
+  try {
+    let j = await post("/api/nsfw-mark", { ...selBody(), on });
+    toast(`Moving ${num(j.total)} ${on ? "into NSFW" : "out of NSFW"}…`);
+    while (j.state === "running") { await new Promise(r => setTimeout(r, 800)); j = await get("/api/nsfw-mark"); }
+    if (j.state === "error") return alert("Couldn't finish: " + j.error);
+    toast(`${num(j.moved)} ${on ? "marked NSFW" : "marked not NSFW"}${j.failed.length ? ` · ${j.failed.length} couldn't move` : ""}${j.skipped ? ` · ${j.skipped} weren't from a copy run` : ""}`);
+    loadSearch();
+  } catch (e) { alert(e.message); }
+}
 let sT;
 const sRefresh = () => { clearTimeout(sT); sT = setTimeout(() => loadSearch(), 250); };
 $("#sQ").oninput = () => { sq.q = $("#sQ").value.trim() || undefined; sRefresh(); };
 $("#sSort").onchange = () => { sq.sort = $("#sSort").value; loadSearch(); };
 [["#sLenMin", "len_min"], ["#sLenMax", "len_max"], ["#sSizeMin", "size_min"], ["#sSizeMax", "size_max"], ["#sYearMin", "year_min"], ["#sYearMax", "year_max"]]
   .forEach(([id, k]) => $(id).oninput = () => { const v = $(id).value; if (v === "") delete sq[k]; else sq[k] = +v; sRefresh(); });
+$("#sNsfwOn").onclick = () => sNsfw(true);
+$("#sNsfwOff").onclick = () => sNsfw(false);
 $("#sFav").onchange = e => { if (e.target.checked) sq.fav = true; else delete sq.fav; loadSearch(); };
 $("#sNsfw").onchange = e => { if (e.target.checked) sq.nsfw = true; else { delete sq.nsfw; delete sq.nsfw_only; } loadSearch(); };
 $("#sMore").onclick = () => loadSearch(true);
