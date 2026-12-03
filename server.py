@@ -827,7 +827,19 @@ def api_search_fit(qs):
 
 
 def api_search(qs):
-    r = media.search(_p(qs), int(qs.get("offset", ["0"])[0]), min(int(qs.get("limit", ["100"])[0]), 500))
+    p = _p(qs)
+    r = media.search(p, int(qs.get("offset", ["0"])[0]), min(int(qs.get("limit", ["100"])[0]), 500))
+    if p.get("group") == "track" and p.get("stacks"):       # Songs view: one row per song, its best copy (stacks)
+        try:
+            import albums; stk = albums.stacks()
+        except Exception: stk = {}
+        keep, dropped = [], 0
+        for x in r["rows"]:
+            st = stk.get(x.get("path"))
+            if st and st["best"] != x["path"] and os.path.isfile(os.path.join(ARCHIVE, st["best"])): dropped += 1; continue
+            if st: x["copies"] = st["n"]
+            keep.append(x)
+        r["rows"] = keep; r["matched"] = max(0, r["matched"] - dropped); r["stacked"] = dropped
     gone = [x for x in r["rows"] if not os.path.exists(os.path.join(ARCHIVE, x.get("folder") if x.get("key") == x.get("folder") else x.get("path") or ""))]
     if gone:                                            # deleted in Finder since the last index pass
         r["rows"] = [x for x in r["rows"] if x not in gone]; r["matched"] = max(0, r["matched"] - len(gone))
@@ -1463,7 +1475,7 @@ def api_discinfo(qs):
 
 
 def _clean_name(x):
-    return re.sub(r'[\x00-\x1f/:\\]', " ", str(x or "")).strip()[:120]
+    return re.sub(r"\s{2,}", " ", re.sub(r'[\x00-\x1f/:\\]', " ", str(x or ""))).strip()[:120]
 
 
 LOOSE_FOLDER = "Floating songs"   # Music/CD/Floating songs/<disc id>: a disc's songs kept together on disk, tagged song by song
@@ -1515,10 +1527,12 @@ def api_disc_name(body):
     if not loose and not mix and nd and nd.get("dest"):     # an album: look up its full track list, so missing tracks show as ghost songs
         try:
             import albums
+            rel = os.path.relpath(os.path.join(ARCHIVE, nd["dest"]), ARCHIVE)          # index the moved files first
+            _reindex([os.path.join(rel, f) for f in sorted(os.listdir(os.path.join(ARCHIVE, rel))) if f.lower().endswith(AUDIO_EXT)])
             info = api_discinfo({"id": [did]})
             names = {int(t["n"]): _clean_name(t.get("title")) for t in body.get("tracks") or [] if str(t.get("title") or "").strip()}
             fb = [{"n": t["n"], "title": names.get(t["n"]) or t.get("title") or "Track %02d" % t["n"], "artist": artist, "secs": t.get("seconds")} for t in info["tracks"]]
-            albums.link_many([{"folder": os.path.relpath(os.path.join(ARCHIVE, nd["dest"]), ARCHIVE), "artist": artist, "album": album,
+            albums.link_many([{"folder": rel, "artist": artist, "album": str(body.get("album") or album).strip()[:120],
                                "n": len(fb), "fallback": fb}], source="disc %s" % did)
         except Exception: pass
     return {"ok": True, "disc": nd, "log": "\n".join(x for x in out if x)}

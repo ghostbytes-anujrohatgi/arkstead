@@ -2036,6 +2036,16 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   <div class="tablewrap" style="max-height:min(52vh,520px);margin-top:14px"><table class="altracks"><tbody id="alRows"></tbody></table></div>
 </dialog>
 
+<dialog class="panel" id="ghDlg" aria-labelledby="ghTitle" style="width:min(520px,96vw)">
+  <div class="row"><h2 id="ghTitle" style="margin:0">Find missing songs</h2><span style="flex:1"></span><button id="ghClose">Close</button></div>
+  <p class="small muted" style="margin:6px 0 12px">Which album is this? Arkstead looks up its full track list on MusicBrainz (only the artist and album names are sent). Songs on the album that aren't in this folder show as ghost songs. Nothing is downloaded or changed.</p>
+  <form id="ghForm" style="display:grid;gap:10px">
+    <label class="small">Artist<input id="ghArtist" autocomplete="off" style="width:100%"></label>
+    <label class="small">Album<input id="ghAlbum" autocomplete="off" required style="width:100%"></label>
+    <div id="ghMsg" class="small" role="status"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" id="ghCancel">Cancel</button><button class="primary" id="ghGo" type="submit">Look it up</button></div>
+  </form>
+</dialog>
 <dialog class="panel" id="ocDlg" aria-labelledby="ocTitle" style="width:min(760px,100vw)">
   <div class="row"><h2 id="ocTitle" style="margin:0">Find a cover</h2><span id="ocAlbum" class="small muted"></span><span style="flex:1"></span><button id="ocClose">Close</button></div>
   <p class="small muted" style="margin:4px 0 10px" id="ocNote"></p>
@@ -2992,6 +3002,7 @@ function route() {
   }, 120);
 }
 window.addEventListener("hashchange", route);
+window.addEventListener("hashchange", () => ["#alDlg", "#ghDlg", "#tdDlg"].forEach(id => { const d = $(id); if (d && d.open && !(id === "#tdDlg" && tdJob)) d.close(); }));   // a pop-over never stays over another page
 // ---------------- app shell: 5 places, tabs, pop-over peek, Go to… (⌘K)
 const HUBS = [...document.querySelectorAll(".side .hub")].map(h => ({ id: h.dataset.hub, name: h.querySelector("span").textContent, el: h,
   pages: [...document.querySelectorAll(`.side [data-hubsub="${h.dataset.hub}"] a`)].map(a => ({ r: a.dataset.route, t: a.textContent.trim(), svg: a.querySelector("svg")?.outerHTML || "" })) }));
@@ -3260,7 +3271,14 @@ function renderLibrary() {
   if (mode === "songs") return renderLibSongs();
   if (mode === "table") return renderLibTable(al, (libShelf === "" || libShelf === "virtual") ? vc : []);
   const hue = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  const vcs = (libShelf === "" || libShelf === "virtual") ? vc.map(d => ({ _vc: d, album: d.title, artist: d.artist, year: d.year, tracks: d.tracks.length, favs: 0, added: (Date.parse(d.added || "") || 0) / 1000 })) : [];
+  if (vcs.length && libShelf !== "twice") al = libSorted(al.concat(vcs));          // Virtual CDs sort like any album
+  else al = vcs.concat(al);
   $("#libGrid").innerHTML = al.map(a => {
+    if (a._vc) { const d = a._vc; return `<div class="album virt" title="Virtual CD rebuilt from a ${esc(d.condition)} disc — open Lost &amp; damaged" onclick="location.hash='#/lost'" style="cursor:pointer">
+      <div class="art"><svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2.4"/><circle cx="12" cy="12" r="2.5"/></svg></div>
+      <b>${esc(d.title)}</b><div class="small muted">${esc(d.artist)}${d.year ? " · " + esc(d.year) : ""} · ${d.tracks.length} tracks · ${esc(d.condition)} original</div>
+      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip vcd">Virtual CD · ${d.pct || 0}% rebuilt</span></div></div>`; }
     const badge = a.shelf === "CD" ? `<span class="chip ok">CD rip</span>` : a.rebuy ? `<span class="chip warn">${esc(a.tag || "MP3")} · re-buy?</span>`
       : `<span class="chip ${a.shelf === "Hi-Res" ? "act" : ""}">${esc(a.tag || a.shelf)}</span>`;
     const ini = esc(a.album.split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase());
@@ -3268,11 +3286,7 @@ function renderLibrary() {
     return `<div class="album" title="${esc(a.path)}" data-album="${esc(a.path)}" tabindex="0" role="button" aria-label="${esc(a.album)} by ${esc(a.artist)} — show tracks"><div class="aact">${a.cover ? "" : `<button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}" title="Find a cover online" aria-label="Find a cover for ${esc(a.album)}">🖼</button>`}${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div><div class="art" style="${a.cover ? "" : `background:linear-gradient(135deg,hsl(${hue(a.album)} 50% 36%),hsl(${hue(a.album) + 25} 55% 18%))`}">${art}</div>
       <b>${esc(a.album)}</b><div class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks${a.favs ? `<span class="albfav" title="${num(a.favs)} favorite song${a.favs === 1 ? "" : "s"}">★ ${num(a.favs)}</span>` : ""}</div><div style="margin-top:6px">${badge}${a.of && a.have < a.of ? ` <span class="chip albhave" title="${num(a.of - a.have)} ghost song${a.of - a.have === 1 ? "" : "s"}: on the album, not in your archive">${GHOST_SVG}${num(a.have)} of ${num(a.of)}</span>` : ""}${libShelf === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libShelf === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
   }).join("");
-  const vt = (libShelf === "" || libShelf === "virtual") ? vc.map(d => `<div class="album virt" title="Virtual CD rebuilt from a ${esc(d.condition)} disc — open Lost &amp; damaged" onclick="location.hash='#/lost'" style="cursor:pointer">
-      <div class="art"><svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2.4"/><circle cx="12" cy="12" r="2.5"/></svg></div>
-      <b>${esc(d.title)}</b><div class="small muted">${esc(d.artist)}${d.year ? " · " + esc(d.year) : ""} · ${d.tracks.length} tracks · ${esc(d.condition)} original</div>
-      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip vcd">Virtual CD · ${d.pct || 0}% rebuilt</span></div></div>`).join("") : "";
-  $("#libGrid").innerHTML = (vt + $("#libGrid").innerHTML) || `<p class="muted">No albums match.</p>`;
+  if (!al.length) $("#libGrid").innerHTML = `<p class="muted">No albums match.</p>`;
 }
 
 let libSort = { k: "added", dir: -1 };
@@ -3640,10 +3654,11 @@ document.addEventListener("click", async e => {
     finally { job.end(); }
     await loadUnknown(); return renderLibrary(); }
 });
+let lsAllCopies = false; try { lsAllCopies = localStorage.getItem("lsAllCopies") === "1"; } catch (e) {}
 async function renderLibSongs(more) {
   const seq = ++lsSeq;
   if (libShelf === "virtual") { $("#libGrid").innerHTML = `<p class="muted">Virtual CDs are listed on the Lost &amp; damaged page.</p>`; return; }
-  const p = Object.assign({ type: ["music"], group: "track", sort: lsSort, q: $("#libQ").value.trim() || undefined }, LS_SHELF[libShelf] || {}, lfQuery());
+  const p = Object.assign({ type: ["music"], group: "track", sort: lsSort, q: $("#libQ").value.trim() || undefined, stacks: !lsAllCopies }, LS_SHELF[libShelf] || {}, lfQuery());
   const off = more ? lsRows.length : 0;
   if (!more) $("#libGrid").innerHTML = `<p class="muted">Loading songs…</p>`;
   const r = await get(`/api/search?offset=${off}&limit=200&p=${encodeURIComponent(JSON.stringify(p))}`);
@@ -3654,9 +3669,10 @@ async function renderLibSongs(more) {
   fsel.value = fv;
   const th = (k, t, cls) => `<th class="${cls || ""}" ${k ? `data-lssort="${k}" style="cursor:pointer" ${lsSort === k ? `aria-sort="descending"` : ""}` : ""} scope="col">${t}${lsSort === k ? " ▼" : ""}</th>`;
   const fq = t => t.quality === "hires" || t.quality === "lossless" ? `${(t.ext || "").toUpperCase()} ${t.bits || 16}/${Math.round((t.rate || 44100) / 1000)}` : `${(t.ext || "").toUpperCase()}${t.kbps ? " " + t.kbps + " kbps" : ""}`;
-  $("#libGrid").innerHTML = lsRows.length ? `<div class="small muted" style="margin-bottom:8px">${num(r.matched)} songs · ${fmtDur(r.duration)} · ${fmt(r.size)}</div>
+  $("#libGrid").innerHTML = lsRows.length ? `<div class="small muted" style="margin-bottom:8px;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><span>${num(r.matched)} songs · ${fmtDur(r.duration)} · ${fmt(r.size)}</span>
+    <label class="small" style="display:inline-flex;gap:6px;align-items:center" title="A song you have more than once is listed once, as its best copy (that's the one that plays)"><input type="checkbox" id="lsAll" ${lsAllCopies ? "checked" : ""}> Show every copy${!lsAllCopies && lsRows.some(t => t.copies) ? " (songs with copies show ×N)" : ""}</label></div>
     <div class="tablewrap" style="max-height:none"><table class="libt"><thead><tr>${th("name", "Song")}${th("", "Artist")}${th("", "Album", "hide-sm")}${th("year", "Year", "hide-sm")}${th("quality", "Quality")}${th("length", "Length", "num")}${th("added", "File date", "hide-sm")}<th></th></tr></thead><tbody>
-    ${lsRows.map(t => `<tr><td><b>${esc(t.title || t.name)}</b></td><td>${esc(t.artist || "")}</td><td class="hide-sm"><a href="#" data-album="${esc(t.folder)}">${esc(t.album || t.folder.split("/").pop())}</a></td>
+    ${lsRows.map(t => `<tr><td><b>${esc(t.title || t.name)}</b>${t.copies ? ` <span class="stkb best" title="You have ${t.copies} copies; this is the best one">×${t.copies}</span>` : ""}</td><td>${esc(t.artist || "")}</td><td class="hide-sm"><a href="#" data-album="${esc(t.folder)}">${esc(t.album || t.folder.split("/").pop())}</a></td>
       <td class="hide-sm mono">${esc(t.year || "")}</td><td><span class="chip ${QCLS[t.quality] || ""}">${esc(fq(t))}</span></td><td class="num mono">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="hide-sm small muted">${t.mtime ? new Date(t.mtime * 1000).toISOString().slice(0, 10) : ""}</td>
       <td><div class="acts">${favBtn(t.path, t.nsfw, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title)}${playBtn(t.path, t.title || t.name)}${finderBtn(t.path)}</div></td></tr>`).join("")}</tbody></table></div>
@@ -3666,6 +3682,7 @@ async function renderLibSongs(more) {
 document.addEventListener("click", e => {
   const h = e.target.closest("[data-lssort]"); if (h) { lsSort = h.dataset.lssort; return renderLibSongs(); }
   if (e.target.id === "lsMore") { e.target.disabled = true; return renderLibSongs(true); }
+  if (e.target.id === "lsAll") { lsAllCopies = e.target.checked; try { localStorage.setItem("lsAllCopies", lsAllCopies ? "1" : "0"); } catch (err) {} return renderLibSongs(); }
 });
 
 // ---------- Library · Recently added (each disc rip and copy run, newest first) ----------
@@ -3959,15 +3976,24 @@ document.addEventListener("click", async e => {
   try {
     if (u) { if (!confirm("Forget this album's track list? Its ghost songs go away; no music changes.")) return; await post("/api/complete", { action: "unlink", folder: path }); }
     else {
-      const album = prompt("Which album is this? (MusicBrainz is searched with the artist and album)", a.album || path.split("/").pop()); if (!album) return;
-      const artist = prompt("Artist", a.artist || path.split("/").slice(-2, -1)[0] || ""); if (artist === null) return;
-      f.textContent = "Looking it up…"; f.disabled = true;
-      const r = await post("/api/complete", { action: "link", folder: path, artist, album, n: alTracks.length }, { btn: f });
-      toast(`${r.status.album}: you have ${r.status.have} of ${r.status.total} songs`);
+      ghPath = path; $("#ghMsg").textContent = ""; $("#ghGo").disabled = false;
+      $("#ghAlbum").value = (a.album || path.split("/").pop()).replace(/^\d{4} - /, ""); $("#ghArtist").value = a.artist || path.split("/").slice(-2, -1)[0] || "";
+      $("#ghDlg").showModal(); $("#ghAlbum").focus(); return;
     }
     if (typeof refresh === "function") refresh(); openAlbum(path);
-  } catch (err) { alert(err.message); if (f) { f.textContent = "Find missing songs"; f.disabled = false; } }
+  } catch (err) { alert(err.message); }
 });
+let ghPath = null;
+$("#ghClose").onclick = $("#ghCancel").onclick = () => $("#ghDlg").close();
+$("#ghForm").onsubmit = async e => {
+  e.preventDefault();
+  const b = $("#ghGo"), m = $("#ghMsg"); b.disabled = true; m.style.color = ""; m.textContent = "Looking it up on MusicBrainz… this can take 10–20 seconds.";
+  try {
+    const r = await post("/api/complete", { action: "link", folder: ghPath, artist: $("#ghArtist").value.trim(), album: $("#ghAlbum").value.trim(), n: alTracks.length }, { btn: b, quiet: true });
+    $("#ghDlg").close(); toast(`${r.status.album}: you have ${r.status.have} of ${r.status.total} songs${r.status.ghosts.length ? `, ${r.status.ghosts.length} ghost song${r.status.ghosts.length === 1 ? "" : "s"}` : ", the whole album"}`);
+    if (typeof refresh === "function") refresh(); openAlbum(ghPath);
+  } catch (err) { m.style.color = "var(--bad)"; m.textContent = err.message + " — check the spelling, or try the album's original title."; b.disabled = false; }
+};
 // ---- Cover editor (bin/covertool: Vision finds the sleeve, Core Image straightens and corrects colour)
 const CE_BASIC = [["exposure", "Exposure", -2, 2, .05, 0], ["contrast", "Contrast", .5, 2, .01, 1], ["saturation", "Saturation", 0, 2, .01, 1], ["warmth", "Warmth", -1, 1, .02, 0]];
 const CE_ADV = [["highlights", "Highlights", 0, 1, .01, 1], ["shadows", "Shadows", -1, 1, .02, 0], ["blackpoint", "Black point", 0, .3, .005, 0], ["whitepoint", "White point", .7, 1, .005, 1], ["temp", "Temperature (K)", 3000, 10000, 50, 6500], ["tint", "Tint", -100, 100, 1, 0]];

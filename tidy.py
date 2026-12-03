@@ -47,6 +47,10 @@ def nice_artist(a, known):
     if re.match(r"^\(.*\)$", a): a = a[1:-1].strip()
     k = known.get(a.lower()) or known.get(_SQ(a))
     if k: return k
+    m = re.match(r"^([^,\s]+),\s*([^,\s]+)$", a)          # "Withers, Bill" -> "Bill Withers" when that artist is known
+    if m:
+        k = known.get(("%s %s" % (m.group(2), m.group(1))).lower())
+        if k: return k
     a = a.title() if a.islower() or (a.isupper() and len(a) > 4) or re.match(r"^[a-z][A-Z]", a) else a
     known.setdefault(a.lower(), a); known.setdefault(_SQ(a), a)     # the same artist spelled two ways in one batch
     return a
@@ -56,6 +60,9 @@ def song_home(tag_artist, tag_title, filename, known):
     """(artist, title, how) for a floating song, or None when no artist can be found."""
     stem = os.path.splitext(filename)[0]
     fa, ft = from_name(stem)
+    if not fa and "," in stem:            # "Savage Garden, A Thousand Words": only when the part before the comma is a known artist
+        left, right = [x.strip() for x in re.sub(r"_+", " ", stem).split(",", 1)]
+        if right and (known.get(left.lower()) or known.get(_SQ(left))): fa, ft = left, right
     ta = good_artist(tag_artist)
     squashed = ta and " " not in ta and ta.islower() and len(ta) > 8      # "backstreetboys": a readable file name wins
     if ta and not (squashed and fa): artist, how = ta, "tags"
