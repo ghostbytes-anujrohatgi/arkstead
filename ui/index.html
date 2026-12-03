@@ -2611,10 +2611,11 @@ function dpFitTxt(c, d, extra) {
 function dpTileHtml(t, sl) {
   const c = (dpLive.cassettes || []).find(x => x.id === sl.id) || { id: sl.id, name: sl.id, count: 0 };
   const f = ((c.devices || []).find(x => x.id === t.id) || {}).fit, sel = dpSel[t.id] === c.id;
+  const use = sl.use && (c.playlists || []).find(p => p.id === sl.use);
   return `<div class="dptile ${sel ? "sel" : ""}" role="button" tabindex="0" draggable="true" aria-pressed="${sel}" data-dpslot="${esc(t.id)}|${esc(c.id)}" data-dpdrag="${esc(c.id)}" data-dpfrom="${esc(t.id)}" data-dpdrop="${esc(t.id)}|${esc(c.id)}" title="Tap to swap or take out · drag another cassette here to swap">
     <button class="x" data-dpout="${esc(t.id)}|${esc(c.id)}" aria-label="Take ${esc(c.name)} out" title="Take it out">×</button>
     <span class="dpart">${cassetteSvg(c.color || "#5cc8ff")}</span><span class="nm">${esc(c.name)}</span>
-    <span class="sub">${num(c.count)} songs${f ? f.trimmed ? ` · <span style="color:var(--warn)">${num(f.kept)} fit</span>` : " · all fit" : ""}</span></div>`;
+    <span class="sub">${use ? `${esc(use.name)} · ${num(use.paths.length)}` : num(c.count)} songs${f ? f.trimmed ? ` · <span style="color:var(--warn)">${num(f.kept)} fit</span>` : " · all fit" : ""}</span></div>`;
 }
 function renderDevPop() {
   if (!dpLive) return;
@@ -2634,7 +2635,7 @@ function renderDevPop() {
     const nc = (p.new_cards || []).map(v => `<div class="dpnew"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M10 3v4M13 3v4"/></svg><div style="min-width:0;flex:1"><b class="small">A new card is in it</b><div class="small muted">${esc(v.name)} · ${fmt(v.free)} free of ${fmt(v.total)}${v.foreign ? " · set up elsewhere" : ""}</div></div>${v.writable ? `<button class="primary small" data-cardsetup="${esc(p.id)}|${esc(v.uuid)}">Use it</button>` : `<span class="chip">read-only</span>`}</div>`).join("");
     const tabName = x => x.kind === "card" ? `Card · ${esc(x.label || x.name)}` : "Built-in memory";
     const tabs = targets.length > 1 ? `<div class="dptabs" role="tablist" aria-label="Storage in ${esc(p.name)}">${targets.map(x => `<button role="tab" aria-selected="${x.id === t.id}" class="${x.id === t.id ? "on" : ""}" data-dptab="${esc(p.id)}|${esc(x.id)}" data-dpdrop="${esc(x.id)}|" title="Drop a cassette here to put it on this storage">${tabName(x)}<span>${(x.cassettes || []).length} cassette${(x.cassettes || []).length === 1 ? "" : "s"} · ${x.free != null ? fmt(x.free) + " free" : ""}</span></button>`).join("")}</div>` : "";
-    const hint = selC ? `<div class="dphint" aria-live="polite"><span>${cands.length ? `Tap a cassette below to swap it for <b>${esc(selC.name)}</b>, or` : `<b>${esc(selC.name)}</b>:`}</span><button class="small" data-dpout="${esc(t.id)}|${esc(sel)}">Take it out</button><a class="small" href="#/cassettes/${encodeURIComponent(sel)}" data-dpgo="1">Open it →</a><button class="small" data-dpsel="${esc(t.id)}|${esc(sel)}">Cancel</button></div>`
+    const hint = selC ? `<div class="dphint" aria-live="polite"><span>${cands.length ? `Tap a cassette below to swap it for <b>${esc(selC.name)}</b>, or` : `<b>${esc(selC.name)}</b>:`}</span><button class="small" data-dpout="${esc(t.id)}|${esc(sel)}">Take it out</button>${cxUseSelect(selC, ((t.cassettes || []).find(x => x.id === sel) || {}).use, `data-dpuse="${esc(t.id)}|${esc(sel)}"`)}<a class="small" href="#/cassettes/${encodeURIComponent(sel)}" data-dpgo="1">Open it →</a><button class="small" data-dpsel="${esc(t.id)}|${esc(sel)}">Cancel</button></div>`
       : `<div class="dphint">${cands.length ? `Tap a cassette to put it in, or drag it onto a slot. Drop one on a cassette that's in to swap them.` : `Every cassette is already in it.`}</div>`;
     return `<section class="dpdev"><div class="row" style="gap:8px"><b style="font-size:15px">${esc(p.name)}</b><span class="chip ok" style="min-height:0">plugged in</span><span style="flex:1"></span><a class="small" href="#/devices" data-dpgo="1">Device page →</a></div>${nc}${tabs}
       ${total ? `<div><div class="dpcap" title="blue: from the archive · grey: other files"><i style="width:${(100 * ours / total).toFixed(1)}%;background:var(--accent)"></i><i style="width:${(100 * other / total).toFixed(1)}%;background:#5f7391"></i></div><div class="small muted" style="margin-top:4px">${free != null ? `<b style="color:var(--ink)">${fmt(free)} free</b> of ${fmt(total)}` : fmt(total)} · ${num(t.on_device || 0)} songs on it · holds as many cassettes as fit</div></div>` : ""}
@@ -2706,6 +2707,24 @@ document.addEventListener("drop", async e => { const z = e.target.closest && e.t
   if (slot === "*out") return dpApply(tid, g.cid, null);
   if (z.dataset.dptab) dpTab[z.dataset.dptab.split("|")[0]] = tid;
   return dpApply(tid, slot || "", g.cid); });
+function cxUseSelect(c, use, attr) {
+  const pl = (c && c.playlists) || [];
+  if (!pl.length) return "";
+  return `<select ${attr} aria-label="What of ${esc(c.name)} goes on" title="Put the whole cassette on, or just one of its playlists" style="min-height:30px"><option value="">Whole cassette · ${num(c.count)}</option>${pl.map(p => `<option value="${esc(p.id)}" ${use === p.id ? "selected" : ""}>Only “${esc(p.name)}” · ${num(p.paths.length)}</option>`).join("")}</select>`;
+}
+async function cxSetUse(did, cid, use, devs) {
+  const d = devs.find(x => x.id === did); if (!d) return;
+  const slots = (d.cassettes || []).map(x => x.id === cid ? Object.assign({}, x, { use: use || null }) : x);
+  await cxSetDeviceCassettes(did, slots); d.cassettes = slots;
+  const c = [...((typeof dev !== "undefined" && dev && dev.cassettes) || []), ...((dpLive && dpLive.cassettes) || [])].find(x => x.id === cid) || {};
+  const p = use && (c.playlists || []).find(x => x.id === use);
+  toast(p ? `${d.name} gets only “${p.name}” from ${c.name || "the cassette"} at its next sync` : `${d.name} gets the whole cassette at its next sync`);
+}
+document.addEventListener("change", async e => {
+  const u = e.target.dataset && e.target.dataset.dpuse; if (!u) return;
+  const [did, cid] = u.split("|");
+  try { await cxSetUse(did, cid, e.target.value, dpLive.devices || []); dpLive = await get("/api/devices"); renderDevPop(); } catch (err) { alert(err.message); renderDevPop(); }
+});
 document.addEventListener("change", async e => {
   const did = e.target.dataset && e.target.dataset.dpview; if (did === undefined) return;
   const d = (dpLive.devices || []).find(x => x.id === did) || {};
@@ -5678,10 +5697,11 @@ function renderCxPanel() {
           return `<div class="cxdev ${f && f.trimmed ? "trim" : ""}"><div class="row"><b>${esc(d.name)}</b>${f ? `<span class="chip ${f.trimmed ? "warn" : "ok"}">${f.trimmed ? `${num(f.kept)} of ${num(f.total)} fit` : `all ${num(f.total)} fit`}</span>` : `<span class="chip">working it out…</span>`}</div>
             ${f && f.trimmed ? `<span class="small muted">${f.by_rule ? `${num(f.by_rule)} left off by your rules · ` : ""}${f.cant_play ? `${num(f.cant_play)} it can't play · ` : ""}${f.left_space ? `${num(f.left_space)} for space${f.estimated ? " (space as of its last plug-in)" : ""}` : ""}. The cassette itself doesn't change.</span>` : ""}
             <label class="small" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">When it doesn't fit, <select data-cxtrim="${esc(d.id)}" aria-label="How to trim on ${esc(d.name)}">${CX_TRIM.map(([k, l]) => `<option value="${k}" ${(sl.order || "favorites") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+            ${(c.playlists || []).length ? `<label class="small" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">Puts on ${cxUseSelect(c, sl.use, `data-cxuse="${esc(d.id)}"`)}</label>` : ""}
             ${rules ? `<span class="small muted">Also: ${esc(rules)}.</span>` : ""}
             <span style="display:flex;gap:8px;flex-wrap:wrap">${off ? `<button class="small" data-cxleft="${esc(d.id)}">See the ${num(off)} left off</button>` : ""}<button class="small" data-cxcmpdev="${esc(d.id)}">Compare with the cassette</button><button class="small" data-dcass="${esc(d.id)}">Change rules</button><button class="small" data-cxoff="${esc(d.id)}">Take off this player</button></span></div>`; }).join("") || `<p class="small muted" style="margin:0">Not on a player yet.</p>`}</div>
-      ${others.length ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px"><select id="cxAddDev" aria-label="Player">${others.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</select><button class="primary" data-cxadd="${esc(c.id)}">Put on this player</button></div>` : dev.devices.length ? "" : `<p class="small muted">Set up a player on the <a href="#/devices">Devices</a> page first.</p>`}
-      <p class="small muted">Every player gets the whole cassette unless it's short on space; then it gets a trimmed copy by its own rules. Songs go on at the player's next sync.</p>`;
+      ${others.length ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px"><select id="cxAddDev" aria-label="Player">${others.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</select>${cxUseSelect(c, "", `id="cxAddUse"`)}<button class="primary" data-cxadd="${esc(c.id)}">Put on this player</button></div>` : dev.devices.length ? "" : `<p class="small muted">Set up a player on the <a href="#/devices">Devices</a> page first.</p>`}
+      <p class="small muted">Every player gets the whole cassette (or just the playlist you pick for it) unless it's short on space; then it gets a trimmed copy by its own rules. Songs go on at the player's next sync.</p>`;
     return;
   }
   if (cxTab === "share") {
@@ -5984,6 +6004,7 @@ function renderDcRows() {
     const sl = dcSlots.find(x => x.id === c.id);
     return `<div class="dcrow"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-dcon="${esc(c.id)}" ${sl ? "checked" : ""}><i style="width:12px;height:12px;border-radius:3px;background:${esc(c.color)};display:inline-block"></i><b>${esc(c.name)}</b><span class="small muted">${num(c.count)} songs · ${fmt(c.bytes)}</span></label>
       ${sl ? `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding-left:28px">
+        ${cxUseSelect(c, sl.use, `data-dcuse="${esc(c.id)}"`)}
         <label class="small" style="display:flex;gap:6px;align-items:center">If short on space <select data-dcorder="${esc(c.id)}">${CX_TRIM.map(([k, l]) => `<option value="${k}" ${(sl.order || "favorites") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-dcfav="${esc(c.id)}" ${sl.favorites_only ? "checked" : ""}> Favorites only</label>
         ${shrinkTxt ? `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-dcsmall="${esc(c.id)}" ${sl.smaller ? "checked" : ""}> ${shrinkTxt}</label>` : `<span class="small muted">No shrinking: the device never converts</span>`}
@@ -5995,6 +6016,7 @@ document.addEventListener("change", e => {
   if (t.dataset.dcon) { if (t.checked) dcSlots.push({ id: t.dataset.dcon, order: "favorites", favorites_only: false, smaller: false, leave_off: [] }); else dcSlots = dcSlots.filter(x => x.id !== t.dataset.dcon); renderDcRows(); }
   const sl = id => dcSlots.find(x => x.id === id);
   if (t.dataset.dcorder) sl(t.dataset.dcorder).order = t.value;
+  if (t.dataset.dcuse) sl(t.dataset.dcuse).use = t.value || null;
   if (t.dataset.dcfav) sl(t.dataset.dcfav).favorites_only = t.checked;
   if (t.dataset.dcsmall) sl(t.dataset.dcsmall).smaller = t.checked;
   if (t.classList && t.classList.contains("loSel")) { t.checked ? loSel.add(t.value) : loSel.delete(t.value); $("#lvN").textContent = `${num(loSel.size)} left off`; }
@@ -6167,6 +6189,10 @@ $("#cxQ").oninput = renderCxList;
 document.addEventListener("input", e => { if (e.target.id === "cxsQ") { cxSongQ = e.target.value; renderCxSongs(); } });
 document.addEventListener("change", async e => {
   if (e.target.id === "cxsSort") return renderCxSongs();
+  if (e.target.dataset && e.target.dataset.cxuse) {
+    try { await cxSetUse(e.target.dataset.cxuse, cxSel, e.target.value, dev.devices); Object.keys(cxFit).forEach(k => { if (k.startsWith(cxSel + "|")) delete cxFit[k]; }); loadCassettes(); } catch (err) { alert(err.message); }
+    return;
+  }
   const did = e.target.dataset && e.target.dataset.cxtrim; if (!did) return;
   const d = dev.devices.find(x => x.id === did); if (!d) return;
   const slots = (d.cassettes || []).map(x => x.id === cxSel ? Object.assign({}, x, { order: e.target.value }) : x);
@@ -6221,7 +6247,7 @@ document.addEventListener("click", async e => {
     if (t.dataset.cxshare) return cxShare(c.id);
     if (t.dataset.cxfollow) { await post("/api/devices", { action: "cassette-follow", id: c.id }); delete cxHist[c.id]; delete cxSongs[c.id]; toast("Following its view or search again"); return loadCassettes(); }
     if (t.dataset.cxadd) { const did = $("#cxAddDev").value, d = dev.devices.find(x => x.id === did);
-      await cxSetDeviceCassettes(did, (d.cassettes || []).concat([{ id: c.id, order: "favorites", favorites_only: false, smaller: false, leave_off: [] }]));
+      await cxSetDeviceCassettes(did, (d.cassettes || []).concat([{ id: c.id, order: "favorites", favorites_only: false, smaller: false, leave_off: [], use: ($("#cxAddUse") || {}).value || null }]));
       toast(`On ${d.name} from its next sync`); return loadCassettes(); }
     if (t.dataset.cxoff) { const d = dev.devices.find(x => x.id === t.dataset.cxoff);
       if (!confirm(`Take “${c.name}” off ${d.name}? Its songs leave the device at the next sync (only songs Arkstead put there).`)) return;
