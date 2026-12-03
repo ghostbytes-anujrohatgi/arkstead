@@ -2723,7 +2723,7 @@ function renderDevPop() {
       ${hint}
       ${cands.length ? `<div class="dpshelf ${selC ? "pickme" : ""}" data-dpdrop="${esc(t.id)}|*out" aria-label="Your other cassettes">${cands.map(x => `<button class="dppick" draggable="true" data-dpdrag="${esc(x.id)}" data-dpto="${esc(t.id)}|${esc(sel || "")}|${esc(x.id)}" title="${esc(x.name)} · ${num(x.count)} songs">${cassetteSvg(x.color || "#5cc8ff")}<span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)}</span>${dpFitTxt(x, t, selC ? selC.bytes : 0)}</button>`).join("")}</div>` : `<p class="small muted" style="margin:0"><a href="#/cassettes" data-dpgo="1">Make another cassette</a></p>`}
       <label class="small" style="display:flex;gap:8px;align-items:center">Also fill with a view <select data-dpview="${esc(t.id)}" aria-label="View on ${esc(t.label || t.name)}" style="min-height:32px;flex:1"><option value="">No view, just cassettes</option>${(dpLive.views || []).map(v => `<option value="${esc(v.id)}" ${t.view === v.id ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>
-      <div class="row" style="gap:8px">${run ? `<span class="small"><span class="dvring" style="display:inline-block;vertical-align:-3px;--p:${Math.round(100 * j.done / Math.max(1, j.total))}"></span> Syncing · ${num(j.done)} of ${num(j.total)}</span>` : `<span class="small muted">${t.last_sync ? "Last sync " + when(t.last_sync) : "Not synced yet"}</span>`}<span style="flex:1"></span>
+      <div class="row" style="gap:8px">${run ? `<span class="small"><span class="dvring" style="display:inline-block;vertical-align:-3px;--p:${Math.round(100 * j.done / Math.max(1, j.total))}"></span> ${j.stop ? "Stopping after this song…" : `Syncing · ${num(j.done)} of ${num(j.total)}${syncLeft(j)}`}</span>${j.stop ? "" : `<button class="small" data-dpstop="${esc(targets.filter(x => x.connected).map(x => x.id).join(",") || t.id)}" style="min-height:28px">Stop</button>`}` : `<span class="small muted">${t.last_sync ? "Last sync " + when(t.last_sync) : "Not synced yet"}</span>`}<span style="flex:1"></span>
         <button class="primary small dpsync" data-dpsync="${esc(targets.filter(x => x.connected).map(x => x.id).join(",") || t.id)}" ${targets.some(x => x.job && x.job.running) ? "disabled" : ""} title="${targets.length > 1 ? "Syncs the built-in memory and the card" : ""}">Sync now</button></div></section>`;
   }).join("");
 }
@@ -2759,7 +2759,8 @@ document.addEventListener("click", async e => {
   if (pop.hidden) return;
   if (!e.target.closest("#devPop,#devPill")) { pop.hidden = true; $("#devPill").setAttribute("aria-expanded", "false"); return; }
   if (e.target.closest("[data-dpgo]")) { pop.hidden = true; return; }
-  const b = e.target.closest("[data-dptab],[data-dpout],[data-dpto],[data-dpsel],[data-dpslot],[data-dpempty],[data-dpsync]"); if (!b) return;
+  const b = e.target.closest("[data-dptab],[data-dpout],[data-dpto],[data-dpsel],[data-dpslot],[data-dpempty],[data-dpsync],[data-dpstop]"); if (!b) return;
+  if (b.dataset.dpstop) { b.disabled = true; try { await post("/api/devices", { action: "sync-stop", id: b.dataset.dpstop }); toast("Stopping after the song being copied. What's copied stays."); } catch (err) { alert(err.message); } return setTimeout(pollDevicePill, 600); }
   if (b.dataset.dptab) { const [pid, tid] = b.dataset.dptab.split("|"); dpTab[pid] = tid; return renderDevPop(); }
   if (b.dataset.dpout) { e.stopPropagation(); const [did, from] = b.dataset.dpout.split("|"); return dpApply(did, from, null); }
   if (b.dataset.dpto) { const [did, from, to] = b.dataset.dpto.split("|"); return dpApply(did, from, to); }
@@ -5515,14 +5516,20 @@ function dStore(d, label) {           // one place music is kept: the player's m
     <div class="dtiles">${tiles}<button type="button" class="dslot" data-dcass="${esc(d.id)}">${(d.cassettes || []).length ? "+ add or change cassettes" : "+ put a cassette here"}</button></div>
   </div>`;
 }
+function syncLeft(j) {                 // " · about 9 min left", from how fast it has copied so far
+  const el = j.t0 ? Date.now() / 1000 - j.t0 : 0;
+  if (!j.bytes_done || el < 8 || !j.bytes) return "";
+  const s = (j.bytes - j.bytes_done) / (j.bytes_done / el);
+  return s < 60 ? " · under a minute left" : s < 3600 ? ` · about ${Math.ceil(s / 60)} min left` : ` · about ${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min left`;
+}
 function dPlayerCard(d, cards) {
   const all = [d].concat(cards), job = all.map(x => x.job).find(j => j && j.running), conn = d.kind === "card" ? d.connected : d.connected || cards.some(c => c.connected);
   const target = all.find(x => x.connected) || d, syncIds = all.filter(x => x.connected).map(x => x.id).join(",") || d.id;
   const last = all.map(x => x.last_sync).filter(Boolean).sort().pop();
   const failed = all.map(x => x.job).find(j => j && !j.running && j.failed && j.failed.length);
-  const status = job ? `Copying · ${num(job.done)} of ${num(job.total)}${job.current ? " · " + esc(job.current) : ""}`
+  const status = job ? (job.stop ? "Stopping after this song…" : `Copying · ${num(job.done)} of ${num(job.total)}${syncLeft(job)}${job.current ? " · " + esc(job.current) : ""}`)
     : conn ? `Plugged in${d.last_result ? " · last sync: " + esc(d.last_result) : ""}` : `Not plugged in${last ? " · last synced " + when(last) : ""}`;
-  const main = job ? `<button class="primary" disabled>Copying…</button>`
+  const main = job ? `<button data-dstop="${esc(all.filter(x => x.connected).map(x => x.id).join(",") || d.id)}" ${job.stop ? "disabled" : ""} title="Stops after the song being copied. Songs already copied stay; the next sync carries on.">${job.stop ? "Stopping…" : "Stop copying"}</button>`
     : conn ? `<button class="primary" data-dsync="${esc(syncIds)}" title="Syncs the built-in memory and every card that's plugged in">Sync now</button>`
     : `<button class="primary" disabled title="Plug it in, then sync">Sync when plugged in</button>`;
   const open = dMenu === d.id;
