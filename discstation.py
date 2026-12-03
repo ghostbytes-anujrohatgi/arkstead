@@ -892,6 +892,8 @@ def finish_image(c, disc_id, iso, target, mapf, size, bs, vol, rdev, disc_log, d
     out = s.stdout.strip().splitlines()
     log(disc_log, (out or ["scan finished"])[-1])
     s = run([sys.executable, "-I", os.path.join(HERE, "archiver.py"), "plan", disc_id])
+    if s.returncode != 0:                 # say so, instead of "plan ready" with nothing in it
+        raise RuntimeError("planning the copy failed: %s" % (s.stderr or s.stdout).strip()[-300:])
     log(disc_log, "plan ready for review in the web UI (source %s)" % disc_id)
     if not complete:
         c.execute("UPDATE discs SET notes=? WHERE id=?", (

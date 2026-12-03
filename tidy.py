@@ -5,7 +5,7 @@ The artist comes from the song's tags when they are real, otherwise from its fil
 "(Aqua) My Oh My"). Spellings are matched to artist folders the archive already has. A song with no artist
 anywhere stays where it is, to be identified by its sound. Only our own archive copies are ever moved here.
 """
-import os, re
+import os, re, unicodedata
 from paths import ARCHIVE
 
 LOOSE = "Floating songs"
@@ -18,9 +18,34 @@ def good_artist(a):
     return "" if _JUNK.match(a) else a
 
 
+_RIPTAG = re.compile(r"\s*(\[[^\]]*(torrent|tatty|rip|www\.|\.com|\.net|\.org|kbps|320|256|192)[^\]]*\]"
+                     r"|\([^)]*(www\.|\.com\b|\.net\b|promo\s*@\d+|@\d{3})[^)]*\))", re.I)
+_LABEL = re.compile(r"\s*\((ô|©|℗|\(c\)|\(p\))[^)]*\)?\s*$", re.I)        # "(ô Def Jam IDJMG)": a record-label note
+
+
+def clean_stem(stem):
+    """A file name without rip-group tags ("[Torrent Tatty]") or a trailing record-label note."""
+    s = re.sub(r"_+", " ", unicodedata.normalize("NFC", stem))      # macOS file names spell "ô" as o + accent
+    s = _RIPTAG.sub(" ", s)
+    for _ in range(2): s = _LABEL.sub("", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+_FEAT = re.compile(r"\s+(?:ft\.?|feat\.?|featuring|duet with)\s+(.+)$", re.I)
+
+
+def split_feat(artist, title):
+    """("Plies", "Bust It Baby (feat. Ne-Yo)") from ("Plies ft. Ne-Yo", "Bust It Baby"): the song goes under the main artist."""
+    m = _FEAT.search(artist or "")
+    if not m or not artist[:m.start()].strip(): return artist, title
+    guest = m.group(1).strip()
+    if title and not re.search(r"\b(ft\.?|feat\.?|featuring)\s", title, re.I): title = "%s (feat. %s)" % (title, guest)
+    return artist[:m.start()].strip(), title
+
+
 def from_name(stem):
     """("Foo Fighters", "My Hero") from "Foo Fighters - My Hero", "(Aqua) My Oh My" or "03 - Blink 182 - Adam Song"."""
-    s = re.sub(r"_+", " ", stem).strip()
+    s = clean_stem(stem)
     m = re.match(r"^\(([^)]{2,60})\)\s*(.+)$", s)
     if m: return m.group(1).strip(), m.group(2).strip()
     m = re.match(r"^(?:\d{1,3}\s*[-.]\s*)?(.+?)\s+-\s+(.+)$", s)
@@ -73,6 +98,7 @@ def song_home(tag_artist, tag_title, filename, known):
     else: return None
     t = re.sub(r"\.(mp3|flac|m4a|wav|ogg|opus|aac|wma)$", "", (tag_title or "").strip(), flags=re.I)
     if not t or _SQ(t) == _SQ(stem) or how == "file name": t = ft or t or stem
-    t = re.sub(r"\s+", " ", t).strip(" ._-") or stem
+    t = re.sub(r"\s+", " ", clean_stem(t)).strip(" ._-") or stem
     if t.islower(): t = t[:1].upper() + t[1:]
+    artist, t = split_feat(artist, t)
     return nice_artist(artist, known), t, how

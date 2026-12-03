@@ -551,7 +551,7 @@ def cmd_plan(a):
     def album_for(rel):
         p = os.path.dirname(rel)
         for _ in range(3):
-            if p in albums: return albums[p], os.path.relpath(os.path.dirname(rel), p)
+            if p in albums: return albums[p], os.path.relpath(os.path.dirname(rel) or ".", p or ".")   # songs at the disc's top level: p == ""
             if not p: break
             p = os.path.dirname(p)
         return None, None
