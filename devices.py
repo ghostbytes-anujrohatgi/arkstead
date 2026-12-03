@@ -186,10 +186,25 @@ def load():
     except FileNotFoundError: return []
 
 
+_dlock = threading.RLock()
+
+
 def save(ds):
-    tmp = DEV_JSON + ".tmp"
-    with open(tmp, "w") as f: json.dump(ds, f, indent=1)
-    os.replace(tmp, DEV_JSON)
+    # a temp file of its own per writer: a sync finishing and a page refresh can save at the same moment
+    with _dlock:
+        tmp = "%s.%d.%d.tmp" % (DEV_JSON, os.getpid(), threading.get_ident())
+        with open(tmp, "w") as f: json.dump(ds, f, indent=1)
+        os.replace(tmp, DEV_JSON)
+
+
+def _merge_save(changes):
+    """Save a few fields for some devices onto a fresh copy of the list, so a page refresh never undoes what a
+    sync saved a moment earlier.  changes: {device id: {field: value}}"""
+    with _dlock:
+        ds = load()
+        for d in ds:
+            d.update(changes.get(d["id"], {}))
+        save(ds)
 
 
 def mount_of(d, vs=None):
@@ -996,6 +1011,19 @@ def _clean_appledouble(mount, root, files):
             pass
 
 
+def eject_many(ids):
+    """Eject several storages (a player's card first, then the player). Two storages on one USB device go together."""
+    ds = {d["id"]: d for d in load()}
+    ids = sorted(dict.fromkeys(i for i in ids if i in ds), key=lambda i: ds[i].get("kind") != "card")
+    done, errs = [], []
+    for i in ids:
+        if not mount_of(ds[i]): continue                  # already gone with the one before it
+        try: done.append(eject(i)["ejected"])
+        except ValueError as e: errs.append("%s: %s" % (ds[i].get("label") or ds[i]["name"], e))
+    if errs and not done: raise ValueError("; ".join(errs))
+    return {"ejected": " and ".join(done) or "nothing", "errors": errs}
+
+
 def eject(did):
     d = next(x for x in load() if x["id"] == did)
     v = mount_of(d)
@@ -1022,14 +1050,13 @@ def status():
         j = out[-1]["job"]
         if j and j.get("running") and "on_bytes" in j:        # mid-sync: the manifest is only saved every 25 songs
             out[-1].update(on_device=j["on_count"], on_device_bytes=j["on_bytes"])
-    changed = False
+    changed, budgets, usbs = False, {}, {}
     for d in out:
         if d.get("connected") and d.get("free") is not None:
             b = int((d["free"] + d.get("on_device_bytes", 0)) * 0.98)
             if abs(b - (d.get("last_budget") or 0)) > (1 << 20):
-                for x in ds:
-                    if x["id"] == d["id"]: x["last_budget"] = b; changed = True
-    if changed: save(ds)
+                budgets[d["id"]] = {"last_budget": b}
+    if budgets: _merge_save(budgets)
     known = {d.get("uuid") for d in ds if d.get("kind") not in ("cassette", "card")}
     cards = {d["id"] for d in ds if d.get("kind") in ("cassette", "card")}
     # a player's USB device: remembered so a card in it can be recognised as belonging to it
@@ -1037,10 +1064,9 @@ def status():
         if d.get("connected") and d.get("kind") not in ("cassette", "card"):
             v = mount_of(d, vs)
             if v and v.get("usb") and d.get("usb") != v["usb"]:
-                for x in ds:
-                    if x["id"] == d["id"]: x["usb"] = v["usb"]; changed = True
+                usbs[d["id"]] = {"usb": v["usb"]}
                 d["usb"] = v["usb"]
-    if changed: save(ds)
+    if usbs: _merge_save(usbs)
     by_usb = {d["usb"]: d for d in out if d.get("usb") and d.get("kind") not in ("cassette", "card")}
     for v in vs:
         par = by_usb.get(v.get("usb") or "")
