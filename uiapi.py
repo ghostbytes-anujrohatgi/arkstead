@@ -353,10 +353,11 @@ def api_library(_):
         c.close()
     except Exception: pass
     try:
-        import albums as _albums; comp = _albums.counts()
-    except Exception: comp = {}
+        import albums as _albums; comp = _albums.counts(); burnt = _albums.burned_albums()
+    except Exception: comp, burnt = {}, {}
     for a in albums:
         a["rebuy"] = (a["artist"], a["album"]) in rebuy; a["favs"] = favs.get(a["path"], 0)
+        if burnt.get(a["path"]): a["burned"] = True
         h = comp.get(a["path"])
         if h: a["have"], a["of"] = h
     others = _by_mtime("others", ARCHIVE, lambda: {k: _count(k) for k in ("Photos", "Videos", "NSFW")})

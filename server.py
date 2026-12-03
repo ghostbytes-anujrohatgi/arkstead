@@ -1224,6 +1224,9 @@ def api_complete_post(body):
         s = albums.link(f, artist, album, n_hint=int(body.get("n") or 0))
         media.audit("album-tracklist", source=f, reason="%s — %s: %d of %d tracks here" % (s["artist"], s["album"], s["have"], s["total"]))
         uiapi.library_forget(); return {"status": s}
+    if a == "store":
+        s = albums.store_check(f); media.audit("album-store-check", source=f, reason="%d ghost songs looked up on Apple Music / iTunes" % len(s["ghosts"]))
+        return {"status": s}
     if a == "unlink":
         albums.unlink(f); media.audit("album-tracklist-removed", source=f); uiapi.library_forget(); return {"ok": True}
     raise ValueError("unknown action")
@@ -1231,7 +1234,18 @@ def api_complete_post(body):
 
 GET.update({"/api/complete": api_complete})
 POST.update({"/api/complete": api_complete_post})
-threading.Thread(target=lambda: __import__("albums").stacks(), daemon=True).start()     # warm the stacks (first run checks lossless files)
+def _albums_bg():
+    """Warm the stacks, then check new CD rips for an MP3 cut-off, again every half hour."""
+    import albums
+    while True:
+        try:
+            albums.stacks()
+            if albums.scan_cd_rips(): uiapi.library_forget()
+        except Exception: pass
+        time.sleep(1800)
+
+
+threading.Thread(target=_albums_bg, daemon=True).start()
 
 
 GET.update({"/api/playlist": api_playlist, "/api/album": api_album})
