@@ -769,6 +769,14 @@ button,.btnlike{white-space:nowrap}
 .gtile .gfav{position:absolute;left:6px;top:6px;width:22px;height:22px;border-radius:7px;background:rgba(0,0,0,.6);color:var(--warn);display:flex;align-items:center;justify-content:center}
 .gtile .gfav svg{width:15px;height:15px;stroke:currentColor;fill:currentColor;stroke-width:1.6}.gtile .gfav.devil{color:#c9a3ff}.gtile .gfav.devil svg{fill:none}
 .albfav{color:var(--warn);font-size:12px;font-weight:700;margin-left:4px}
+.ghostsvg{width:14px;height:14px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.albhave{display:inline-flex;align-items:center;gap:4px}
+.altracks tr.ghostrow td{color:var(--muted)}.altracks tr.ghostrow b{font-weight:600;font-style:italic}
+.altracks tr.ghosthead td{padding-top:14px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.stkb{min-height:24px;padding:0 8px;border-radius:99px;font-size:11.5px;font-weight:700;border:1.5px solid var(--line);background:none;color:var(--muted);margin-left:6px;transform:none!important}
+.stkb.best{color:var(--good);border-color:color-mix(in srgb,var(--good) 40%,var(--line))}
+.altracks tr.stkrow td{background:var(--sunk);font-size:12.5px}
+.stkcopy{display:flex;align-items:center;gap:8px;padding:3px 0}.stkcopy span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ib.danger:hover,.trashb:hover{color:var(--bad)}
 @media (max-width:640px){#alRows td:nth-child(4){display:none}#alRows td:last-child{width:auto!important}}
 .jobpill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 8px;border-radius:99px;background:var(--sunk);border:1.5px solid var(--accent);font-size:12.5px;font-weight:600;min-height:36px;max-width:min(340px,100%);color:var(--ink);transform:none!important}
@@ -3224,8 +3232,8 @@ function renderLibrary() {
     $("#libShelves").innerHTML = ""; $("#libGrid").innerHTML = `<div class="tile" style="grid-column:1/-1"><span>${libTab === "photos" ? "Photos" : "Home videos"}</span><b>${num(x.files)} files · ${fmt(x.bytes)}</b><span>Filed by capture date in ${libTab === "photos" ? "Photos/Year/Year-Month-Day" : "Videos/Home/Year/Year-Month-Day"}. A photo browser comes later; open the folder in Finder for now.</span></div>`;
     return;
   }
-  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["fav", "★ Favorites"], ["unid", "Unidentified"], ["unknown", "Unknown songs"], ["nocover", "No cover"], ["twice", "On two shelves"], ["virtual", "Virtual CDs"]];
-  const twin = libTwins(lib.albums), special = { nocover: a => !a.cover && !unid(a) && !/^_/.test(a.artist || ""), twice: a => twin.has(a.path), fav: a => a.favs > 0 };
+  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["fav", "★ Favorites"], ["unid", "Unidentified"], ["unknown", "Unknown songs"], ["nocover", "No cover"], ["twice", "On two shelves"], ["virtual", "Virtual CDs"], ["ghost", "Complete your albums"]];
+  const twin = libTwins(lib.albums), special = { nocover: a => !a.cover && !unid(a) && !/^_/.test(a.artist || ""), twice: a => twin.has(a.path), fav: a => a.favs > 0, ghost: a => a.of && a.have < a.of };
   const unid = a => !a.artist || /^_/.test(a.artist) || /\/_unidentified(\/|$)/i.test(a.path) || /^(unknown|various unknown|untitled|audio cd|track \d)/i.test(a.artist) || /^(unknown|untitled|audio cd|cd-\d{3,})/i.test(a.album || "");
   const vc = (lib.virtual || []).filter(d => !q || (d.artist + " " + d.title + " " + (d.year || "")).toLowerCase().includes(q));
   if (unk === null) { unk = false; loadUnknown().then(() => { if (libTab === "music") renderLibrary(); }); }
@@ -3234,6 +3242,7 @@ function renderLibrary() {
   $("#libShelves").innerHTML = shelves.filter(([k]) => !special[k] || n(k) || libShelf === k).map(([k, t]) => `<button class="chip ${libShelf === k ? "on" : ""}" data-shelf="${k}">${t} · ${n(k)}</button>`).join("");
   $("#libShelfNote").hidden = !special[libShelf];
   $("#libShelfNote").innerHTML = libShelf === "nocover" ? `<div class="banner busy" style="margin:0"><b>${n("nocover")} album${n("nocover") === 1 ? "" : "s"} without a cover.</b> <span class="small">“Find cover” searches Deezer and iTunes by artist and album name only, and you pick the picture. Or use Edit cover… in the album to photograph the sleeve.</span></div>`
+    : libShelf === "ghost" ? `<div class="banner busy" style="margin:0"><b>Albums with ghost songs</b> <span class="small">Each of these is a real album you have part of. The songs you don't have show greyed out in the album, with where you might already have them. Nothing is bought or downloaded.</span></div>`
     : libShelf === "twice" ? `<div class="banner busy" style="margin:0"><b>The same album in more than one place</b> <span class="small">(for example your CD rip and an old MP3). Nothing is deleted. A low-quality copy that has a lossless twin already counts as replaced in Re-buy.</span></div>` : "";
   if ($("#libUnidBar")) $("#libUnidBar").hidden = libShelf !== "unid";
   $("#libMode").hidden = libShelf === "unknown";
@@ -3257,7 +3266,7 @@ function renderLibrary() {
     const ini = esc(a.album.split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase());
     const art = a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : ini;
     return `<div class="album" title="${esc(a.path)}" data-album="${esc(a.path)}" tabindex="0" role="button" aria-label="${esc(a.album)} by ${esc(a.artist)} — show tracks"><div class="aact">${a.cover ? "" : `<button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}" title="Find a cover online" aria-label="Find a cover for ${esc(a.album)}">🖼</button>`}${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div><div class="art" style="${a.cover ? "" : `background:linear-gradient(135deg,hsl(${hue(a.album)} 50% 36%),hsl(${hue(a.album) + 25} 55% 18%))`}">${art}</div>
-      <b>${esc(a.album)}</b><div class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks${a.favs ? `<span class="albfav" title="${num(a.favs)} favorite song${a.favs === 1 ? "" : "s"}">★ ${num(a.favs)}</span>` : ""}</div><div style="margin-top:6px">${badge}${libShelf === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libShelf === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
+      <b>${esc(a.album)}</b><div class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks${a.favs ? `<span class="albfav" title="${num(a.favs)} favorite song${a.favs === 1 ? "" : "s"}">★ ${num(a.favs)}</span>` : ""}</div><div style="margin-top:6px">${badge}${a.of && a.have < a.of ? ` <span class="chip albhave" title="${num(a.of - a.have)} ghost song${a.of - a.have === 1 ? "" : "s"}: on the album, not in your archive">${GHOST_SVG}${num(a.have)} of ${num(a.of)}</span>` : ""}${libShelf === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libShelf === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
   }).join("");
   const vt = (libShelf === "" || libShelf === "virtual") ? vc.map(d => `<div class="album virt" title="Virtual CD rebuilt from a ${esc(d.condition)} disc — open Lost &amp; damaged" onclick="location.hash='#/lost'" style="cursor:pointer">
       <div class="art"><svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2.4"/><circle cx="12" cy="12" r="2.5"/></svg></div>
@@ -3513,17 +3522,17 @@ async function loadUnknown(folder) {
   try { unk = await get("/api/unknown-songs" + (folder ? "?folder=" + encodeURIComponent(folder) : "")); } catch (e) { unk = { groups: [], count: 0, error: e.message }; }
   try { const t = await get("/api/tidy"); unk.tidy = t.sources || []; unk.tjob = t.job; if (t.job && t.job.state === "running") tdWatch(false); } catch (e) { unk.tidy = []; }
   return unk; }
-// ---- Sort loose songs from data discs into Music/<shelf>/<Artist>/Loose songs (archive copies only)
+// ---- Sort floating songs from data discs into Music/<shelf>/<Artist>/Floating songs (archive copies only)
 let td = null;
 async function openTidy(source) {
   td = await get("/api/tidy?source=" + encodeURIComponent(source));
   $("#tdTitle").textContent = `Sort ${source}'s songs into artists and albums`;
-  $("#tdNote").innerHTML = `A song with an album goes to <b>Music › Artist › Album</b>, like any album; one without goes to <b>Music › Artist › Loose songs</b>. Names came from the songs' tags (Identify's "From" is the album) or their file names. Fix any you like, type an album to say where a song is from, clear it to keep the song loose, or untick songs to leave them where they are. The names are saved into each file as tags too. Only Arkstead's archive copies move.`;
+  $("#tdNote").innerHTML = `A song with an album goes to <b>Music › Artist › Album</b>, like any album; one without goes to <b>Music › Artist › Floating songs</b>. Names came from the songs' tags (Identify's "From" is the album) or their file names. Fix any you like, type an album to say where a song is from, clear it to keep the song loose, or untick songs to leave them where they are. The names are saved into each file as tags too. Only Arkstead's archive copies move.`;
   $("#tdRows").innerHTML = td.rows.map(r => `<tr><td class="ck"><input type="checkbox" checked data-tdid="${r.id}" aria-label="File ${esc(r.file)}"></td>
     <td><div class="mono small tdfrom" title="${esc(r.file)}">${esc(r.file)}</div></td>
     <td><input type="text" data-tda="${r.id}" value="${esc(r.artist)}" aria-label="Artist for ${esc(r.file)}"></td>
     <td><input type="text" data-tdt="${r.id}" value="${esc(r.title)}" aria-label="Title for ${esc(r.file)}"></td>
-    <td><input type="text" data-tdb="${r.id}" value="${esc(r.album || "")}" placeholder="Loose songs" aria-label="Album for ${esc(r.file)}"></td>
+    <td><input type="text" data-tdb="${r.id}" value="${esc(r.album || "")}" placeholder="Floating songs" aria-label="Album for ${esc(r.file)}"></td>
     <td class="hide-sm small muted">${esc(r.how === "filed" ? "now in" : r.how === "tags" ? "tags" : "file name")} · ${esc(r.from_folder || "")}</td></tr>`).join("");
   const cl = td.clashes || [];
   $("#tdStays").textContent = (cl.length ? `${num(cl.length)} song${cl.length === 1 ? "" : "s"} already ha${cl.length === 1 ? "s" : "ve"} a copy where ${cl.length === 1 ? "it" : "they"} would go, so ${cl.length === 1 ? "it stays" : "they stay"} put for now: ${cl.slice(0, 6).map(c => c.file).join(", ")}. ` : "") + (td.stays.length ? `${num(td.stays.length)} song${td.stays.length === 1 ? " has" : "s have"} no artist in tags or file name and stay${td.stays.length === 1 ? "s" : ""} put, to be named by sound in Unknown songs: ${td.stays.slice(0, 8).join(", ")}${td.stays.length > 8 ? "…" : ""}` : "");
@@ -3546,12 +3555,12 @@ let tdPoll = null;
 setTimeout(async () => { try { const j = await get("/api/tidy?job=1"); if (j.state === "running") tdWatch(false); } catch (e) {} }, 1500);
 let tdJob = null;
 function tdShow(j) {
-  if (!tdJob) tdJob = jobStart(null, `Filing ${j.source}'s loose songs`, { server: true, lane: "songs" }) || tdJob;
+  if (!tdJob) tdJob = jobStart(null, `Filing ${j.source}'s floating songs`, { server: true, lane: "songs" }) || tdJob;
   if (tdJob) tdJob.update(j.phase === "moving" ? j.done : j.total + j.done, j.total * 2, j.phase === "moving" ? "Moving songs into artist folders" : "Saving artist and title tags");
   const pct = j.total ? Math.round(j.done / j.total * 100) : 0;
   const txt = j.phase === "moving" ? `Moving songs into artist folders · ${num(j.done)} of ${num(j.total)}` : `Saving artist and title tags · ${num(j.done)} of ${num(j.total)}`;
   if ($("#tdDlg").open) { $("#tdProg").hidden = false; $("#tdProgTxt").textContent = txt; $("#tdProgBar").style.width = (j.phase === "moving" ? pct / 2 : 50 + pct / 2) + "%"; }
-  const ban = $("#tdBanner"); if (ban) ban.innerHTML = `<span><b>Filing ${esc(j.source)}'s loose songs…</b> ${esc(txt)}</span><div class="pbar" style="max-width:260px"><i style="width:${j.phase === "moving" ? pct / 2 : 50 + pct / 2}%"></i></div>`;
+  const ban = $("#tdBanner"); if (ban) ban.innerHTML = `<span><b>Filing ${esc(j.source)}'s floating songs…</b> ${esc(txt)}</span><div class="pbar" style="max-width:260px"><i style="width:${j.phase === "moving" ? pct / 2 : 50 + pct / 2}%"></i></div>`;
 }
 let tdFrom = false;
 async function tdWatch(fromDialog) {
@@ -3575,8 +3584,8 @@ function renderUnknown() {
   if (!unk) { g.innerHTML = `<p class="muted">Loading…</p>`; return; }
   const mmss = s => s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "";
   const groups = unk.groups.map(x => Object.assign({}, x, { songs: x.songs.filter(t => !q || (x.folder + " " + t.title + " " + t.file).toLowerCase().includes(q)) })).filter(x => x.songs.length);
-  const tj = unk.tjob && unk.tjob.state === "running" ? `<div class="libunid" id="tdBanner" style="margin-top:0;border-style:solid"><span><b>Filing ${esc(unk.tjob.source)}'s loose songs…</b></span><div class="pbar indet" style="max-width:260px"><i></i></div></div>` : "";
-  const tidyB = tj + (unk.tjob && unk.tjob.state === "running" ? [] : unk.tidy || []).map(t => `<div class="libunid" style="margin-top:0;border-style:solid"><span><b>${num(t.n)} loose song${t.n === 1 ? "" : "s"} from ${esc(t.source)}</b> have an artist in their tags or file name. File them under <b>Music › Artist › Loose songs</b> so you can find them by artist.</span><button class="primary small" data-tidy="${esc(t.source)}">Sort into artists…</button></div>`).join("");
+  const tj = unk.tjob && unk.tjob.state === "running" ? `<div class="libunid" id="tdBanner" style="margin-top:0;border-style:solid"><span><b>Filing ${esc(unk.tjob.source)}'s floating songs…</b></span><div class="pbar indet" style="max-width:260px"><i></i></div></div>` : "";
+  const tidyB = tj + (unk.tjob && unk.tjob.state === "running" ? [] : unk.tidy || []).map(t => `<div class="libunid" style="margin-top:0;border-style:solid"><span><b>${num(t.n)} floating song${t.n === 1 ? "" : "s"} from ${esc(t.source)}</b> have an artist in their tags or file name. File them under <b>Music › Artist › Floating songs</b> so you can find them by artist.</span><button class="primary small" data-tidy="${esc(t.source)}">Sort into artists…</button></div>`).join("");
   const intro = tidyB + `<div class="libunid" style="margin-top:0"><span><b>${num(unk.count)} song${unk.count === 1 ? "" : "s"} nobody has named yet.</b> They're tagged artist <b>Unknown</b> (or have a “Track 7” title). Listen identifies them by sound with AcoustID; you pick which names to keep. ${unk.key_set ? "" : "Identifying needs a free AcoustID key: add it in Needs you."}</span></div>`;
   if (!groups.length) { g.innerHTML = intro + `<p class="muted">${unk.count ? "Nothing matches." : "✓ Every song has a name."}</p>`; return; }
   g.innerHTML = intro + groups.map(x => {
@@ -3907,10 +3916,58 @@ async function openAlbum(path) {
       <td><b>${esc(t.title || t.name)}</b>${multiArtist && t.artist ? `<div class="small muted">${esc(t.artist)}</div>` : ""}</td>
       <td class="mono small muted" style="width:56px;text-align:right">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="small muted" style="width:120px">${esc(fmtq(t))}</td>
-      <td style="width:120px"><div class="rowact">${favBtn(t.path, t.nsfw, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title || t.name)}${playBtn(t.path, t.title || t.name)}</div></td></tr>`).join("") || `<tr><td class="muted">No tracks indexed for this folder yet.</td></tr>`;
+      <td style="width:120px"><div class="rowact">${favBtn(t.path, t.nsfw, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title || t.name)}${playBtn(t.path, t.title || t.name)}</div></td></tr>`.replace("</b>", "</b>" + stkBadge(t))).join("") || `<tr><td class="muted">No tracks indexed for this folder yet.</td></tr>`;
+    alComplete(r, a);
   } catch (e) { $("#alRows").innerHTML = `<tr><td style="color:var(--bad)">${esc(e.message)}</td></tr>`; }
 }
 $("#alClose").onclick = () => $("#alDlg").close();
+// ---- Stacks: copies of one song; the best one plays
+function stkBadge(t) {
+  const s = t.stack; if (!s || s.n < 2) return "";
+  const plays = s.copies.find(c => c.path === s.plays) || {};
+  return s.best ? ` <button class="stkb best" data-stk="${esc(t.path)}" title="You have ${s.n} copies of this song; this one is the best and is the one that plays">Best of ${s.n}</button>`
+    : ` <button class="stkb" data-stk="${esc(t.path)}" title="You have a better copy of this song (${esc(plays.label || "")}); that one plays instead. Tap to pick a copy">Plays ${esc((plays.label || "better copy").split(" · ")[0])}</button>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-stk]"); if (!b) return;
+  e.stopPropagation();
+  const tr = b.closest("tr"), nx = tr.nextElementSibling;
+  if (nx && nx.classList.contains("stkrow")) return nx.remove();
+  const t = alTracks.find(x => x.path === b.dataset.stk); if (!t || !t.stack) return;
+  tr.insertAdjacentHTML("afterend", `<tr class="stkrow"><td></td><td colspan="4">${t.stack.copies.map((c, i) => `<div class="stkcopy"><span><b>${esc(c.label)}</b>${i === 0 ? ` <span class="chip ok">plays</span>` : ""} · <span class="muted">${esc(c.folder)}</span></span><button class="ib" data-playx="${esc(c.path)}" title="Play this copy" aria-label="Play this copy">${PLAY_SVG}</button></div>`).join("")}
+    <div class="xs muted">The best copy plays wherever this song comes up. ▶ here plays exactly that copy. Nothing is deleted.</div></td></tr>`);
+});
+document.addEventListener("click", e => { const b = e.target.closest("[data-playx]"); if (!b) return; e.stopPropagation(); playPath(b.dataset.playx, true); });
+// ---- Complete your albums: ghost songs in the album dialog
+function alComplete(r, a) {
+  $("#alGhost") && $("#alGhost").remove();
+  const c = r.complete, rows = $("#alRows");
+  if (!/^Music\//.test(r.path) || /\/(Floating songs|_Unidentified)(\/|$)/.test(r.path)) return;
+  if (!c) { $("#alChips").insertAdjacentHTML("afterend", `<div id="alGhost" class="small" style="margin:6px 0"><button class="linkish" data-ghfind="${esc(r.path)}">Find missing songs</button> <span class="muted">· looks up this album's full track list on MusicBrainz</span></div>`); return; }
+  $("#alChips").insertAdjacentHTML("beforeend", `<span class="chip albhave">${GHOST_SVG}${num(c.have)} of ${num(c.total)} songs</span>`);
+  $("#alChips").insertAdjacentHTML("afterend", `<div id="alGhost" class="small" style="margin:6px 0"><span class="muted">Track list: ${esc(c.artist)} — ${esc(c.album)}${c.year ? " (" + esc(c.year) + ")" : ""}, ${c.via === "disc" ? "from the disc itself" : "MusicBrainz"}.</span> <button class="linkish" data-ghunlink="${esc(r.path)}">Not this album</button></div>`);
+  if (!c.ghosts.length) return;
+  rows.insertAdjacentHTML("beforeend", `<tr class="ghosthead"><td colspan="5">${GHOST_SVG} ${num(c.ghosts.length)} ghost song${c.ghosts.length === 1 ? "" : "s"}: on the album, not in your archive</td></tr>` + c.ghosts.map(g => {
+    const el = (g.elsewhere || [])[0];
+    return `<tr class="ghostrow"><td class="mono muted" style="width:34px">${g.n}</td><td><b>${esc(g.title)}</b><div class="small muted">${el ? `You have it on ${esc(el.album || el.path.split("/").slice(-2, -1)[0])}` : `<a href="https://music.apple.com/search?term=${encodeURIComponent((g.artist || c.artist) + " " + g.title)}" target="_blank" rel="noopener">Look for it in Apple Music ↗</a>`}</div></td>
+      <td class="mono small muted" style="width:56px;text-align:right">${g.secs ? fmtDur(g.secs) : ""}</td><td class="small muted" style="width:120px">ghost song</td>
+      <td style="width:120px"><div class="rowact">${el ? `<button class="ib" data-playx="${esc(el.path)}" title="Play your copy from ${esc(el.album || "")}" aria-label="Play your copy">${PLAY_SVG}</button>` : ""}</div></td></tr>`; }).join(""));
+}
+document.addEventListener("click", async e => {
+  const f = e.target.closest("[data-ghfind]"), u = e.target.closest("[data-ghunlink]"); if (!f && !u) return;
+  const path = (f || u).dataset.ghfind || (f || u).dataset.ghunlink, a = alCur || {};
+  try {
+    if (u) { if (!confirm("Forget this album's track list? Its ghost songs go away; no music changes.")) return; await post("/api/complete", { action: "unlink", folder: path }); }
+    else {
+      const album = prompt("Which album is this? (MusicBrainz is searched with the artist and album)", a.album || path.split("/").pop()); if (!album) return;
+      const artist = prompt("Artist", a.artist || path.split("/").slice(-2, -1)[0] || ""); if (artist === null) return;
+      f.textContent = "Looking it up…"; f.disabled = true;
+      const r = await post("/api/complete", { action: "link", folder: path, artist, album, n: alTracks.length }, { btn: f });
+      toast(`${r.status.album}: you have ${r.status.have} of ${r.status.total} songs`);
+    }
+    if (typeof refresh === "function") refresh(); openAlbum(path);
+  } catch (err) { alert(err.message); if (f) { f.textContent = "Find missing songs"; f.disabled = false; } }
+});
 // ---- Cover editor (bin/covertool: Vision finds the sleeve, Core Image straightens and corrects colour)
 const CE_BASIC = [["exposure", "Exposure", -2, 2, .05, 0], ["contrast", "Contrast", .5, 2, .01, 1], ["saturation", "Saturation", 0, 2, .01, 1], ["warmth", "Warmth", -1, 1, .02, 0]];
 const CE_ADV = [["highlights", "Highlights", 0, 1, .01, 1], ["shadows", "Shadows", -1, 1, .02, 0], ["blackpoint", "Black point", 0, .3, .005, 0], ["whitepoint", "White point", .7, 1, .005, 1], ["temp", "Temperature (K)", 3000, 10000, 50, 6500], ["tint", "Tint", -100, 100, 1, 0]];
@@ -6116,6 +6173,7 @@ document.addEventListener("click", async e => {
 // ================= Quick play + Show in Finder =================
 const PLAY_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg>`;
 const FINDER_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>`;
+const GHOST_SVG = `<svg class="ghostsvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V10a7 7 0 0 1 14 0v11l-2.5-2-2.5 2-2-2-2 2-2.5-2z"/><circle cx="9.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="14.5" cy="10.5" r=".6" fill="currentColor"/></svg>`;
 const playBtn = (path, label) => `<button class="ib" data-play="${esc(path)}" title="Play ${esc(label || "")}" aria-label="Play ${esc(label || "")}">${PLAY_SVG}</button>`;
 const TRACKS_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7"/><circle cx="18" cy="17" r="2.5"/><path d="M20.5 17V7l-3 1"/></svg>`;
 const tracksBtn = (path, label) => `<button class="ib" data-tracks="${esc(path)}" title="Track list — ${esc(label || "")}" aria-label="Track list for ${esc(label || "")}">${TRACKS_SVG}</button>`;
@@ -6195,9 +6253,9 @@ function plFreshEl() {     // Web Audio holds an element for good; AirPlay needs
   if (src) { n.src = src; n.playbackRate = rate; n.addEventListener("loadedmetadata", () => { try { n.currentTime = t; } catch (e) {} if (was) n.play().catch(() => {}); }, { once: true }); }
   return n;
 }
-async function playPath(path) {
+async function playPath(path, exact) {
   try {
-    const r = await get("/api/playlist?path=" + encodeURIComponent(path));
+    const r = await get("/api/playlist?path=" + encodeURIComponent(path) + (exact ? "&exact=1" : ""));
     if (!r.items.length) return toast("Nothing playable in that folder");
     dkPark(); plQ = r.items; plI = 0; plStart();
   } catch (e) { alert(e.message); }
@@ -6219,7 +6277,7 @@ function plStart() {
   $("#plFavWrap").innerHTML = it.path ? favBtn(it.path, it.nsfw, it.name).replace('class="favb', 'class="ib favb') : "";
   $("#plShare").hidden = !canShareItem(it.kind === "video" ? "video" : "music", it.path);
   $("#plBig").hidden = $("#plUndock").hidden = it.kind !== "video"; $("#plEq").hidden = it.kind === "video";
-  $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${it.ext.toUpperCase()} · ${it.path.split("/").slice(-3, -1).join(" / ")}`;
+  $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${it.better ? `best copy: ${it.better} · ` : it.ext.toUpperCase() + " · "}${it.path.split("/").slice(-3, -1).join(" / ")}`;
   if (plCx && it.artist) $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, (dkCass() || {}).name].filter((v, i, a) => v && a.indexOf(v) === i).join(" · ")}`;
   $("#plPrev").disabled = plI === 0; $("#plNext").disabled = plI >= plQ.length - 1;
   setTimeout(() => { deckRender(); plDockApply(); });
@@ -7187,7 +7245,7 @@ async function rvDiscSongs(sj) {
   const tr = info.tracks || [], heard = {}; (info.heard || []).forEach(t => heard[t.n] = t);
   const got = tr.map(t => heard[t.n] && heard[t.n].heard).filter(Boolean), busy = rvBusy[id];
   const cnt = k => { const m = {}; got.forEach(h => { const v = h[k]; if (v) m[v] = (m[v] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
-  const albums = cnt("album"), artists = cnt("artist"), one = got.length === tr.length && albums.length === 1;
+  const albums = cnt("album"), artists = cnt("artist"), one = albums.length === 1 && got.length >= Math.max(1, tr.length / 2), part = tr.length - got.length;
   const sc = got.map(h => Math.round(h.score * 100)), lo = Math.min(...sc), hi = Math.max(...sc), pct = got.length ? (lo === hi ? hi : lo + "–" + hi) + "% sure" : "";
   const step = busy || !got.length ? 2 : 3;
   let ans;
@@ -7195,11 +7253,11 @@ async function rvDiscSongs(sj) {
   else if (!info.key_set && !got.length) ans = rvKeyBox(id);
   else if (one) {
     const al = albums[0][0], h0 = got[0], art = artists[0][0], dest = `Music/CD/${art}/${h0.year ? h0.year + " - " : ""}${al}`;
-    ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>All ${num(tr.length)} songs are from one album</b><small>${esc(al)}${h0.year ? " (" + esc(h0.year) + ")" : ""} · ${esc(art)} · ${pct}, heard by AcoustID</small></div>
-      <div class="rvacts"><button data-rvloose="${esc(id)}">Keep as loose songs…</button><button data-rvmix="${esc(id)}">Name it as a mix…</button><button class="primary" data-rvfile="${esc(id)}">File as ${esc(al)}</button></div></div>
-      <p class="xs muted" style="margin:0">Files to <span class="mono">${esc(dest)}</span>. The audio is checked unchanged afterwards. <button class="linkish" data-dname="${esc(id)}">Change artist or album…</button></p>`;
+    ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>${part ? `${num(got.length)} of ${num(tr.length)} songs heard, all from one album` : `All ${num(tr.length)} songs are from one album`}</b><small>${esc(al)}${h0.year ? " (" + esc(h0.year) + ")" : ""} · ${esc(art)} · ${pct}, heard by AcoustID</small></div>
+      <div class="rvacts"><button data-rvloose="${esc(id)}">Keep as floating songs…</button><button data-rvmix="${esc(id)}">Name it as a mix…</button><button class="primary" data-rvfile="${esc(id)}">File as ${esc(al)}</button></div></div>
+      <p class="xs muted" style="margin:0">Files to <span class="mono">${esc(dest)}</span>. The audio is checked unchanged afterwards.${part ? ` The album's full track list is looked up too: songs it has that this disc couldn't give (${tr.filter(t => !(heard[t.n] && heard[t.n].heard)).map(t => "track " + t.n).slice(0, 4).join(", ")}) show as ghost songs in Library › Complete your albums.` : ""} <button class="linkish" data-dname="${esc(id)}">Change artist or album…</button></p>`;
   } else if (got.length) ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>${num(got.length)} of ${num(tr.length)} songs recognised${albums.length > 1 ? `, from ${num(albums.length)} albums` : ""}</b><small>${albums.length > 1 ? "Looks like a mix or a disc burned from files." : "Some weren't recognised: listen and type those."} ${pct}.</small></div>
-      <div class="rvacts"><button data-rvhear="${esc(id)}">Listen again</button><button data-rvloose="${esc(id)}">Keep as loose songs…</button><button class="primary" data-rvmix="${esc(id)}">Name it as a mix…</button></div></div>`;
+      <div class="rvacts"><button data-rvhear="${esc(id)}">Listen again</button><button data-rvloose="${esc(id)}">Keep as floating songs…</button><button class="primary" data-rvmix="${esc(id)}">Name it as a mix…</button></div></div>`;
   else if ((info.heard || []).length) ans = `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>None of the songs were recognised</b><small>AcoustID doesn't know these recordings. Listen with ▶ and type the names from the sleeve.</small></div><div class="rvacts"><button class="primary" data-dname="${esc(id)}">Type the names…</button></div></div>`;
   else ans = `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>Nothing knew this disc as a whole</b><small>It may be a mix or a disc burned from files. Identify each song by its sound, or listen first.</small></div></div>
     <div class="rvacts"><button class="primary" data-rvhear="${esc(id)}">Identify each song by sound</button>${folder ? `<button data-discplay="${esc(folder)}|0" data-whole="1">▶ Play the disc</button>` : ""}<button data-dname="${esc(id)}">Type it from the sleeve…</button></div>`;
@@ -7277,12 +7335,12 @@ document.addEventListener("click", async e => {
   const lo = e.target.closest("[data-rvloose]");
   if (lo) { const info = $("#rvBody")._info, id = lo.dataset.rvloose; if (!info) return;
     const hs = {}; (info.heard || []).forEach(t => hs[t.n] = t.heard); const n = info.tracks.length, named = info.tracks.filter(t => hs[t.n]).length;
-    if (!confirm(`Keep ${id} as ${num(n)} loose songs?\n\nEach song gets its own title and artist and no album, so players list it under its artist. ${n - named ? `${num(n - named)} not recognised are saved with artist Unknown (Library › Unknown songs). ` : ""}The files stay together in Music/CD/Loose songs/${id}. The audio is checked unchanged.`)) return;
+    if (!confirm(`Keep ${id} as ${num(n)} floating songs?\n\nEach song gets its own title and artist and no album, so players list it under its artist. ${n - named ? `${num(n - named)} not recognised are saved with artist Unknown (Library › Unknown songs). ` : ""}The files stay together in Music/CD/Floating songs/${id}. The audio is checked unchanged.`)) return;
     const acts = lo.closest(".rvacts"), was = acts ? acts.innerHTML : "";
-    if (acts) acts.innerHTML = `<span class="rvai spin" style="width:22px;height:22px" aria-hidden="true"></span><span class="small" role="status">Tagging ${num(n)} loose songs, then checking the audio is unchanged. About ${Math.max(10, n * 4)} seconds; you can keep using the app.</span>`;
+    if (acts) acts.innerHTML = `<span class="rvai spin" style="width:22px;height:22px" aria-hidden="true"></span><span class="small" role="status">Tagging ${num(n)} floating songs, then checking the audio is unchanged. About ${Math.max(10, n * 4)} seconds; you can keep using the app.</span>`;
     try { const r = await post("/api/disc-name", { id, loose: true, tracks: info.tracks.map(t => { const h = hs[t.n] || {}; return { n: t.n, title: h.title || "", artist: h.artist || "", from: h.album || "" }; }) });
-      toast(`${id} kept as loose songs in ${r.disc.dest}. Audio checked unchanged`);
-      const b = $("#rvBody"); if (b && b.dataset.for === id) b.innerHTML = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>Kept as loose songs</b><small>${esc(r.disc.dest)} · audio checked unchanged. Moving on…</small></div></div>`;
+      toast(`${id} kept as floating songs in ${r.disc.dest}. Audio checked unchanged`);
+      const b = $("#rvBody"); if (b && b.dataset.for === id) b.innerHTML = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>Kept as floating songs</b><small>${esc(r.disc.dest)} · audio checked unchanged. Moving on…</small></div></div>`;
       rvSubj = rvSubj.filter(x => x.id !== id); if (rvSel === id) rvSel = null; rvRenderSide(); refresh(); setTimeout(() => loadReview(), 1800); }
     catch (err) { if (acts && acts.isConnected) acts.innerHTML = was; alert(err.message); }
     return; }

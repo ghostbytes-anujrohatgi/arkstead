@@ -604,9 +604,9 @@ def cmd_plan(a):
                 reason = "%s: %s / %s" % ("fingerprint match" if m.get("_fp") else "tags", alb["info"]["artist"], alb["info"]["album"])
             else:
                 hh = tidy.song_home(first(m, "Artist"), first(m, "Title"), os.path.basename(rel), _known)
-                if hh:      # a song on its own (dump folder, mixed albums): under its artist, Loose songs
+                if hh:      # a song on its own (dump folder, mixed albums): under its artist, Floating songs
                     name, conf = "%s.%s" % (clean(hh[1], 120), r["ext"]), "medium"
-                    reason = "loose song: artist from %s" % hh[2]
+                    reason = "floating song: artist from %s" % hh[2]
                 else:
                     name, conf = clean(base, 150), "low"
                     reason = "no artist/album tags -> needs fingerprint ID"

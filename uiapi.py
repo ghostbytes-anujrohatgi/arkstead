@@ -352,7 +352,13 @@ def api_library(_):
         for folder, n in c.execute("SELECT i.folder, COUNT(*) FROM favorites f JOIN items i ON i.path=f.path GROUP BY i.folder"): favs[folder] = n
         c.close()
     except Exception: pass
-    for a in albums: a["rebuy"] = (a["artist"], a["album"]) in rebuy; a["favs"] = favs.get(a["path"], 0)
+    try:
+        import albums as _albums; comp = _albums.counts()
+    except Exception: comp = {}
+    for a in albums:
+        a["rebuy"] = (a["artist"], a["album"]) in rebuy; a["favs"] = favs.get(a["path"], 0)
+        h = comp.get(a["path"])
+        if h: a["have"], a["of"] = h
     others = _by_mtime("others", ARCHIVE, lambda: {k: _count(k) for k in ("Photos", "Videos", "NSFW")})
     return {"albums": albums, "photos": others["Photos"], "videos": others["Videos"], "nsfw": dict(others["NSFW"], path=os.path.join(ARCHIVE, "NSFW"))}
 

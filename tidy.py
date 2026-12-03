@@ -1,5 +1,5 @@
-"""Loose songs: a song that came in on its own (a data disc's dump folder, not a whole album) goes under its artist,
-Music/<shelf>/<Artist>/Loose songs/<Title>.<ext>, so it can be found by artist like everything else.
+"""Floating songs: a song that came in on its own (a data disc's dump folder, not a whole album) goes under its artist,
+Music/<shelf>/<Artist>/Floating songs/<Title>.<ext>, so it can be found by artist like everything else.
 
 The artist comes from the song's tags when they are real, otherwise from its file name ("Foo Fighters - My Hero",
 "(Aqua) My Oh My"). Spellings are matched to artist folders the archive already has. A song with no artist
@@ -8,7 +8,7 @@ anywhere stays where it is, to be identified by its sound. Only our own archive 
 import os, re
 from paths import ARCHIVE
 
-LOOSE = "Loose songs"
+LOOSE = "Floating songs"
 _JUNK = re.compile(r"^\s*(_.*|unidentified|unknown( artist)?|various( artists)?|va|artist|track ?\d*|\?+|(cd|dvd|bd)-\d+)?\s*$", re.I)
 _SQ = lambda s: re.sub(r"[^a-z0-9]", "", (s or "").lower())
 
@@ -53,7 +53,7 @@ def nice_artist(a, known):
 
 
 def song_home(tag_artist, tag_title, filename, known):
-    """(artist, title, how) for a loose song, or None when no artist can be found."""
+    """(artist, title, how) for a floating song, or None when no artist can be found."""
     stem = os.path.splitext(filename)[0]
     fa, ft = from_name(stem)
     ta = good_artist(tag_artist)
