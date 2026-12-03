@@ -81,6 +81,8 @@ def link(folder, artist, album, release=None, n_hint=0, source="owner", fallback
     try:
         # n_hint only when the disc says how many tracks it has: a folder with 1 song of an album must not pick a single
         meds = onlinelookup._mb_release(release) if release else onlinelookup.mb_search(artist, album, n_hint)
+        if not meds and not release:                     # MusicBrainz often answers "busy": one more try after a pause
+            time.sleep(4); meds = onlinelookup.mb_search(artist, album, n_hint)
     except Exception:
         meds = []
     best, fit = None, -1
