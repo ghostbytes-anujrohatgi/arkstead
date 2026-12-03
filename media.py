@@ -259,6 +259,10 @@ def where(p, skip=None):
         w.append("i.path IN (%s)" % ",".join("?" * len(ps))); a += ps
     for key, op in (("year_min", ">="), ("year_max", "<=")):
         if _num(p.get(key)) is not None: w.append("CAST(i.year AS INT) %s ?" % op); a.append(int(_num(p.get(key))))
+    if p.get("artist_is"):        # one artist exactly, also as the lead on "X feat. Y" / "X & Y" songs
+        v = str(p["artist_is"]).strip().lower()
+        w.append("(LOWER(TRIM(i.artist))=? OR " + " OR ".join(["LOWER(i.artist) LIKE ?"] * 5) + ")")
+        a += [v] + [v + s + "%" for s in (" feat", " ft.", " & ", ", ", " featuring")]
     for key, col in (("album_q", "i.album"), ("artist_q", "i.artist"), ("folder_q", "i.folder"), ("title_q", "COALESCE(i.title, i.name)")):
         if p.get(key): w.append("%s LIKE ?" % col); a.append("%" + str(p[key]).strip() + "%")
     for key, op in (("added_min", ">="), ("added_max", "<")):

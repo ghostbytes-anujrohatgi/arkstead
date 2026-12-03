@@ -615,7 +615,77 @@ details.buy>summary::-webkit-details-marker{display:none}
 .cxdev.trim{border-color:color-mix(in srgb,var(--warn) 55%,transparent)}
 .cxver{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1.5px solid var(--line)}
 .cxver.old{background:color-mix(in srgb,var(--warn) 7%,transparent)}
+/* quick cassette */
+#qcDlg{width:min(640px,96vw)}
+.qcwrap{display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:620px){.qcwrap{grid-template-columns:1fr}.qcart{max-width:220px;margin:0 auto}}
+.qcart{position:relative}
+.qcart .reel{transform-box:fill-box;transform-origin:center}
+.qcart.busy .reel{animation:cxReel 1.1s linear infinite}
+.qcart.made svg{animation:cxEject .45s var(--ease) forwards}
+.qcart .cart{transition:transform .25s var(--ease)}
+.qcart.picked .cart{animation:qcPop .4s var(--ease)}
+@keyframes qcPop{0%{transform:scale(.94) rotate(-2deg)}60%{transform:scale(1.04) rotate(1deg)}100%{transform:none}}
+.qcstat{font-size:12px;color:var(--muted);text-align:center;margin-top:8px;min-height:16px}
+#qcQ{width:100%;min-height:38px;border-radius:10px;padding:0 12px;background:var(--sunk);border:1.5px solid var(--line)}
+.qcres{margin-top:8px;max-height:300px;overflow:auto;display:grid;gap:2px}
+.qcres h4{margin:8px 0 2px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.qcres button{display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:32px;padding:0 10px;border:0;border-radius:8px;text-align:left;font-weight:500;width:100%}
+.qcres button:hover{background:var(--sunk);transform:none}
+.qcres button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--ink)}
+.qcres button span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qcres button small{color:var(--muted);flex:0 0 auto}
+.qcpick{display:grid;gap:10px;margin-top:12px;animation:rise .25s var(--ease) both}
+.qcpick input[type=text]{min-height:34px;border-radius:8px;padding:0 10px;background:var(--sunk);border:1.5px solid var(--line);width:100%}
+.qcsw{display:flex;gap:6px}
+.qcsw button{width:22px;height:22px;min-height:0;padding:0;border-radius:50%;border:2px solid transparent}
+.qcsw button.on{border-color:var(--ink)}
+.qcbtn{min-height:34px;padding:0 12px;font-size:13px}
+@media (prefers-reduced-motion:reduce){.qcart.busy .reel,.qcart.made svg,.qcart.picked .cart,.qcpick{animation:none}}
 .dcrow{padding:12px 14px;border-radius:12px;background:var(--sunk);display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+/* cassettes-on-a-player dialog: a deck you slot cassettes into */
+#dcDlg{width:min(720px,96vw)}
+#dcDlg h2{font-size:20px}
+.xbtn{min-height:32px;width:32px;padding:0;border-radius:50%;font-size:18px;line-height:1;display:inline-grid;place-items:center}
+.dcdeck{display:flex;gap:12px;overflow-x:auto;padding:14px 12px 12px;border-radius:16px;background:linear-gradient(180deg,#0b1220,var(--sunk));border:1.5px solid var(--line);box-shadow:inset 0 2px 10px rgba(0,0,0,.35);scrollbar-width:thin}
+.dctile{flex:0 0 132px;position:relative;display:flex;flex-direction:column;gap:4px;align-items:stretch;padding:8px;border-radius:12px;border:1.5px solid transparent;background:none;cursor:pointer;text-align:center;transition:border-color .15s,background-color .15s}
+.dctile:hover{background:color-mix(in srgb,var(--panel) 70%,transparent)}
+.dctile.on{border-color:var(--cc);background:color-mix(in srgb,var(--cc) 10%,transparent)}
+.dctile .cart{width:100%}
+.dctile .nm{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dctile .sub{font-size:11px;color:var(--muted)}
+.dctile .x{position:absolute;top:-4px;right:-4px;min-height:24px;width:24px;padding:0;border-radius:50%;background:var(--panel);font-size:14px;line-height:1;z-index:2;opacity:.0;transition:opacity .15s}
+.dctile:hover .x,.dctile.on .x,.dctile .x:focus-visible{opacity:1}
+.dctile.empty{border:1.5px dashed var(--line);color:var(--muted);justify-content:center;align-items:center;font-size:12px;cursor:default;min-height:116px}
+.dctile.empty b{font-size:22px;color:var(--accent)}
+.dcart.insert svg{animation:cxInsert .5s var(--ease) both}
+.dcart.insert .reel{transform-box:fill-box;transform-origin:center;animation:cxReel .9s .25s linear 2}
+.dcart.eject svg,.dcart.eject .clabel{animation:cxEject .32s var(--ease) forwards}
+.dctile.on .reel{transform-box:fill-box;transform-origin:center;animation:cxReel 2.4s linear infinite}
+.dcrules{margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:var(--sunk);border-left:4px solid var(--cc,var(--accent));display:grid;gap:10px;animation:rise .25s var(--ease) both}
+.dcrules .lbl{font-size:12px;color:var(--muted);min-width:110px}
+.dcrules .ln{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;align-items:center}
+.dcrules .lv{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap}
+@media (max-width:560px){.dcrules .ln{grid-template-columns:1fr;gap:4px}}
+.dcrules select{min-height:30px;font-size:13px;border-radius:8px}
+.dcuse{display:inline-flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:10px;background:var(--panel);border:1.5px solid var(--line)}
+.dcuse button{min-height:28px;padding:0 10px;border:0;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.dcuse button[aria-pressed="true"]{background:var(--cc,var(--accent));color:#0b1220}
+.dcuse button:hover:not([aria-pressed="true"]){color:var(--ink);transform:none}
+.dcfit{display:flex;gap:8px;align-items:center;font-size:12px}
+.dcfit .dpcap{flex:1;max-width:220px}
+.dcsw{display:inline-flex;gap:7px;align-items:center;font-size:13px;cursor:pointer}
+.dcsw input{appearance:none;width:30px;height:18px;border-radius:99px;background:var(--line-strong);position:relative;margin:0;cursor:pointer;transition:background-color .15s}
+.dcsw input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .18s var(--ease)}
+.dcsw input:checked{background:var(--cc,var(--accent))}
+.dcsw input:checked::after{transform:translateX(12px)}
+.dcshelfh{margin:14px 0 6px;font-size:12px;color:var(--muted)}
+.dcshelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.dcshelf .dppick{animation:dpIn .3s var(--ease) both}
+.dcfoot{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:14px}
+.dcfoot button{min-height:34px}
+@media (prefers-reduced-motion:reduce){.dcart.insert svg,.dcart.eject svg,.dctile.on .reel,.dcart.insert .reel,.dcrules,.dcshelf .dppick{animation:none}}
+
 .cshelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:14px}
 .cass{background:var(--sunk);border:1.5px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;transition:transform .2s var(--ease),border-color .2s}
 .cass.in{border-color:var(--cc,var(--accent));box-shadow:0 0 0 3px color-mix(in srgb,var(--cc,var(--accent)) 18%,transparent)}
@@ -1281,7 +1351,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   </section>
   <section class="card span12" data-page="cassettes">
    <div id="cxShelfView">
-    <div class="row" style="margin-bottom:12px"><h2 style="margin:0">Your cassettes</h2><span style="flex:1"></span><button data-cxread="1">Open a shared cassette…</button><button class="primary" id="cxNew">+ New cassette</button></div>
+    <div class="row" style="margin-bottom:12px"><h2 style="margin:0">Your cassettes</h2><span style="flex:1"></span><button data-cxread="1">Open a shared cassette…</button><button data-qcopen="1" title="Everything by an artist, an album, or a genre like instrumental">⚡ Quick cassette</button><button class="primary" id="cxNew">+ New cassette</button></div>
     <div class="cxbar">
       <label class="cxsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><input type="search" id="cxQ" placeholder="Find a cassette, or which cassette has a song: name, song, artist, #tag" aria-label="Find a cassette or a song on one"></label>
       <select id="cxDev" aria-label="Player"></select>
@@ -1848,12 +1918,21 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   <div class="actions" style="justify-content:space-between"><button id="cForget" style="color:var(--bad);border-color:var(--bad)">Take off the shelf</button><span style="display:flex;gap:10px"><button id="cCancel">Cancel</button><button class="primary" id="cSave">Save</button></span></div>
 </dialog>
 
-<dialog class="panel" id="dcDlg" aria-labelledby="dcTitle" style="width:min(760px,94vw)">
-  <div class="row"><h2 id="dcTitle" style="margin:0;color:var(--accent)">Cassettes on this device</h2><button id="dcClose">Close</button></div>
-  <p class="small muted" id="dcIntro"></p>
+<dialog class="panel" id="qcDlg" aria-labelledby="qcTitle">
+  <div class="row"><h2 id="qcTitle" style="margin:0;color:var(--accent)">Quick cassette</h2><span style="flex:1"></span><button id="qcClose" class="xbtn" aria-label="Close">×</button></div>
+  <p class="small muted" style="margin:4px 0 14px">Everything by an artist, one album, or every song with a genre or mood (like instrumental). It keeps itself up to date: songs that match later join it.</p>
+  <div class="qcwrap"><div><div class="qcart" id="qcArt"></div><div class="qcstat" id="qcStat" role="status"></div></div>
+    <div><input id="qcQ" type="search" placeholder="Artist, album or genre…" autocomplete="off" aria-label="Find an artist, album or genre"><div class="qcres" id="qcRes"></div>
+      <div class="qcpick" id="qcPick" hidden><label class="small" style="display:grid;gap:4px">Name on the label<input id="qcName" type="text" maxlength="60"></label>
+        <div class="row" style="gap:10px"><div class="qcsw" id="qcColors" aria-label="Colour"></div><span style="flex:1"></span><button class="primary qcbtn" id="qcMake">Make it</button></div>
+        <p class="small" id="qcErr" style="color:var(--bad);margin:0"></p></div></div></div>
+</dialog>
+<dialog class="panel" id="dcDlg" aria-labelledby="dcTitle">
+  <div class="row"><h2 id="dcTitle" style="margin:0;color:var(--accent)">Cassettes on this device</h2><span style="flex:1"></span><button id="dcClose" class="xbtn" aria-label="Close">×</button></div>
+  <p class="small muted" id="dcIntro" style="margin:4px 0 12px"></p>
   <div id="dcRows"></div>
-  <p class="small" id="dcErr" style="color:var(--bad)"></p>
-  <div class="actions" style="justify-content:flex-end;gap:10px"><button id="dcCancel">Cancel</button><button class="primary" id="dcSave">Save</button></div>
+  <p class="small" id="dcErr" style="color:var(--bad);margin:8px 0 0"></p>
+  <div class="dcfoot"><button id="dcCancel">Cancel</button><button class="primary" id="dcSave">Save</button></div>
 </dialog>
 <dialog class="panel" id="lvDlg" aria-labelledby="lvTitle" style="width:min(720px,94vw)">
   <div class="row"><h2 id="lvTitle" style="margin:0;color:var(--accent)">Leave off</h2><button id="lvClose">Close</button></div>
@@ -2077,7 +2156,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   <div class="alhead"><div class="alart" id="alArt"></div>
     <div style="min-width:0;flex:1"><div class="row"><h2 id="alTitle" style="margin:0;color:var(--ink)"></h2><span style="display:flex;gap:6px;flex-shrink:0"><button id="alFull" class="small" title="Open this album as its own page">Full page ↗</button><button id="alClose" aria-label="Close">Close</button></span></div>
       <div class="small muted" id="alSub"></div><div id="alChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
-      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="primary" id="alPlay">Play album</button><button id="alShare" title="Send the album's name and links so someone can open it in their own music app">Share…</button><span id="alFavWrap"></span><button id="alFinder">Show in Finder</button><button id="alIdent" title="Name the songs in this folder by their sound (AcoustID); you check the names first">Identify songs…</button><button id="alTrash" class="trashb" title="Move this album's archive copy to the Trash. You can get it back from the Trash.">Move to Trash…</button><button id="alCover" title="Straighten, crop and colour-correct the cover, or use a photo of the sleeve">Edit cover…</button></div></div></div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="primary" id="alPlay">Play album</button><button id="alShare" title="Send the album's name and links so someone can open it in their own music app">Share…</button><span id="alFavWrap"></span><button id="alFinder">Show in Finder</button><button id="alIdent" title="Name the songs in this folder by their sound (AcoustID); you check the names first">Identify songs…</button><button id="alTrash" class="trashb" title="Move this album's archive copy to the Trash. You can get it back from the Trash.">Move to Trash…</button><button data-alqc="" title="Make a cassette of this album, or of everything by this artist">Cassette…</button><button id="alCover" title="Straighten, crop and colour-correct the cover, or use a photo of the sleeve">Edit cover…</button></div></div></div>
   <div class="tablewrap" style="margin-top:14px"><table class="altracks"><tbody id="alRows"></tbody></table></div>
 </dialog>
 
@@ -2645,7 +2724,7 @@ function renderDevPop() {
       ${cands.length ? `<div class="dpshelf ${selC ? "pickme" : ""}" data-dpdrop="${esc(t.id)}|*out" aria-label="Your other cassettes">${cands.map(x => `<button class="dppick" draggable="true" data-dpdrag="${esc(x.id)}" data-dpto="${esc(t.id)}|${esc(sel || "")}|${esc(x.id)}" title="${esc(x.name)} · ${num(x.count)} songs">${cassetteSvg(x.color || "#5cc8ff")}<span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)}</span>${dpFitTxt(x, t, selC ? selC.bytes : 0)}</button>`).join("")}</div>` : `<p class="small muted" style="margin:0"><a href="#/cassettes" data-dpgo="1">Make another cassette</a></p>`}
       <label class="small" style="display:flex;gap:8px;align-items:center">Also fill with a view <select data-dpview="${esc(t.id)}" aria-label="View on ${esc(t.label || t.name)}" style="min-height:32px;flex:1"><option value="">No view, just cassettes</option>${(dpLive.views || []).map(v => `<option value="${esc(v.id)}" ${t.view === v.id ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>
       <div class="row" style="gap:8px">${run ? `<span class="small"><span class="dvring" style="display:inline-block;vertical-align:-3px;--p:${Math.round(100 * j.done / Math.max(1, j.total))}"></span> Syncing · ${num(j.done)} of ${num(j.total)}</span>` : `<span class="small muted">${t.last_sync ? "Last sync " + when(t.last_sync) : "Not synced yet"}</span>`}<span style="flex:1"></span>
-        <button class="primary small dpsync" data-dpsync="${esc(t.id)}" ${run ? "disabled" : ""}>Sync ${t.kind === "card" ? "card" : "now"}</button></div></section>`;
+        <button class="primary small dpsync" data-dpsync="${esc(targets.filter(x => x.connected).map(x => x.id).join(",") || t.id)}" ${targets.some(x => x.job && x.job.running) ? "disabled" : ""} title="${targets.length > 1 ? "Syncs the built-in memory and the card" : ""}">Sync now</button></div></section>`;
   }).join("");
 }
 async function dpApply(did, from, to) {
@@ -5438,13 +5517,13 @@ function dStore(d, label) {           // one place music is kept: the player's m
 }
 function dPlayerCard(d, cards) {
   const all = [d].concat(cards), job = all.map(x => x.job).find(j => j && j.running), conn = d.kind === "card" ? d.connected : d.connected || cards.some(c => c.connected);
-  const target = all.find(x => x.connected) || d;
+  const target = all.find(x => x.connected) || d, syncIds = all.filter(x => x.connected).map(x => x.id).join(",") || d.id;
   const last = all.map(x => x.last_sync).filter(Boolean).sort().pop();
   const failed = all.map(x => x.job).find(j => j && !j.running && j.failed && j.failed.length);
   const status = job ? `Copying · ${num(job.done)} of ${num(job.total)}${job.current ? " · " + esc(job.current) : ""}`
     : conn ? `Plugged in${d.last_result ? " · last sync: " + esc(d.last_result) : ""}` : `Not plugged in${last ? " · last synced " + when(last) : ""}`;
   const main = job ? `<button class="primary" disabled>Copying…</button>`
-    : conn ? `<button class="primary" data-dsync="${esc(target.id)}">Sync now</button>`
+    : conn ? `<button class="primary" data-dsync="${esc(syncIds)}" title="Syncs the built-in memory and every card that's plugged in">Sync now</button>`
     : `<button class="primary" disabled title="Plug it in, then sync">Sync when plugged in</button>`;
   const open = dMenu === d.id;
   const pl = d.playlists === "off" ? "Playlists off" : `Playlists: .${d.playlists || "m3u8"}, one per cassette plus its own`;
@@ -5988,35 +6067,130 @@ async function cxShareGo(id, kind) {
     $("#shDlg").close(); delete cxHist[id]; loadCassettes();
   } catch (e) { alert(e.message); }
 }
+// ---- quick cassette: everything by an artist, one album, or a genre / mood tag
+let qcOpts = null, qcSel = null, qcColor = null, qcTimer = null;
+async function openQuickCassette(pre) {
+  qcSel = null; qcColor = C_COLORS[(dev && dev.cassettes || []).length % C_COLORS.length];
+  $("#qcQ").value = ""; $("#qcPick").hidden = true; $("#qcErr").textContent = ""; $("#qcStat").textContent = "";
+  qcPaintArt(""); $("#qcRes").innerHTML = `<p class="small muted">Loading…</p>`;
+  if (!$("#qcDlg").open) $("#qcDlg").showModal();
+  try { qcOpts = await post("/api/devices", { action: "cassette-quick-options" }); } catch (e) { $("#qcRes").innerHTML = `<p class="small muted">${esc(e.message)}</p>`; return; }
+  if (pre) { pre.choices.forEach(x => { const n = x.kind === "artist" && qcOpts.artists.find(y => y.name.toLowerCase() === x.value.toLowerCase()); if (n) x.songs = n.songs; }); qcList(pre.choices); if (pre.choices[0]) qcPick(pre.choices[0]); }
+  else { qcList(); $("#qcQ").focus(); }
+}
+function qcPaintArt(label, cls) { $("#qcArt").className = "qcart " + (cls || ""); $("#qcArt").innerHTML = `<div class="cart">${cassetteArt(label || "?", qcColor)}</div>`; }
+function qcList(fixed) {
+  const q = $("#qcQ").value.trim().toLowerCase(), o = qcOpts || { artists: [], albums: [], tags: [] };
+  const hit = s => !q || String(s || "").toLowerCase().includes(q);
+  const groups = fixed ? [["Make it from", fixed]] : [
+    ["Genres & moods", o.tags.filter(t => hit(t.tag)).slice(0, q ? 8 : 6).map(t => ({ kind: "tag", value: t.tag, label: t.tag[0].toUpperCase() + t.tag.slice(1), songs: t.songs }))],
+    ["Artists", o.artists.filter(a => hit(a.name) && !/^(various artists|va)$/i.test(a.name)).slice(0, q ? 8 : 6).map(a => ({ kind: "artist", value: a.name, label: a.name, songs: a.songs }))],
+    ["Albums", o.albums.filter(a => hit(a.album) || hit(a.artist)).slice(0, q ? 8 : 4).map(a => ({ kind: "album", value: a.folder, label: a.album, sub: a.artist, songs: a.songs }))]];
+  qcList.items = groups.flatMap(g => g[1]);
+  $("#qcRes").innerHTML = groups.filter(g => g[1].length).map(([h, xs]) => `<h4>${h}</h4>` + xs.map(x => { const i = qcList.items.indexOf(x);
+    return `<button type="button" data-qci="${i}" aria-pressed="${!!qcSel && qcSel.kind === x.kind && qcSel.value === x.value}"><span>${x.kind === "tag" ? "# " : ""}${esc(x.label)}${x.sub ? ` <small>· ${esc(x.sub)}</small>` : ""}</span><small>${num(x.songs)} songs</small></button>`; }).join("")).join("")
+    || `<p class="small muted">Nothing called that. Try part of a name, or a genre like rock or instrumental.</p>`;
+}
+async function qcPick(x) {
+  qcSel = x; $("#qcName").value = x.label; $("#qcPick").hidden = false; $("#qcErr").textContent = "";
+  $("#qcColors").innerHTML = C_COLORS.map(c => `<button type="button" data-qccolor="${c}" style="background:${c}" class="${c === qcColor ? "on" : ""}" aria-label="Colour ${c}"></button>`).join("");
+  $("#qcRes").querySelectorAll("[data-qci]").forEach(b => b.setAttribute("aria-pressed", qcList.items[+b.dataset.qci] === x));
+  qcPaintArt(x.label, "busy picked"); $("#qcStat").textContent = "Counting songs…";
+  try {
+    const p = await post("/api/devices", { action: "cassette-quick-preview", kind: x.kind, value: x.value });
+    if (qcSel !== x) return;
+    $("#qcArt").classList.remove("busy");
+    $("#qcStat").textContent = p.songs ? `${num(p.songs)} songs · ${p.duration >= 3600 ? `${Math.floor(p.duration / 3600)} h ${Math.round(p.duration % 3600 / 60)} min` : `${Math.round(p.duration / 60)} min`} · ${fmt(p.bytes)}${x.kind === "tag" && p.artists > 1 ? ` · ${num(p.artists)} artists` : ""}` : "No songs match yet";
+    $("#qcMake").disabled = !p.songs;
+  } catch (e) { $("#qcArt").classList.remove("busy"); $("#qcStat").textContent = e.message; }
+}
+$("#qcQ").addEventListener("input", () => { clearTimeout(qcTimer); qcTimer = setTimeout(() => qcList(), 80); });
+$("#qcName").addEventListener("input", () => { const l = $("#qcArt .clabel b"); if (l) l.textContent = $("#qcName").value || "?"; });
+$("#qcClose").onclick = () => $("#qcDlg").close();
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-qci],[data-qccolor],[data-qcopen],[data-alqc]"); if (!b) return;
+  if (b.dataset.qcopen) return openQuickCassette();
+  if (b.dataset.alqc !== undefined) { const a = alCur || {}, ar = ($("#alSub").textContent.split(" · ")[0] || a.artist || "").trim();
+    const ch = [{ kind: "album", value: a.path, label: $("#alTitle").textContent || a.album, songs: alTracks.length }];
+    if (ar && !/^(various artists|va)$/i.test(ar)) ch.push({ kind: "artist", value: ar, label: ar, sub: "everything by them", songs: 0 });
+    return openQuickCassette({ choices: ch }); }
+  if (b.dataset.qci) return qcPick(qcList.items[+b.dataset.qci]);
+  if (b.dataset.qccolor) { qcColor = b.dataset.qccolor; $("#qcColors").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); const lab = $("#qcName").value; qcPaintArt(lab); }
+});
+$("#qcMake").onclick = async () => {
+  if (!qcSel) return;
+  $("#qcMake").disabled = true; $("#qcErr").textContent = "";
+  try {
+    const c = await post("/api/devices", { action: "cassette-quick", kind: qcSel.kind, value: qcSel.value, name: $("#qcName").value, color: qcColor });
+    qcPaintArt($("#qcName").value, "busy");
+    await new Promise(r => setTimeout(r, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 700));
+    $("#qcDlg").close(); toast(`${c.name} is on your shelf`);
+    location.hash = "#/cassettes/" + encodeURIComponent(c.id); if (curPage === "cassettes") loadCassettes();
+  } catch (e) { $("#qcErr").textContent = e.message; }
+  finally { $("#qcMake").disabled = false; }
+};
 // ---- which cassettes a device carries, and its rules for when they don't fit
 let dcFor = null, dcSlots = [], loFor = null, loSel = null, loItems = [];
 function openDeviceCassettes(did) {
   const d = dev.devices.find(x => x.id === did); if (!d) return;
   dcFor = did; dcSlots = JSON.parse(JSON.stringify(d.cassettes || []));
   $("#dcTitle").textContent = `Cassettes on ${d.name}`;
-  $("#dcIntro").textContent = `Ticked cassettes go on ${d.name} at its next sync, before its view. If they don't all fit, each one is trimmed by its rules below. ${d.convert === "none" ? "This device is set to never convert files." : d.convert === "lossy" ? "This device allows smaller AAC copies." : "This device allows lossless conversions only."}`;
+  $("#dcIntro").textContent = `Tap a cassette on the shelf to put it in, tap one in the deck to choose what of it goes on. Songs go on at the next sync. ${d.convert === "none" ? "This device is set to never convert files." : d.convert === "lossy" ? "This device allows smaller AAC copies." : "This device allows lossless conversions only."}`;
   renderDcRows(); $("#dcErr").textContent = ""; $("#dcDlg").showModal();
 }
+let dcFocus = null, dcJustIn = null;
 function renderDcRows() {
   const d = dev.devices.find(x => x.id === dcFor) || {};
-  const shrinkTxt = d.convert === "none" ? "" : d.convert === "lossy" ? "Shrink to fit (lossless → CD-quality FLAC, else AAC 256)" : "Shrink to fit (hi-res → CD-quality FLAC, still lossless)";
-  $("#dcRows").innerHTML = (dev.cassettes || []).map(c => {
-    const sl = dcSlots.find(x => x.id === c.id);
-    return `<div class="dcrow"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-dcon="${esc(c.id)}" ${sl ? "checked" : ""}><i style="width:12px;height:12px;border-radius:3px;background:${esc(c.color)};display:inline-block"></i><b>${esc(c.name)}</b><span class="small muted">${num(c.count)} songs · ${fmt(c.bytes)}</span></label>
-      ${sl ? `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding-left:28px">
-        ${cxUseSelect(c, sl.use, `data-dcuse="${esc(c.id)}"`)}
-        <label class="small" style="display:flex;gap:6px;align-items:center">If short on space <select data-dcorder="${esc(c.id)}">${CX_TRIM.map(([k, l]) => `<option value="${k}" ${(sl.order || "favorites") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-        <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-dcfav="${esc(c.id)}" ${sl.favorites_only ? "checked" : ""}> Favorites only</label>
-        ${shrinkTxt ? `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-dcsmall="${esc(c.id)}" ${sl.smaller ? "checked" : ""}> ${shrinkTxt}</label>` : `<span class="small muted">No shrinking: the device never converts</span>`}
-        <button class="small" data-dcleave="${esc(c.id)}">Leave-off list${sl.leave_off && sl.leave_off.length ? ` · ${sl.leave_off.length}` : ""}…</button></div>` : ""}</div>`;
-  }).join("") || `<p class="muted">No cassettes yet. Make one on the <a href="#/cassettes">Cassettes</a> page.</p>`;
+  const all = dev.cassettes || [];
+  if (!all.length) { $("#dcRows").innerHTML = `<p class="muted">No cassettes yet. Make one on the <a href="#/cassettes">Cassettes</a> page.</p>`; return; }
+  if (!dcSlots.some(x => x.id === dcFocus)) dcFocus = (dcSlots[0] || {}).id || null;
+  const songsOf = (c, sl) => { const p = sl && sl.use && (c.playlists || []).find(x => x.id === sl.use); return p ? `${esc(p.name)} · ${num(p.paths.length)}` : `${num(c.count)} songs`; };
+  const deck = dcSlots.map(sl => { const c = all.find(x => x.id === sl.id); if (!c) return "";
+      const f = ((c.devices || []).find(x => x.id === dcFor) || {}).fit;
+      return `<div class="dctile ${dcFocus === c.id ? "on" : ""}" role="button" tabindex="0" aria-pressed="${dcFocus === c.id}" data-dcfocus="${esc(c.id)}" style="--cc:${esc(c.color || "#5cc8ff")}" title="Tap to see how ${esc(c.name)} goes on">
+        <button class="x" data-dcout="${esc(c.id)}" aria-label="Take ${esc(c.name)} out" title="Take it out">×</button>
+        <div class="cart dcart ${dcJustIn === c.id ? "insert" : ""}">${cassetteArt(c.name, c.color || "#5cc8ff")}</div>
+        <span class="nm">${esc(c.name)}</span><span class="sub">${songsOf(c, sl)}${f && f.trimmed ? ` · <span style="color:var(--warn)">${num(f.kept)} fit</span>` : f ? " · all fit" : ""}</span></div>`; }).join("")
+    + `<div class="dctile empty"><b>+</b>${dcSlots.length ? "Room for more" : "Empty"}<span>tap one below</span></div>`;
+  dcJustIn = null;
+  const sl = dcSlots.find(x => x.id === dcFocus), c = sl && all.find(x => x.id === sl.id);
+  let rules = "";
+  if (c) {
+    const shrinkTxt = d.convert === "none" ? "" : d.convert === "lossy" ? "Shrink to fit (AAC 256 if needed)" : "Shrink to fit (hi-res → CD quality, still lossless)";
+    const f = ((c.devices || []).find(x => x.id === dcFor) || {}).fit, pl = c.playlists || [];
+    rules = `<div class="dcrules" style="--cc:${esc(c.color || "#5cc8ff")}">
+      <div class="ln"><span class="lbl">Puts on</span><span class="lv"><span class="dcuse" role="group" aria-label="What of ${esc(c.name)} goes on">
+        <button type="button" data-dcuse="${esc(c.id)}|" aria-pressed="${!sl.use}">Whole cassette · ${num(c.count)}</button>${pl.map(p => `<button type="button" data-dcuse="${esc(c.id)}|${esc(p.id)}" aria-pressed="${sl.use === p.id}">${esc(p.name)} · ${num(p.paths.length)}</button>`).join("")}</span>
+        ${pl.length ? "" : `<span class="small muted">Make playlists on the cassette's <a href="#/cassettes/${encodeURIComponent(c.id)}" data-dcpl="1">Playlists</a> tab to put just part of it on.</span>`}</span></div>
+      ${f ? `<div class="dcfit"><span class="lbl">Last check</span><span class="dpcap"><i style="width:${(100 * f.kept / Math.max(1, f.total)).toFixed(1)}%;background:${f.trimmed ? "var(--warn)" : "var(--good)"}"></i></span><span>${f.trimmed ? `${num(f.kept)} of ${num(f.total)} fit` : `all ${num(f.total)} fit`}</span></div>` : ""}
+      <div class="ln"><span class="lbl">If short on space</span><span class="lv"><select data-dcorder="${esc(c.id)}" aria-label="If ${esc(c.name)} doesn't fit">${CX_TRIM.map(([k, l]) => `<option value="${k}" ${(sl.order || "favorites") === k ? "selected" : ""}>${l}</option>`).join("")}</select></span></div>
+      <div class="ln"><span class="lbl">Also</span><span class="lv"><label class="dcsw"><input type="checkbox" data-dcfav="${esc(c.id)}" ${sl.favorites_only ? "checked" : ""}>Favorites only</label>
+        ${shrinkTxt ? `<label class="dcsw"><input type="checkbox" data-dcsmall="${esc(c.id)}" ${sl.smaller ? "checked" : ""}>${shrinkTxt}</label>` : `<span class="small muted">never converts</span>`}
+        <button type="button" class="linkish small" data-dcleave="${esc(c.id)}">Leave-off list${sl.leave_off && sl.leave_off.length ? ` (${sl.leave_off.length})` : ""}</button></span></div></div>`;
+  }
+  const shelf = all.filter(x => !dcSlots.some(s => s.id === x.id));
+  $("#dcRows").innerHTML = `<div class="dcdeck" aria-label="In ${esc(d.name || "the player")}">${deck}</div>${rules}
+    ${shelf.length ? `<div class="dcshelfh">On the shelf · tap one to put it in</div><div class="dcshelf">${shelf.map((x, i) => `<button type="button" class="dppick" style="animation-delay:${Math.min(i, 6) * 0.04}s" data-dcin="${esc(x.id)}" title="Put ${esc(x.name)} in">${cassetteSvg(x.color || "#5cc8ff")}<span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)}</span><span class="small muted" style="font-weight:400">${num(x.count)} · ${fmt(x.bytes)}</span></button>`).join("")}</div>` : `<div class="dcshelfh">Every cassette is in.</div>`}`;
 }
+document.addEventListener("click", async e => {
+  if (!e.target.closest || !e.target.closest("#dcDlg")) return;
+  const t = e.target.closest("[data-dcout],[data-dcin],[data-dcuse],[data-dcfocus],[data-dcpl]"); if (!t) return;
+  if (t.dataset.dcpl) { $("#dcDlg").close(); return; }
+  if (t.dataset.dcout) {
+    e.stopPropagation(); const id = t.dataset.dcout, art = t.closest(".dctile").querySelector(".dcart");
+    if (art && !matchMedia("(prefers-reduced-motion: reduce)").matches) { art.classList.add("eject"); await new Promise(r => setTimeout(r, 320)); }
+    dcSlots = dcSlots.filter(x => x.id !== id); if (dcFocus === id) dcFocus = null; return renderDcRows();
+  }
+  if (t.dataset.dcin) { dcSlots.push({ id: t.dataset.dcin, order: "favorites", favorites_only: false, smaller: false, leave_off: [], use: null }); dcFocus = dcJustIn = t.dataset.dcin; return renderDcRows(); }
+  if (t.dataset.dcuse !== undefined) { const [cid, pid] = t.dataset.dcuse.split("|"); const s = dcSlots.find(x => x.id === cid); if (s) s.use = pid || null; return renderDcRows(); }
+  if (t.dataset.dcfocus) { dcFocus = t.dataset.dcfocus; return renderDcRows(); }
+});
+document.addEventListener("keydown", e => { const t = e.target; if ((e.key === "Enter" || e.key === " ") && t.dataset && t.dataset.dcfocus && t.closest("#dcDlg")) { e.preventDefault(); dcFocus = t.dataset.dcfocus; renderDcRows(); } });
 document.addEventListener("change", e => {
   const t = e.target;
   if (t.dataset.dcon) { if (t.checked) dcSlots.push({ id: t.dataset.dcon, order: "favorites", favorites_only: false, smaller: false, leave_off: [] }); else dcSlots = dcSlots.filter(x => x.id !== t.dataset.dcon); renderDcRows(); }
   const sl = id => dcSlots.find(x => x.id === id);
   if (t.dataset.dcorder) sl(t.dataset.dcorder).order = t.value;
-  if (t.dataset.dcuse) sl(t.dataset.dcuse).use = t.value || null;
   if (t.dataset.dcfav) sl(t.dataset.dcfav).favorites_only = t.checked;
   if (t.dataset.dcsmall) sl(t.dataset.dcsmall).smaller = t.checked;
   if (t.classList && t.classList.contains("loSel")) { t.checked ? loSel.add(t.value) : loSel.delete(t.value); $("#lvN").textContent = `${num(loSel.size)} left off`; }

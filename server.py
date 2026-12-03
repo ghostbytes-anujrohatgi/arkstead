@@ -1118,7 +1118,9 @@ def api_devices_post(body):
     if a == "layout-preview": return devices.layout_preview(body)
     if a == "rescue": return devices.rescue(body["id"], body.get("which", "at_risk"), body.get("rels"))
     if a == "swap": return devices.swap_view(body["id"], body["view"], bool(body.get("sync")))
-    if a == "sync": return devices.start_sync(body["id"], allow_risky=bool(body.get("allow_risky")))
+    if a == "sync":
+        ids = [x for x in str(body["id"]).split(",") if x]
+        return devices.start_sync_all(ids, allow_risky=bool(body.get("allow_risky"))) if len(ids) > 1 else devices.start_sync(ids[0], allow_risky=bool(body.get("allow_risky")))
     if a == "eject": return devices.eject(body["id"])
     if a == "cassette-read":            # someone's shared cassette: an ARK1: code, pasted or in a picture
         import cassettes
@@ -1139,6 +1141,12 @@ def api_devices_post(body):
         return cassettes.read_code(text)
     if a == "cassette-save":
         import cassettes; return cassettes.save_cassette(body)
+    if a == "cassette-quick-options":
+        import cassettes; return cassettes.quick_options()
+    if a == "cassette-quick-preview":
+        import cassettes; return cassettes.quick_preview(body.get("kind"), body.get("value"))
+    if a == "cassette-quick":
+        import cassettes; return cassettes.quick_make(body.get("kind"), body.get("value"), body.get("name"), body.get("color"))
     if a == "cassette-delete":
         import cassettes; return cassettes.delete(body.get("id", ""))
     if a == "cassette-reveal-share":

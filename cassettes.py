@@ -116,6 +116,63 @@ def save_cassette(body):
     return c
 
 
+# ---------------------------------------------------------------- quick cassettes
+_HOLDING = re.compile(r"(^|/)(_[^/]*|Floating songs)(/|$)")
+
+
+def quick_options():
+    """What a quick cassette can be made from: artists, albums and genre / mood tags, with song counts (no NSFW)."""
+    c = media.db(ro=True)
+    try:
+        artists = [{"name": r[0], "songs": r[1]} for r in c.execute(
+            "SELECT TRIM(artist), COUNT(*) FROM items WHERE type='music' AND nsfw=0 AND TRIM(COALESCE(artist,''))<>'' "
+            "AND artist NOT LIKE '\\_%' ESCAPE '\\' GROUP BY LOWER(TRIM(artist)) ORDER BY COUNT(*) DESC")]
+        albums = []
+        for f, al, ar, n in c.execute("SELECT folder, MAX(album), MAX(artist), COUNT(*) FROM items WHERE type='music' AND nsfw=0 GROUP BY folder ORDER BY folder"):
+            if _HOLDING.search(f or "") or not al or DISC_ID.match(al): continue
+            albums.append({"folder": f, "album": al, "artist": ar or "", "songs": n})
+        tags = [{"tag": r[0], "songs": r[1]} for r in c.execute(
+            "SELECT t.tag, COUNT(DISTINCT t.path) FROM song_tags t JOIN items i ON i.path=t.path WHERE t.state='on' AND i.nsfw=0 "
+            "GROUP BY t.tag ORDER BY COUNT(DISTINCT t.path) DESC")]
+    finally:
+        c.close()
+    return {"artists": artists, "albums": albums, "tags": tags}
+
+
+DISC_ID = re.compile(r"^(CD|DVD|BD)-\d{3,5}$", re.I)
+
+
+def quick_query(kind, value):
+    """(search, name) for "everything by an artist", "this album" or "every song tagged instrumental".
+    The cassette follows the search, so new songs that match later join it at its next refresh."""
+    value = str(value or "").strip()
+    if not value: raise ValueError("pick an artist, album or genre")
+    q = {"type": ["music"], "group": "track", "best_only": True}         # a song you have twice goes on once, best copy
+    if kind == "artist": q["artist_is"] = value; name = value
+    elif kind == "album":
+        q["folders"] = [value]
+        m = next((a for a in quick_options()["albums"] if a["folder"] == value), None)
+        name = m["album"] if m else value.rsplit("/", 1)[-1]
+    elif kind == "tag": q["tags"] = [value.lower()]; name = value[:1].upper() + value[1:]
+    else: raise ValueError("pick an artist, album or genre")
+    return q, name
+
+
+def quick_preview(kind, value):
+    q, name = quick_query(kind, value)
+    rows = [r for r in media.files_for(q) if not r.get("nsfw")]
+    return {"name": name, "songs": len(rows), "bytes": sum(r.get("size") or 0 for r in rows),
+            "duration": sum(r.get("duration") or 0 for r in rows), "artists": len({(r.get("artist") or "").lower() for r in rows}),
+            "query": q}
+
+
+def quick_make(kind, value, name=None, color=None):
+    q, dflt = quick_query(kind, value)
+    how = {"artist": "Everything by %s", "album": "The album %s", "tag": "Every song tagged %s"}[kind] % dflt
+    return save_cassette({"name": (name or "").strip() or dflt, "query": q, "source_name": how[:60], "color": color,
+                          "tags": [value.lower()] if kind == "tag" else []})
+
+
 def _clean_name(v):
     """The "made by" name printed on a cassette's card: a name, never an e-mail address."""
     v = re.sub(r"\s+", " ", str(v or "")).strip()[:40]

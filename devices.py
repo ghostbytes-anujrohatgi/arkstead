@@ -789,6 +789,27 @@ def rescue(did, which="at_risk", rels=None):
     return job
 
 
+def start_sync_all(ids, reason="manual", allow_risky=False):
+    """Sync a player's built-in memory and its cards one after another (one tap, every storage that's plugged in)."""
+    ids = [i for i in dict.fromkeys(ids or []) if i]
+    if not ids: raise ValueError("nothing to sync")
+    first, err = None, None
+    while ids and not first:                          # a storage with nothing on it yet doesn't stop the others
+        try: first = start_sync(ids.pop(0), reason, allow_risky)
+        except ValueError as e: err = e
+    if not first: raise err
+    rest = ids
+    def chain():
+        prev = first
+        for did in rest:
+            while prev.get("running"): time.sleep(1)
+            try: prev = start_sync(did, reason, allow_risky)
+            except Exception as e:
+                audit("device-sync-skipped", source=did, reason=str(e)[:200]); prev = {}
+    if rest: threading.Thread(target=chain, daemon=True).start()
+    return dict(first, queued=rest)
+
+
 def start_sync(did, reason="manual", allow_risky=False):
     if any(j["device"] == did and j["running"] for j in jobs.values()): raise ValueError("already syncing")
     p = plan(did, allow_risky=allow_risky)
