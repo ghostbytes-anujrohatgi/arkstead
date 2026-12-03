@@ -245,6 +245,9 @@ def where(p, skip=None):
             w.append("i.path IN (SELECT path FROM song_tags WHERE tag=? AND state='on')"); a.append(t)
     for t in [str(x).strip().lower() for x in _list(p.get("not_tags")) if str(x).strip()] + not_tg:
         w.append("i.path NOT IN (SELECT path FROM song_tags WHERE tag=? AND state='on')"); a.append(t)
+    if isinstance(p.get("folders"), list) and p["folders"]:      # albums picked by hand
+        fs = [str(x) for x in p["folders"]][:5000]
+        w.append("i.folder IN (%s)" % ",".join("?" * len(fs))); a += fs
     if isinstance(p.get("paths"), list) and p["paths"]:          # a fixed list (e.g. a restored cassette version)
         ps = [str(x) for x in p["paths"]][:30000]
         w.append("i.path IN (%s)" % ",".join("?" * len(ps))); a += ps
@@ -326,8 +329,50 @@ def search(p, offset=0, limit=100):
         c.close()
 
 
+MIX_KEYS = ("also", "except", "best_only", "no_burned")
+
+
 def files_for(p, keys=None):
-    """All files a query (or a selection of its rows) stands for. Albums expand to their matching files."""
+    """All files a query stands for. A view can mix several searches: "also" (more parts, added), "except" (parts left
+    out), "best_only" (a song you have more than once is its best copy, once) and "no_burned" (skip CDs burned from MP3s)."""
+    base = {k: v for k, v in p.items() if k not in MIX_KEYS}
+    rows = _files_one(base, keys)
+    if keys is not None or not any(p.get(k) for k in MIX_KEYS): return rows
+    inherit = {k: p[k] for k in ("nsfw", "nsfw_only") if p.get(k)}
+    seen = {r["path"] for r in rows}
+    for sub in p.get("also") or []:
+        if not isinstance(sub, dict): continue
+        for r in _files_one(dict(inherit, **{k: v for k, v in sub.items() if k not in MIX_KEYS})):
+            if r["path"] not in seen: seen.add(r["path"]); rows.append(r)
+    out_paths = set()
+    for sub in p.get("except") or []:
+        if isinstance(sub, dict): out_paths |= {r["path"] for r in _files_one(dict(inherit, **{k: v for k, v in sub.items() if k not in MIX_KEYS}))}
+    if out_paths: rows = [r for r in rows if r["path"] not in out_paths]
+    if p.get("no_burned") or p.get("best_only"):
+        import albums
+        if p.get("no_burned"):
+            burnt = {f for f, v in albums.burned_albums().items() if v}
+            rows = [r for r in rows if r["folder"] not in burnt]
+        if p.get("best_only"):
+            stk = albums.stacks(); have = {r["path"] for r in rows}; swap = {}
+            for r in rows:
+                st = stk.get(r["path"])
+                if st and st["best"] != r["path"] and os.path.isfile(os.path.join(ARCHIVE, st["best"])): swap[r["path"]] = st["best"]
+            if swap:
+                c = db(ro=True)
+                best = {x["path"]: dict(x) for x in c.execute("SELECT * FROM items WHERE path IN (%s)" % ",".join("?" * len(set(swap.values()))), list(set(swap.values())))}
+                c.close()
+                out, used = [], set()
+                for r in rows:
+                    r2 = best.get(swap.get(r["path"]), r) if r["path"] in swap else r
+                    if r2["path"] in used: continue
+                    used.add(r2["path"]); out.append(r2)
+                rows = out
+    return rows
+
+
+def _files_one(p, keys=None):
+    """All files one query (or a selection of its rows) stands for. Albums expand to their matching files."""
     c = db(ro=True)
     try:
         w, a = where(p)

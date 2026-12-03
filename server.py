@@ -856,7 +856,10 @@ def api_views(_):
         pass
     for v in vs:
         try:
-            r = media.search(dict(v["query"]), 0, 1); v["bytes"] = r["size"]; v["duration"] = r["duration"]
+            if any(v["query"].get(k) for k in media.MIX_KEYS):        # a mixed view: add up what it really holds
+                fr = media.files_for(dict(v["query"])); v["bytes"] = sum(x["size"] or 0 for x in fr); v["duration"] = sum(x["duration"] or 0 for x in fr)
+            else:
+                r = media.search(dict(v["query"]), 0, 1); v["bytes"] = r["size"]; v["duration"] = r["duration"]
         except Exception:
             pass
     return {"views": vs, "root": media.VIEWS_ROOT, "nsfw_root": media.NSFW_VIEWS, "tokens": media.TOKENS, "index": media.state}
