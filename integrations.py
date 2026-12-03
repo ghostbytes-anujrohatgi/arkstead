@@ -78,8 +78,14 @@ def status():
     for sid, name in (("qobuz", "Qobuz"), ("hdtracks", "HDtracks"), ("presto", "Presto Music"), ("7digital", "7digital"), ("bandcamp", "Bandcamp")):
         add("Stores", sid, name, "link", "Re-buy: opens the store's search for an album. No account needed.", "nothing until you click (then the album name goes in the link)", NEVER, "#/rebuy")
     add("Subscriptions", "applemusic", "Apple Music", "on", "Lost discs and Ownership: is it on Apple Music? Builds playlists in your Music app.", "artist and track names (store search)", NEVER, "#/lost")
-    add("Subscriptions", "spotify", "Spotify", "off", "Ownership: what's covered by your subscription.", "track searches", NEVER, "#/settings", need="a Spotify developer app + sign-in")
-    add("Subscriptions", "tidal", "Tidal", "off", "Ownership: what's covered by your subscription.", "track searches", NEVER, "#/settings", need="a Tidal developer app + sign-in")
+    try:
+        import coverage; keys = coverage.connected()
+    except Exception: keys = {}
+    for sid, name, site in (("spotify", "Spotify", "developer.spotify.com"), ("tidal", "Tidal", "developer.tidal.com")):
+        add("Subscriptions", sid, name, "on" if keys.get(sid) else "off", "Ownership: which of your albums %s has. Until connected, MusicBrainz's streaming links are used (they can say yes, not no)." % name,
+            "artist and album names (catalogue search, no sign-in)", NEVER, "#/ownership", need=None if keys.get(sid) else "a free developer app's client ID and secret from %s (optional)" % site)
+    add("Subscriptions", "deezer-cov", "Deezer, YouTube Music, Amazon Music", "on", "Ownership: Deezer's free search; YouTube Music and Amazon Music from MusicBrainz's streaming links.",
+        "artist and album names", NEVER, "#/ownership")
     add("Off-site backup", "glacier", "Amazon S3 Glacier Deep Archive", "off", "An encrypted off-site copy of the archive.", "encrypted blobs only", "anything unencrypted, file names", "#/backups",
         need="an AWS account (paid storage)", free=False)
     need = [s for s in S if s["state"] == "setup"]

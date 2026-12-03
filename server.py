@@ -330,6 +330,10 @@ def _bg_jobs():
         if j.get("state") == "running": out.append(("tracklists", "%d of %d albums" % (j.get("done", 0), j.get("total", 0)), j))
     except Exception: pass
     if _store_job.get("state") == "running": out.append(("apple-check", _store_job.get("album", ""), _store_job))
+    try:
+        import coverage; j = coverage.job
+        if j.get("state") == "running": out.append(("coverage", "%d of %d albums" % (j.get("done", 0), j.get("total", 0)), j))
+    except Exception: pass
     if _tidy_job.get("state") == "running": out.append(("filing", "%s · %d of %d" % (_tidy_job.get("source"), _tidy_job.get("done", 0), _tidy_job.get("total", 0)), _tidy_job))
     if _nsfw_job.get("state") == "running": out.append(("nsfw-move", "%d of %d" % (_nsfw_job.get("done", 0), _nsfw_job.get("total", 0)), _nsfw_job))
     return [{"id": "bg-" + c, "cmd": c, "source": src, "started": t(j).replace("-", "").replace(":", "").replace("T", "-"), "started_at": t(j), "ended": None,
@@ -999,7 +1003,25 @@ def api_ownership(_):
     return ownership.status()
 
 
+def api_ownership_post(body):
+    """Ownership: which subscriptions you pay for, check coverage, connect Spotify/Tidal, or answer for one album."""
+    import ownership, coverage
+    a = body.get("action")
+    if a == "subs":
+        subs = ownership.set_subscriptions(body.get("subs") or [])
+        media.audit("subscriptions-set", subs=subs, by="owner (web UI)"); return {"subs": subs}
+    if a == "check": return {"job": ownership.check(only_unchecked=not body.get("all"), ids=body.get("ids"))}
+    if a == "keys":
+        r = coverage.set_keys(body.get("service"), body.get("id") or "", body.get("secret") or "")
+        media.audit("streaming-keys-set", service=body.get("service"), connected=r["connected"], by="owner (web UI)")       # never the keys themselves
+        return r
+    if a == "answer":
+        coverage.set_answer(str(body.get("folder") or ""), body.get("service"), body.get("state") or ""); return {"ok": True}
+    raise ValueError("unknown action")
+
+
 GET.update({"/api/rebuy": api_rebuy_get, "/api/rebuy-carts": api_rebuy_carts, "/api/ownership": api_ownership})
+POST.update({"/api/ownership": api_ownership_post})
 POST.update({"/api/rebuy": api_rebuy_post})
 GET.update({"/api/library-state": api_library_state})
 
