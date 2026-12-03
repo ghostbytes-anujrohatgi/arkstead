@@ -776,6 +776,10 @@ button,.btnlike{white-space:nowrap}
 .stkb{min-height:24px;padding:0 8px;border-radius:99px;font-size:11.5px;font-weight:700;border:1.5px solid var(--line);background:none;color:var(--muted);margin-left:6px;transform:none!important}
 .stkb.best{color:var(--good);border-color:color-mix(in srgb,var(--good) 40%,var(--line))}
 .altracks tr.stkrow td{background:var(--sunk);font-size:12.5px}
+.vpick{border:1.5px solid var(--line);border-radius:14px;padding:10px;margin:-4px 0 12px;background:var(--sunk)}
+.vpicklist{max-height:260px;overflow:auto;margin-top:8px;display:flex;flex-direction:column;gap:2px}
+.vpicklist label{display:flex;gap:8px;align-items:center;padding:4px 6px;border-radius:8px;font-size:13px;cursor:pointer}.vpicklist label:hover{background:var(--panel)}
+.vpart{display:inline-flex;align-items:center;gap:4px}.vpart button{min-height:0;padding:0 4px;border:0;background:none;color:inherit;font-size:14px;line-height:1}
 .stkcopy{display:flex;align-items:center;gap:8px;padding:3px 0}.stkcopy span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ib.danger:hover,.trashb:hover{color:var(--bad)}
 @media (max-width:640px){#alRows td:nth-child(4){display:none}#alRows td:last-child{width:auto!important}}
@@ -2111,6 +2115,10 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   <div class="row"><h2 id="vTitle" style="margin:0;color:var(--accent)">New view</h2><button id="vClose" aria-label="Close">Close</button></div>
   <label class="f" style="margin-top:14px"><span>Name</span><input id="vName" placeholder="e.g. Snowsky Echo Nano"></label>
   <div class="f"><span>What goes in</span><div id="vQuery" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div></div>
+  <div class="f"><span>Also include</span><div id="vAlso" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div></div>
+  <div id="vPick" class="vpick" hidden><div style="display:flex;gap:8px;align-items:center"><input id="vPickQ" type="search" placeholder="Find albums (artist, album, year)" aria-label="Find albums" style="flex:1"><button class="small" id="vPickCancel">Cancel</button><button class="small primary" id="vPickAdd">Add albums</button></div><div id="vPickList" class="vpicklist"></div></div>
+  <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="vBest"> Best copy of each song only: no duplicates, and where you have a better copy (say FLAC for an MP3), that one goes in</label>
+  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="vNoBurn"> Leave out CDs that were burned from MP3s</label>
   <label class="f"><span>Folder layout</span><input id="vLayout" class="mono" value="{artist}/{year} - {album}/{track} {title}"></label>
   <div id="vTokens" style="display:flex;gap:6px;flex-wrap:wrap;margin:-6px 0 14px"></div>
   <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="vAuto" checked> Keep it up to date automatically</label>
@@ -4583,6 +4591,8 @@ function qSummary(q) {
   if (q.size_min || q.size_max) out.push(`size ${q.size_min || 0}–${q.size_max || "∞"} MB`);
   if (q.year_min || q.year_max) out.push(`year ${q.year_min || "…"}–${q.year_max || "…"}`);
   if (q.fav) out.push("★ favorites");
+  if (q.folder_q) out.push(`folder: ${q.folder_q}`);
+  if (q.folders && q.folders.length) out.push(`${q.folders.length} picked album${q.folders.length === 1 ? "" : "s"}`);
   if (q.nsfw_only) out.push("NSFW only"); else if (q.nsfw) out.push("incl. NSFW");
   out.push(q.group === "track" ? "per file" : "whole albums/folders");
   return out;
@@ -4887,7 +4897,8 @@ $("#sTrash").onclick = async () => {
   const keys = [...sSel]; if (!keys.length) return;
   try { if (await trashPaths(keys, `${num(keys.length)} ticked item${keys.length === 1 ? "" : "s"}`)) { sSel.clear(); loadSearch(); } } catch (e) { alert(e.message); }
 };
-$("#sSaveView").onclick = () => openView(sEditView ? { ...sEditView, query: { ...sq } } : { query: { ...sq } });
+$("#sSaveView").onclick = () => { const keep = {}; if (sEditView) ["also", "except", "best_only", "no_burned"].forEach(k => { const o = (sEditView.origQuery || {})[k]; if (o) keep[k] = o; });
+  openView(sEditView ? { ...sEditView, query: { ...sq, ...keep } } : { query: { ...sq } }); };
 document.addEventListener("click", e => {
   if (e.target.id === "sEditDone") $("#sSaveView").click();
   if (e.target.id === "sEditCancel" && sEditView) { const v = sEditView; openView({ ...v, query: v.origQuery || v.query }); renderChips(); }
@@ -4975,7 +4986,7 @@ const STARTERS = [
   { name: "Songs by year", layout: "{year}/{artist} - {title}", query: { type: ["music"], group: "track" } },
   { name: "Albums A–Z", layout: "{letter}/{artist} - {album}/{track} {title}", query: { type: ["music"], group: "album" } },
   { name: "Hi-Res & lossless FLAC", layout: "{artist}/{year} - {album}/{track} {title}", query: { type: ["music"], quality: ["hires", "lossless"], format: ["flac"], group: "album" } },
-  { name: "Snowsky Echo Nano", layout: "{artist}/{album}/{track} {title}", query: { type: ["music"], quality: ["hires", "lossless"], format: ["flac"], fav: true, group: "album" } },
+  { name: "Snowsky Echo Nano", layout: "{artist}/{album}/{track} {title}", query: { type: ["music"], quality: ["hires", "lossless"], format: ["flac"], group: "album", also: [{ type: ["music"], fav: true, group: "track" }], best_only: true } },
   { name: "Movies A–Z", layout: "{letter}/{title} ({year})", query: { type: ["video"], shelf: ["Videos/Movies"], group: "track" } },
   { name: "Photos by month", layout: "{yyyy}/{yyyy}-{mm}/{filename}", query: { type: ["photo"], group: "track" } },
   { name: "NSFW by date", layout: "{yyyy}/{date}/{filename}", query: { type: ["photo", "video"], nsfw: true, nsfw_only: true, group: "track" } },
@@ -5012,6 +5023,8 @@ function openView(v) {
   $("#vDel").hidden = !vEdit;
   $("#vDlg").dataset.q = JSON.stringify(v.query);
   $("#vQuery").innerHTML = qSummary(v.query).map(t => `<span class="chip act">${esc(t)}</span>`).join("") + ` <button class="small" id="vEditQ">Change which files (opens Find &amp; select)</button>`;
+  vMix = { also: (v.query.also || []).slice(), except: (v.query.except || []).slice() };
+  $("#vBest").checked = !!v.query.best_only; $("#vNoBurn").checked = !!v.query.no_burned; $("#vPick").hidden = true; vMixRender();
   $("#vNsfwNote").textContent = v.query.nsfw ? "Includes NSFW, so this view is kept inside NSFW/_Views and never offered to media servers (your special-handling setting)." : "NSFW is left out.";
   $("#vTokens").innerHTML = (vInfo?.tokens || ["artist", "album", "year", "title", "track", "letter", "format", "quality", "date", "yyyy", "mm", "dd", "shelf", "filename", "folder"])
     .map(t => `<button type="button" class="tok" data-tok="{${t}}">{${t}}</button>`).join("");
@@ -5019,7 +5032,45 @@ function openView(v) {
   if (!$("#vDlg").open) $("#vDlg").showModal();
   previewView();
 }
-const vBody = () => ({ id: vEdit?.id, name: $("#vName").value.trim(), layout: $("#vLayout").value.trim(), auto: $("#vAuto").checked, query: JSON.parse($("#vDlg").dataset.q || "{}") });
+const vBody = () => {
+  const q = JSON.parse($("#vDlg").dataset.q || "{}"); ["also", "except", "best_only", "no_burned"].forEach(k => delete q[k]);
+  if (vMix.also.length) q.also = vMix.also; if (vMix.except.length) q.except = vMix.except;
+  if ($("#vBest").checked) q.best_only = true; if ($("#vNoBurn").checked) q.no_burned = true;
+  return { id: vEdit?.id, name: $("#vName").value.trim(), layout: $("#vLayout").value.trim(), auto: $("#vAuto").checked, query: q };
+};
+// ---- Mixed views: more parts added ("Also include"), parts left out, picked albums
+let vMix = { also: [], except: [] }, vPickSel = new Set(), vAlbums = null;
+function vMixRender() {
+  const lab = q => qSummary(q).filter(t => t !== "Music" && t !== "per file" && t !== "whole albums/folders").join(" · ") || "a search";
+  $("#vAlso").innerHTML = vMix.also.map((q, i) => `<span class="chip act vpart">+ ${esc(lab(q))}<button data-vrm="also|${i}" aria-label="Remove">×</button></span>`).join("")
+    + vMix.except.map((q, i) => `<span class="chip warn vpart">− ${esc(lab(q))}<button data-vrm="except|${i}" aria-label="Remove">×</button></span>`).join("")
+    + (vMix.also.some(q => q.fav && Object.keys(q).length <= 3) ? "" : `<button class="small" id="vAddFav">+ ★ Favorites</button>`)
+    + `<button class="small" id="vAddAlb">+ Pick albums…</button>`
+    + (vMix.except.some(q => q.folder_q === "Floating songs") ? "" : `<button class="small" data-vex="float" title="Leave out songs that aren't on a known album">− Floating songs</button>`)
+    + (vMix.except.some(q => (q.quality || []).includes("low")) ? "" : `<button class="small" data-vex="low" title="Leave out low-bitrate files">− Low bitrate</button>`);
+}
+function vPickRender() {
+  const q = $("#vPickQ").value.trim().toLowerCase(), al = (vAlbums || []).filter(a => !q || (a.artist + " " + a.album + " " + (a.year || "")).toLowerCase().includes(q)).slice(0, 300);
+  $("#vPickList").innerHTML = al.map(a => `<label><input type="checkbox" data-vpk="${esc(a.path)}" ${vPickSel.has(a.path) ? "checked" : ""}><b>${esc(a.album)}</b><span class="muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${esc(a.shelf === "CD" ? "CD rip" : a.tag || a.shelf)}</span></label>`).join("") || `<p class="small muted">No albums match.</p>`;
+  $("#vPickAdd").textContent = vPickSel.size ? `Add ${num(vPickSel.size)} album${vPickSel.size === 1 ? "" : "s"}` : "Add albums";
+}
+document.addEventListener("click", async e => {
+  const t = e.target;
+  const rm = t.closest("[data-vrm]");
+  if (rm) { const [k, i] = rm.dataset.vrm.split("|"); vMix[k].splice(+i, 1); vMixRender(); return previewView(); }
+  const vx = t.closest("[data-vex]");
+  if (vx) { vMix.except.push(vx.dataset.vex === "float" ? { type: ["music"], folder_q: "Floating songs", group: "track" } : { type: ["music"], quality: ["low"], group: "track" }); vMixRender(); return previewView(); }
+  if (t.id === "vAddFav") { vMix.also.push({ type: ["music"], fav: true, group: "track" }); vMixRender(); return previewView(); }
+  if (t.id === "vAddAlb") { vPickSel = new Set(); $("#vPick").hidden = false; $("#vPickQ").value = ""; $("#vPickList").innerHTML = `<p class="small muted">Loading albums…</p>`;
+    if (!vAlbums) vAlbums = (lib && lib.albums) || (await get("/api/library")).albums; vPickRender(); $("#vPickQ").focus(); return; }
+  if (t.id === "vPickCancel") { $("#vPick").hidden = true; return; }
+  if (t.id === "vPickAdd") { if (!vPickSel.size) return; vMix.also.push({ type: ["music"], group: "album", folders: [...vPickSel] }); $("#vPick").hidden = true; vMixRender(); return previewView(); }
+});
+document.addEventListener("change", e => {
+  const c = e.target.closest("[data-vpk]"); if (c) { c.checked ? vPickSel.add(c.dataset.vpk) : vPickSel.delete(c.dataset.vpk); $("#vPickAdd").textContent = `Add ${num(vPickSel.size)} album${vPickSel.size === 1 ? "" : "s"}`; }
+  if (e.target.id === "vBest" || e.target.id === "vNoBurn") previewView();
+});
+document.addEventListener("input", e => { if (e.target.id === "vPickQ") vPickRender(); });
 function previewView() {
   clearTimeout(vT);
   vT = setTimeout(async () => {
@@ -5067,7 +5118,7 @@ document.addEventListener("click", async e => {
   if (t.id === "sAllPage") { sRows.forEach(r => t.checked ? sSel.add(r.key) : sSel.delete(r.key)); if (!t.checked) sAll = false; return renderResults(); }
   if (t.id === "sReindex") { e.preventDefault(); await post("/api/index", {}); toast("Updating the search index…"); return setTimeout(() => curPage === "search" && loadSearch(), 4000); }
   if (t.id === "sReset") { sq = { type: ["music"], group: "album", sort: sq.sort }; sEditView = null; return loadSearch(); }
-  if (t.id === "vEditQ") { sq = JSON.parse($("#vDlg").dataset.q || "{}"); sEditView = { ...vBody(), id: vEdit?.id, origQuery: JSON.parse($("#vDlg").dataset.q || "{}") }; $("#vDlg").close(); location.hash = "#/search"; return; }
+  if (t.id === "vEditQ") { sq = JSON.parse($("#vDlg").dataset.q || "{}"); sEditView = { ...vBody(), id: vEdit?.id, origQuery: vBody().query }; $("#vDlg").close(); location.hash = "#/search"; return; }
   const b = t.closest("button,a"); if (!b) return;
   if (b.dataset.rmf) { const k = b.dataset.rmf, v = b.dataset.v;
     if (["type", "quality", "shelf", "format", "tags"].includes(k)) { sq[k] = (sq[k] || []).filter(x => x !== v); if (!sq[k].length) delete sq[k]; }
