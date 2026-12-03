@@ -12,7 +12,7 @@ ranks like a good MP3, not like real lossless.
 
 Only names and track lists are sent to MusicBrainz. Nothing here moves, changes or deletes music.
 """
-import datetime as dt, json, os, re, sqlite3, subprocess, threading, time
+import cmath, datetime as dt, json, math, os, re, sqlite3, struct, subprocess, threading, time
 
 from paths import SYSTEM, ARCHIVE
 import lost, onlinelookup
@@ -128,13 +128,31 @@ def status(folder, rec=None, deep=True):
     for t in rec["tracks"]:
         if t["n"] in got: continue
         g = dict(t)
+        st = (rec.get("store") or {}).get(str(t["n"]))
+        if st: g["store"] = st
         if deep:
             el = [h for h in lost.in_archive({"title": t["title"], "artist": t.get("artist") or rec["artist"]}) if not h["path"].startswith(folder + "/")]
             g["elsewhere"] = el[:2]
         ghosts.append(g)
     return {"folder": folder, "artist": rec["artist"], "album": rec["album"], "year": rec.get("year"), "via": rec.get("via"),
-            "release": rec.get("release"), "total": len(rec["tracks"]), "have": len(got), "ghosts": ghosts,
+            "release": rec.get("release"), "store_checked": rec.get("store_checked"), "total": len(rec["tracks"]), "have": len(got), "ghosts": ghosts,
             "tracks": [dict(t, path=got.get(t["n"])) for t in rec["tracks"]]}
+
+
+def store_check(folder):
+    """Ghost songs on Apple Music / iTunes (Apple's free search; only song, artist and album names are sent)."""
+    folder = folder.strip("/")
+    s = status(folder, deep=False)
+    if not s: raise ValueError("this album has no track list yet")
+    country = lost._load().get("settings", {}).get("country", "US")
+    found = {}
+    for g in s["ghosts"]:
+        try: found[str(g["n"])] = lost.apple({"title": g["title"], "artist": g.get("artist") or s["artist"], "from_album": s["album"], "secs": g.get("secs")}, country)
+        except Exception: found[str(g["n"])] = None
+    with _lock:
+        d = _load(); r = d["albums"].get(folder)
+        if r: r["store"] = dict(r.get("store") or {}, **found); r["store_checked"] = dt.datetime.now().isoformat(timespec="seconds"); _save(d)
+    return status(folder)
 
 
 def counts():
@@ -190,17 +208,83 @@ def _burned_cache():
     except Exception: return {}
 
 
+def _fft(a):
+    n = len(a)
+    if n == 1: return a
+    ev, od = _fft(a[0::2]), _fft(a[1::2])
+    t = [cmath.exp(-2j * math.pi * k / n) * od[k] for k in range(n // 2)]
+    return [ev[k] + t[k] for k in range(n // 2)] + [ev[k] - t[k] for k in range(n // 2)]
+
+
+def cliff(path, frames=24, N=4096):
+    """(drop in dB, at Hz): the steepest fall in the averaged spectrum between 11 and 20.6 kHz. An MP3 is cut off by a
+    brick-wall filter (25+ dB within a few hundred Hz); real recordings roll off gently (under ~10 dB)."""
+    raw = subprocess.run([FFMPEG, "-v", "error", "-ss", "40", "-t", "60", "-i", os.path.join(ARCHIVE, path), "-ac", "1", "-ar", "44100",
+                          "-f", "s16le", "-"], capture_output=True, timeout=120).stdout
+    x = struct.unpack("<%dh" % (len(raw) // 2), raw[: len(raw) // 2 * 2])
+    if len(x) < N * 4: return None
+    step = max(N, (len(x) - N) // frames)
+    win = [0.5 - 0.5 * math.cos(2 * math.pi * i / (N - 1)) for i in range(N)]
+    P, k = [0.0] * (N // 2), 0
+    for st in range(0, len(x) - N, step):
+        f = _fft([x[st + i] * win[i] for i in range(N)])
+        for i in range(N // 2): P[i] += abs(f[i]) ** 2
+        k += 1
+    db = [10 * math.log10(p / k + 1e-9) for p in P]
+    hz = 44100 / N
+    band = lambda lo, hi: sum(db[int(lo / hz):int(hi / hz)]) / max(1, int(hi / hz) - int(lo / hz))
+    return max(((band(f - 600, f - 100) - band(f + 100, f + 600), f) for f in range(11000, 20600, 100)), key=lambda t: t[0])
+
+
 def burned(path, size, cache):
-    """True when a lossless file has (next to) nothing above 16.5 kHz: it was most likely made from an MP3."""
-    k = "%s|%s" % (path, size)
-    if k in cache: return cache[k]
-    p = subprocess.run([FFMPEG, "-v", "info", "-nostats", "-ss", "30", "-t", "45", "-i", os.path.join(ARCHIVE, path),
-                        "-af", "highpass=f=16500,highpass=f=16500,astats=measure_perchannel=none", "-f", "null", "-"],
-                       capture_output=True, text=True, timeout=120)
-    m = re.findall(r"RMS level dB:\s*(-?[\d.]+|-inf)", p.stderr)
-    db = float(m[-1]) if m and m[-1] != "-inf" else (-200.0 if m else None)
-    cache[k] = None if db is None else db < -88
+    """True when a lossless file shows an MP3's brick-wall cut-off: it was most likely made from an MP3."""
+    k = "v2|%s|%s" % (path, size)
+    if k not in cache:
+        c = cliff(path)
+        cache[k] = None if c is None else c[0] >= 18
     return cache[k]
+
+
+def check_album(folder, cache):
+    """A CD rip burned from MP3s: two of three sampled tracks show the cut-off. None when it can't tell."""
+    c = _db()
+    rows = [dict(r) for r in c.execute("SELECT path, size FROM items WHERE type='music' AND folder=? AND duration > 60 ORDER BY path", (folder,))]
+    c.close()
+    if not rows: return None
+    pick = {rows[min(1, len(rows) - 1)]["path"]: rows[min(1, len(rows) - 1)], rows[len(rows) // 2]["path"]: rows[len(rows) // 2], rows[-2 if len(rows) > 2 else -1]["path"]: rows[-2 if len(rows) > 2 else -1]}
+    got = [burned(r["path"], r["size"], cache) for r in pick.values()]
+    got = [g for g in got if g is not None]
+    if not got: return None
+    return sum(got) * 2 > len(got) if len(got) > 1 else got[0]
+
+
+def _save_burned(cache):
+    try:
+        tmp = BURNED + ".tmp"
+        with open(tmp, "w") as f: json.dump(cache, f)
+        os.replace(tmp, BURNED)
+    except OSError: pass
+
+
+def burned_albums():
+    """{folder: True/False} for CD rips already checked (quick: from the cache)."""
+    return {k[7:]: v for k, v in _burned_cache().items() if k.startswith("album2|") and v is not None}
+
+
+def scan_cd_rips():
+    """Background: check every CD rip once for an MP3 cut-off (about two seconds per album)."""
+    cache = _burned_cache(); c = _db()
+    folders = [r[0] for r in c.execute("SELECT DISTINCT folder FROM items WHERE type='music' AND shelf='CD' AND (ext='flac' OR codec IN ('flac','alac'))")]
+    c.close()
+    n = 0
+    for f in folders:
+        if "album2|" + f in cache: continue
+        try: cache["album2|" + f] = check_album(f, cache)
+        except Exception: cache["album2|" + f] = None
+        n += 1
+        if n % 5 == 0: _save_burned(cache)
+    _save_burned(cache)
+    return n
 
 
 def quality(r, is_burned=False):
@@ -247,7 +331,7 @@ def stacks():
             for r in cl:
                 b = False
                 if r in ll and len(cl) > 1:
-                    k = "%s|%s" % (r["path"], r["size"])
+                    k = "v2|%s|%s" % (r["path"], r["size"])
                     if k not in cache: dirty = True
                     try: b = bool(burned(r["path"], r["size"], cache))
                     except Exception: b = False

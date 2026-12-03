@@ -3243,8 +3243,8 @@ function renderLibrary() {
     $("#libShelves").innerHTML = ""; $("#libGrid").innerHTML = `<div class="tile" style="grid-column:1/-1"><span>${libTab === "photos" ? "Photos" : "Home videos"}</span><b>${num(x.files)} files · ${fmt(x.bytes)}</b><span>Filed by capture date in ${libTab === "photos" ? "Photos/Year/Year-Month-Day" : "Videos/Home/Year/Year-Month-Day"}. A photo browser comes later; open the folder in Finder for now.</span></div>`;
     return;
   }
-  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["fav", "★ Favorites"], ["unid", "Unidentified"], ["unknown", "Unknown songs"], ["nocover", "No cover"], ["twice", "On two shelves"], ["virtual", "Virtual CDs"], ["ghost", "Complete your albums"]];
-  const twin = libTwins(lib.albums), special = { nocover: a => !a.cover && !unid(a) && !/^_/.test(a.artist || ""), twice: a => twin.has(a.path), fav: a => a.favs > 0, ghost: a => a.of && a.have < a.of };
+  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["fav", "★ Favorites"], ["unid", "Unidentified"], ["unknown", "Unknown songs"], ["nocover", "No cover"], ["twice", "On two shelves"], ["virtual", "Virtual CDs"], ["ghost", "Complete your albums"], ["burned", "Burned from MP3s"]];
+  const twin = libTwins(lib.albums), special = { nocover: a => !a.cover && !unid(a) && !/^_/.test(a.artist || ""), twice: a => twin.has(a.path), fav: a => a.favs > 0, ghost: a => a.of && a.have < a.of, burned: a => a.burned };
   const unid = a => !a.artist || /^_/.test(a.artist) || /\/_unidentified(\/|$)/i.test(a.path) || /^(unknown|various unknown|untitled|audio cd|track \d)/i.test(a.artist) || /^(unknown|untitled|audio cd|cd-\d{3,})/i.test(a.album || "");
   const vc = (lib.virtual || []).filter(d => !q || (d.artist + " " + d.title + " " + (d.year || "")).toLowerCase().includes(q));
   if (unk === null) { unk = false; loadUnknown().then(() => { if (libTab === "music") renderLibrary(); }); }
@@ -3253,6 +3253,7 @@ function renderLibrary() {
   $("#libShelves").innerHTML = shelves.filter(([k]) => !special[k] || n(k) || libShelf === k).map(([k, t]) => `<button class="chip ${libShelf === k ? "on" : ""}" data-shelf="${k}">${t} · ${n(k)}</button>`).join("");
   $("#libShelfNote").hidden = !special[libShelf];
   $("#libShelfNote").innerHTML = libShelf === "nocover" ? `<div class="banner busy" style="margin:0"><b>${n("nocover")} album${n("nocover") === 1 ? "" : "s"} without a cover.</b> <span class="small">“Find cover” searches Deezer and iTunes by artist and album name only, and you pick the picture. Or use Edit cover… in the album to photograph the sleeve.</span></div>`
+    : libShelf === "burned" ? `<div class="banner busy" style="margin:0"><b>CDs that were burned from MP3s</b> <span class="small">Their sound stops sharply around 16–20 kHz, the mark of an MP3. The rip is still a perfect copy of the disc, but it's only as good as the MP3s it was made from. When you have a better copy of a song, that copy plays instead.</span></div>`
     : libShelf === "ghost" ? `<div class="banner busy" style="margin:0"><b>Albums with ghost songs</b> <span class="small">Each of these is a real album you have part of. The songs you don't have show greyed out in the album, with where you might already have them. Nothing is bought or downloaded.</span></div>`
     : libShelf === "twice" ? `<div class="banner busy" style="margin:0"><b>The same album in more than one place</b> <span class="small">(for example your CD rip and an old MP3). Nothing is deleted. A low-quality copy that has a lossless twin already counts as replaced in Re-buy.</span></div>` : "";
   if ($("#libUnidBar")) $("#libUnidBar").hidden = libShelf !== "unid";
@@ -3284,7 +3285,7 @@ function renderLibrary() {
     const ini = esc(a.album.split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase());
     const art = a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : ini;
     return `<div class="album" title="${esc(a.path)}" data-album="${esc(a.path)}" tabindex="0" role="button" aria-label="${esc(a.album)} by ${esc(a.artist)} — show tracks"><div class="aact">${a.cover ? "" : `<button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}" title="Find a cover online" aria-label="Find a cover for ${esc(a.album)}">🖼</button>`}${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div><div class="art" style="${a.cover ? "" : `background:linear-gradient(135deg,hsl(${hue(a.album)} 50% 36%),hsl(${hue(a.album) + 25} 55% 18%))`}">${art}</div>
-      <b>${esc(a.album)}</b><div class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks${a.favs ? `<span class="albfav" title="${num(a.favs)} favorite song${a.favs === 1 ? "" : "s"}">★ ${num(a.favs)}</span>` : ""}</div><div style="margin-top:6px">${badge}${a.of && a.have < a.of ? ` <span class="chip albhave" title="${num(a.of - a.have)} ghost song${a.of - a.have === 1 ? "" : "s"}: on the album, not in your archive">${GHOST_SVG}${num(a.have)} of ${num(a.of)}</span>` : ""}${libShelf === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libShelf === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
+      <b>${esc(a.album)}</b><div class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks${a.favs ? `<span class="albfav" title="${num(a.favs)} favorite song${a.favs === 1 ? "" : "s"}">★ ${num(a.favs)}</span>` : ""}</div><div style="margin-top:6px">${badge}${a.burned ? ` <span class="chip warn" title="This CD was most likely burned from MP3s: its sound is cut off like an MP3's">from MP3s</span>` : ""}${a.of && a.have < a.of ? ` <span class="chip albhave" title="${num(a.of - a.have)} ghost song${a.of - a.have === 1 ? "" : "s"}: on the album, not in your archive">${GHOST_SVG}${num(a.have)} of ${num(a.of)}</span>` : ""}${libShelf === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libShelf === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
   }).join("");
   if (!al.length) $("#libGrid").innerHTML = `<p class="muted">No albums match.</p>`;
 }
@@ -3928,7 +3929,8 @@ async function openAlbum(path) {
     const fmtq = t => t.codec === "flac" || t.codec === "alac" ? `${(t.codec || "").toUpperCase()} ${t.bits || 16}/${((t.rate || 44100) / 1000).toFixed(1).replace(/\.0$/, "")}` : `${(t.ext || t.codec || "").toUpperCase()} ${t.kbps ? t.kbps + " kbps" : ""}`;
     $("#alSrc") && $("#alSrc").remove();
     if (r.disc) $("#alChips").insertAdjacentHTML("afterend", `<div id="alSrc" class="small" style="margin:6px 0"><span class="muted">Ripped from</span> <a href="#/history/${esc(r.disc)}" data-dhgo="${esc(r.disc)}">${esc(r.disc)} · disc history and rip log →</a></div>`);
-    $("#alChips").innerHTML = [`${r.tracks.length} tracks`, fmtDur(r.total), fmt(r.bytes), t0.codec ? fmtq(t0) : "", a.shelf === "CD" ? "CD rip" : a.tag || ""].filter(Boolean).map((x, i) => `<span class="chip ${i === 4 ? "ok" : ""}">${esc(x)}</span>`).join("");
+    $("#alChips").innerHTML = [`${r.tracks.length} tracks`, fmtDur(r.total), fmt(r.bytes), t0.codec ? fmtq(t0) : "", a.shelf === "CD" ? "CD rip" : a.tag || ""].filter(Boolean).map((x, i) => `<span class="chip ${i === 4 ? "ok" : ""}">${esc(x)}</span>`).join("")
+      + (a.burned ? `<span class="chip warn" title="Its sound stops sharply around 16–20 kHz, like an MP3. The rip is a perfect copy of the disc, but the disc was most likely burned from MP3s.">Burned from MP3s</span>` : "");
     $("#alRows").innerHTML = r.tracks.map((t, i) => `<tr style="--i:${i}"><td class="mono muted" style="width:34px">${t.track || i + 1}</td>
       <td><b>${esc(t.title || t.name)}</b>${multiArtist && t.artist ? `<div class="small muted">${esc(t.artist)}</div>` : ""}</td>
       <td class="mono small muted" style="width:56px;text-align:right">${t.duration ? fmtDur(t.duration) : ""}</td>
@@ -3964,9 +3966,12 @@ function alComplete(r, a) {
   $("#alChips").insertAdjacentHTML("beforeend", `<span class="chip albhave">${GHOST_SVG}${num(c.have)} of ${num(c.total)} songs</span>`);
   $("#alChips").insertAdjacentHTML("afterend", `<div id="alGhost" class="small" style="margin:6px 0"><span class="muted">Track list: ${esc(c.artist)} — ${esc(c.album)}${c.year ? " (" + esc(c.year) + ")" : ""}, ${c.via === "disc" ? "from the disc itself" : "MusicBrainz"}.</span> <button class="linkish" data-ghunlink="${esc(r.path)}">Not this album</button></div>`);
   if (!c.ghosts.length) return;
-  rows.insertAdjacentHTML("beforeend", `<tr class="ghosthead"><td colspan="5">${GHOST_SVG} ${num(c.ghosts.length)} ghost song${c.ghosts.length === 1 ? "" : "s"}: on the album, not in your archive</td></tr>` + c.ghosts.map(g => {
-    const el = (g.elsewhere || [])[0];
-    return `<tr class="ghostrow"><td class="mono muted" style="width:34px">${g.n}</td><td><b>${esc(g.title)}</b><div class="small muted">${el ? `You have it on ${esc(el.album || el.path.split("/").slice(-2, -1)[0])}` : `<a href="https://music.apple.com/search?term=${encodeURIComponent((g.artist || c.artist) + " " + g.title)}" target="_blank" rel="noopener">Look for it in Apple Music ↗</a>`}</div></td>
+  rows.insertAdjacentHTML("beforeend", `<tr class="ghosthead"><td colspan="5">${GHOST_SVG} ${num(c.ghosts.length)} ghost song${c.ghosts.length === 1 ? "" : "s"}: on the album, not in your archive <button class="small" data-ghstore="${esc(r.path)}" style="margin-left:8px;text-transform:none;letter-spacing:0" title="Look the ghost songs up on Apple Music and iTunes (only song, artist and album names are sent to Apple). Nothing is bought.">${c.store_checked ? "Check again" : "Check Apple Music & iTunes"}</button></td></tr>` + c.ghosts.map(g => {
+    const el = (g.elsewhere || [])[0], st = g.store;
+    const where = el ? `You have it on ${esc(el.album || el.path.split("/").slice(-2, -1)[0])}`
+      : st ? `<a href="${esc(st.url)}" target="_blank" rel="noopener">${st.streamable ? "On Apple Music" : "Not streaming"}${st.price > 0 ? ` · ${esc(st.currency === "USD" ? "$" + st.price : st.price + " " + (st.currency || ""))} on iTunes` : ""}${st.match === "close" ? " (check it's the same song)" : ""} ↗</a>`
+      : `<a href="https://music.apple.com/search?term=${encodeURIComponent((g.artist || c.artist) + " " + g.title)}" target="_blank" rel="noopener">Look for it in Apple Music ↗</a>`;
+    return `<tr class="ghostrow"><td class="mono muted" style="width:34px">${g.n}</td><td><b>${esc(g.title)}</b><div class="small muted">${where}</div></td>
       <td class="mono small muted" style="width:56px;text-align:right">${g.secs ? fmtDur(g.secs) : ""}</td><td class="small muted" style="width:120px">ghost song</td>
       <td style="width:120px"><div class="rowact">${el ? `<button class="ib" data-playx="${esc(el.path)}" title="Play your copy from ${esc(el.album || "")}" aria-label="Play your copy">${PLAY_SVG}</button>` : ""}</div></td></tr>`; }).join(""));
 }
@@ -3984,6 +3989,13 @@ document.addEventListener("click", async e => {
   } catch (err) { alert(err.message); }
 });
 let ghPath = null;
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-ghstore]"); if (!b) return;
+  const path = b.dataset.ghstore; b.disabled = true; b.textContent = "Checking…";
+  try { const r = await post("/api/complete", { action: "store", folder: path }, { btn: b });
+    const on = r.status.ghosts.filter(g => g.store && g.store.streamable).length; toast(`${on} of ${r.status.ghosts.length} ghost songs are on Apple Music`); openAlbum(path); }
+  catch (err) { alert(err.message); b.disabled = false; b.textContent = "Check Apple Music & iTunes"; }
+});
 $("#ghClose").onclick = $("#ghCancel").onclick = () => $("#ghDlg").close();
 $("#ghForm").onsubmit = async e => {
   e.preventDefault();
