@@ -1465,8 +1465,12 @@ def cmd_tracks(disc_id, spec_path, cover=None):
             sys.exit("audio check failed after tagging %s — stopped" % f)
         name = "%02d - %s.flac" % (n, archiver.clean(tags.get("TITLE") or "Track %02d" % n, 120)) if t else f
         if name != f:
-            if os.path.exists(os.path.join(folder, name)): sys.exit("would overwrite %s" % name)
-            os.rename(path, os.path.join(folder, name))       # rename within our own album folder
+            dst = os.path.join(folder, name)
+            if os.path.exists(dst) and not os.path.samefile(dst, path): sys.exit("would overwrite %s" % name)
+            if os.path.exists(dst):          # only the capitals change: the drive ignores case, so go through a temp name
+                tmp = os.path.join(folder, ".rename-%02d.flac" % n); os.rename(path, tmp); os.rename(tmp, dst)
+            else:
+                os.rename(path, dst)       # rename within our own album folder
         done.append((f, name))
     c.execute("DELETE FROM ripped WHERE disc_id=? AND dest LIKE ?", (disc_id, rel + "/%"))
     for old, name in done:
@@ -1652,6 +1656,26 @@ def recheck_known(c, disc_id, did, tocstr):
     return disc_id, result
 
 
+def recover_interrupted(c):
+    """Discs still marked "working" when the station starts were cut off (the station or its drive went away mid-read):
+    file them as part-read so they don't sit at "working" forever. Nothing is deleted; re-inserting carries on."""
+    for row in c.execute("SELECT id, kind FROM discs WHERE state='working'").fetchall():
+        did, note, state = row["id"], None, "error"
+        maps = sorted(n for n in os.listdir(IMAGES) if n.endswith(".map") and n.startswith(did + " - ")) if os.path.isdir(IMAGES) else []
+        if (row["kind"] or "").startswith("data") and maps:
+            try:
+                mapf = os.path.join(IMAGES, maps[-1]); pr = partialdisc.summary(mapf, partialdisc.map_size(mapf))
+                state = "partial"
+                note = ("%.1f%% read — the read was cut off (the disc station stopped). Re-insert the disc to read the rest, "
+                        "or use what was read." % pr["pct"])
+            except Exception: pass
+        if not note: note = "The read was cut off (the disc station stopped). Re-insert the disc to try again."
+        c.execute("UPDATE discs SET state=?, notes=?, finished=? WHERE id=?", (state, note, dt.datetime.now().isoformat(timespec="seconds"), did))
+        try: log(os.path.join(SYSTEM, "discs", did, "rip.log"), "read was cut off (the disc station stopped) — filed as %s" % state)
+        except Exception: pass
+    c.commit()
+
+
 def main_loop(once=False):
     global stop
     def _stop(*_):
@@ -1673,6 +1697,7 @@ def main_loop(once=False):
         except Exception as e:
             print("could not change CD autoplay: %s" % e, flush=True)
         c = db()
+        recover_interrupted(c)
         try: os.remove(CMD)          # a stale button press from before this start
         except OSError: pass
         threading.Thread(target=cmd_watch, daemon=True).start()

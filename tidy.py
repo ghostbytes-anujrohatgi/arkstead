@@ -10,7 +10,7 @@ from paths import ARCHIVE
 
 LOOSE = "Floating songs"
 _JUNK = re.compile(r"^\s*(_.*|unidentified|unknown( artist)?|various( artists)?|va|artist|track ?\d*|\?+|(cd|dvd|bd)-\d+)?\s*$", re.I)
-_SQ = lambda s: re.sub(r"[^a-z0-9]", "", (s or "").lower())
+_SQ = lambda s: re.sub(r"[\W_]", "", (s or "").lower()) or None     # keeps any script's letters ("林原めぐみ"); never an empty key
 
 
 def good_artist(a):
@@ -38,7 +38,8 @@ def known_artists():
         except OSError: continue
         for n in sorted(names):
             if n.startswith((".", "_")) or n == LOOSE: continue
-            out.setdefault(n.lower(), n); out.setdefault(_SQ(n), n)
+            out.setdefault(n.lower(), n)
+            if _SQ(n): out.setdefault(_SQ(n), n)
     return out
 
 
@@ -52,7 +53,8 @@ def nice_artist(a, known):
         k = known.get(("%s %s" % (m.group(2), m.group(1))).lower())
         if k: return k
     a = a.title() if a.islower() or (a.isupper() and len(a) > 4) or re.match(r"^[a-z][A-Z]", a) else a
-    known.setdefault(a.lower(), a); known.setdefault(_SQ(a), a)     # the same artist spelled two ways in one batch
+    known.setdefault(a.lower(), a)
+    if _SQ(a): known.setdefault(_SQ(a), a)     # the same artist spelled two ways in one batch
     return a
 
 

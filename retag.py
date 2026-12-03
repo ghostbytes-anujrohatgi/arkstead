@@ -44,6 +44,42 @@ def audio_md5(path):
     return p.stdout.strip()
 
 
+ID3_FRAMES = {"Title": "TIT2", "Artist": "TPE1", "AlbumArtist": "TPE2", "Album": "TALB", "Track": "TRCK", "PartOfSet": "TPOS", "Year": "TYER"}
+
+
+def _codec(path):
+    p = subprocess.run([FFMPEG.replace("ffmpeg", "ffprobe"), "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name",
+                        "-of", "default=nw=1:nk=1", path], capture_output=True, text=True)
+    return p.stdout.strip()
+
+
+def _id3_raw(src, dst, tags, release_id=None):
+    """An ID3v2.3 tag written in front of the audio by hand, for files ffmpeg's MP3 writer refuses (MPEG layer II
+    audio named .mp3). Frames already in the old tag that we don't set are kept; the audio bytes are copied as they are."""
+    data = open(src, "rb").read()
+    old, body = [], data
+    if data[:3] == b"ID3" and len(data) > 10:
+        ver, size = data[3], sum((b & 0x7F) << (7 * (3 - i)) for i, b in enumerate(data[6:10]))
+        body = data[10 + size:]
+        if ver == 3 and not data[5] & 0x40:                 # keep v2.3 frames (no extended header) we won't replace
+            i, tag = 10, data[10:10 + size]
+            j = 0
+            while j + 10 <= len(tag) and tag[j:j + 4].strip(b"\0"):
+                fid, fsz = tag[j:j + 4].decode("latin-1"), int.from_bytes(tag[j + 4:j + 8], "big")
+                old.append((fid, tag[j:j + 10 + fsz])); j += 10 + fsz
+    mine = {ID3_FRAMES[k]: str(v) for k, v in tags.items() if k in ID3_FRAMES and str(v or "").strip()}
+    frames = b"".join(raw for fid, raw in old if fid not in mine and not (release_id and fid == "TXXX"))
+    for fid, v in mine.items():
+        payload = b"\x01" + v.encode("utf-16")             # UTF-16 with BOM: any language
+        frames += fid.encode() + len(payload).to_bytes(4, "big") + b"\0\0" + payload
+    if release_id:
+        payload = b"\x01" + "MusicBrainz Album Id".encode("utf-16") + b"\0\0" + release_id.encode("utf-16")
+        frames += b"TXXX" + len(payload).to_bytes(4, "big") + b"\0\0" + payload
+    n = len(frames) + 256                                  # a little padding for later edits
+    head = b"ID3\x03\x00\x00" + bytes((n >> 21 & 0x7F, n >> 14 & 0x7F, n >> 7 & 0x7F, n & 0x7F))
+    with open(dst, "wb") as f: f.write(head + frames + b"\0" * 256 + body)
+
+
 def write_tags(path, tags, release_id=None):
     """Fill `tags` ({planner key: value}) into the file at `path` in place (atomically). Returns new sha256."""
     path = os.path.abspath(path)
@@ -53,7 +89,10 @@ def write_tags(path, tags, release_id=None):
     before = audio_md5(path)
     tmp = os.path.join(os.path.dirname(path), ".retag-" + os.path.basename(path))
     try:
-        if ext == "flac":
+        if ext == "mp3" and _codec(path) == "mp2":
+            _id3_raw(path, tmp, tags, release_id)
+            p = subprocess.CompletedProcess([], 0, "", "")
+        elif ext == "flac":
             shutil.copy2(path, tmp)
             args = [METAFLAC]
             for k, _, vk in FIELDS:
