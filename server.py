@@ -319,8 +319,25 @@ def api_report(qs):
         return {"markdown": ""}
 
 
+_store_job = {"state": "idle"}
+
+
+def _bg_jobs():
+    """Work done inside the app (not a separate program), shown in the top bar and on Jobs like any other job."""
+    out, t = [], lambda j: time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(j.get("started") or time.time()))
+    try:
+        import albums; j = albums.job
+        if j.get("state") == "running": out.append(("tracklists", "%d of %d albums" % (j.get("done", 0), j.get("total", 0)), j))
+    except Exception: pass
+    if _store_job.get("state") == "running": out.append(("apple-check", _store_job.get("album", ""), _store_job))
+    if _tidy_job.get("state") == "running": out.append(("filing", "%s · %d of %d" % (_tidy_job.get("source"), _tidy_job.get("done", 0), _tidy_job.get("total", 0)), _tidy_job))
+    if _nsfw_job.get("state") == "running": out.append(("nsfw-move", "%d of %d" % (_nsfw_job.get("done", 0), _nsfw_job.get("total", 0)), _nsfw_job))
+    return [{"id": "bg-" + c, "cmd": c, "source": src, "started": t(j).replace("-", "").replace(":", "").replace("T", "-"), "started_at": t(j), "ended": None,
+             "result": "", "running": True, "code": None, "log": [], "bg": True} for c, src, j in out]
+
+
 def api_jobs(_):
-    out = []
+    out = _bg_jobs()
     with jobs_lock:
         for jid, j in sorted(jobs.items(), reverse=True):
             running = j["proc"].poll() is None
@@ -353,6 +370,11 @@ def start_job(cmd, source, extra=()):
             import shlex
             a0 = " ".join(shlex.quote(x) for x in args)
             args = ["/bin/sh", "-c", "%s approve %s && %s apply %s" % (a0, shlex.quote(source), a0, shlex.quote(source))]
+        elif cmd == "quick-import":      # Import page: scan the folder, plan, approve and copy in one go (low-confidence files wait in Plan)
+            import shlex
+            a0 = " ".join(shlex.quote(x) for x in args); sq = shlex.quote(source)
+            args = ["/bin/sh", "-c", "%s scan %s %s && %s plan %s && %s approve %s && %s apply %s" % (a0, sq, shlex.quote(extra[0]), a0, sq, a0, sq, a0, sq)]
+            extra = ()
         elif cmd == "dry-run": args += ["apply", source, "--dry-run"]
         elif cmd == "retry": args += ["apply", source, "--retry-errors"]
         else: args += [cmd, source]
@@ -1043,6 +1065,15 @@ def api_playlist(qs):
               "type": PLAY_TYPES.get(ext), "ext": ext}
         if play != f: it.update(asked=f, better=next((c["label"] for c in s["copies"] if c["path"] == play), ""))
         out.append(it)
+    try:                                              # the song's own names, so the player shows title · artist — album
+        c = media.db(ro=True); c.row_factory = sqlite3.Row
+        for it in out:
+            r = c.execute("SELECT title, artist, album, year FROM items WHERE path=?", (it["path"],)).fetchone()
+            if r:
+                if r["title"]: it["name"] = r["title"]
+                it.update(artist=r["artist"] or "", album=r["album"] or "", year=r["year"] or "")
+        c.close()
+    except sqlite3.Error: pass
     return {"items": out}
 
 
@@ -1227,9 +1258,17 @@ def api_complete_post(body):
         s = albums.link(f, artist, album, n_hint=int(body.get("n") or 0))
         media.audit("album-tracklist", source=f, reason="%s — %s: %d of %d tracks here" % (s["artist"], s["album"], s["have"], s["total"]))
         uiapi.library_forget(); return {"status": s}
-    if a == "store":
-        s = albums.store_check(f); media.audit("album-store-check", source=f, reason="%d ghost songs looked up on Apple Music / iTunes" % len(s["ghosts"]))
-        return {"status": s}
+    if a == "store":                                  # about 3 s a song (Apple's limit): runs in the background, shown in the top bar
+        if _store_job.get("state") == "running": raise ValueError("already checking %s" % _store_job.get("album"))
+        _store_job.clear(); _store_job.update(state="running", folder=f, album=os.path.basename(f), started=time.time())
+        def run():
+            try:
+                s = albums.store_check(f); media.audit("album-store-check", source=f, reason="%d ghost songs looked up on Apple Music / iTunes" % len(s["ghosts"]))
+                _store_job.update(state="done", on=sum(1 for g in s["ghosts"] if (g.get("store") or {}).get("streamable")), of=len(s["ghosts"]), finished=time.time())
+            except Exception as e: _store_job.update(state="error", error=str(e)[:200], finished=time.time())
+        threading.Thread(target=run, daemon=True).start()
+        return {"job": dict(_store_job)}
+    if a == "store-job": return {"job": dict(_store_job)}
     if a == "unlink":
         albums.unlink(f); media.audit("album-tracklist-removed", source=f); uiapi.library_forget(); return {"ok": True}
     raise ValueError("unknown action")
@@ -2012,6 +2051,10 @@ class H(BaseHTTPRequestHandler):
         # custom header forces a CORS preflight, so other websites can't trigger jobs
         if not self._host_ok() or self.headers.get("X-Archive") != "1":
             return self._send(403, {"error": "forbidden"})
+        if urlparse(self.path).path == "/api/import/upload":        # a dropped file: the body is the file itself
+            try: return self._send(200, api_import_upload(parse_qs(urlparse(self.path).query), self.rfile, int(self.headers.get("Content-Length") or 0)))
+            except ValueError as e: return self._send(400, {"error": str(e)})
+            except Exception as e: return self._send(500, {"error": str(e)})
         fn = POST.get(urlparse(self.path).path)
         if not fn: return self._send(404, {"error": "not found"})
         try:
@@ -2242,12 +2285,8 @@ def _tidy_run(source, rows, keep, edits):
                 J["failed"].append({"file": os.path.basename(new), "error": "moved, tags not written: %s" % str(e)[:160]})
             J["done"] += 1; J["moved"] = len(moved)
         if moved:
+            media.repath(moved)                          # favorites first: forget() would drop them with the old paths
             media.forget([o for o, _ in moved]); _reindex([n for _, n in moved])
-            try:
-                fc = media.db()
-                for o, n in moved: fc.execute("UPDATE OR IGNORE favorites SET path=? WHERE path=?", (n, o))
-                fc.commit(); fc.close()
-            except sqlite3.Error: pass
         uiapi.library_forget(); _review_cache["v"] = None
         media.audit("tidy", source=source, reason="filed %d songs under their artists and albums" % len(moved))
         try:                                            # albums the songs went into: look up their full track lists (ghost songs)
@@ -2262,7 +2301,133 @@ def _tidy_run(source, rows, keep, edits):
         J.update(state="error", error=str(e)[:400], finished=time.time())
 
 
-GET.update({"/api/tidy": api_tidy, "/api/favorites": api_favorites})
+# ---- Mark photos/videos NSFW or not NSFW while browsing. The choice is stored as a rule on the source it was copied from
+# (so planning that source again keeps it), then our own archive copy moves between NSFW/... and Photos/... or Videos/...
+_nsfw_job = {"state": "idle"}
+
+
+def api_nsfw_mark(body):
+    if _nsfw_job.get("state") == "running": raise ValueError("still moving the last ones, try again in a moment")
+    on = bool(body.get("on"))
+    paths = [str(p).strip("/") for p in (body.get("paths") or []) if str(p).strip("/")][:2000]
+    if not paths: raise ValueError("nothing selected")
+    c = sqlite3.connect(DB, timeout=30); c.row_factory = sqlite3.Row
+    by_src, skipped = {}, []
+    for p in paths:
+        if p.startswith("NSFW/") == on: continue                     # already where it belongs
+        r = c.execute("SELECT p.id, p.dest, f.relpath, s.name FROM plan p JOIN files f ON f.id=p.file_id JOIN sources s ON s.id=p.source_id "
+                      "WHERE p.dest=? AND p.status='done' AND p.action='copy'", (p,)).fetchone()
+        if not r: skipped.append(p); continue
+        by_src.setdefault(r["name"], []).append({"id": r["id"], "dest": r["dest"], "rel": r["relpath"]})
+    c.close()
+    n = sum(len(v) for v in by_src.values())
+    if not n: raise ValueError("these weren't copied in from a source, so Arkstead can't move them" if skipped else "already marked that way")
+    _nsfw_job.clear(); _nsfw_job.update(state="running", on=on, total=n, done=0, moved=0, failed=[], skipped=len(skipped), started=time.time())
+    threading.Thread(target=_nsfw_run, args=(by_src, on), daemon=True).start()
+    return dict(_nsfw_job)
+
+
+def _nsfw_run(by_src, on):
+    import archiver as ar
+    J = _nsfw_job; moved = []
+    try:
+        for name, rows in by_src.items():
+            c = ar.db()
+            src = c.execute("SELECT * FROM sources WHERE name=?", (name,)).fetchone()
+            ar.set_nsfw(c, src, [r["rel"] for r in rows], on)
+            ar.audit_file("plan-edited", source=name, op="nsfw" if on else "not-nsfw", paths=[r["rel"] for r in rows][:50], n=len(rows), by="owner (web UI, while browsing)")
+            c.close()
+            r = subprocess.run([PY, "-I", os.path.join(HERE, "archiver.py"), "plan", name], capture_output=True, text=True, timeout=900)
+            if r.returncode != 0: raise RuntimeError("re-planning %s failed: %s" % (name, (r.stderr or r.stdout)[-200:]))
+            ids = [x["id"] for x in rows]
+            c = sqlite3.connect(DB, timeout=30)                        # move only what was picked; any other planned moves wait
+            c.execute("UPDATE plan SET new_dest=NULL WHERE source_id=(SELECT id FROM sources WHERE name=?) AND status='done' AND id NOT IN (%s)"
+                      % ",".join("?" * len(ids)), [name] + ids)
+            want = {i: d for i, d in c.execute("SELECT id, new_dest FROM plan WHERE id IN (%s)" % ",".join("?" * len(ids)), ids)}
+            c.commit(); c.close()
+            r = subprocess.run([PY, "-I", os.path.join(HERE, "archiver.py"), "relayout", name], capture_output=True, text=True, timeout=1800)
+            for x in rows:
+                nd = want.get(x["id"])
+                if nd and os.path.isfile(os.path.join(ARCHIVE, nd)) and not os.path.exists(os.path.join(ARCHIVE, x["dest"])): moved.append((x["dest"], nd))
+                else: J["failed"].append(os.path.basename(x["dest"]) if not on else "1 item")
+                J["done"] += 1
+            J["moved"] = len(moved)
+        if moved:
+            media.repath(moved); media.forget([o for o, _ in moved]); _reindex([n for _, n in moved])
+            media.audit("nsfw-marked" if on else "nsfw-unmarked", n=len(moved), by="owner (web UI)")
+        J.update(state="done", finished=time.time())
+    except Exception as e:
+        if moved:
+            media.repath(moved); media.forget([o for o, _ in moved]); _reindex([n for _, n in moved])
+        J.update(state="error", error=str(e)[:300], finished=time.time())
+
+
+# ---- Import: quick imports without setting up a source by hand. Dropped files are copied into a holding folder next to
+# the archive (never inside it), then scanned, planned and copied like any source. A picked folder is only ever read.
+IMPORTS = os.path.join(os.path.dirname(ARCHIVE), "Arkstead imports")
+_IMP_NAME = re.compile(r"^Import-\d{8}-\d{6}$")
+
+
+def api_import_upload(qs, rfile, n):
+    batch = (qs.get("batch") or [""])[0]
+    if not _IMP_NAME.match(batch): raise ValueError("bad import name")
+    rel = os.path.normpath((qs.get("name") or [""])[0]).lstrip("/")
+    if not rel or rel.startswith("..") or "/." in "/" + rel: raise ValueError("bad file name")
+    dest = os.path.join(IMPORTS, batch, rel)
+    if not os.path.abspath(dest).startswith(os.path.join(IMPORTS, batch) + os.sep): raise ValueError("bad file name")
+    if os.path.exists(dest): raise ValueError("already uploaded: %s" % rel)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    tmp = dest + ".part"; left = n
+    with open(tmp, "wb") as f:
+        while left > 0:
+            b = rfile.read(min(left, 1 << 20))
+            if not b: break
+            f.write(b); left -= len(b)
+    if left: os.remove(tmp); raise ValueError("upload cut short")
+    os.replace(tmp, dest)
+    return {"ok": True, "bytes": n}
+
+
+def api_import_pick(_):
+    """The Mac's own folder picker (this app only runs on your Mac)."""
+    r = subprocess.run(["osascript", "-e", 'POSIX path of (choose folder with prompt "Pick a folder to import into Arkstead (it is only read)")'],
+                       capture_output=True, text=True, timeout=600)
+    return {"path": r.stdout.strip().rstrip("/")} if r.returncode == 0 else {"path": ""}
+
+
+def api_import_start(body):
+    name = "Import-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    if body.get("batch"):                                  # files dropped on the page
+        name = body["batch"]
+        if not _IMP_NAME.match(name): raise ValueError("bad import name")
+        path = os.path.join(IMPORTS, name)
+    else:
+        path = os.path.abspath(os.path.expanduser(str(body.get("path") or "")))
+    if not os.path.isdir(path): raise ValueError("that folder isn't there: %s" % path)
+    if os.path.realpath(path).startswith(os.path.realpath(ARCHIVE) + os.sep): raise ValueError("that folder is already inside the archive")
+    media.audit("import-started", source=name, path=path, by="owner (web UI)")
+    return {"job": start_job("quick-import", name, [path]), "source": name}
+
+
+def api_imports(_):
+    """Imports so far: the sources this page made, newest first, with what happened."""
+    out = []
+    for r in q("SELECT s.name, s.root, COUNT(p.id) n, SUM(CASE WHEN p.status='done' AND p.action='copy' THEN 1 ELSE 0 END) copied, "
+               "SUM(CASE WHEN p.action='dup' THEN 1 ELSE 0 END) dup, SUM(CASE WHEN p.action='copy' AND p.status IN ('pending','approved') THEN 1 ELSE 0 END) waiting "
+               "FROM sources s LEFT JOIN plan p ON p.source_id=s.id WHERE s.name LIKE 'Import-%' GROUP BY s.id ORDER BY s.name DESC LIMIT 30"):
+        out.append(dict(r))
+    with jobs_lock:
+        running = {j["source"] for j in jobs.values() if j["proc"].poll() is None}
+    for r in out: r["running"] = r["name"] in running
+    return {"imports": out, "holding": IMPORTS}
+
+
+GET.update({"/api/imports": api_imports})
+POST.update({"/api/import/pick": api_import_pick, "/api/import/start": api_import_start})
+
+
+GET.update({"/api/tidy": api_tidy, "/api/favorites": api_favorites, "/api/nsfw-mark": lambda qs: dict(_nsfw_job)})
+POST.update({"/api/nsfw-mark": api_nsfw_mark})
 POST.update({"/api/tidy": api_tidy_post, "/api/trash": api_trash})
 
 

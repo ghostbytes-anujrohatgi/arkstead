@@ -57,8 +57,8 @@ def write_tags(path, tags, release_id=None):
             shutil.copy2(path, tmp)
             args = [METAFLAC]
             for k, _, vk in FIELDS:
-                if tags.get(k): args.append("--set-tag=%s=%s" % (vk, tags[k]))
-            if release_id: args.append("--set-tag=MUSICBRAINZ_ALBUMID=%s" % release_id)
+                if tags.get(k): args += ["--remove-tag=%s" % vk, "--set-tag=%s=%s" % (vk, tags[k])]     # replace, never add a 2nd value
+            if release_id: args += ["--remove-tag=MUSICBRAINZ_ALBUMID", "--set-tag=MUSICBRAINZ_ALBUMID=%s" % release_id]
             args.append(tmp)
             p = subprocess.run(args, capture_output=True, text=True)
         else:
