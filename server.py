@@ -386,7 +386,30 @@ def start_job(cmd, source, extra=()):
         fh = open(log, "w")
         proc = subprocess.Popen(args, stdout=fh, stderr=subprocess.STDOUT, env=ENV, cwd=HERE)
         jobs[jid] = {"cmd": cmd, "source": source, "proc": proc, "log": log, "started": jid, "t0": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        if cmd in ("apply", "approve-apply", "retry", "quick-import"):
+            threading.Thread(target=_index_after_copy, args=(proc, source), daemon=True).start()
         return jid
+
+
+def _index_after_copy(proc, source):
+    """When a copy finishes, add the new archive copies to the search index and the album list right away
+    (otherwise they only showed up after a Rebuild)."""
+    proc.wait()
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % DB, uri=True, timeout=30)
+        dests = [r[0] for r in c.execute("SELECT p.dest FROM plan p JOIN sources s ON s.id=p.source_id WHERE s.name=? AND p.status='done' "
+                                         "AND p.action='copy' AND p.dest IS NOT NULL", (source,))]
+        c.close()
+        m = media.db()
+        have = set()
+        for i in range(0, len(dests), 500):
+            ch = dests[i:i + 500]
+            have.update(r[0] for r in m.execute("SELECT path FROM items WHERE path IN (%s)" % ",".join("?" * len(ch)), ch))
+        m.close()
+        _reindex([d for d in dests if d not in have and os.path.isfile(os.path.join(ARCHIVE, d))])
+        uiapi.library_forget()
+    except Exception as e:
+        print("indexing after copying %s failed: %s" % (source, e), flush=True)
 
 
 def api_run(body):
