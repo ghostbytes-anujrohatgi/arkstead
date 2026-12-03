@@ -533,6 +533,11 @@ def _cassette_wants(d, layout, fat, favs):
         try: c = cassettes._cassette(slot.get("id"))
         except ValueError: continue
         rows = cassettes.rows_of(c)
+        # one of the cassette's own smaller playlists instead of the whole cassette (in that playlist's order)
+        use = next((p for p in (c.get("playlists") or []) if p.get("id") == slot.get("use")), None) if slot.get("use") else None
+        if use:
+            at = {p: i for i, p in enumerate(use.get("paths") or [])}
+            rows = sorted((r for r in rows if r["path"] in at), key=lambda r: at[r["path"]])
         leave = set(slot.get("leave_off") or [])
         picked, by_rule, cant = [], 0, 0
         for i, r in enumerate(rows):
@@ -554,7 +559,8 @@ def _cassette_wants(d, layout, fat, favs):
             wants.append({"rel": _clean_fat(rel, fat), "src": src, "size": conv_size(r, st.st_size, cv), "src_size": st.st_size, "mtime": st.st_mtime,
                           "group": "cs:%s:%05d" % (c["id"], rank), "fav": r["path"] in favs, "cassette": c["id"], "pos": i, "path": r["path"],
                           "conv": cv if isinstance(cv, dict) else None})
-        summ.append({"id": c["id"], "name": c["name"], "color": c.get("color"), "total": len(rows), "subs": c.get("playlists") or [], "by_rule": by_rule, "cant_play": cant,
+        summ.append({"id": c["id"], "name": c["name"], "color": c.get("color"), "total": len(rows), "subs": [] if use else (c.get("playlists") or []), "by_rule": by_rule,
+                     "use": use["id"] if use else None, "use_name": use["name"] if use else None, "cant_play": cant,
                      "leave_off": len(leave & {r["path"] for r in rows}), "order": order,
                      "favorites_only": bool(slot.get("favorites_only")), "smaller": bool(slot.get("smaller"))})
     return wants, summ
@@ -659,7 +665,7 @@ def plan(did, view_id=None, allow_risky=False):
         cs["trimmed"] = cs["kept"] < cs["total"]
         plm = d.get("playlists") if d.get("playlists") in PLAYLIST_MODES else "m3u8"
         if plm != "off":
-            playlists[_playlist_name(cs["name"], plm)] = [w["rel"] for w in sorted(on, key=lambda w: w.get("pos", 0))]
+            playlists[_playlist_name("%s - %s" % (cs["name"], cs["use_name"]) if cs.get("use_name") else cs["name"], plm)] = [w["rel"] for w in sorted(on, key=lambda w: w.get("pos", 0))]
             rel_of = {m["path"]: by_src[m["src"]]["rel"] for m in mine if id(by_src.get(m["src"])) in kept_ids}
             for sp in cs.get("subs", []):        # the cassette's own smaller playlists travel with it
                 rels = [rel_of[x] for x in sp.get("paths", []) if x in rel_of]
@@ -685,15 +691,16 @@ def plan(did, view_id=None, allow_risky=False):
 
 def set_cassettes(did, slots):
     """Which cassettes a device carries, each with its own trim rules for when it doesn't fit:
-    order (favorites / newest / list), favorites_only, smaller (lossless -> AAC 256), leave_off (paths)."""
+    use (one of the cassette's own playlists instead of all of it), order (favorites / newest / list), favorites_only, smaller (lossless -> AAC 256), leave_off (paths)."""
     import cassettes
-    known = {c["id"] for c in cassettes.load_all()}
+    known = {c["id"]: {p.get("id") for p in (c.get("playlists") or [])} for c in cassettes.load_all()}
     out = []
     for s in slots or []:
         if s.get("id") not in known or any(x["id"] == s["id"] for x in out): continue
         out.append({"id": s["id"], "order": s.get("order") if s.get("order") in ("favorites", "newest", "list") else "favorites",
                     "favorites_only": bool(s.get("favorites_only")), "smaller": bool(s.get("smaller")),
-                    "leave_off": [str(x) for x in (s.get("leave_off") or [])][:5000]})
+                    "leave_off": [str(x) for x in (s.get("leave_off") or [])][:5000],
+                    "use": s.get("use") if s.get("use") in known[s["id"]] else None})     # None: the whole cassette
     ds = load()
     d = next((x for x in ds if x["id"] == did), None)
     if not d: raise ValueError("no such device")
