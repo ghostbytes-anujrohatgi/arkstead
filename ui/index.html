@@ -1301,6 +1301,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .trtbl td{vertical-align:middle}.trtbl summary{white-space:nowrap}.trtbl .acts{display:flex;gap:6px;justify-content:flex-end;align-items:center}
 .icstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}.icstats div{border:1px solid var(--line);border-radius:var(--r-ctl);padding:8px 10px}.icstats span{display:block;font-size:12px;color:var(--muted)}.icstats b{font-size:17px}
 .ictbl td{vertical-align:top}.ictbl .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.uiupd{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--panel,#1b2433);color:var(--ink);border:1px solid var(--line,#33415a);border-radius:10px;padding:8px 10px 8px 14px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:14px;max-width:calc(100vw - 32px)}.uiupd[hidden]{display:none}
 </style>
 <style id="kit-v2">
 /* ===== UX overhaul step 1: compact kit (rules A–G). Later rules win over the older pill styles above. ===== */
@@ -9193,6 +9194,40 @@ $("#luTest").onclick = async () => {
 };
 $("#luCopy").onclick = () => navigator.clipboard.writeText($("#luDraft").textContent).then(() => { $("#luCopy").textContent = "Copied ✓"; setTimeout(() => $("#luCopy").textContent = "Copy e-mail", 1400); }).catch(() => {});
 
+
+// ---- Auto-refresh: when Arkstead is updated, an open tab reloads itself so it never runs an old copy.
+// While the player is open, a dialog is open or you're typing, it shows a note and waits for a quiet moment instead.
+let uiVer = null, uiStale = false;
+function uiBusy() {
+  const v = plEl && plEl(); const a = document.activeElement;
+  return (v && !v.paused && !v.ended) || !$("#player").hidden || !!document.querySelector("dialog[open]")
+    || (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox" && a.type !== "range"));
+}
+function uiReloadSoon() {
+  if (!uiBusy()) { location.reload(); return; }
+  let n = $("#uiUpd");
+  if (!n) {
+    n = document.createElement("div"); n.id = "uiUpd"; n.className = "uiupd"; n.setAttribute("role", "status");
+    n.innerHTML = `<span style="white-space:nowrap">Arkstead was updated.</span><button class="small primary" id="uiUpdGo">Reload</button><button class="small" id="uiUpdLater" aria-label="Later">Later</button>`;
+    document.body.append(n);
+    $("#uiUpdGo").onclick = () => location.reload();
+    $("#uiUpdLater").onclick = () => { n.hidden = true; };
+  }
+}
+async function uiCheck() {
+  try {
+    const r = await fetch("/api/ui-version", { cache: "no-store" }); if (!r.ok) return;
+    const { v } = await r.json();
+    if (uiVer === null) uiVer = v; else if (v !== uiVer) uiStale = true;
+  } catch (e) { return; }
+  if (uiStale) uiReloadSoon();
+}
+uiCheck(); setInterval(uiCheck, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) uiCheck(); });
+window.addEventListener("focus", uiCheck);
+const uiQuiet = () => uiStale && !uiBusy() && !($("#uiUpd") && $("#uiUpd").hidden);   // "Later" means wait for the next update or a manual reload
+setInterval(() => { if (uiQuiet()) location.reload(); }, 5000);
+$("#plClose").addEventListener("click", () => setTimeout(() => { if (uiQuiet()) location.reload(); }, 800));
 </script>
 </body>
 </html>
