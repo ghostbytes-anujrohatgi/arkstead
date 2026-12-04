@@ -1710,10 +1710,13 @@ def api_disc_search(qs):
     did = qs.get("id", [""])[0]
     if not DISC_RX.match(did): raise ValueError("bad disc id")
     artist, album = _clean_name(qs.get("artist", [""])[0]), _clean_name(qs.get("album", [""])[0])
-    if not (artist or album): raise ValueError("type an artist or an album to search for")
+    code = "".join(ch for ch in qs.get("barcode", [""])[0] if ch.isdigit())
+    if not (artist or album or code): raise ValueError("type an artist, an album or the barcode to search for")
+    if code and len(code) not in (12, 13):
+        raise ValueError("A CD barcode has 12 digits (UPC, US) or 13 (EAN, elsewhere); that one has %d." % len(code))
     d = _disc_row(did)
     if not d: raise ValueError("unknown disc")
-    found = onlinelookup.search_text(artist, album, d.get("toc") or "")
+    found = onlinelookup.by_barcode(code, d.get("toc") or "") if code else onlinelookup.search_text(artist, album, d.get("toc") or "")
     p = os.path.join(SYSTEM, "discs", did, "online.json")
     try:
         with open(p) as f: old = json.load(f)
@@ -1724,8 +1727,9 @@ def api_disc_search(qs):
     merged.sort(key=lambda c: (c.get("score") is None, c.get("score") if c.get("score") is not None else 0))
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w") as f: json.dump(merged, f, indent=1)
-    media.audit("disc-search", id=did, artist=artist, album=album, found=len(found))
-    return {"ok": True, "found": len(found), "candidates": merged[:15]}
+    media.audit("disc-search", id=did, artist=artist, album=album, barcode=code, found=len(found))
+    return {"ok": True, "found": len(found), "candidates": merged[:15],
+            "barcode_ok": onlinelookup.barcode_ok(code) if code else None}
 
 
 _review_cache = {"t": 0, "v": None}
