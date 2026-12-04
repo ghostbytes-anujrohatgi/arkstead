@@ -1669,7 +1669,7 @@ def recover_interrupted(c):
                 mapf = os.path.join(IMAGES, maps[-1]); pr = partialdisc.summary(mapf, partialdisc.map_size(mapf))
                 state = "partial"
                 note = ("%.1f%% read — the read was cut off (the disc station stopped). Re-insert the disc to read the rest, "
-                        "or use what was read." % pr["pct"])
+                        "or list the files that were read (Needs you)." % pr["pct"])
             except Exception: pass
         if not note: note = "The read was cut off (the disc station stopped). Re-insert the disc to try again."
         c.execute("UPDATE discs SET state=?, notes=?, finished=? WHERE id=?", (state, note, dt.datetime.now().isoformat(timespec="seconds"), did))

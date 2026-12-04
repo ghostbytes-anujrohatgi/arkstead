@@ -1395,6 +1395,7 @@ td:has(details.kmenu[open]),tr:has(details.kmenu[open]){position:relative;z-inde
 details.dlfold{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}details.dlfold>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center}
 details.dlfold>summary::before{content:"▸";color:var(--muted)}details.dlfold[open]>summary::before{content:"▾"}details.dlfold>summary::-webkit-details-marker{display:none}
 details.dlfold[open] .dlive{margin-top:10px}
+#planSheet{width:min(1120px,100vw)}#planSheet #planSource{display:none}#planSheet #planCard{border:0;box-shadow:none;padding:0;background:none}
 details.kmenu.kmtext>summary{width:auto;padding:0 12px;color:var(--ink);font-weight:600;background:var(--accent);color:#06121f;border-color:transparent}
 .dfoot{display:flex;flex-direction:column;gap:2px}
 details.fold{border-top:1px solid var(--line);padding:10px 2px}details.fold>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center}
@@ -2431,6 +2432,11 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
     <section><h3>How it works</h3><p class="small muted">Insert a disc. It is detected, ripped or imaged, checked, then ejected automatically. Write the disc ID shown here on the sleeve. Audio CDs → FLAC + MusicBrainz tags. Data discs → ISO image + a plan to review. Video DVDs → lossless full-disc backup + an MKV of the main feature (decrypted with libdvdcss).</p></section>
   </div>
 </dialog>
+<dialog class="sheet" id="planSheet" aria-label="Review what gets copied">
+  <div class="hd"><div class="row"><h2 id="psTitle" style="margin:0;font-size:20px;text-transform:none;letter-spacing:0;color:var(--ink)">Review</h2><span style="flex:1"></span><button id="psPage" class="small">Open as a page</button><button id="psClose">Close · Esc</button></div></div>
+  <div class="bd" id="planSheetBody"></div>
+  <div class="ft small muted"><span><b style="color:var(--ink)">Copy into the archive</b> is the only button that adds files to the archive. <b style="color:var(--ink)">Done, stop asking</b> and <b style="color:var(--ink)">Reject: import nothing</b> never copy or delete anything. The source is only ever read.</span></div>
+</dialog>
 <dialog class="sheet" id="logSheet" aria-label="Job log">
   <div class="hd">
     <div class="row"><span id="lsChip" class="chip">…</span><button id="lsClose">Close · Esc</button></div>
@@ -2550,19 +2556,27 @@ function renderPlanActs(src) {
   const disc = (window._discs || []).find(x => x.id === src.name);
   const partial = disc && disc.state === "partial" && disc.kind !== "audio-cd";
   const h = `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
-      <span class="small"><b>${num(c.pending)}</b> copies waiting for approval · <b>${num(c.approved)}</b> approved · <b>${num(c.done)}</b> done${c.error ? ` · <span style="color:var(--bad)">${num(c.error)} failed</span>` : ""}</span>
+      <span class="small"><b>${num(c.pending)}</b> waiting for you · <b>${num(c.approved)}</b> ready to copy · <b>${num(c.done)}</b> in the archive${c.error ? ` · <span style="color:var(--bad)">${num(c.error)} failed</span>` : ""}</span>
       <span style="display:flex;gap:8px;margin-left:auto">
-        <button data-run="approve" data-src="${esc(src.name)}" ${busy || !c.pending ? "disabled" : ""}>Approve ${num(c.pending)} pending</button>
-        <button class="primary" data-run="apply" data-src="${esc(src.name)}" ${busy || !c.approved ? "disabled" : ""}>Copy &amp; verify ${num(c.approved)} files</button>
+        <button data-run="approve" data-src="${esc(src.name)}" ${busy || !c.pending ? "disabled" : ""} title="Marks them ready; nothing is copied until you press Copy">Approve ${num(c.pending)}, copy later</button>
+        <button class="primary" data-run="approve-apply" data-src="${esc(src.name)}" ${busy || !(c.pending + c.approved) ? "disabled" : ""} title="Copies each file into the archive and checks it (sha256). The source is only read.">Copy ${num(c.pending + c.approved)} into the archive</button>
       </span></div>
     ${partial ? `<div class="small muted" style="margin-top:6px">${esc(src.name)} was only partly read, so this plan covers just the files read completely; approving it doesn't close the disc. Files that weren't fully read are left out, and they get their own plan when the disc is re-inserted and read further.</div>` : ""}`;
   if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
 }
+// Review a disc's or source's plan without leaving the page you're on: the plan slides in as a sheet.
+// On the Plan page itself it just switches source.
 function openPlanFor(name) {
   state.source = name; try { localStorage.setItem("src", name); } catch (_) {}
   if ($("#planSource")) $("#planSource").value = name;
-  location.hash = "#/plan"; showTab("plan");
+  if (curPage === "plan") { showTab("plan"); return; }
+  const sh = $("#planSheet");
+  $("#planSheetBody").appendChild($("#planCard"));
+  $("#psTitle").textContent = "Review " + name;
+  showTab("plan");
+  if (!sh.open) sh.showModal();
 }
+function closePlanSheet() { const sh = $("#planSheet"); if (sh && sh.open) sh.close(); }
 function planCounts(s) {
   const c = { pending: 0, approved: 0, done: 0, error: 0, copy: 0, copyBytes: 0, total: 0 };
   for (const p of s.plan) {
@@ -2607,14 +2621,13 @@ function renderSources(o) {
       </div>
       <div class="actions">
         ${c.total ? `<button data-view="${esc(s.name)}">Review plan</button>` : `<button data-run="plan" data-src="${esc(s.name)}" ${busy || !f.n ? "disabled" : ""}>Generate plan</button>`}
-        ${c.approved || !c.pending ? "" : `<button data-run="approve" data-src="${esc(s.name)}" ${busy ? "disabled" : ""}>Approve ${num(c.pending)} pending</button>`}
-        ${c.approved ? `<button class="primary" data-run="apply" data-src="${esc(s.name)}" ${busy ? "disabled" : ""}>Copy &amp; verify ${num(c.approved)} files</button>` : ""}
+        ${c.pending + c.approved ? `<button class="primary" data-run="approve-apply" data-src="${esc(s.name)}" ${busy ? "disabled" : ""} title="Copies each file into the archive and checks it. The source is only read.">Copy ${num(c.pending + c.approved)} into the archive</button>` : ""}
         ${c.error ? `<button data-failed="${esc(s.name)}">Show ${num(c.error)} failed</button>` : ""}
         <details class="kmenu"><summary aria-label="More for ${esc(s.name)}" title="More">⋯</summary><div class="kpop" role="menu">
-          <button data-run="approve" data-src="${esc(s.name)}" ${busy || !c.pending ? "disabled" : ""}>Approve ${num(c.pending)} pending</button>
+          <button data-run="approve" data-src="${esc(s.name)}" ${busy || !c.pending ? "disabled" : ""} title="Marks them ready; nothing is copied yet">Approve ${num(c.pending)}, copy later</button>
           <button data-run="plan" data-src="${esc(s.name)}" ${busy || !f.n ? "disabled" : ""}>${c.total ? "Rebuild plan" : "Generate plan"}</button>
-          <button data-run="dry-run" data-src="${esc(s.name)}" ${busy || !c.approved ? "disabled" : ""}>Dry run</button>
-          <button data-run="apply" data-src="${esc(s.name)}" ${busy || !c.approved ? "disabled" : ""}>Copy &amp; verify ${num(c.approved)} files</button><hr>
+          <button data-run="dry-run" data-src="${esc(s.name)}" ${busy || !c.approved ? "disabled" : ""}>Try the copy · changes nothing</button>
+          <button data-run="apply" data-src="${esc(s.name)}" ${busy || !c.approved ? "disabled" : ""}>Copy only the ${num(c.approved)} approved</button><hr>
           <button data-run="retry" data-src="${esc(s.name)}" ${busy || !c.error ? "disabled" : ""}>Retry ${num(c.error)} failed</button>
           <button data-failed="${esc(s.name)}" ${c.error ? "" : "disabled"}>Show failed</button><hr>
           <button data-srcedit="${esc(s.name)}" ${busy ? "disabled" : ""}>Edit… · only these subfolders, NSFW subfolders</button>
@@ -2737,7 +2750,7 @@ async function refresh() {
     if (curPage === "jobs") renderJobDiscs(); if (curPage === "sources") renderDest(o);
     renderSide(o); renderSources(o); renderJobs(jobs); renderDiscs(discs);
     updateActivity(discs.status || {}, jobs);
-    if (curPage === "plan") { const sig = JSON.stringify(o.sources.map(x => [x.name, x.plan, x.status && x.status.phase])) + state.source; renderPlanSide(); if (sig !== state.plSig) { state.plSig = sig; loadPlanGroups(); } }
+    if (curPage === "plan" || $("#planSheet").open) { const sig = JSON.stringify(o.sources.map(x => [x.name, x.plan, x.status && x.status.phase])) + state.source; renderPlanSide(); if (sig !== state.plSig) { state.plSig = sig; loadPlanGroups(); } }
   } catch (e) { $("#sub").textContent = "server busy or not reachable: " + e.message; }
   finally { refreshing = false; }
 }
@@ -3050,7 +3063,7 @@ async function loadPlanGroups() {
   $("#plName").textContent = disc && disc.nsfw ? "NSFW disc" : disc && disc.label ? `${src.name} · ${disc.label}` : src.name;
   $("#plRoot").textContent = (disc ? (disc.kind || "").replace("-", " ") : "folder") + " · " + (disc && disc.nsfw ? "" : src.root) + " · read only";
   const todo = c.pending + c.approved;
-  $("#plGo").innerHTML = busy ? `<span class="chip live">copying…</span>` : todo ? `<button class="primary" data-run="approve-apply" data-src="${esc(src.name)}">Approve &amp; copy ${num(todo)} file${todo > 1 ? "s" : ""}</button>` : c.error ? `<button data-run="retry" data-src="${esc(src.name)}">Retry ${num(c.error)} failed</button>` : disc ? `<a class="small" href="#/history/${esc(disc.id)}">Disc history →</a>` : "";
+  $("#plGo").innerHTML = busy ? `<span class="chip live">copying…</span>` : todo ? `<button class="primary" data-run="approve-apply" data-src="${esc(src.name)}" title="Copies each file into the archive and checks it. The source is only read.">Copy ${num(todo)} file${todo > 1 ? "s" : ""} into the archive</button>` : c.error ? `<button data-run="retry" data-src="${esc(src.name)}">Retry ${num(c.error)} failed</button>` : disc ? `<a class="small" href="#/history/${esc(disc.id)}">Disc history →</a>` : "";
   let g = [];
   try { g = (await get("/api/plan-groups?source=" + encodeURIComponent(src.name))).groups; } catch (_) {}
   if (state.source !== src.name) return;
@@ -3101,7 +3114,7 @@ async function loadPlan(append) {
       <td><span class="pill ${r.action === "copy" ? "ok" : ""}">${esc(r.action)}</span> ${n ? `<span class="pill nsfw">nsfw</span>` : ""}</td>
       <td class="small">${esc(r.reason)} ${confPill}</td>
       <td class="num">${fmt(r.size)}</td>
-      <td><span class="pill ${r.status === "done" ? "ok" : r.status === "error" ? "bad" : ""}" title="${esc(r.error || "")}">${esc(r.status)}</span>${r.error ? `<div class="small err">${esc(r.error)}</div>` : ""}</td></tr>`;
+      <td><span class="pill ${r.status === "done" ? "ok" : r.status === "error" ? "bad" : ""}" title="${esc(r.error || r.status)}">${esc(({ pending: "waiting for you", approved: "ready to copy", done: "in the archive", error: "failed" })[r.status] || r.status)}</span>${r.error ? `<div class="small err">${esc(r.error)}</div>` : ""}</td></tr>`;
   }).join("") : `<tr><td colspan="7" class="muted">No rows match.</td></tr>`;
   plSelSync();
 }
@@ -3228,7 +3241,7 @@ document.addEventListener("click", async e => {
   if (b.id === "fpKeySave") { try { await post("/api/fp", { action: "key", key: $("#fpKeyIn").value }); $("#fpKeyIn").value = ""; loadFp(); } catch (err) { alert(err.message); } return; }
   if (b.dataset.planfor) return openPlanFor(b.dataset.planfor);
   if (b.dataset.failed) { state.source = b.dataset.failed; $("#planSource").value = state.source; $("#fStatus").value = "error"; return showTab("plan"); }
-  if (b.dataset.view) { state.source = b.dataset.view; $("#planSource").value = state.source; return showTab("report"); }
+  if (b.dataset.view) return openPlanFor(b.dataset.view);
   if (b.dataset.run) {
     const cmd = b.dataset.run, src = b.dataset.src || (b.dataset.srcCurrent ? state.source : "");
     if (cmd === "retag" && !confirm(`Write tags from accepted matches into the ARCHIVE copies for "${src}"?\n\nOnly missing tags are filled. Audio is checked to be bit-identical before each file is replaced. Source files are never touched.`)) return;
@@ -3268,10 +3281,10 @@ $("#discAbort").onclick = async () => {
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-dfinish]"); if (!b) return;
   const id = b.dataset.dfinish;
-  if (!confirm(`Use what was read from ${id}?\n\nFiles that were read completely are catalogued now; files with unread parts are left out. Re-insert the disc any time to read the rest — those files are added then.`)) return;
+  if (!confirm(`List the files that were read from ${id}?\n\nFiles that were read completely are catalogued now; files with unread parts are left out. Re-insert the disc any time to read the rest — those files are added then.`)) return;
   b.disabled = true; b.textContent = "Working…";
   try { await post("/api/disc", { action: "finish", id }); toast(`${id}: checking and cataloguing what was read — this takes a minute`); setTimeout(refresh, 4000); }
-  catch (err) { alert(err.message); b.disabled = false; b.textContent = "Use what was read"; }
+  catch (err) { alert(err.message); b.disabled = false; b.textContent = "List the files that were read"; }
 });
 $("#discEject").onclick = () => post("/api/disc", { action: "eject" }).then(refresh).catch(err => alert(err.message));
 document.addEventListener("change", e => {
@@ -3394,6 +3407,7 @@ function route() {
     else if (la.tab === "music") { try { if (localStorage.getItem("libMode") === "songs") localStorage.setItem("libMode", "grid"); } catch (e) {} } }
   document.querySelectorAll("details.kmenu[open]").forEach(d => d.open = false);
   if ($("#logSheet").open) $("#logSheet").close();
+  closePlanSheet();
   const secPage = LIB_ALIAS[curPage] ? "library" : curPage;
   document.querySelectorAll("[data-page]").forEach(el => el.hidden = el.dataset.page !== secPage);
   document.querySelectorAll(".side a[data-route]").forEach(a => a.classList.toggle("on", a.dataset.route === curPage));
@@ -5265,6 +5279,10 @@ function renderLog() {
 }
 $("#lsQ").oninput = renderLog;
 $("#lsClose").onclick = () => $("#logSheet").close();
+$("#psClose").onclick = closePlanSheet;
+$("#psPage").onclick = () => { closePlanSheet(); location.hash = "#/plan"; };
+$("#planSheet").addEventListener("click", e => { if (e.target === $("#planSheet")) closePlanSheet(); });
+$("#planSheet").addEventListener("close", () => { const home = $("#plSide") && $("#plSide").parentElement; if (home && $("#planCard").parentElement !== home) home.appendChild($("#planCard")); });
 $("#discOptsBtn").onclick = () => $("#discOpts").showModal();
 $("#doClose").onclick = () => $("#discOpts").close();
 $("#discOpts").addEventListener("click", e => { if (e.target === $("#discOpts")) $("#discOpts").close(); });
@@ -5591,7 +5609,7 @@ async function dhDetail(id) {
       <div class="dhtile" style="${r.waiting ? "box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--warn) 50%,transparent)" : ""}"><b style="${r.waiting ? "color:var(--warn)" : ""}">${num(r.waiting || 0)}</b><span class="small muted">not fully read yet: added after a re-insert</span></div>
       <div class="dhtile"><b style="${pend ? "color:var(--warn)" : ""}">${num(pend + appr)}</b><span class="small muted">${pend ? "waiting for your approval" : appr ? "approved, not copied yet" : "waiting for your approval"}</span></div>
       ${err ? `<div class="dhtile"><b style="color:var(--bad)">${num(err)}</b><span class="small muted">failed to copy</span></div>` : ""}
-    </div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${r.plan.length ? `<button class="small${pend ? " primary" : ""}" data-dhplan="${esc(d.id)}">${pend ? `Review &amp; approve ${num(pend)}` : "Open its plan"}</button>` : ""}</div></section>`;
+    </div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${r.plan.length ? `<button class="small${pend ? " primary" : ""}" data-dhplan="${esc(d.id)}">${pend ? `Review ${num(pend)} to copy` : "Review"}</button>` : ""}</div></section>`;
     if (copied) steps.push(["good", `${num(copied)} files copied and checked`]);
     if (!r.plan.length && x.state !== "working") steps.push(["warn", "No files could be listed yet"]);
     if (r.waiting) steps.push(["warn", `${num(r.waiting)} files weren't fully read`]);
@@ -5605,7 +5623,7 @@ async function dhDetail(id) {
   $("#dhDetail").innerHTML = body;
 }
 function dhSteps(steps, dec, finish) {
-  if (dec) steps.push(["accent", `<b>You accepted it as is</b> · ${when(dec.at)}. It's out of Needs you, so nothing will nag you.`]);
+  if (dec) steps.push(["accent", `<b>You said done, stop asking</b> · ${when(dec.at)}. It's out of Needs you, so nothing will nag you.`]);
   return `<section class="card" style="display:flex;flex-direction:column;gap:12px"><h3 class="h2" style="margin:0">What happened</h3>
     ${steps.map(([c, t]) => `<div class="dhstep"><i style="background:var(--${c})"></i><span>${t}</span></div>`).join("")}
     ${finish ? `<div style="padding:12px 14px;border-radius:14px;background:var(--sunk);display:flex;flex-direction:column;gap:6px"><b class="small">To finish it</b><span class="small muted">${finish}</span></div>` : ""}</section>`;
@@ -7994,7 +8012,7 @@ function discMenu(x, o = {}) {
   it.push(o.dhlog ? `<button data-dhlog="${esc(x.id)}">Rip log</button>` : `<button data-log="${esc(x.id)}">Rip log</button>`);
   if (x.image) it.push(`<button data-reveal="${esc(x.image)}">Show disc image in Finder</button>`);
   if (!o.history) it.push(`<a class="kitem" href="#/history/${esc(x.id)}">Open in History</a>`);
-  if (!audio && x.state !== "working") it.push(`<hr><button class="trashb" data-reject="${esc(x.id)}">Reject disc…</button>`);
+  if (!audio && x.state !== "working") it.push(`<hr><button class="trashb" data-reject="${esc(x.id)}">Reject: import nothing…</button>`);
   return `<details class="kmenu"><summary aria-label="More for ${esc(x.id)}" title="More">⋯</summary><div class="kpop" role="menu">${it.join("")}</div></details>`;
 }
 function discTodo(x, menu) {
@@ -8004,7 +8022,7 @@ function discTodo(x, menu) {
   else if (audio && x.state === "review" && x.dest) b.push(`<button class="small" data-dname="${esc(x.id)}">Check name</button>`);
   if (x.state === "partial" || x.state === "needs-makemkv") b.push(`<span class="small muted">${x.state === "partial" && x.kind !== "audio-cd" ? "Re-insert to read the rest" : "Clean &amp; re-insert"}</span>`);
   if (x.kind !== "audio-cd" && x.kind !== "video-dvd" && ["error", "partial"].includes(x.state) && x.read_pct)
-    b.push(`<button class="small" data-dfinish="${esc(x.id)}" title="Catalogue the files that were read completely (${x.read_pct}% of the disc was read). Re-inserting the disc later still reads the rest.">Use what was read</button>`);
+    b.push(`<button class="small" data-dfinish="${esc(x.id)}" title="Catalogue the files that were read completely (${x.read_pct}% of the disc was read). Re-inserting the disc later still reads the rest.">List the files that were read</button>`);
   if (x.state === "error") b.push(`<span class="small muted">Re-insert to retry</span>`);
   if (x.dest && x.state !== "working" && !(x.nsfw && !showNsfw())) b.push(playBtn(x.dest, x.album || x.id), finderBtn(x.dest));
   if (menu) b.push(menu); else b.push(`<button class="small" data-log="${esc(x.id)}">Log</button>`);
@@ -8038,8 +8056,8 @@ async function loadReviewBadge(fresh) {
 function rvBtn(it) {
   return it.action === "name" ? `<button class="primary" data-dname="${esc(it.id)}">${it.kind === "disc-titles" ? "Add titles" : it.kind === "disc-check" ? "Check name" : "Name it"}</button>`
     : it.action === "lost" ? `<button onclick="location.hash='#/lost'">Open</button>`
-    : it.action === "plan" ? `<span style="display:inline-flex;gap:6px"><button data-planfor="${esc(it.id)}">Review plan</button><button class="primary" data-run="approve-apply" data-src="${esc(it.id)}">Approve &amp; copy</button></span>`
-    : it.action === "plan-copy" ? `<span style="display:inline-flex;gap:6px"><button data-planfor="${esc(it.id)}">Review plan</button><button class="primary" data-run="apply" data-src="${esc(it.id)}">Copy &amp; verify</button></span>`
+    : it.action === "plan" ? `<span style="display:inline-flex;gap:6px"><button data-planfor="${esc(it.id)}">Review</button><button class="primary" data-run="approve-apply" data-src="${esc(it.id)}">Copy into the archive</button></span>`
+    : it.action === "plan-copy" ? `<span style="display:inline-flex;gap:6px"><button data-planfor="${esc(it.id)}">Review</button><button class="primary" data-run="apply" data-src="${esc(it.id)}">Copy into the archive</button></span>`
     : `<span style="display:inline-flex;gap:6px">${(state.overview?.sources || []).some(s => s.name === it.id && planCounts(s).pending) ? `<button data-planfor="${esc(it.id)}">Review plan</button>` : ""}<button onclick="location.hash='#/disc'">Disc station</button><button class="small" data-log="${esc(it.id)}">Log</button></span>`;
 }
 // Needs you: one card per disc or source, its to-dos as numbered steps, one main button on the step to do next
@@ -8049,12 +8067,12 @@ function rvStep(it, next) {
   const k = it.kind, id = esc(it.id);
   const n = (it.why.match(/^([\d,]+)/) || [])[1];
   let head = it.title, txt = it.detail || it.why, acts = "";
-  if (k === "plan") { head = "Approve the copy"; txt = `${n || "Its"} files are ready to go into the archive. Review the plan to see where each one goes.`;
-    acts = `<button data-planfor="${id}">Review plan</button><button class="${P}" data-run="approve-apply" data-src="${id}">Approve &amp; copy</button>`; }
+  if (k === "plan") { head = "Copy it into the archive"; txt = `${n || "Its"} files are ready to go into the archive. Review the plan to see where each one goes.`;
+    acts = `<button data-planfor="${id}">Review</button><button class="${P}" data-run="approve-apply" data-src="${id}">Copy ${n ? n + " " : ""}into the archive</button>`; }
   else if (k === "plan-copy") { head = "Finish copying"; txt = it.why;
-    acts = `<button data-planfor="${id}">Review plan</button><button class="${P}" data-run="apply" data-src="${id}">Copy &amp; verify</button>`; }
+    acts = `<button data-planfor="${id}">Review</button><button class="${P}" data-run="apply" data-src="${id}">Copy into the archive</button>`; }
   else if (k === "disc-fix") { head = /partly read/.test(it.title) ? "Part of the disc couldn't be read" : "It didn't finish";
-    acts = it.key ? `<button class="${P}" data-rvact="accept" data-rvkey="${esc(it.key)}" title="Keep what was read and stop asking. Re-inserting the disc later still retries the missing parts.">Accept as is</button>` : ""; }
+    acts = it.key ? `<button class="${P}" data-rvact="accept" data-rvkey="${esc(it.key)}" title="Keep what was read and stop asking. Re-inserting the disc later still retries the missing parts. Nothing is copied or deleted.">Done, stop asking</button>` : ""; }
   else if (k === "lib-songs") { head = "Identify the songs by their sound"; txt = it.why;
     acts = `<button class="${P}" data-rvopen="${id}">Identify</button>`; }
   else if (k === "disc-songs") { head = "Identify the songs by their sound";
@@ -8078,7 +8096,7 @@ function rvCards(items, max) {
     const n = its.length;
     return `<section class="rvcard ${its.some(x => x.tone === "bad") ? "bad" : ""}" aria-label="${esc(id)}"><div class="rvhead"><h3 class="mono">${esc(id)}</h3><span class="sub">${esc(what)}</span>
       <span class="chip ${its.some(x => x.tone === "bad") ? "bad" : its.some(x => x.tone === "warn") ? "warn" : ""}">${n === 1 ? "1 thing to do" : `${n} things to do`}</span>
-      <span class="tools">${isDisc ? `<button class="small" data-log="${esc(id)}">Log</button>` : ""}${isDisc && d && !/audio/.test(d.kind || "") ? `<button class="small" data-reject="${esc(id)}" title="Nothing on it to keep (an installer, a driver disc): import nothing">Reject disc…</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Hide these notices. They come back if something changes; the audit log keeps the record.">Hide</button>` : ""}</span></div>
+      <span class="tools">${isDisc ? `<button class="small" data-log="${esc(id)}">Log</button>` : ""}${isDisc && d && !/audio/.test(d.kind || "") ? `<button class="small" data-reject="${esc(id)}" title="Nothing on it to keep (an installer, a driver disc): import nothing">Reject: import nothing…</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Stop asking about these notices. They come back if something changes; the audit log keeps the record. Nothing is copied or deleted.">Stop asking</button>` : ""}</span></div>
       ${its.map((it, i) => rvStep(it, i === 0)).join("")}
       ${isDisc && d ? `<details class="rvpeek" data-rvpeek="${esc(id)}"><summary>${/audio/.test(d.kind || "") ? "Listen and see the tracks" : "See what's on it, skipped files too"}</summary><div class="rvpk"><p class="small muted" style="margin:0">Loading…</p></div></details>` : ""}</section>`;
   }).join("");
@@ -8176,7 +8194,7 @@ async function rvPeek(id, box) {
       <p class="small muted" style="margin:6px 0">Biggest: ${big.map(r => `<span class="mono">${esc(r.relpath.split("/").pop())}</span> ${fmt(r.size || 0)}`).join(" · ")}</p>`}
       <div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><div class="seg" role="group" aria-label="Which files">${[["all", "All " + num(rows.length)], ["copy", "Would copy " + num(copy.length)], ["skip", "Skipped " + num(skip)]].map(([k, l]) => `<button data-rvf="${k}" aria-pressed="${k === "all"}">${l}</button>`).join("")}</div>
         <input type="search" class="rvq" placeholder="Find a file" aria-label="Find a file on the disc" style="flex:1;min-width:160px;min-height:34px">
-        ${x.image ? `<button class="small" data-rvreveal="${esc(x.image)}">Show the disc image in Finder</button>` : ""}${box.closest("#rvDetail") ? "" : `<button class="small" data-reject="${esc(id)}">Reject: nothing to keep…</button>`}</div>
+        ${x.image ? `<button class="small" data-rvreveal="${esc(x.image)}">Show the disc image in Finder</button>` : ""}${box.closest("#rvDetail") ? "" : `<button class="small" data-reject="${esc(id)}">Reject: import nothing…</button>`}</div>
       <div class="rvfilesbox">${hide ? `<p class="small muted">Untick “Hide NSFW names” at the top to see the file list.</p>` : rvFilesHtml(box)}</div>`;
   } catch (e) { box.innerHTML = `<p class="small muted" style="margin:0">${esc(e.message)}</p>`; }
 }
@@ -8267,13 +8285,13 @@ async function rvRenderDetail() {
   const unidAudio = audio && !d.artist && d.dest;
   const chip = sj.kinds.has("songs") || unidAudio ? `<span class="chip warn">unidentified</span>` : sj.kinds.has("data") ? `<span class="chip">data disc</span>` : sj.tone === "bad" ? `<span class="chip bad">needs attention</span>` : "";
   const head = `<div class="rvdh"><div style="min-width:0"><h3 class="rvdt"><span class="${isDisc ? "mono" : ""}">${esc(sj.group === "library" ? id.split("/").pop() : id)}</span>${chip}</h3><div class="small muted">${esc(what)}</div></div><span style="flex:1"></span>
-    ${isDisc ? `<button class="small" data-log="${esc(id)}">Log</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Hide these notices. They come back if something changes; the audit log keeps the record.">Hide</button>` : ""}</div>`;
+    ${isDisc ? `<button class="small" data-log="${esc(id)}">Log</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Stop asking about these notices. They come back if something changes; the audit log keeps the record. Nothing is copied or deleted.">Stop asking</button>` : ""}</div>`;
   if (sj.its.some(x => x.kind === "disc-songs") || unidAudio) { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvDiscSongs(sj); }
   if (sj.group === "library") { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvLibSongs(sj); }
   if (isDisc && d && !audio) {
     const src = (state.overview?.sources || []).find(s => s.name === id), pend = src ? planCounts(src).pending : 0;
     const canUse = ["error", "partial"].includes(d.state) && d.read_pct;      // a part-read data disc: catalogue what was read, from the saved copy
-    box.innerHTML = head + `<div class="rvacts">${canUse ? `<button class="primary" data-dfinish="${esc(id)}" title="Catalogue the files that were read completely (${d.read_pct}% of the disc was read). Re-inserting the disc later still reads the rest.">Use what was read</button>` : ""}<button class="${canUse ? "" : "primary"}" data-reject="${esc(id)}">Reject: nothing to keep…</button>${pend ? `<button data-run="approve-apply" data-src="${esc(id)}">Copy the ${num(pend)} files</button><button data-planfor="${esc(id)}">Review plan</button>` : ""}</div>`
+    box.innerHTML = head + `<div class="rvacts">${canUse ? `<button class="primary" data-dfinish="${esc(id)}" title="Catalogue the files that were read completely (${d.read_pct}% of the disc was read). Re-inserting the disc later still reads the rest.">List the files that were read</button>` : ""}<button class="" data-reject="${esc(id)}">Reject: import nothing…</button>${pend ? `<button data-planfor="${esc(id)}">Review</button><button class="${canUse ? "" : "primary"}" data-run="approve-apply" data-src="${esc(id)}">Copy ${num(pend)} into the archive</button>` : ""}</div>`
       + sj.its.filter(x => !/^plan/.test(x.kind)).map(it => `<p class="small muted" style="margin:0">${esc(it.detail || it.why)}</p>`).join("")
       + `<div class="rvpk rvpkd"><p class="small muted" style="margin:0">Reading the file list…</p></div>`;
     return rvPeek(id, box.querySelector(".rvpk"));
@@ -8415,7 +8433,7 @@ document.addEventListener("click", async e => {
   const keys = b.dataset.rvkey.split("\u0001"), a = b.dataset.rvact;
 
   b.disabled = true;
-  try { const r = await post("/api/review", { action: a, keys }); toast(a === "accept" ? "Accepted as is — re-insert the disc any time to retry the missing parts" : a === "restore" ? "Brought back" : `Hidden. It comes back if something changes.`); }
+  try { const r = await post("/api/review", { action: a, keys }); toast(a === "accept" ? "Done: it won't ask again — re-insert the disc any time to retry the missing parts" : a === "restore" ? "Brought back" : `Hidden. It comes back if something changes.`); }
   catch (err) { alert(err.message); }
   loadReview(); if (curPage === "overview") loadOverview();
 });
