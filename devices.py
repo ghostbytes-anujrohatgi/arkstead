@@ -658,6 +658,17 @@ def plan(did, view_id=None, allow_risky=False):
                 raise ValueError("the view needs %s but the device only has %s" % (media_fmt(sum(x["size"] for x in want)), media_fmt(budget)))
             left_out.append(g); continue
         keep += g; used += sz
+    if d.get("lyrics", True):               # a song's .lrc lyrics travel with it (players show them while it plays)
+        side = []
+        for w in keep:
+            lrc = os.path.splitext(w["src"])[0] + ".lrc"
+            if not os.path.isfile(lrc): continue
+            rel = os.path.splitext(w["rel"])[0] + ".lrc"
+            if rel.lower() in used_rel: continue
+            used_rel.add(rel.lower()); st = os.stat(lrc)
+            side.append({"rel": rel, "src": lrc, "size": st.st_size, "src_size": st.st_size, "mtime": st.st_mtime,
+                         "group": w["group"], "fav": w.get("fav"), "conv": None, "lyrics": True})
+        keep += side; used += sum(x["size"] for x in side)
     add, update, same = [], [], []
     for w in keep:
         h = have.get(w["rel"])

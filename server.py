@@ -2673,6 +2673,10 @@ def api_decisions(qs):
             r["way"] = "undo" if any(k in dismissed for k in keys) else "moot"
             if r["way"] == "moot": r["note"] = "the notice changed since, so it shows again by itself"
         elif e["kind"] == "archive-accept": r["way"] = "undo"
+        elif e["kind"] == "lyrics-remove":
+            tid = e["undo"].get("trash_id")
+            if D.trash_has(tid): r["way"] = "undo"
+            else: g = D.trash_gone(tid); r["note"] = "deleted for good (%s)" % (g["why"] if g else "restored from the Trash")
         elif e["kind"] == "set-aside":
             seen_aside.add(e["item"]); r["way"] = "undo"; tid = e["undo"].get("trash_id")
             if tid and not D.trash_has(tid):
@@ -2743,6 +2747,10 @@ def api_decisions_post(b):
         import integrity as _I
         _I.unaccept(e["undo"]["row"])
         msg = "Flagged again in Archive check"
+    elif e["kind"] == "lyrics-remove":
+        import lyrics as _L
+        D.trash_restore(e["undo"]["trash_id"]); _L.restored(e["undo"]["path"])
+        msg = "Lyrics put back"
     elif e["kind"] == "set-aside":
         if (_disc_row(e["item"]) or {}).get("state") != "rejected": raise ValueError("%s isn't set aside any more" % e["item"])
         msg = _undo_set_aside(e)
@@ -2968,6 +2976,36 @@ def api_ui_version(qs):
 
 
 GET.update({"/api/ui-version": api_ui_version})
+
+
+# ---- Synced lyrics (LRCLIB → <song>.lrc next to the song)
+def api_lyrics(qs):
+    import lyrics as L
+    if (qs.get("status") or [""])[0]: return L.summary()
+    return L.read((qs.get("path") or [""])[0])
+
+
+def api_lyrics_post(b):
+    import lyrics as L, decisions as D
+    a, path = b.get("action"), b.get("path") or ""
+    if a == "fetch":
+        r = L.fetch(path, force=bool(b.get("force")))
+        return dict(L.read(path), result=r["state"])
+    if a == "save": return L.save(path, b.get("text") or "")
+    if a == "remove":
+        e = L.remove(path); info = L.read(path)
+        name = "a private song" if info.get("private") else info["title"]
+        dec = D.log("lyrics-remove", "Lyrics", "%s: lyrics removed" % name,
+                    "the .lrc file went to Arkstead's Trash, kept until %s" % (e["until"] or "you delete it"),
+                    {"trash_id": e["id"], "path": info["path"]})
+        return dict(info, decision=dec["id"])
+    if a == "all": return L.start_all(redo_missing=bool(b.get("redo")))
+    if a == "stop": return L.stop()
+    raise ValueError("unknown action")
+
+
+GET.update({"/api/lyrics": api_lyrics})
+POST.update({"/api/lyrics": api_lyrics_post})
 
 if __name__ == "__main__":
     import paths as _paths

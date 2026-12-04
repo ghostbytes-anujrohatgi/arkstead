@@ -1302,6 +1302,17 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .icstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}.icstats div{border:1px solid var(--line);border-radius:var(--r-ctl);padding:8px 10px}.icstats span{display:block;font-size:12px;color:var(--muted)}.icstats b{font-size:17px}
 .ictbl td{vertical-align:top}.ictbl .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
 .uiupd{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--panel,#1b2433);color:var(--ink);border:1px solid var(--line,#33415a);border-radius:10px;padding:8px 10px 8px 14px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:14px;max-width:calc(100vw - 32px)}.uiupd[hidden]{display:none}
+.lyrsheet{position:fixed;right:16px;top:72px;bottom:16px;width:min(380px,calc(100vw - 32px));z-index:61;background:var(--sunk);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden}
+.lyrsheet[hidden]{display:none}.lyrh{display:flex;gap:6px;align-items:center;padding:10px 10px 10px 14px;border-bottom:1px solid var(--line)}
+.lyrt{flex:1;min-width:0;display:flex;flex-direction:column}.lyrt b,.lyrt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lyrbody{flex:1;overflow:auto;padding:14px 16px 40vh;scroll-behavior:smooth}
+.lyrbody p.ln{margin:0;padding:5px 6px;border-radius:8px;font-size:16px;line-height:1.4;color:var(--muted);cursor:pointer;transition:color .2s,background-color .2s}
+.lyrbody p.ln{opacity:.55}.lyrbody p.ln:hover{background:var(--panel);opacity:.85}.lyrbody p.ln.on{color:var(--ink);font-weight:650;opacity:1}.lyrbody p.ln.gap{min-height:14px}
+.lyrbody.plain p.ln{cursor:default;opacity:1;color:var(--ink);font-size:15px;padding:2px 6px}.lyrbody .lyrnote{font-size:13px;color:var(--muted);margin:0 0 12px}
+.lyrbody .lyrempty{display:flex;flex-direction:column;gap:10px;align-items:flex-start;color:var(--muted);font-size:14px}
+#plLyr[aria-pressed=true],#abPlLyr[aria-pressed=true]{color:var(--accent)}
+.icjob .bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:4px 0}.icjob .bar i{display:block;height:100%;background:var(--accent);width:0}
+@media (max-width:640px){.lyrsheet{top:auto;height:62vh;bottom:84px}}
 </style>
 <style id="kit-v2">
 /* ===== UX overhaul step 1: compact kit (rules A–G). Later rules win over the older pill styles above. ===== */
@@ -1476,7 +1487,7 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
   <div class="abpl" id="abPl" role="region" aria-label="Player, docked" hidden>
     <button class="ib" id="abPlPrev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5.5v13L9 12z" fill="currentColor"/></svg></button><button class="abpp" id="abPlPP" aria-label="Play"></button><button class="ib" id="abPlNext" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button>
     <div class="abplt"><b id="abPlT"></b><small id="abPlS"></small></div>
-    <button class="ib abplx" id="abPlEq" aria-label="Ear adjustment" title="Ear adjustment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.6"/><path d="M10 9.5a2 2 0 0 1 4 0"/></svg></button><button class="ib" id="abPlUndock" aria-label="Undock: back to the floating player" title="Undock: back to the floating player (share, Finder, AirPlay, speed…)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/><path d="M12 9v11M7.5 15.5 12 20l4.5-4.5"/></svg></button>
+    <button class="ib abplx" id="abPlLyr" aria-label="Lyrics" title="Lyrics" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><circle cx="17.5" cy="17" r="2.5"/><path d="M20 17V7l-3 1"/></svg></button><button class="ib abplx" id="abPlEq" aria-label="Ear adjustment" title="Ear adjustment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.6"/><path d="M10 9.5a2 2 0 0 1 4 0"/></svg></button><button class="ib" id="abPlUndock" aria-label="Undock: back to the floating player" title="Undock: back to the floating player (share, Finder, AirPlay, speed…)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/><path d="M12 9v11M7.5 15.5 12 20l4.5-4.5"/></svg></button>
     <span class="abplbar" id="abPlBar" title="Position in the song: click to jump"><i></i></span>
   </div>
   <div class="deck" id="deck" hidden><button type="button" class="deckpill" id="deckBtn" aria-expanded="false" aria-controls="deckPop" aria-label="Cassette player"><span class="mc" id="deckArt"></span><span class="dt"><b id="deckT">Play a cassette</b><small id="deckS"></small></span></button><button type="button" class="deckpp" id="deckPP" aria-label="Play" hidden></button></div>
@@ -1999,6 +2010,7 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
       <div class="tile"><b style="font-size:15px">iTunes</b><span>albums, lengths, covers</span><div style="margin-top:8px"><span class="chip ok">on</span></div></div>
       <div class="tile idtile"><b style="font-size:15px">GnuDB</b><span>disc layout only</span><div style="margin-top:8px;display:flex;gap:8px;align-items:center"><span id="idGnuChip"><span class="chip warn">needs e-mail</span></span><a href="#/disc/lookup">Set up →</a></div></div>
       <div class="tile idtile"><b style="font-size:15px">AcoustID</b><span>identify by sound</span><div style="margin-top:8px;display:flex;gap:8px;align-items:center"><span id="fpKeyChip"><span class="chip warn">needs key</span></span><a href="#/disc/lookup">Set up →</a></div></div>
+      <div class="tile"><b style="font-size:15px">LRCLIB</b><span>synced lyrics</span><div style="margin-top:8px"><span class="chip ok">on</span></div></div>
     </div>
     <h2>Identify untagged tracks by sound</h2>
 
@@ -2015,7 +2027,12 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
         <tbody id="fpRows"><tr><td colspan="5" class="muted">Nothing fingerprinted yet.</td></tr></tbody>
       </table></div>
 
-  </section>
+      <h2 style="margin-top:22px">Synced lyrics</h2>
+    <p class="small muted" style="margin-top:0">Lyrics come from LRCLIB, a free lyrics library. Only each song's artist, title, album and length are sent. They're saved as an <span class="mono">.lrc</span> file next to the song, shown line by line in the player, and copied to your players with the song. A lyrics file that's already there is never replaced. Private songs are never looked up.</p>
+    <div class="icstats" id="lyStats" style="margin-bottom:10px"></div>
+    <div class="actions" style="margin-top:0"><button class="primary" id="lyAll">Find lyrics for every song</button><button id="lyStop" hidden>Stop</button><button class="small" id="lyRedo" hidden title="Ask LRCLIB again for songs it didn't have last time">Try the not-found ones again</button><span class="small muted" id="lyRes"></span></div>
+    <div class="icjob" id="lyJob" hidden><div class="bar"><i id="lyBar"></i></div><div class="small muted" id="lyJobT"></div></div>
+</section>
 
   <!-- ======== Lost & damaged ======== -->
   <section class="card span12 rvpage" data-page="review">
@@ -2248,6 +2265,7 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
     <button class="ib" id="plNext" title="Next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button>
     <button class="ib" id="plEq" title="Ear adjustment — gain and EQ for each ear, general EQ, presets" aria-label="Ear adjustment"><svg viewBox="0 0 24 24"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.6"/><path d="M10 9.5a2 2 0 0 1 4 0c0 1.2-1 1.6-1.5 2.5"/></svg></button>
     <button class="ib" id="plShare" title="Share this song — name and links, not the file" aria-label="Share this song"><svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12"/></svg></button>
+    <button class="ib" id="plLyr" title="Lyrics" aria-label="Lyrics" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><circle cx="17.5" cy="17" r="2.5"/><path d="M20 17V7l-3 1"/></svg></button>
     <span id="plFavWrap"></span>
     <button class="ib" id="plFinder" title="Show in Finder" aria-label="Show in Finder"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button>
     <button class="ib" id="plOpen" title="Open in your default player (Music, QuickTime, VLC…)" aria-label="Open in default player"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button>
@@ -2261,6 +2279,24 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
   <div id="plNo" class="small" hidden>This format doesn't play in the browser. <button id="plNoOpen" class="primary" style="margin-left:6px">Open in your player</button></div>
 </div>
 
+
+<aside class="lyrsheet" id="lyrSheet" hidden role="region" aria-label="Lyrics">
+  <div class="lyrh"><div class="lyrt"><b id="lyrTitle">Lyrics</b><small class="muted" id="lyrSub"></small></div>
+    <button class="small" id="lyrEdit">Edit</button>
+    <details class="kmenu" id="lyrMore"><summary aria-label="More" title="More">⋯</summary><div class="kpop">
+      <button id="lyrAgain">Look up again on LRCLIB</button><button id="lyrFinder">Show in Finder</button><hr><button class="trashb" id="lyrRemove">Remove lyrics…</button></div></details>
+    <button class="ib" id="lyrClose" aria-label="Close lyrics" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="lyrbody" id="lyrBody"></div>
+</aside>
+<dialog class="panel" id="lyrDlg" aria-labelledby="lyrDlgT" style="width:min(720px,96vw)">
+  <h2 id="lyrDlgT" style="margin:0 0 4px">Edit lyrics</h2>
+  <p class="small muted" style="margin:0 0 10px">One line per sung line. To sync, play the song, put the cursor on a line and press <b>Stamp line</b> (or ⌥↵) as it's sung: the time goes in front of the line and the cursor moves to the next one.</p>
+  <div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap"><button class="small" id="lyrPP">Play</button><button class="small" id="lyrBack">−3 s</button><button class="small primary" id="lyrStamp">Stamp line</button><button class="small" id="lyrUnstamp" title="Remove the time from the line the cursor is on">Clear time</button><span class="small muted mono" id="lyrNow"></span></div>
+  <textarea id="lyrText" spellcheck="false" style="width:100%;min-height:340px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical"></textarea>
+  <div class="small muted" id="lyrDlgNote" style="margin-top:6px"></div>
+  <div class="small" id="lyrErr" style="color:var(--bad);margin-top:6px"></div>
+  <div class="actions"><button id="lyrCancel">Cancel</button><button class="primary" id="lyrSave">Save lyrics</button></div>
+</dialog>
 <dialog class="panel" id="eqDlg" aria-labelledby="eqTitle" style="width:min(900px,96vw)">
   <div class="row"><h2 id="eqTitle" style="margin:0;color:var(--accent)">Ear adjustment</h2><button id="eqClose">Close</button></div>
   <p class="small muted" style="margin:6px 0 4px">Tune the sound for each ear, like Headphone Accommodation: a volume and an equalizer for the left and right ear, then one equalizer for both.
@@ -3490,7 +3526,7 @@ function route() {
   const acts = PAGE_ACTS[curPage]; $("#pageActs").hidden = !acts; $("#pageActs").innerHTML = acts ? acts() : "";   // the archive stats line lives on Home, not on every page
   galPickOff();
   document.title = PAGE[curPage][0] + " · Arkstead";
-  ({ overview: loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, artists: loadArtists, movies: loadMovies, tags: loadTagsPage, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: loadFp, rebuy: loadRebuy,
+  ({ overview: loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, artists: loadArtists, movies: loadMovies, tags: loadTagsPage, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: () => { loadFp(); loadLyricsCard(); }, rebuy: loadRebuy,
      history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, decisions: loadDecisions, trash: loadTrash, check: loadCheck, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
   window.scrollTo(0, 0);
   if (/^#\/disc\/lookup/.test(location.hash)) setTimeout(() => {
@@ -7429,8 +7465,8 @@ function plStart() {
   $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, it.album].filter(Boolean).join(" — ") || it.path.split("/").slice(-3, -1).filter(x => !/^(_Unidentified|Floating songs)$/.test(x)).join(" / ")} · ${it.better ? `best copy: ${it.better}` : (it.ext || "").toUpperCase()}`;
   if (plCx && it.artist) $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, (dkCass() || {}).name].filter((v, i, a) => v && a.indexOf(v) === i).join(" · ")}`;
   $("#plPrev").disabled = plI === 0; $("#plNext").disabled = plI >= plQ.length - 1;
-  setTimeout(() => { deckRender(); plDockApply(); });
-  $("#plDock").hidden = it.kind === "video";
+  setTimeout(() => { deckRender(); plDockApply(); lyrFollow(); });
+  $("#plDock").hidden = it.kind === "video"; $("#plLyr").hidden = it.kind === "video";
   const ok = !!it.type;          // try it; formats the browser can't decode fall back to "Open in your player"
   $("#plNo").hidden = ok;
   v.hidden = !ok;
@@ -9231,6 +9267,160 @@ window.addEventListener("focus", uiCheck);
 const uiQuiet = () => uiStale && !uiBusy() && !($("#uiUpd") && $("#uiUpd").hidden);   // "Later" means wait for the next update or a manual reload
 setInterval(() => { if (uiQuiet()) location.reload(); }, 5000);
 $("#plClose").addEventListener("click", () => setTimeout(() => { if (uiQuiet()) location.reload(); }, 800));
+
+// ---- Synced lyrics: a sheet that follows the player, an editor with "Stamp line", and the lookup card on Identify
+let lyr = null, lyrPath = null, lyrOn = -1, lyrT = null;
+const lyrFmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${String(m).padStart(2, "0")}:${s.toFixed(2).padStart(5, "0")}`; };
+const lyrCur = () => { const it = plQ[plI]; return it && it.kind !== "video" && !$("#player").hidden ? it : null; };
+function lyrPressed(on) { ["#plLyr", "#abPlLyr"].forEach(q => { const b = $(q); if (b) b.setAttribute("aria-pressed", on ? "true" : "false"); }); }
+async function lyrOpen() {
+  const it = lyrCur(); if (!it) return toast("Play a song to see its lyrics");
+  $("#lyrSheet").hidden = false; lyrPressed(true);
+  try { localStorage.setItem("lyrOpen", "1"); } catch (e) {}
+  await lyrLoad(it.path);
+}
+function lyrClose() {
+  $("#lyrSheet").hidden = true; lyrPressed(false); clearInterval(lyrT); lyrT = null;
+  try { localStorage.removeItem("lyrOpen"); } catch (e) {}
+}
+function lyrFollow() {      // the song changed: the open sheet shows the new one's lyrics
+  const it = lyrCur();
+  if (!it) { if (!$("#lyrSheet").hidden) lyrClose(); return; }
+  if (!$("#lyrSheet").hidden && it.path !== lyrPath) lyrLoad(it.path);
+}
+async function lyrLoad(path) {
+  lyrPath = path; lyrOn = -1;
+  $("#lyrBody").className = "lyrbody"; $("#lyrBody").innerHTML = `<p class="lyrnote">Loading…</p>`;
+  try { lyr = await get("/api/lyrics?path=" + encodeURIComponent(path)); } catch (e) { lyr = null; $("#lyrBody").innerHTML = `<p class="lyrnote">${esc(e.message)}</p>`; return; }
+  if (lyrPath !== path) return;
+  lyrRender();
+}
+function lyrRender() {
+  const x = lyr, hide = x.private && !showNsfw();
+  $("#lyrTitle").textContent = hide ? "A private song" : x.title;
+  $("#lyrSub").textContent = hide ? "" : [x.artist, x.has ? (x.synced ? "synced" : "not synced") + (x.source ? ` · ${x.source}` : "") : ""].filter(Boolean).join(" · ");
+  $("#lyrEdit").textContent = x.has ? "Edit" : "Write…";
+  $("#lyrRemove").disabled = $("#lyrFinder").disabled = !x.has; $("#lyrAgain").disabled = x.private;
+  const b = $("#lyrBody");
+  if (!x.has) {
+    const why = x.private ? "Private songs are never looked up. You can write lyrics yourself."
+      : x.state === "none" ? "LRCLIB doesn't have lyrics for this song yet."
+      : x.state === "instrumental" ? "LRCLIB lists this song as instrumental."
+      : x.state === "unnamed" ? "This song has no artist or title yet, so lyrics can't be looked up. Identify it first."
+      : x.state === "removed" ? "You removed this song's lyrics. They're in Arkstead's Trash for 30 days."
+      : "No lyrics yet.";
+    b.innerHTML = `<div class="lyrempty"><span>${why}</span><div class="row" style="gap:8px">${x.private || x.state === "unnamed" ? "" : `<button class="primary small" id="lyrFind">${x.state === "none" || x.state === "instrumental" ? "Look again on LRCLIB" : "Find lyrics on LRCLIB"}</button>`}<button class="small" id="lyrWrite">Write them…</button></div></div>`;
+    clearInterval(lyrT); lyrT = null; return;
+  }
+  b.classList.toggle("plain", !x.synced);
+  b.innerHTML = (x.synced ? "" : `<p class="lyrnote">These lyrics have no times, so they don't follow the song. Edit to sync them.</p>`)
+    + x.lines.map(([t, w], i) => `<p class="ln${w ? "" : " gap"}" data-i="${i}"${t != null ? ` data-t="${t}"` : ""}>${esc(w) || "&nbsp;"}</p>`).join("");
+  clearInterval(lyrT); lyrT = x.synced ? setInterval(lyrTick, 200) : null; lyrTick();
+}
+function lyrTick() {
+  if (!lyr || !lyr.synced || $("#lyrSheet").hidden) return;
+  const t = (plEl().currentTime || 0) + 0.15, L = lyr.lines; let i = -1;
+  for (let k = 0; k < L.length; k++) { if (L[k][0] <= t) i = k; else break; }
+  if (i === lyrOn) return;
+  lyrOn = i;
+  $("#lyrBody").querySelectorAll("p.ln.on").forEach(p => p.classList.remove("on"));
+  const p = i >= 0 && $("#lyrBody").querySelector(`p.ln[data-i="${i}"]`);
+  if (p) { p.classList.add("on"); const b = $("#lyrBody"); b.scrollTop = p.offsetTop - b.clientHeight * 0.35; }
+}
+$("#plLyr").onclick = () => $("#lyrSheet").hidden ? lyrOpen() : lyrClose();
+$("#abPlLyr").onclick = () => $("#lyrSheet").hidden ? lyrOpen() : lyrClose();
+$("#lyrClose").onclick = lyrClose;
+$("#plClose").addEventListener("click", () => { if (!$("#lyrSheet").hidden) lyrClose(); });
+$("#lyrBody").addEventListener("click", async e => {
+  const ln = e.target.closest("p.ln[data-t]"); if (ln && lyr && lyr.synced) { plEl().currentTime = +ln.dataset.t; lyrOn = -2; lyrTick(); return; }
+  if (e.target.id === "lyrFind") return lyrFetch(e.target, false);
+  if (e.target.id === "lyrWrite") return lyrEditOpen();
+});
+async function lyrFetch(btn, force) {
+  const path = lyrPath; if (btn) { btn.disabled = true; btn.textContent = "Looking up…"; }
+  try {
+    const r = await post("/api/lyrics", { action: "fetch", path, force });
+    if (lyrPath !== path) return;
+    lyr = r; lyrRender();
+    toast(r.result === "synced" ? "Synced lyrics found" : r.result === "plain" ? "Lyrics found (no times)" : r.result === "kept" ? "This song already has lyrics" : r.result === "instrumental" ? "LRCLIB says it's instrumental" : "LRCLIB doesn't have lyrics for this song");
+  } catch (e) { toast(e.message); if (btn) { btn.disabled = false; btn.textContent = "Find lyrics on LRCLIB"; } }
+}
+$("#lyrAgain").onclick = () => {
+  $("#lyrMore").open = false;
+  if (lyr && lyr.has && !confirm("Look up this song on LRCLIB again?\n\nThe lyrics it has now go to Arkstead's Trash for 30 days.")) return;
+  lyrFetch(null, true);
+};
+$("#lyrFinder").onclick = () => { $("#lyrMore").open = false; post("/api/reveal", { path: ARCHIVE_PATH + "/" + lyrPath.replace(/\.[^./]+$/, ".lrc") }).catch(e => alert(e.message)); };
+$("#lyrRemove").onclick = async () => {
+  $("#lyrMore").open = false;
+  if (!confirm("Remove this song's lyrics?\n\nThe .lrc file goes to Arkstead's Trash for 30 days. Undo any time in Decisions.")) return;
+  try { const r = await post("/api/lyrics", { action: "remove", path: lyrPath }); lyr = r; lyrRender(); toastUndo("Lyrics removed · in Arkstead's Trash", [r.decision]); }
+  catch (e) { alert(e.message); }
+};
+// the editor
+$("#lyrEdit").onclick = () => lyrEditOpen();
+function lyrEditOpen() {
+  if (!lyr) return;
+  const hide = lyr.private && !showNsfw();
+  $("#lyrDlgT").textContent = hide ? "Edit lyrics" : `Lyrics · ${lyr.title}`;
+  $("#lyrText").value = lyr.has ? lyr.text.replace(/\n$/, "") : (hide ? "" : `[ar:${lyr.artist}]\n[ti:${lyr.title}]\n`);
+  $("#lyrErr").textContent = "";
+  $("#lyrDlgNote").textContent = lyr.has ? "Saving keeps the version it replaces in Arkstead's Trash for 30 days." : "";
+  $("#lyrDlg").showModal(); lyrNowTick(); $("#lyrText").focus();
+}
+let lyrNowT = null;
+function lyrNowTick() {
+  clearInterval(lyrNowT);
+  const f = () => { if (!$("#lyrDlg").open) return clearInterval(lyrNowT); const v = plEl(); $("#lyrNow").textContent = lyrFmt(v.currentTime || 0); $("#lyrPP").textContent = v.paused ? "Play" : "Pause"; };
+  f(); lyrNowT = setInterval(f, 100);
+}
+function lyrLineAt(ta) {
+  const v = ta.value, c = ta.selectionStart, a = v.lastIndexOf("\n", c - 1) + 1, z = v.indexOf("\n", c);
+  return [a, z < 0 ? v.length : z];
+}
+function lyrStamp(clear) {
+  const ta = $("#lyrText"), [a, z] = lyrLineAt(ta), line = ta.value.slice(a, z);
+  if (/^\[(ar|ti|al|by|re|length|offset)\s*:/i.test(line)) { const n = ta.value.indexOf("\n", z); ta.selectionStart = ta.selectionEnd = n < 0 ? ta.value.length : z + 1; return lyrStamp(clear); }
+  const words = line.replace(/^(\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\])+/, "");
+  const nl = clear ? words : `[${lyrFmt(plEl().currentTime || 0)}]${words}`;
+  ta.setRangeText(nl, a, z, "end");
+  const next = ta.value.indexOf("\n", a + nl.length);
+  ta.selectionStart = ta.selectionEnd = next < 0 ? ta.value.length : next + 1;
+  ta.focus();
+}
+$("#lyrStamp").onclick = () => lyrStamp(false);
+$("#lyrUnstamp").onclick = () => lyrStamp(true);
+$("#lyrText").addEventListener("keydown", e => { if (e.key === "Enter" && e.altKey) { e.preventDefault(); lyrStamp(false); } });
+$("#lyrPP").onclick = () => { const v = plEl(); v.paused ? v.play().catch(() => {}) : v.pause(); };
+$("#lyrBack").onclick = () => { const v = plEl(); v.currentTime = Math.max(0, (v.currentTime || 0) - 3); };
+$("#lyrCancel").onclick = () => $("#lyrDlg").close();
+$("#lyrSave").onclick = async () => {
+  const b = $("#lyrSave"); b.disabled = true; $("#lyrErr").textContent = "";
+  try {
+    const r = await post("/api/lyrics", { action: "save", path: lyrPath, text: $("#lyrText").value });
+    $("#lyrDlg").close(); lyr = r; lyrRender();
+    toast(r.trashed ? "Lyrics saved · the earlier version is in Arkstead's Trash" : "Lyrics saved");
+  } catch (e) { $("#lyrErr").textContent = e.message; }
+  b.disabled = false;
+};
+// Identify page: find lyrics for every song
+let lyCardT = null;
+async function loadLyricsCard() {
+  let s; try { s = await get("/api/lyrics?status=1"); } catch (e) { $("#lyRes").textContent = e.message; return; }
+  const j = s.job, run = j.running;
+  $("#lyStats").innerHTML = [["Songs", s.songs], ["With lyrics", s.with_lyrics], ["Synced", s.synced], ["Not checked yet", s.to_check], ["Not on LRCLIB", s.not_found], ["Instrumental", s.instrumental]]
+    .map(([k, v]) => `<div class="tile"><span>${k}</span><b>${num(v)}</b></div>`).join("");
+  $("#lyAll").hidden = run; $("#lyStop").hidden = !run;
+  $("#lyAll").disabled = !s.to_check; $("#lyAll").textContent = s.with_lyrics || s.not_found ? `Find lyrics for ${num(s.to_check)} more song${s.to_check === 1 ? "" : "s"}` : "Find lyrics for every song";
+  $("#lyRedo").hidden = run || !(s.not_found + s.unnamed);
+  $("#lyRes").textContent = run ? "" : j.result || (s.to_check ? `About ${Math.max(1, Math.round(s.to_check * 0.6 / 60))} min for ${num(s.to_check)} songs.` : "");
+  $("#lyJob").hidden = !run;
+  if (run) { $("#lyBar").style.width = (j.total ? j.done / j.total * 100 : 0).toFixed(1) + "%"; $("#lyJobT").textContent = `${num(j.done)} of ${num(j.total)} · ${num(j.found)} found${j.current ? ` · ${j.current}` : ""}`; }
+  clearTimeout(lyCardT); if (run && curPage === "music") lyCardT = setTimeout(loadLyricsCard, 2000);
+}
+$("#lyAll").onclick = async () => { try { await post("/api/lyrics", { action: "all" }); } catch (e) { alert(e.message); } loadLyricsCard(); };
+$("#lyRedo").onclick = async () => { try { await post("/api/lyrics", { action: "all", redo: true }); } catch (e) { alert(e.message); } loadLyricsCard(); };
+$("#lyStop").onclick = async () => { try { await post("/api/lyrics", { action: "stop" }); } catch (e) { alert(e.message); } setTimeout(loadLyricsCard, 600); };
 </script>
 </body>
 </html>
