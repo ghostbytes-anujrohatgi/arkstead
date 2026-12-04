@@ -22,7 +22,7 @@ from paths import SYSTEM  # noqa: E402
 CONF = os.path.join(SYSTEM, "mcp.json")
 AUDIT = os.path.join(SYSTEM, "logs", "audit.jsonl")
 BASE = os.environ.get("ARKSTEAD_URL") or os.environ.get("MEDIA_ARCHIVE_URL", "http://127.0.0.1:8787")
-NAME, VERSION = "arkstead", "1.0.0"
+NAME, VERSION = "arkstead", "1.1.0"
 PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"]
 DEFAULTS = {"allow_writes": True, "allow_nsfw": False}
 
@@ -70,7 +70,7 @@ def scrub(obj):
     """Hide NSFW names/paths unless the user allowed it."""
     if conf()["allow_nsfw"]: return obj
     if isinstance(obj, dict):
-        if obj.get("nsfw") in (1, True) or any(isinstance(v, str) and NSFW_RE.search(v) for k, v in obj.items() if k in ("path", "folder", "dest", "dest_abs", "src_abs", "key", "top", "root")):
+        if obj.get("nsfw") in (1, True) or any(isinstance(v, str) and NSFW_RE.search(v) for k, v in obj.items() if k in ("path", "folder", "dest", "dest_abs", "src_abs", "key", "top", "root", "relpath", "rel", "dir", "best", "plays")):
             return {"hidden": "NSFW item (hidden from assistants by your setting)"}
         return {k: scrub(v) for k, v in obj.items()}
     if isinstance(obj, list):
@@ -243,11 +243,366 @@ TOOLS = [
      "tracks": {"type": "array", "items": {"type": "string"}, "description": "track titles in order (optional)"}}, ["id", "artist", "album"])),
  ("refresh_index", False, t_refresh, "Re-scan the archive for new or changed files (updates search and auto-updating views). Changes no files.", S({})),
 ]
+
+
+# ================================================================ more tools: the rest of the app
+# Same rules as above: everything goes through the app's own API, NSFW stays hidden unless the user allowed it,
+# every call is audited (see handle()).  Never offered here, on purpose (the user does these in the app):
+# approving/applying plans, plan edits (they are stored as rules), rules / special handling / re-buy rules,
+# AI & MCP settings, API keys and tokens, starting/stopping/skipping/ejecting the disc station or changing its
+# settings, deleting or trashing media, NSFW moves, filing floating songs, applying identify results,
+# backup restore / data-folder moves, accepting or hiding Needs-you items.
+def _nsfw_ok(): return bool(conf()["allow_nsfw"])
+
+
+def _guard_path(p):
+    """Refuse an NSFW path unless the user allowed assistants to see NSFW."""
+    p = str(p or "").strip("/")
+    if not _nsfw_ok() and (NSFW_RE.search(p) or p.lower().startswith("nsfw")):
+        raise ApiError("That item is NSFW and hidden from assistants by your setting.")
+    return p
+
+
+def _clean_lines(lines):
+    """Drop log/report lines that mention NSFW items (names never shown to assistants)."""
+    if _nsfw_ok(): return lines
+    return [l for l in lines if not (isinstance(l, str) and re.search(r"nsfw", l, re.I))]
+
+
+def _nsfw_discs():
+    try: return {d["id"] for d in (api("GET", "/api/discs").get("discs") or []) if d.get("nsfw")}
+    except ApiError: return set()
+
+
+def _guard_disc(did):
+    did = str(did or "")
+    if not re.match(r"^(CD|DVD)-\d{4}$", did): raise ApiError("bad disc id (e.g. CD-0011)")
+    if not _nsfw_ok() and did in _nsfw_discs(): raise ApiError("That disc is NSFW and hidden from assistants by your setting.")
+    return did
+
+
+def _ids(v): return ",".join(x for x in (v if isinstance(v, list) else [v]) if x)
+
+
+# ---- library: browse, play, open
+def t_album_tracks(a): return api("GET", "/api/album", params={"path": _guard_path(a["path"])})
+def t_play_queue(a): return api("GET", "/api/playlist", params={"path": _guard_path(a["path"])})
+def t_open_on_mac(a):
+    p = _guard_path(a["path"])
+    if a.get("how") == "reveal": return api("POST", "/api/reveal", {"path": p if p.startswith("/") else os.path.join(_archive_root(), p)})
+    return api("POST", "/api/open", {"path": p})
+def _archive_root(): return api("GET", "/api/where")["archive"]
+def t_gallery(a):
+    p = {k: a[k] for k in ("type", "q", "year", "month", "ext", "sort") if a.get(k)}; p.setdefault("type", "photo")
+    p.update(offset=a.get("offset", 0), limit=min(int(a.get("limit", 100)), 500), fav="1" if a.get("fav") else "")
+    if a.get("nsfw") and _nsfw_ok(): p["nsfw"] = "1"
+    return api("GET", "/api/gallery", params=p)
+def t_favorites(a):
+    paths = api("GET", "/api/favorites", params={"prefix": a.get("prefix", "")}).get("paths") or []
+    keep = [x for x in paths if _nsfw_ok() or not (NSFW_RE.search(x) or x.lower().startswith("nsfw"))]
+    return {"count": len(keep), "paths": keep[: int(a.get("limit", 500))], "hidden": len(paths) - len(keep) or None}
+def t_share_info(a): return api("GET", "/api/share", params={"kind": a["kind"], "path": _guard_path(a["path"]), "lookup": "1" if a.get("lookup") else ""})
+def t_library_state(a): return api("GET", "/api/library-state")
+def t_player_eq(a): return api("GET", "/api/player-eq")
+
+
+# ---- find & select
+def t_resolve_picked(a): return api("POST", "/api/pick-resolve", {"query": _q(a), "keys": a.get("keys")})
+def t_search_fit(a): return api("GET", "/api/search-fit", params={"p": json.dumps(_q(a))})
+def t_view_streaming(a): return api("GET", "/api/view-streaming", params={"view": a["view"]})
+
+
+# ---- tags
+def t_tags(a):
+    r = api("GET", "/api/tags", params={"tag": a.get("tag", "instrumental")})
+    r["counts"] = api("POST", "/api/tags", {"action": "counts"}).get("tags")
+    return r
+def t_set_tag(a):
+    paths = [_guard_path(p) for p in (a.get("paths") or [])]
+    if a.get("folder"): _guard_path(a["folder"])
+    if not paths and not a.get("folder"): raise ApiError("name the songs (paths) or an album folder to tag")
+    return api("POST", "/api/tags", {"action": "set", "paths": paths, "folder": a.get("folder"), "tag": a["tag"], "on": a.get("on", True)})
+def t_tag_lookup(a): return api("POST", "/api/tags", {"action": "lookup", "redo": bool(a.get("redo"))})
+
+
+# ---- cassettes
+def t_cassettes(a):
+    cs = api("GET", "/api/devices").get("cassettes") or []
+    if not a.get("with_songs"):
+        for c in cs: c.pop("songs_text", None)
+    if a.get("id"): cs = [c for c in cs if c.get("id") == a["id"]]
+    return {"cassettes": cs}
+def t_save_cassette(a):
+    if not a.get("id") and not (a.get("view") or a.get("query")): raise ApiError("fill the cassette from a view (view id) or a search (query)")
+    body = {"action": "cassette-save", "id": a.get("id"), "name": a["name"]}
+    if a.get("query"): body.update(query=_q(a), source_name=a.get("source_name") or "Search")
+    elif a.get("view"): body["view"] = a["view"]
+    for k in ("color", "tags", "note", "made_by"):
+        if k in a: body[k] = a[k]
+    return api("POST", "/api/devices", body)
+def t_quick_options(a):
+    r = api("POST", "/api/devices", {"action": "cassette-quick-options"})
+    n = int(a.get("limit", 100))
+    return {k: (v[:n] if isinstance(v, list) else v) for k, v in r.items()} | {"note": "first %d of each list" % n}
+def t_quick_preview(a): return api("POST", "/api/devices", {"action": "cassette-quick-preview", "kind": a["kind"], "value": a["value"]})
+def t_quick_make(a): return api("POST", "/api/devices", {"action": "cassette-quick", "kind": a["kind"], "value": a["value"], "name": a.get("name"), "color": a.get("color")})
+def t_cassette_history(a):
+    if a.get("v") is not None: return api("POST", "/api/devices", {"action": "cassette-version", "id": a["id"], "v": a["v"]})
+    return api("POST", "/api/devices", {"action": "cassette-history", "id": a["id"]})
+def t_cassette_restore(a): return api("POST", "/api/devices", {"action": "cassette-restore", "id": a["id"], "v": a["v"]})
+def t_cassette_tags(a): return api("POST", "/api/devices", {"action": "cassette-tags", "id": a["id"], "tags": a["tags"]})
+def t_cassette_playlists(a):
+    for p in a["playlists"]:
+        for x in p.get("paths") or []: _guard_path(x)
+    return api("POST", "/api/devices", {"action": "cassette-playlists", "id": a["id"], "playlists": a["playlists"]})
+def t_cassette_follow(a): return api("POST", "/api/devices", {"action": "cassette-follow", "id": a["id"]})
+def t_cassette_read(a): return api("POST", "/api/devices", {"action": "cassette-read", "text": a["code"]})
+
+
+# ---- devices (writing to a device only ever happens in sync_device / swap_device_view with sync_now)
+def t_device_cassettes(a):
+    dev = next((d for d in api("GET", "/api/devices").get("devices") or [] if d.get("id") == a["id"]), None)
+    if not dev: raise ApiError("no such device")
+    slots = [s for s in dev.get("cassettes") or [] if s.get("id") not in set(a.get("remove") or [])]
+    for cid in a.get("add") or []:
+        if not any(s.get("id") == cid for s in slots): slots.append({"id": cid})
+    return api("POST", "/api/devices", {"action": "device-cassettes", "id": a["id"], "cassettes": slots})
+def t_device_fit(a): return api("POST", "/api/devices", {"action": "fit-report", "id": a["id"]})
+def t_device_stop(a): return api("POST", "/api/devices", {"action": "sync-stop", "id": _ids(a["id"])})
+def t_device_eject(a): return api("POST", "/api/devices", {"action": "eject", "id": _ids(a["id"])})
+def t_device_rescue(a):
+    return api("POST", "/api/devices", {"action": "rescue", "id": a["id"], "which": a.get("which", "at_risk"), "rels": a.get("rels")})
+
+
+# ---- media servers
+def t_servers(a): return api("GET", "/api/servers", params={"force": "1"} if a.get("force") else None)
+def t_server_refresh(a): return api("POST", "/api/servers", {"action": "refresh", "id": a["id"], "library": a.get("library")})
+
+
+# ---- disc station (read and look-ups only; the station itself is never started, stopped or driven)
+def t_disc_history(a): return api("GET", "/api/disc-history", params={"id": _guard_disc(a["id"])})
+def t_disc_info(a): return api("GET", "/api/discinfo", params={"id": _guard_disc(a["id"])})
+def t_disc_search(a):
+    return api("GET", "/api/disc-search", params={"id": _guard_disc(a["id"]), "artist": a.get("artist", ""), "album": a.get("album", "")})
+def t_disc_fingerprint(a):
+    did = _guard_disc(a["id"])
+    if a.get("per_track"): return api("POST", "/api/disc", {"action": "identify-tracks", "id": did, "tracks": a.get("tracks") or []})
+    return api("POST", "/api/disc", {"action": "fingerprint", "id": did})
+def t_needs_you(a):
+    r = api("GET", "/api/review", params={"fresh": "1"})
+    hide = set() if _nsfw_ok() else _nsfw_discs()
+    items = r.get("items") or []
+    keep = [x for x in items if x.get("id") not in hide]
+    r["items"] = keep
+    if len(keep) < len(items): r["hidden"] = "%d NSFW items not shown (your setting)" % (len(items) - len(keep))
+    r["hint"] = "Accepting, hiding, approving and filing are done by the user in the app (Needs you page)."
+    return r
+
+
+# ---- import, sources and plans (MCP only proposes: scan + plan; approving and copying stay in the app)
+def t_imports(a): return api("GET", "/api/imports")
+def t_scan_source(a):
+    return api("POST", "/api/scan", {"name": a["name"], "path": a["path"], "include": a.get("include") or [], "nsfw": a.get("nsfw_folders") or []})
+def t_plan_source(a):
+    cmd = a.get("cmd", "plan")
+    if cmd not in ("plan", "report", "dry-run", "fingerprint", "retag-preview"):
+        raise ApiError("assistants may only plan, report, dry-run, fingerprint or preview tags; approving and copying are done in the app")
+    return api("POST", "/api/run", {"cmd": cmd, "source": a["source"]})
+def t_plan_summary(a): return {"summary": api("GET", "/api/summary", params={"source": a["source"]}), "groups": api("GET", "/api/plan-groups", params={"source": a["source"]}).get("groups")}
+def t_plan_rows(a):
+    p = {k: a[k] for k in ("source", "action", "category", "confidence", "status", "q") if a.get(k)}
+    p.update(offset=a.get("offset", 0), limit=min(int(a.get("limit", 100)), 500))
+    r = api("GET", "/api/plan", params=p)
+    if not _nsfw_ok():
+        rows = r.get("rows") or []
+        keep = [x for x in rows if not x.get("nsfw") and not (x.get("category") or "").startswith("nsfw")]
+        if len(keep) < len(rows): keep.append({"hidden": "%d NSFW rows not shown (your setting)" % (len(rows) - len(keep))})
+        r["rows"] = keep
+    return r
+def t_plan_report(a):
+    md = api("GET", "/api/report", params={"source": a["source"]}).get("markdown") or ""
+    return {"markdown": "\n".join(_clean_lines(md.splitlines()))[:60000]}
+def t_fp_matches(a): return api("GET", "/api/fp", params={"source": a["source"]})
+
+
+# ---- identify & complete albums
+def t_unknown_songs(a): return api("GET", "/api/unknown-songs", params={"folder": _guard_path(a.get("folder", ""))} if a.get("folder") else None)
+def t_identify_listen(a):
+    p = _guard_path(a["path"])
+    if a.get("results_only"): return api("POST", "/api/identify", {"action": "results", "path": p})
+    return api("POST", "/api/identify", {"action": "listen", "path": p, "files": a.get("files") or []})
+def t_floating_songs(a): return api("GET", "/api/tidy", params={"source": a["source"]} if a.get("source") else None)
+def t_incomplete(a): return api("GET", "/api/complete", params={"folder": _guard_path(a["folder"])} if a.get("folder") else None)
+def t_link_tracklist(a):
+    return api("POST", "/api/complete", {"action": "link", "folder": _guard_path(a["folder"]), "artist": a.get("artist", ""), "album": a["album"], "n": a.get("n", 0)})
+def t_store_check(a):
+    if a.get("status_only"): return api("POST", "/api/complete", {"action": "store-job", "folder": _guard_path(a["folder"])})
+    return api("POST", "/api/complete", {"action": "store", "folder": _guard_path(a["folder"])})
+
+
+# ---- re-buy & ownership
+def t_rebuy_carts(a): return api("GET", "/api/rebuy-carts")
+def t_rebuy_check(a): return api("POST", "/api/rebuy", {"action": "check", "ids": a.get("ids"), "only_unchecked": a.get("only_unchecked", True), "all_albums": bool(a.get("all_albums"))})
+def t_rebuy_mark(a): return api("POST", "/api/rebuy", {"action": "mark", "id": _guard_path(a["id"]), "value": a.get("value", "")})
+def t_ownership(a): return api("GET", "/api/ownership")
+def t_ownership_check(a): return api("POST", "/api/ownership", {"action": "check", "all": bool(a.get("all")), "ids": a.get("ids")})
+def t_ownership_answer(a): return api("POST", "/api/ownership", {"action": "answer", "folder": _guard_path(a["folder"]), "service": a["service"], "state": a.get("state", "")})
+
+
+# ---- lost & damaged discs, virtual CDs
+def t_lost_disc(a):
+    d = next((x for x in api("GET", "/api/lost").get("discs") or [] if x.get("id") == a["id"]), None)
+    if not d: raise ApiError("no such lost disc")
+    d.pop("results", None)
+    return d
+def t_lost_check(a): return api("POST", "/api/lost", {"action": "check", "id": a["id"], "missing": bool(a.get("only_missing"))})
+def t_lost_mark(a): return api("POST", "/api/lost", {"action": "mark", "id": a["id"], "n": int(a["n"]), "value": a.get("value")})
+def t_lost_rescan(a): return api("POST", "/api/lost", {"action": "rescan", "id": a.get("id")})
+def t_virtual_cd(a): return api("POST", "/api/lost", {"action": "virtual-build", "id": a["id"]})
+def t_lost_playlist(a): return api("POST", "/api/lost", {"action": "apple-playlist", "id": a["id"]})
+
+
+# ---- insights, jobs, backups, integrations, mirror extras
+def t_health(a): return api("GET", "/api/health")
+def t_recent(a): return api("GET", "/api/recent", params={"days": a.get("days", 30)})
+def t_jobs(a):
+    js = api("GET", "/api/jobs")
+    if not a.get("all"): js = [j for j in js if j.get("running")] + [j for j in js if not j.get("running")][: int(a.get("limit", 10))]
+    for j in js:
+        j["log"] = _clean_lines(j.get("log") or [])
+        if not _nsfw_ok() and re.search(r"nsfw", str(j.get("result") or ""), re.I): j["result"] = "(hidden: mentions NSFW items)"
+    return {"jobs": js}
+def t_backups(a): return api("GET", "/api/appdata")
+def t_check_backup(a): return api("POST", "/api/appdata", {"action": "check", "backup": a["backup"]})
+def t_make_backup(a): return api("POST", "/api/appdata", {"action": "backup", "dest": a["dest"]})
+def t_integrations(a): return api("GET", "/api/integrations")
+def t_mirror_plan(a): return api("POST", "/api/mirror", {"action": "plan", "id": a["id"]})
+def t_mirror_job(a): return api("GET", "/api/mirrorjob", params={"id": a["id"]})
+def t_mirror_stop(a): return api("POST", "/api/mirror", {"action": "stop", "id": a["id"]})
+
+
+_STR, _INT, _BOOL = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
+_LIST = {"type": "array", "items": {"type": "string"}}
+_PATH = {"type": "string", "description": "path inside the archive, e.g. Music/CD/Artist/2001 - Album (from search_media or library_albums)"}
+_DISC = {"type": "string", "description": "disc id, e.g. CD-0011"}
+TOOLS += [
+ # library: browse, play, open
+ ("album_tracks", False, t_album_tracks, "One album folder's songs from the index: titles, lengths, format, favorites, better copies elsewhere, and whether it's complete.", S({"path": _PATH}, ["path"])),
+ ("play_queue", False, t_play_queue, "What would play for an album folder or a single file, in track order (best copy of each song). Read-only.", S({"path": _PATH}, ["path"])),
+ ("open_on_mac", False, t_open_on_mac, "Open an archive file in its Mac app (Music, QuickTime, VLC…) or show it in Finder. Only reads the file.",
+  S({"path": _PATH, "how": {"enum": ["open", "reveal"], "default": "open"}}, ["path"])),
+ ("browse_gallery", False, t_gallery, "Photos and home videos: filter by type, words, year, month, extension, favorites.",
+  S({"type": {"enum": ["photo", "video"], "default": "photo"}, "q": _STR, "year": _STR, "month": _STR, "ext": _STR, "sort": {"enum": ["new", "old", "name", "size"]}, "fav": _BOOL,
+     "nsfw": {"type": "boolean", "description": "the NSFW tab (only if the user allowed assistants to see NSFW)"}, "limit": _INT, "offset": _INT})),
+ ("list_favorites", False, t_favorites, "Favorite files, optionally under a folder prefix.", S({"prefix": _STR, "limit": {"type": "integer", "default": 500}})),
+ ("share_info", False, t_share_info, "Info and open-in links (Apple Music, Spotify…) for an album, song or film — never the file itself. Private items can't be shared.",
+  S({"kind": {"enum": ["album", "track", "movie"]}, "path": _PATH, "lookup": {"type": "boolean", "description": "look the links up online now"}}, ["kind", "path"])),
+ ("library_index_state", False, t_library_state, "Whether the search index is being rebuilt and how far it got.", S({})),
+ ("player_eq", False, t_player_eq, "The player's ear adjustment / EQ settings and saved presets (read-only).", S({})),
+ # find & select
+ ("resolve_picked_songs", False, t_resolve_picked, "Turn picked search rows (album or song keys) into the songs they stand for — the 'Picked' basket. NSFW left out. Read-only.",
+  S({"query": QUERY, "keys": {**_LIST, "description": "row keys from search_media"}}, ["keys"])),
+ ("search_fit", False, t_search_fit, "Which devices a search would fit on, and how full they'd be.", S({"query": QUERY}, ["query"])),
+ ("view_streaming_only", False, t_view_streaming, "Songs a View wants that you only have on a streaming service (from lost/damaged discs); never copied to devices.", S({"view": _STR}, ["view"])),
+ # tags
+ ("song_tags", False, t_tags, "Song tags (e.g. instrumental): albums to review for one tag, plus counts of every tag.", S({"tag": {"type": "string", "default": "instrumental"}})),
+ ("set_song_tag", True, t_set_tag, "Turn a tag on or off for songs the user picked (paths) or a whole album folder. Only the app's tag list changes, never the music files.",
+  S({"tag": _STR, "paths": _LIST, "folder": _PATH, "on": {"type": "boolean", "default": True}}, ["tag"])),
+ ("lookup_song_tags", True, t_tag_lookup, "Look up genre/mood tags for albums online (MusicBrainz) in the background. Changes only the app's tag list.", S({"redo": _BOOL})),
+ # cassettes
+ ("list_cassettes", False, t_cassettes, "Cassettes: named, self-updating song lists from a View or a search, with size, tags, versions and the devices carrying them.",
+  S({"id": _STR, "with_songs": {"type": "boolean", "description": "include each cassette's song list (titles · artist · album)"}})),
+ ("save_cassette", True, t_save_cassette, "Make or change a cassette from a View or a search. Nothing is copied anywhere; devices pick it up at their next sync.",
+  S({"id": {"type": "string", "description": "existing cassette id (CS-0001) to change"}, "name": _STR, "view": {"type": "string", "description": "view id"}, "query": QUERY,
+     "source_name": _STR, "color": _STR, "tags": _LIST, "note": _STR, "made_by": _STR}, ["name"])),
+ ("quick_cassette_options", False, t_quick_options, "What a quick cassette can be made from: artists, albums and tags with song counts.", S({"limit": {"type": "integer", "default": 100}})),
+ ("quick_cassette_preview", False, t_quick_preview, "Preview a quick cassette (an artist, album folder or tag) without making it.",
+  S({"kind": {"enum": ["artist", "album", "tag"]}, "value": _STR}, ["kind", "value"])),
+ ("make_quick_cassette", True, t_quick_make, "Make a quick cassette from an artist, album folder or tag.",
+  S({"kind": {"enum": ["artist", "album", "tag"]}, "value": _STR, "name": _STR, "color": _STR}, ["kind", "value"])),
+ ("cassette_history", False, t_cassette_history, "A cassette's versions (every change is kept), or one version's songs when v is given.", S({"id": _STR, "v": _INT}, ["id"])),
+ ("restore_cassette_version", True, t_cassette_restore, "Put a cassette back to an earlier version (the current one is kept in its history).", S({"id": _STR, "v": _INT}, ["id", "v"])),
+ ("set_cassette_tags", True, t_cassette_tags, "Set a cassette's tags.", S({"id": _STR, "tags": _LIST}, ["id", "tags"])),
+ ("set_cassette_playlists", True, t_cassette_playlists, "Smaller playlists inside a cassette, from songs the user picked: [{name, paths:[…]}]. Replaces the cassette's playlist list.",
+  S({"id": _STR, "playlists": {"type": "array", "items": {"type": "object", "properties": {"id": _STR, "name": _STR, "paths": _LIST}, "required": ["name", "paths"]}}}, ["id", "playlists"])),
+ ("follow_cassette_source", True, t_cassette_follow, "Let a cassette follow its View/search again after it was pinned to a version.", S({"id": _STR}, ["id"])),
+ ("read_cassette_code", False, t_cassette_read, "Read a shared cassette code (text starting ARK1:) and show what's on it. Saves nothing.", S({"code": _STR}, ["code"])),
+ # devices
+ ("set_device_cassettes", True, t_device_cassettes, "Add or remove cassettes on a device's list. Nothing is written to the device until the user (or sync_device) syncs it.",
+  S({"id": {"type": "string", "description": "device id from list_devices"}, "add": {**_LIST, "description": "cassette ids the user picked"}, "remove": _LIST}, ["id"])),
+ ("device_fit_report", False, t_device_fit, "What would go on a device now, per cassette, and what's left out (works unplugged).", S({"id": _STR}, ["id"])),
+ ("stop_device_sync", True, t_device_stop, "Stop a running device sync (files already copied stay).", S({"id": {"type": ["string", "array"]}}, ["id"])),
+ ("eject_device", True, t_device_eject, "Eject plugged-in devices safely.", S({"id": {"type": ["string", "array"]}}, ["id"])),
+ ("rescue_from_device", True, t_device_rescue, "Copy songs FROM a device back INTO the archive (Music/_From devices/…), checksum-verified. Nothing on the device changes.",
+  S({"id": _STR, "which": {"enum": ["at_risk", "foreign"], "default": "at_risk"}, "rels": {**_LIST, "description": "only these device paths (from preview_device_sync)"}}, ["id"])),
+ # media servers
+ ("list_media_servers", False, t_servers, "Plex / Jellyfin / Navidrome servers: reachable or not, their libraries and whether NSFW is kept out (tokens never shown).", S({"force": _BOOL})),
+ ("refresh_media_server", True, t_server_refresh, "Ask a media server to rescan its libraries (or one library).", S({"id": _STR, "library": _STR}, ["id"])),
+ # disc station
+ ("disc_history", False, t_disc_history, "One disc's outcome: tracks filed / unreadable, or what its plan did; decisions made; how to finish.", S({"id": _DISC}, ["id"])),
+ ("disc_info", False, t_disc_info, "What the Name-this-disc dialog shows: track lengths from the TOC, current file names, online candidates.", S({"id": _DISC}, ["id"])),
+ ("search_disc_online", False, t_disc_search, "Search Deezer, iTunes and MusicBrainz by artist/album and score hits against a disc's track lengths. Files nothing.",
+  S({"id": _DISC, "artist": _STR, "album": _STR}, ["id"])),
+ ("fingerprint_disc", False, t_disc_fingerprint, "Recognise a ripped disc by sound (AcoustID): the whole disc, or each track on its own (per_track) for mixes and burned discs. Changes no music.",
+  S({"id": _DISC, "per_track": _BOOL, "tracks": {"type": "array", "items": {"type": "integer"}}}, ["id"])),
+ ("needs_you", False, t_needs_you, "Everything waiting on the user: discs to name or fix, songs to identify, copies to approve, lost-disc tracks to check.", S({})),
+ # import, sources, plans
+ ("list_imports", False, t_imports, "Imports made from the Import page and what happened to each.", S({})),
+ ("scan_source", True, t_scan_source, "Register a folder or drive as a source and scan it (reads only; the source is never changed). Then plan_source makes a copy plan for the user to approve in the app.",
+  S({"name": {"type": "string", "description": "short source name, no slashes"}, "path": _STR, "include": _LIST, "nsfw_folders": {**_LIST, "description": "folders to treat as NSFW"}}, ["name", "path"])),
+ ("plan_source", True, t_plan_source, "Plan a scanned source (proposals only), write its report, do a dry run, fingerprint its songs or preview tag fixes. Approving and copying are done by the user in the app.",
+  S({"source": _STR, "cmd": {"enum": ["plan", "report", "dry-run", "fingerprint", "retag-preview"], "default": "plan"}}, ["source"])),
+ ("plan_summary", False, t_plan_summary, "A source's plan in numbers (by action, category, status) and grouped by destination folder.", S({"source": _STR}, ["source"])),
+ ("plan_rows", False, t_plan_rows, "A source's planned files with destination, reason and confidence. Filter by action, category, confidence, status or words.",
+  S({"source": _STR, "action": {"enum": ["copy", "dup", "skip"]}, "category": _STR, "confidence": {"enum": ["high", "low"]}, "status": {"enum": ["pending", "approved", "done", "error"]},
+     "q": _STR, "limit": _INT, "offset": _INT}, ["source"])),
+ ("plan_report", False, t_plan_report, "A source's written plan report (Markdown).", S({"source": _STR}, ["source"])),
+ ("fingerprint_matches", False, t_fp_matches, "Albums in a source recognised by sound (AcoustID) and how well they matched. Accepting matches is done in the app.", S({"source": _STR}, ["source"])),
+ # identify & complete albums
+ ("unknown_songs", False, t_unknown_songs, "Songs nobody has named yet (Unknown artist, 'Track 7'), grouped by folder, with earlier listening results.", S({"folder": _PATH})),
+ ("identify_songs", False, t_identify_listen, "Recognise the songs in one archive folder by sound (AcoustID); results are kept for the Identify page. Nothing is written to the music. Applying names is done in the app.",
+  S({"path": _PATH, "files": {**_LIST, "description": "only these file names"}, "results_only": {"type": "boolean", "description": "just show the last results"}}, ["path"])),
+ ("floating_songs_preview", False, t_floating_songs, "Floating songs from data discs waiting to be filed under their artists: where each would go (nothing moves; filing is done in the app).", S({"source": _STR})),
+ ("incomplete_albums", False, t_incomplete, "Albums with ghost songs (tracks the album has that the archive doesn't), or one album's status.", S({"folder": _PATH})),
+ ("link_album_tracklist", True, t_link_tracklist, "Tell the app which released album a folder is, so its full track list (and ghost songs) can be shown. Changes no music.",
+  S({"folder": _PATH, "artist": _STR, "album": _STR, "n": {"type": "integer", "description": "number of tracks, as a hint"}}, ["folder", "album"])),
+ ("check_album_in_store", True, t_store_check, "Look an album's ghost songs up on Apple Music / iTunes in the background (about 3 s a song).", S({"folder": _PATH, "status_only": _BOOL}, ["folder"])),
+ # re-buy & ownership
+ ("rebuy_carts", False, t_rebuy_carts, "Re-buy shopping lists per store for low-quality albums (links only — nothing is bought).", S({})),
+ ("rebuy_check_stores", True, t_rebuy_check, "Look re-buy albums up in the stores (prices, hi-res availability). Buys nothing.",
+  S({"ids": _LIST, "only_unchecked": {"type": "boolean", "default": True}, "all_albums": _BOOL})),
+ ("rebuy_mark", True, t_rebuy_mark, "Record what the user said about a re-buy album (e.g. bought, skip, keep); empty value undoes it.", S({"id": _STR, "value": _STR}, ["id"])),
+ ("ownership_status", False, t_ownership, "Which albums you own on disc, as files, or only through a subscription; which subscriptions are set.", S({})),
+ ("ownership_check", True, t_ownership_check, "Check which albums your subscriptions cover (background look-up).", S({"all": _BOOL, "ids": _LIST})),
+ ("ownership_answer", True, t_ownership_answer, "Record the user's answer for one album on one service (e.g. it's there / not there).",
+  S({"folder": _PATH, "service": _STR, "state": _STR}, ["folder", "service"])),
+ # lost & damaged, virtual CDs
+ ("lost_disc_detail", False, t_lost_disc, "One lost/damaged disc: its tracks and where each was found again (archive, store, subscription), virtual CD state.", S({"id": _STR}, ["id"])),
+ ("lost_disc_check", True, t_lost_check, "Look a lost disc's tracks up in the archive and online again (background).", S({"id": _STR, "only_missing": _BOOL}, ["id"])),
+ ("lost_disc_mark_track", True, t_lost_mark, "Record what the user said about one track of a lost disc (e.g. have, bought, skip); no value undoes it.",
+  S({"id": _STR, "n": _INT, "value": _STR}, ["id", "n"])),
+ ("lost_discs_rescan", True, t_lost_rescan, "Look for lost-disc tracks in the archive again (one disc or all) and refresh built virtual CDs.", S({"id": _STR})),
+ ("build_virtual_cd", True, t_virtual_cd, "Build a lost disc's virtual CD: a folder of links to the tracks found in the archive. Copies nothing.", S({"id": _STR}, ["id"])),
+ ("lost_disc_music_playlist", True, t_lost_playlist, "Make or refresh a Music.app playlist with a lost disc's tracks (only songs already in the Music library can be added; the rest are listed back).",
+  S({"id": _STR}, ["id"])),
+ # insights, jobs, backups, integrations, mirror
+ ("health", False, t_health, "Is everything OK: disc station running, archive space, missing tools, last mirror check.", S({})),
+ ("recently_added", False, t_recent, "What came into the archive lately: disc rips and copy runs, newest first (NSFW only counted).", S({"days": {"type": "integer", "default": 30}})),
+ ("list_jobs", False, t_jobs, "Running and recent jobs (scans, plans, copies, look-ups) with the end of their logs.", S({"all": _BOOL, "limit": {"type": "integer", "default": 10}})),
+ ("backups_info", False, t_backups, "Where the app's data lives, its size, and the backups made so far.", S({})),
+ ("check_backup", False, t_check_backup, "Verify a backup of the app's data against its checksums. Reads only.", S({"backup": {"type": "string", "description": "backup folder path"}}, ["backup"])),
+ ("make_backup", True, t_make_backup, "Back up the app's data (catalog, settings, logs) to a folder on another drive. Copies only, verified.", S({"dest": {"type": "string", "description": "parent folder for the backup"}}, ["dest"])),
+ ("integrations_status", False, t_integrations, "Every outside service the app can use, whether it's on, what it is sent and what it's never sent.", S({})),
+ ("preview_mirror", False, t_mirror_plan, "Work out what a mirror run would copy (background; read the result with mirror_job).", S({"id": _STR}, ["id"])),
+ ("mirror_job", False, t_mirror_job, "Progress or result of a mirror run or preview.", S({"id": _STR}, ["id"])),
+ ("stop_mirror", True, t_mirror_stop, "Stop a running mirror copy (files already copied stay, verified).", S({"id": _STR}, ["id"])),
+]
 BY = {t[0]: t for t in TOOLS}
+DESTRUCTIVE = ("delete_view", "sync_device", "swap_device_view", "restore_cassette_version", "set_cassette_playlists", "set_device_cassettes")
 INSTRUCTIONS = ("Arkstead: the user's personal archive of CDs, DVDs, photos and home videos. Guardrails: source drives are never changed; "
                 "nothing in the archive is deleted; exports and device syncs only copy out (verified); Views are links only. "
                 "NSFW items are hidden unless the user allowed them. Approving copy plans, changing rules/special handling and "
-                "controlling the disc drive are not available to assistants — ask the user to do those in the app (http://127.0.0.1:8787).")
+                "controlling the disc drive, deleting media, API keys and AI settings are not available to assistants — ask the user to do those in the app (http://127.0.0.1:8787).")
 
 
 BACKLOG = os.path.join(SYSTEM, "UX-BACKLOG.md")
@@ -285,7 +640,7 @@ def tool_list():
     for name, write, _, desc, schema in TOOLS:
         if write and not c["allow_writes"]: continue
         out.append({"name": name, "description": desc, "inputSchema": schema,
-                    "annotations": {"readOnlyHint": not write, "destructiveHint": name in ("delete_view", "sync_device", "swap_device_view"), "openWorldHint": False}})
+                    "annotations": {"readOnlyHint": not write, "destructiveHint": name in DESTRUCTIVE, "openWorldHint": False}})
     return out
 
 
