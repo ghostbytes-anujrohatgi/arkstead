@@ -2271,9 +2271,17 @@ details.kmenu[open]>summary{color:var(--ink);background:var(--sunk)}
   <div class="actions" style="justify-content:space-between"><button id="msForget" style="color:var(--bad);border-color:var(--bad)">Forget server</button><span style="display:flex;gap:10px"><button id="msCancel">Cancel</button><button class="primary" id="msSave">Test &amp; save</button></span></div>
 </dialog>
 
+<dialog id="mvDlg" aria-labelledby="mvH">
+  <h2 id="mvH" style="margin:0 0 4px">This is a movie</h2>
+  <p class="small muted" style="margin:0 0 12px">A checked copy goes into its own folder in Movies. The video stays where it is unless you tick the box below.</p>
+  <div style="display:grid;grid-template-columns:1fr 110px;gap:10px"><label class="small">Title<input id="mvTitle" autocomplete="off" style="width:100%"></label><label class="small">Year<input id="mvYear" inputmode="numeric" maxlength="4" placeholder="1999" style="width:100%"></label></div>
+  <p class="small" style="margin:12px 0 4px">Goes to</p><div class="path dest" id="mvDest"></div>
+  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="mvTrash"> Then move the original to the Trash (you can put it back)</label>
+  <div class="actions"><button id="mvCancel">Cancel</button><button class="primary" id="mvGo">Copy as a movie</button></div>
+</dialog>
 <dialog class="panel" id="lbDlg" aria-labelledby="lbTitle">
   <div class="lbhead"><div style="min-width:0;flex:1"><b id="lbTitle"></b><div class="small muted" id="lbInfo"></div></div>
-    <span class="lbtools"><button class="ib" id="lbDock" title="Dock it in the corner and keep watching while you browse (D)" aria-label="Dock the video" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="12" y="12" width="7" height="6" rx="1.2" fill="currentColor" stroke="none"/></svg></button><button class="ib" id="lbFull" title="Full screen (F). Esc leaves full screen." aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><span id="lbFavWrap"></span><button class="small" id="lbNsfw" title="Move it into or out of the NSFW folder"></button><button class="ib danger" id="lbTrash" title="Move to Trash (you can get it back from the Trash)" aria-label="Move to Trash"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg></button><button class="ib" id="lbFinder" title="Show in Finder" aria-label="Show in Finder"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button><button class="ib" id="lbClose" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div>
+    <span class="lbtools"><button class="ib" id="lbDock" title="Dock it in the corner and keep watching while you browse (D)" aria-label="Dock the video" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="12" y="12" width="7" height="6" rx="1.2" fill="currentColor" stroke="none"/></svg></button><button class="ib" id="lbFull" title="Full screen (F). Esc leaves full screen." aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><span id="lbFavWrap"></span><button class="small" id="lbNsfw" title="Move it into or out of the NSFW folder"></button><button class="ib" id="lbMovie" title="This is a movie: copy it into Movies with its title and year" aria-label="This is a movie" hidden><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></svg></button><button class="ib danger" id="lbTrash" title="Move to Trash (you can get it back from the Trash)" aria-label="Move to Trash"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg></button><button class="ib" id="lbFinder" title="Show in Finder" aria-label="Show in Finder"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button><button class="ib" id="lbClose" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div>
   <div class="lbstage" id="lbStage"></div>
 </dialog>
 
@@ -3665,7 +3673,7 @@ async function trashPaths(paths, what) {
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-trash]"); if (!b) return;
   e.preventDefault(); e.stopPropagation();
-  try { if (await trashPaths([b.dataset.trash], isNsfwPath(b.dataset.trash) && !showNsfw() ? "this item" : `“${b.dataset.trash.split("/").pop()}”`)) { if (curPage === "library") renderLibrary(); else if (typeof loadSearch === "function") loadSearch(); } }
+  try { if (await trashPaths([b.dataset.trash], isNsfwPath(b.dataset.trash) && !showNsfw() ? "this item" : `“${b.dataset.trash.split("/").pop()}”`)) { if (!!LIB_ALIAS[curPage]) renderLibrary(); else if (typeof loadSearch === "function") loadSearch(); } }
   catch (err) { alert(err.message); }
 });
 async function loadLibrary() {
@@ -4051,7 +4059,7 @@ async function tdWatch(fromDialog) {
     $("#tdProg").hidden = true; if ($("#tdDlg").open) $("#tdDlg").close();
     if (j.state === "error" || j.error) alert("Filing stopped: " + (j.error || "unknown error"));
     if (tdFrom || j.state === "done") toast(`Filed ${num(j.moved)} songs under their artists${j.failed && j.failed.length ? ` · ${num(j.failed.length)} need a look: ${j.failed[0].file}: ${j.failed[0].error}` : ""}`);
-    tdFrom = false; lib = null; await loadLibrary(); await loadUnknown(); if (curPage === "library") renderLibrary();
+    tdFrom = false; lib = null; await loadLibrary(); await loadUnknown(); if (!!LIB_ALIAS[curPage]) renderLibrary();
   };
   tdPoll = setInterval(step, 800); await step();
 }
@@ -4295,7 +4303,7 @@ async function nsfwMark(paths, on) {
     if (j.state === "error") return alert("Couldn't finish: " + j.error + (j.moved ? `\n\n${j.moved} moved before that.` : ""));
     toast(`${num(j.moved)} ${on ? "marked NSFW" : "marked not NSFW"}${j.failed.length ? ` · ${j.failed.length} couldn't move` : ""}${j.skipped ? ` · ${j.skipped} weren't from a copy run` : ""}`);
     galPick = galPick ? new Set() : null; lib = null;
-    if (curPage === "library") renderGallery();
+    if (!!LIB_ALIAS[curPage]) renderGallery();
     return j;
   } catch (e) { alert(e.message); }
 }
@@ -4363,6 +4371,7 @@ function lbFull() {
 function lbShow() {
   const x = lbList[lbI]; if (!x) return;
   const vid = x.kind === "video" || /^(mov|mp4|m4v|avi|mkv|mts|webm)$/.test(x.ext || "");
+  $("#lbMovie").hidden = !(vid && /^Videos\//.test(x.path || "") && !/^Videos\/Movies\//.test(x.path || ""));
   const nq = x.nsfw ? "&nsfw=1" : "";
   $("#lbStage").innerHTML = (vid ? `<video controls autoplay playsinline poster="/api/thumb?path=${encodeURIComponent(x.path)}${nq}" src="/api/play?path=${encodeURIComponent(x.path)}" data-lbpath="${esc(x.path)}"></video>`
     : `<img alt="${esc(x.name)}" src="${lbFs() && LB_WEB_IMG.test(x.ext || "") ? "/api/play?path=" + encodeURIComponent(x.path) : "/api/thumb?path=" + encodeURIComponent(x.path) + "&s=1600" + nq}">`)
@@ -4432,6 +4441,30 @@ $("#lbStage").addEventListener("dblclick", e => { if (e.target.tagName === "IMG"
 }));
 $("#lbDlg").addEventListener("close", () => { if (lbFs()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); $("#lbStage").innerHTML = ""; });
 $("#lbClose").onclick = () => $("#lbDlg").close();
+// ---------- "This is a movie…" (copy a video into Videos/Movies/Title (Year)/, checked by sha256)
+let mvSrc = null;
+const mvName = () => { const t = $("#mvTitle").value.replace(/[\x00-\x1f/\\:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim(), y = $("#mvYear").value.trim(); return t ? (y ? `${t} (${y})` : t) : ""; };
+const mvPaint = () => { const n = mvName(), ext = (mvSrc && mvSrc.path.split(".").pop() || "").toLowerCase(); $("#mvDest").textContent = n ? `Videos/Movies/${n}/${n}.${ext}` : "Type a title"; $("#mvGo").disabled = !n; };
+$("#lbMovie").onclick = () => {
+  const x = lbList[lbI]; if (!x) return; mvSrc = x;
+  const v = $("#lbStage video"); if (v) v.pause();
+  const base = (x.name || "").replace(/[._]+/g, " "), ym = base.match(/\b(19[0-9]{2}|20[0-9]{2})\b/);
+  $("#mvTitle").value = base.replace(/\(?\b(19|20)\d{2}\b\)?/, "").replace(/\s+/g, " ").trim(); $("#mvYear").value = ym ? ym[1] : "";
+  $("#mvTrash").checked = false; mvPaint(); $("#mvDlg").showModal(); $("#mvTitle").select();
+};
+$("#mvTitle").oninput = mvPaint; $("#mvYear").oninput = mvPaint;
+$("#mvCancel").onclick = () => $("#mvDlg").close();
+$("#mvGo").onclick = async () => {
+  const b = $("#mvGo"); b.disabled = true; b.textContent = "Copying and checking…";
+  try {
+    const r = await post("/api/movie", { path: mvSrc.path, title: $("#mvTitle").value, year: $("#mvYear").value });
+    let note = "";
+    if ($("#mvTrash").checked) { try { await post("/api/trash", { paths: [mvSrc.path] }); note = " The original is in the Trash."; } catch (e) { note = " The original stayed: " + e.message; } }
+    $("#mvDlg").close(); $("#lbDlg").close(); toast(`Copied and checked: ${r.path}.${note}`);
+    if (!!LIB_ALIAS[curPage] && libTab === "videos") renderGallery();
+  } catch (e) { alert(e.message); }
+  b.disabled = false; b.textContent = "Copy as a movie";
+};
 $("#lbTrash").onclick = async () => {
   const x = lbList[lbI]; if (!x) return;
   const vid = x.kind === "video" || /^(mov|mp4|m4v|avi|mkv|mts|webm)$/.test(x.ext || "");
@@ -4440,7 +4473,7 @@ $("#lbTrash").onclick = async () => {
     if (!(await trashPaths([x.path], x.nsfw && !showNsfw() ? `this ${vid ? "video" : "photo"}` : `“${x.name}”`))) return;
     lbList.splice(lbI, 1);
     if (!lbList.length) $("#lbDlg").close(); else { lbI = Math.min(lbI, lbList.length - 1); lbShow(); }
-    if (curPage === "library" && libTab !== "music" && libTab !== "recent") renderGallery(); else if (curPage === "library" && libTab === "recent") { recent = null; renderRecent(); }
+    if (!!LIB_ALIAS[curPage] && libTab !== "music" && libTab !== "recent") renderGallery(); else if (!!LIB_ALIAS[curPage] && libTab === "recent") { recent = null; renderRecent(); }
   } catch (e) { alert(e.message); }
 };
 $("#lbNsfw").onclick = async () => {
@@ -4691,7 +4724,7 @@ addEventListener("resize", () => { if ($("#ceDlg").open) ceDraw(); });
   cmp.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); on(); } }); cmp.addEventListener("keyup", off); }
 $("#ceSave").onclick = async () => { const b = $("#ceSave"); b.disabled = true;
   try { const r = await post("/api/cover-edit", { action: "save", src: ce.src, album: ce.album, corners: ce.corners && ce.corners.flat(), opts: ceOpts() });
-    toast(`Saved the new cover${r.kept.length ? " · kept " + r.kept.join(", ") : ""}`); $("#ceDlg").close(); lib = null; if (curPage === "library") loadLibrary(); }
+    toast(`Saved the new cover${r.kept.length ? " · kept " + r.kept.join(", ") : ""}`); $("#ceDlg").close(); lib = null; if (!!LIB_ALIAS[curPage]) loadLibrary(); }
   catch (e) { $("#ceErr").textContent = e.message; } finally { b.disabled = false; } };
 // Closing a dialog hands focus back to whatever opened it; after a mouse/tap that left a stuck focus ring
 // (and kept the album's hover buttons showing). Only keep that focus for keyboard users.
@@ -4709,7 +4742,7 @@ $("#alIdent").onclick = async () => { if (!alCur) return; const p = alCur.path; 
   unk = { groups: [], count: 0 }; renderLibrary(); await loadUnknown(p); renderLibrary();
   setTimeout(() => { const g = [...document.querySelectorAll("[data-unkhear]")].find(b => b.dataset.unkhear === p); if (g) g.closest(".unkg").scrollIntoView({ block: "start", behavior: "smooth" }); }, 50); };
 $("#alTrash").onclick = async () => { if (!alCur) return;
-  try { if (await trashPaths([alCur.path], `the album “${alCur.album}” (${num(alTracks.length)} songs)`)) { lib = null; if ($("#alDlg").open) { $("#alDlg").close(); if (curPage === "library") loadLibrary(); } else location.hash = "#/library"; } }
+  try { if (await trashPaths([alCur.path], `the album “${alCur.album}” (${num(alTracks.length)} songs)`)) { lib = null; if ($("#alDlg").open) { $("#alDlg").close(); if (!!LIB_ALIAS[curPage]) loadLibrary(); } else location.hash = "#/library"; } }
   catch (e) { alert(e.message); } };
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-tracks]"); if (t) { e.stopPropagation(); return openAlbum(t.dataset.tracks); }

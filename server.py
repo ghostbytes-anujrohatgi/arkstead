@@ -2490,6 +2490,48 @@ GET.update({"/api/tidy": api_tidy, "/api/favorites": api_favorites, "/api/nsfw-m
 POST.update({"/api/nsfw-mark": api_nsfw_mark})
 POST.update({"/api/tidy": api_tidy_post, "/api/trash": api_trash})
 
+MOVIE_EXT = {"mp4", "m4v", "mkv", "mov", "avi", "mpg", "mpeg", "wmv", "webm", "ts", "m2ts", "vob"}
+
+
+def api_movie(body):
+    """"This is a movie…": copy a video from Videos into Videos/Movies/Title (Year)/Title (Year).ext and check the copy
+    by sha256. The original is never touched here; the owner can move it to the Trash afterwards (recoverable)."""
+    rel = str(body.get("path") or "").strip("/")
+    src = archive_file(rel)
+    ext = os.path.splitext(rel)[1].lower().lstrip(".")
+    if not rel.startswith("Videos/") or rel.startswith("Videos/Movies/") or ext not in MOVIE_EXT:
+        raise ValueError("pick a video in Videos that isn't already a movie")
+    title = re.sub(r"[\x00-\x1f/\\:*?\"<>|]+", " ", str(body.get("title") or "")).strip(" .")
+    title = re.sub(r"\s+", " ", title)[:120]
+    if not title: raise ValueError("give the movie a title")
+    year = str(body.get("year") or "").strip()
+    if year and not (re.fullmatch(r"\d{4}", year) and 1880 <= int(year) <= 2100): raise ValueError("the year should look like 1999")
+    name = "%s (%s)" % (title, year) if year else title
+    drel = "Videos/Movies/%s/%s.%s" % (name, name, ext)
+    dest = os.path.join(ARCHIVE, drel)
+    if os.path.exists(dest): raise ValueError("there's already a movie at " + drel)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    tmp = dest + ".part"
+    try:
+        shutil.copy2(src, tmp)
+        h1, h2 = media._sha(src), media._sha(tmp)
+        if h1 != h2: raise RuntimeError("the copy didn't match the original; nothing was kept")
+        os.rename(tmp, dest)
+    finally:
+        if os.path.exists(tmp): os.remove(tmp)
+    media.audit("copied", source_abs=src, dest_abs=dest, sha256=h1, reason="owner marked it as a movie (web UI)")
+    try:
+        c = media.db(); r = media.row_for(drel, os.stat(dest))
+        c.execute("INSERT OR REPLACE INTO items (%s) VALUES (%s)" % (",".join(media.COLS), ",".join("?" * len(media.COLS))), [r.get(k) for k in media.COLS])
+        c.commit(); c.close()
+    except Exception: pass          # the next library rebuild picks it up anyway
+    uiapi.library_forget()
+    return {"path": drel, "sha256": h1}
+
+
+POST.update({"/api/movie": api_movie})
+
+
 
 if __name__ == "__main__":
     import paths as _paths
