@@ -1454,7 +1454,30 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
 .tgrow{display:grid;grid-template-columns:minmax(140px,1.2fr) minmax(80px,2fr) 90px auto auto;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
 .tgbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.tgbar i{display:block;height:100%;background:var(--accent)}
 </style>
+<script>/* a phone or another computer (not the Mac running Arkstead) */
+if (!["127.0.0.1", "localhost", "[::1]", "::1"].includes(location.hostname)) document.documentElement.classList.add("remote");</script>
 <style id="mobile-v1">
+.plqual{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}.plqual b{display:inline!important;font-weight:650;color:var(--ink)}
+.plmob{display:none;align-items:center;gap:10px}
+.plmob .pmpp{width:44px;height:44px;min-height:44px;border-radius:50%;padding:0;display:grid;place-items:center;background:var(--accent);color:#06121f;border:0;flex:0 0 44px}
+.plmob .pmpp svg{width:20px;height:20px;fill:currentColor}
+.plmob .pmseek{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.plmob .pmseek input{width:100%;margin:0}.plmob .pmseek span{font-size:11.5px}
+@media (max-width:640px){
+  .player:not(.vid){left:8px;right:8px;width:auto;padding:10px 12px;gap:8px;border-radius:14px}
+  .player:not(.vid) .plh{justify-content:space-between;row-gap:6px}
+  .player:not(.vid) .plh>div:first-child{flex:1 1 0!important;order:0}
+  .player:not(.vid) #plClose{order:1}
+  .player:not(.vid) .plh::after{content:"";order:2;flex:0 0 100%;height:0}
+  .player:not(.vid) .plh>*:not(:first-child):not(#plClose){order:3}
+  .player:not(.vid) #plPrev,.player:not(.vid) #plNext{display:none}
+  .player:not(.vid) #plMedia{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  .player:not(.vid) .plmob{display:flex}
+  body:has(#player:not([hidden]):not(.docked)) #deckPop{max-height:calc(100dvh - 54px - 250px - env(safe-area-inset-bottom));overflow:auto}
+}
+/* On a phone or another computer: hide what would open a window on the Mac that runs Arkstead */
+html.remote #plOpen,html.remote #plFinder,html.remote #plNoOpen,html.remote #alFinder,html.remote #lbFinder,html.remote #lyrFinder,html.remote #trReveal,
+html.remote [data-reveal],html.remote [data-reveal-abs],html.remote [data-finder],html.remote [data-icshow],html.remote [data-mvreveal],html.remote [data-rvreveal],
+html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]{display:none!important}
 .cxsearch input{padding-left:40px!important}   /* room for the magnifier (the compact kit reset input padding) */
 /* ===== Phones (and the folded iPhone Duo): roomier content, a labelled bottom bar, no doubled titles ===== */
 @media (max-width:640px){
@@ -2289,7 +2312,7 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
 
 <div class="player" id="player" hidden role="region" aria-label="Player">
   <div class="plh">
-    <div><b id="plTitle"></b><small class="muted" id="plSub"></small></div>
+    <div><b id="plTitle"></b><small class="muted" id="plSub"></small><small class="plqual" id="plQual" hidden></small></div>
     <button class="ib" id="plPrev" title="Previous" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5.5v13L9 12z" fill="currentColor"/></svg></button>
     <button class="ib" id="plNext" title="Next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button>
     <button class="ib" id="plEq" title="Ear adjustment — gain and EQ for each ear, general EQ, presets" aria-label="Ear adjustment"><svg viewBox="0 0 24 24"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.6"/><path d="M10 9.5a2 2 0 0 1 4 0c0 1.2-1 1.6-1.5 2.5"/></svg></button>
@@ -2305,6 +2328,12 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
     <button class="ib" id="plClose" title="Close player" aria-label="Close player"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <video id="plMedia" controls playsinline preload="metadata"></video>
+  <div class="plmob" id="plMob" role="group" aria-label="Playback">
+    <button class="ib" id="pmPrev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5.5v13L9 12z" fill="currentColor"/></svg></button>
+    <button class="pmpp" id="pmPP" aria-label="Play"></button>
+    <button class="ib" id="pmNext" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button>
+    <div class="pmseek"><input type="range" id="pmSeek" min="0" max="1" step="1" value="0" aria-label="Position in the song"><span class="small muted mono" id="pmTime">0:00</span></div>
+  </div>
   <div id="plNo" class="small" hidden>This format doesn't play in the browser. <button id="plNoOpen" class="primary" style="margin-left:6px">Open in your player</button></div>
 </div>
 
@@ -7493,7 +7522,8 @@ function plStart() {
   $("#plBig").hidden = $("#plUndock").hidden = it.kind !== "video"; $("#plEq").hidden = it.kind === "video";
   $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, it.album].filter(Boolean).join(" — ") || it.path.split("/").slice(-3, -1).filter(x => !/^(_Unidentified|Floating songs)$/.test(x)).join(" / ")} · ${it.better ? `best copy: ${it.better}` : (it.ext || "").toUpperCase()}`;
   if (plCx && it.artist) $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, (dkCass() || {}).name].filter((v, i, a) => v && a.indexOf(v) === i).join(" · ")}`;
-  $("#plPrev").disabled = plI === 0; $("#plNext").disabled = plI >= plQ.length - 1;
+  $("#plPrev").disabled = $("#pmPrev").disabled = plI === 0; $("#plNext").disabled = $("#pmNext").disabled = plI >= plQ.length - 1;
+  plQualRender(it);
   setTimeout(() => { deckRender(); plDockApply(); lyrFollow(); });
   $("#plDock").hidden = it.kind === "video"; $("#plLyr").hidden = it.kind === "video";
   const ok = !!it.type;          // try it; formats the browser can't decode fall back to "Open in your player"
@@ -7778,6 +7808,7 @@ function eqApply() {
   if (eqActive() && !(eqA && eqA.src) && plQ.length && !$("#player").hidden) eqAttach();
   const g = eqA, s = eqS;
   $("#plEq")?.classList.toggle("eqon", eqActive());
+  if (plQ[plI] && !$("#player").hidden) plQualRender(plQ[plI]);
   try { localStorage.setItem("eqS", JSON.stringify(s)); } catch (e) {}
   if (!g) return;
   const t = g.ctx.currentTime, set = (p, v) => p.setTargetAtTime(v, t, 0.03);
@@ -9455,6 +9486,36 @@ $("#lyStop").onclick = async () => { try { await post("/api/lyrics", { action: "
 try {
   new IntersectionObserver(es => es.forEach(e => document.body.classList.toggle("h1vis", e.isIntersecting)), { rootMargin: "-54px 0px 0px 0px" }).observe($("#pageTitle"));
 } catch (e) {}
+
+// ---- Player on phones: our own play/pause, previous/next and seek bar (the browser's video controls are hidden there)
+const PM_PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15L19.5 12z"/></svg>', PM_PAUSE = '<svg viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
+const pmT = t => { t = Math.max(0, Math.floor(t || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+let pmSeeking = false;
+function pmSync() {
+  const v = plEl(); $("#pmPP").innerHTML = v.paused ? PM_PLAY : PM_PAUSE; $("#pmPP").setAttribute("aria-label", v.paused ? "Play" : "Pause");
+  const d = v.duration || 0; $("#pmSeek").max = Math.max(1, Math.floor(d));
+  if (!pmSeeking) $("#pmSeek").value = Math.floor(v.currentTime || 0);
+  $("#pmTime").textContent = `${pmT(v.currentTime)} / ${d ? pmT(d) : "–"}`;
+}
+["play", "pause", "timeupdate", "loadedmetadata", "durationchange", "ended"].forEach(ev => plOn(ev, pmSync));
+$("#pmPP").onclick = () => { const v = plEl(); if (v.paused) { eqAttach(); v.play().catch(() => {}); } else v.pause(); };
+$("#pmPrev").onclick = () => $("#plPrev").click();
+$("#pmNext").onclick = () => $("#plNext").click();
+$("#pmSeek").addEventListener("input", () => { pmSeeking = true; $("#pmTime").textContent = `${pmT(+$("#pmSeek").value)} / ${pmT(plEl().duration)}`; });
+$("#pmSeek").addEventListener("change", () => { const v = plEl(); if (v.duration) v.currentTime = +$("#pmSeek").value; pmSeeking = false; });
+pmSync();
+// ---- What's being sent to this device: the archived file itself, never re-encoded
+function plQualRender(it) {
+  const q = $("#plQual"); if (!q) return;
+  if (!it || it.kind === "video") { q.hidden = true; return; }
+  const ext = (it.ext || "").toUpperCase(), lossless = /^(FLAC|ALAC|WAV|AIFF?|APE|WV|DSF|DFF)$/.test(ext) || /alac|flac|pcm/i.test(it.codec || "");
+  const fmt = lossless && it.bits && it.rate ? `${it.bits}-bit / ${+(it.rate / 1000).toFixed(1)} kHz` : it.kbps ? `${it.kbps} kbps` : "";
+  const ear = typeof eqActive === "function" && eqActive();
+  q.innerHTML = `<b>${esc(/alac/i.test(it.codec || "") ? "ALAC" : ext)}${fmt ? " · " + esc(fmt) : ""}</b> · ${lossless ? "lossless, " : ""}the original file, not re-encoded${ear ? " · Ear adjustment on" : ""}`;
+  q.title = "Arkstead sends this device the archived file byte for byte. What you hear after that depends on the device and headphones: Bluetooth headphones re-compress it, a wired DAC can play it as is."
+    + (ear ? " Ear adjustment processes the sound in the browser (at the device's own rate) to apply your EQ." : "");
+  q.hidden = false;
+}
 </script>
 </body>
 </html>
