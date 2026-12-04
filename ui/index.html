@@ -1382,6 +1382,19 @@ details.kmenu[open]>summary{color:var(--ink);background:var(--sunk)}
 .kpop button[hidden]{display:none}
 .kpop hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
 .kpop .trashb{color:var(--bad)}
+.kpop .kfield{display:flex;flex-direction:column;gap:4px;padding:6px 10px 8px}.kpop .kfield input{width:100%}
+.kpop label.kitem{gap:8px;cursor:pointer}
+#discRows details.kmenu summary,#dhDetail details.kmenu summary{width:28px;height:28px}
+#discRows td:nth-child(-n+2){white-space:nowrap}#dhDetail .card:has(details.kmenu[open]),#sources .source:has(details.kmenu[open]),#planCard:has(details.kmenu[open]){position:relative;z-index:30}#discRows .kpop,#dhDetail .kpop{min-width:270px}
+td:has(details.kmenu[open]),tr:has(details.kmenu[open]){position:relative;z-index:30}.tablewrap:has(details.kmenu[open]){overflow:visible}
+.dopts section{display:flex;flex-direction:column;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--line)}.dopts section:last-child{border-bottom:0}
+.dopts h3{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.dopt{display:flex;align-items:center;justify-content:space-between;gap:12px}.dopt>span{font-size:13.5px}
+.dopts label.small{display:flex;gap:8px;align-items:center;font-size:13.5px}.dopts p{margin:0}
+#discStaging{margin:0!important}.dopts .stgNone{display:none}#discStaging[hidden]+.stgNone{display:block}
+details.dlfold{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}details.dlfold>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center}
+details.dlfold>summary::before{content:"▸";color:var(--muted)}details.dlfold[open]>summary::before{content:"▾"}details.dlfold>summary::-webkit-details-marker{display:none}
+details.dlfold[open] .dlive{margin-top:10px}
 .selbar:has(details.kmenu[open]),.card:has(>details.kmenu[open]),.row:has(details.kmenu[open]){position:relative;z-index:30}
 
 /* ===== Artists / Movies / Tags (step 3b) ===== */
@@ -1718,22 +1731,9 @@ details.kmenu[open]>summary{color:var(--ink);background:var(--sunk)}
   </section>
   <section class="card span12" id="discCard" data-page="disc">
     <div class="row">
-      <h2>Disc station</h2>
+      <h2>Disc station</h2><span id="discSub" class="small muted" style="flex:1;margin-left:10px">Insert a disc, it reads on its own</span>
       <div class="actions" style="margin-top:0">
-        <label class="small" title="New discs get the NSFW flag: ripped video goes to NSFW/ and stays out of Jellyfin"><input type="checkbox" id="nsfwNext"> new discs are NSFW</label>
-        <label class="small" title="NSFW DVDs only: once the main-feature and extras MKVs verify, delete the full VIDEO_TS backup. Regular movies always keep theirs."><input type="checkbox" id="delImgNsfw"> drop NSFW disc image after verify</label>
-        <select id="ripMode" class="small" title="How audio CDs are read">
-          <option value="verified-fast">CD: fast ×2 + verify</option>
-          <option value="secure">CD: careful (damaged discs)</option>
-        </select>
-        <select id="stuckGiveup" class="small" title="Data discs: when the drive is stuck on a bad spot with no new data, stop after this long, keep (and catalogue) what was read, and eject. Re-inserting later carries on.">
-          <option value="5">Stuck: give up after 5 min</option>
-          <option value="15">Stuck: give up after 15 min</option>
-          <option value="30">Stuck: give up after 30 min</option>
-          <option value="60">Stuck: give up after 1 h</option>
-          <option value="0">Stuck: keep trying</option>
-        </select>
-        <label class="small" title="Show a macOS notification (with a sound) when a disc finishes, even with this page closed"><input type="checkbox" id="notifyDone"> notify when done</label>
+        <button id="discOptsBtn" title="Reading mode, when to give up, NSFW, notifications, temp files">Options</button>
         <button id="discSkip" hidden title="Give up on the track being read now. The rest of the disc carries on; re-insert later to read just that track.">Skip this track</button>
         <button id="discAbort" hidden style="color:var(--bad);border-color:var(--bad)" title="Stop this disc now. Tracks already read are kept; re-insert later and only the missing ones are read.">Stop &amp; eject</button>
         <button id="discEject">Eject</button>
@@ -1744,8 +1744,8 @@ details.kmenu[open]>summary{color:var(--ink);background:var(--sunk)}
     <div class="row small"><span id="discLine" class="muted">Station is off.</span><span id="discPct" class="muted"></span></div>
     <div class="bar"><i id="discBar" style="width:0%"></i></div>
     <div class="discnow" id="discNow" hidden></div>
-    <p class="small muted" style="margin:6px 0 0">Insert a disc. It is detected, ripped or imaged, checked, then ejected automatically. Write the disc ID shown here on the sleeve. Audio CDs → FLAC + MusicBrainz tags. Data discs → ISO image + a plan to review. Video DVDs → lossless full-disc backup + an MKV of the main feature (decrypted with libdvdcss).</p>
-    <pre class="log" id="discLog" hidden></pre>
+        <pre class="log" id="discLog" hidden></pre>
+    <details class="dlfold" id="dlFold" hidden><summary><b>Log</b> <span class="small muted">search, Follow, Full log · What happened to this disc</span></summary>
     <div class="dlive" id="discLive" hidden>
       <div class="dlog"><div class="row" style="gap:8px;flex-wrap:wrap"><b>Live log</b><span id="dlId" class="small muted"></span><span style="flex:1"></span>
           <input id="dlQ" placeholder="Search the log" aria-label="Search the log" style="min-height:30px;width:160px">
@@ -1754,13 +1754,12 @@ details.kmenu[open]>summary{color:var(--ink);background:var(--sunk)}
         <div class="row" id="dlChips" style="gap:6px;flex-wrap:wrap;margin:6px 0"></div>
         <pre class="log loglines" id="dlLines" tabindex="0" aria-live="off"></pre></div>
       <aside class="dtrail"><b>What happened to this disc</b><ol id="dlTrail"></ol><a class="small" id="dlHist" href="#/history">Disc history →</a></aside>
-    </div>
-    <div id="discStaging" class="small muted" style="margin-top:10px" hidden></div>
-    <div class="row" style="margin-top:12px"><span id="discMusic" class="chip" hidden title="Apple Music reads an inserted CD and fights the ripper for the drive, so the station quits Music if it opens during a rip. A Music window you already had open is left alone.">♪ Apple Music is held off while this CD rips</span><span id="discNeed" class="small"></span>
+    </div></details>
+        <div class="row" style="margin-top:12px"><span id="discMusic" class="chip" hidden title="Apple Music reads an inserted CD and fights the ripper for the drive, so the station quits Music if it opens during a rip. A Music window you already had open is left alone.">♪ Apple Music is held off while this CD rips</span><b style="margin-right:10px">Recent discs</b><span id="discNeed" class="small"></span><a class="small" href="#/history" style="margin-left:auto">All history →</a>
       <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="discNeedOnly"> Show only discs that need you</label></div>
     <div class="tablewrap" style="margin-top:8px;max-height:340px"><table>
-      <thead><tr><th>ID</th><th>Type</th><th>Result</th><th>Contents</th><th>Your label / sleeve notes</th><th>NSFW</th><th>When</th><th style="text-align:right">What to do</th></tr></thead>
-      <tbody id="discRows"><tr><td colspan="8" class="muted">No discs yet.</td></tr></tbody>
+      <thead><tr><th>Disc</th><th>Kind</th><th>Result</th><th>Contents</th><th>When</th><th style="text-align:right">What to do</th></tr></thead>
+      <tbody id="discRows"><tr><td colspan="6" class="muted">No discs yet.</td></tr></tbody>
     </table></div>
   </section>
 
@@ -1807,12 +1806,12 @@ details.kmenu[open]>summary{color:var(--ink);background:var(--sunk)}
   <div class="card" id="planCard" style="min-width:0">
     <div class="row" style="align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px">
       <div style="min-width:0"><div class="small muted mono" id="plRoot"></div><h2 id="plName" style="margin:0;font-size:22px;text-transform:none;letter-spacing:0;color:var(--ink)"></h2></div>
-      <span style="flex:1"></span><span id="plGo"></span></div>
+      <span style="flex:1"></span><span id="plGo"></span><details class="kmenu" id="plMore"><summary aria-label="More for this plan" title="More">⋯</summary><div class="kpop" role="menu"><button data-tab="report">Report · summary as a document</button><button data-tab="plan">Every file</button></div></details></div>
     <div class="sum2" id="plSum"></div>
     <div id="plGroups" style="margin:12px 0 16px"></div>
     <details id="plAllRows"><summary class="small" style="cursor:pointer;margin-bottom:10px"><b>Every file</b> <span class="muted">· filter, search and change single files</span></summary>
     <div class="row">
-      <div class="tabs" id="tabs">
+      <div class="tabs" id="tabs" hidden>
         <button data-tab="plan" class="on">Plan browser</button>
         <button data-tab="report">Plan report</button>
       </div>
@@ -2406,6 +2405,29 @@ details.kmenu[open]>summary{color:var(--ink);background:var(--sunk)}
   <div class="tree" id="vPrev" style="margin-top:6px">…</div>
   <div class="actions" style="justify-content:space-between"><button id="vDel" style="color:var(--bad);border-color:var(--bad)">Delete view</button><span style="display:flex;gap:10px"><button id="vCancel">Cancel</button><button class="primary" id="vSave">Save &amp; build</button></span></div>
 </dialog>
+<dialog class="sheet" id="discOpts" aria-label="Disc station options">
+  <div class="hd"><div class="row"><h2 style="margin:0;font-size:20px;text-transform:none;letter-spacing:0;color:var(--ink)">Options</h2><button id="doClose">Close · Esc</button></div>
+    <div class="small muted" style="margin-top:4px">Saved for the next disc.</div></div>
+  <div class="bd dopts">
+    <section><h3>Reading</h3>
+      <div class="dopt"><span>Audio CDs</span><select id="ripMode" class="small" title="How audio CDs are read">
+          <option value="verified-fast">CD: fast ×2 + verify</option>
+          <option value="secure">CD: careful (damaged discs)</option>
+        </select></div>
+      <div class="dopt"><span>Data discs: when the drive is stuck on a bad spot</span><select id="stuckGiveup" class="small" title="Data discs: when the drive is stuck on a bad spot with no new data, stop after this long, keep (and catalogue) what was read, and eject. Re-inserting later carries on.">
+          <option value="5">Stuck: give up after 5 min</option>
+          <option value="15">Stuck: give up after 15 min</option>
+          <option value="30">Stuck: give up after 30 min</option>
+          <option value="60">Stuck: give up after 1 h</option>
+          <option value="0">Stuck: keep trying</option>
+        </select></div>
+      <p class="small muted">While a CD is stuck on a track, <b>Skip this track</b> shows next to Eject: the rest of the disc carries on.</p></section>
+    <section><h3>New discs</h3><label class="small" title="New discs get the NSFW flag: ripped video goes to NSFW/ and stays out of Jellyfin"><input type="checkbox" id="nsfwNext"> new discs are NSFW</label><label class="small" title="NSFW DVDs only: once the main-feature and extras MKVs verify, delete the full VIDEO_TS backup. Regular movies always keep theirs."><input type="checkbox" id="delImgNsfw"> drop NSFW disc image after verify</label></section>
+    <section><h3>When a disc finishes</h3><label class="small" title="Show a macOS notification (with a sound) when a disc finishes, even with this page closed"><input type="checkbox" id="notifyDone"> notify when done</label></section>
+    <section><h3>Storage</h3><div id="discStaging" class="small muted" style="margin-top:10px" hidden></div><p class="small muted stgNone">No temp rip files right now.</p></section>
+    <section><h3>How it works</h3><p class="small muted">Insert a disc. It is detected, ripped or imaged, checked, then ejected automatically. Write the disc ID shown here on the sleeve. Audio CDs → FLAC + MusicBrainz tags. Data discs → ISO image + a plan to review. Video DVDs → lossless full-disc backup + an MKV of the main feature (decrypted with libdvdcss).</p></section>
+  </div>
+</dialog>
 <dialog class="sheet" id="logSheet" aria-label="Job log">
   <div class="hd">
     <div class="row"><span id="lsChip" class="chip">…</span><button id="lsClose">Close · Esc</button></div>
@@ -2549,6 +2571,7 @@ function planCounts(s) {
 
 function renderSources(o) {
   const el = $("#sources");
+  if (el.querySelector("details.kmenu[open]")) return;   // keep an open ⋯ menu
   if (!o.sources.length) { el.innerHTML = `<p class="muted">No sources yet. Add one to start.</p>`; return; }
   const running = new Set((state.jobs || []).filter(j => j.running).map(j => j.source));
   el.innerHTML = o.sources.map(s => {
@@ -2580,13 +2603,18 @@ function renderSources(o) {
         <div class="stat"><b style="color:${c.error ? "var(--bad)" : "inherit"}">${num(c.error)}</b><span>errors</span></div>
       </div>
       <div class="actions">
-        <button data-run="plan" data-src="${esc(s.name)}" ${busy || !f.n ? "disabled" : ""}>${c.total ? "Rebuild plan" : "Generate plan"}</button>
-        <button data-view="${esc(s.name)}" ${c.total ? "" : "disabled"}>Review plan</button>
-        <button data-run="approve" data-src="${esc(s.name)}" ${busy || !c.pending ? "disabled" : ""}>Approve ${num(c.pending)} pending</button>
-        <button data-run="dry-run" data-src="${esc(s.name)}" ${busy || !c.approved ? "disabled" : ""}>Dry run</button>
-        <button class="primary" data-run="apply" data-src="${esc(s.name)}" ${busy || !c.approved ? "disabled" : ""}>Copy &amp; verify ${num(c.approved)} files</button>
-        ${c.error ? `<button data-run="retry" data-src="${esc(s.name)}" ${busy ? "disabled" : ""}>Retry ${num(c.error)} failed</button>
-        <button data-failed="${esc(s.name)}">Show failed</button>` : ""}
+        ${c.total ? `<button data-view="${esc(s.name)}">Review plan</button>` : `<button data-run="plan" data-src="${esc(s.name)}" ${busy || !f.n ? "disabled" : ""}>Generate plan</button>`}
+        ${c.approved || !c.pending ? "" : `<button data-run="approve" data-src="${esc(s.name)}" ${busy ? "disabled" : ""}>Approve ${num(c.pending)} pending</button>`}
+        ${c.approved ? `<button class="primary" data-run="apply" data-src="${esc(s.name)}" ${busy ? "disabled" : ""}>Copy &amp; verify ${num(c.approved)} files</button>` : ""}
+        ${c.error ? `<button data-failed="${esc(s.name)}">Show ${num(c.error)} failed</button>` : ""}
+        <details class="kmenu"><summary aria-label="More for ${esc(s.name)}" title="More">⋯</summary><div class="kpop" role="menu">
+          <button data-run="approve" data-src="${esc(s.name)}" ${busy || !c.pending ? "disabled" : ""}>Approve ${num(c.pending)} pending</button>
+          <button data-run="plan" data-src="${esc(s.name)}" ${busy || !f.n ? "disabled" : ""}>${c.total ? "Rebuild plan" : "Generate plan"}</button>
+          <button data-run="dry-run" data-src="${esc(s.name)}" ${busy || !c.approved ? "disabled" : ""}>Dry run</button>
+          <button data-run="apply" data-src="${esc(s.name)}" ${busy || !c.approved ? "disabled" : ""}>Copy &amp; verify ${num(c.approved)} files</button><hr>
+          <button data-run="retry" data-src="${esc(s.name)}" ${busy || !c.error ? "disabled" : ""}>Retry ${num(c.error)} failed</button>
+          <button data-failed="${esc(s.name)}" ${c.error ? "" : "disabled"}>Show failed</button>
+        </div></details>
       </div></div>`;
   }).join("");
 }
@@ -2672,6 +2700,7 @@ function renderDiscs(d) {
     if (curPage === "disc" && lid) dlTick(lid, busyNow); else if (!lid) $("#discLive").hidden = true; }
   const active = document.activeElement;
   if (active && active.classList.contains("labelInput")) return;   // don't clobber typing
+  if (document.querySelector("#discRows details.kmenu[open]")) return;   // nor an open ⋯ menu
   const needs = x => x.state !== "void" && x.state !== "working" &&
     (["review", "partial", "error", "needs-makemkv"].includes(x.state) || (x.kind === "audio-cd" && x.dest && !x.artist));
   window._discs = d.discs;
@@ -2688,10 +2717,8 @@ function renderDiscs(d) {
     return `<tr><td class="mono"><b>${esc(x.id)}</b></td><td>${esc(x.kind)}</td>
       <td><span class="pill ${cls}" title="${esc(x.notes || "")}">${esc(txt)}</span></td>
       <td class="small ${x.nsfw && !showNsfw() ? "blur" : ""}">${what}${x.notes ? `<div class="muted">${esc(x.notes)}</div>` : ""}${x.dest ? `<div class="path dest">${esc(x.dest)}</div>` : ""}</td>
-      <td><input class="labelInput" data-id="${esc(x.id)}" value="${esc(x.label || "")}" placeholder="e.g. Shoebox 3, 'Vacation 1998'" style="width:100%"></td>
-      <td><input type="checkbox" class="nsfwBox" data-id="${esc(x.id)}" ${x.nsfw ? "checked" : ""} title="Route this disc's contents to NSFW/"></td>
-      <td class="small muted">${esc((x.inserted || "").replace("T", " ").slice(0, 16))}</td><td>${discTodo(x)}</td></tr>`;
-  }).join("") : `<tr><td colspan="8" class="muted">${$("#discNeedOnly").checked ? "Nothing needs you." : "No discs yet."}</td></tr>`;
+      <td class="small muted">${esc((x.inserted || "").replace("T", " ").slice(0, 16))}${x.label && !(x.nsfw && !showNsfw()) ? `<div title="Your label">${esc(x.label)}</div>` : ""}</td><td>${discTodo(x, discMenu(x))}</td></tr>`;
+  }).join("") : `<tr><td colspan="6" class="muted">${$("#discNeedOnly").checked ? "Nothing needs you." : "No discs yet."}</td></tr>`;
 }
 $("#discNeedOnly").onchange = () => refresh();
 
@@ -5186,6 +5213,16 @@ function renderLog() {
 }
 $("#lsQ").oninput = renderLog;
 $("#lsClose").onclick = () => $("#logSheet").close();
+$("#discOptsBtn").onclick = () => $("#discOpts").showModal();
+$("#doClose").onclick = () => $("#discOpts").close();
+$("#discOpts").addEventListener("click", e => { if (e.target === $("#discOpts")) $("#discOpts").close(); });
+// the log fold follows the live read: shown when there is a disc to show, open state remembered
+{ const fold = $("#dlFold"), live = $("#discLive");
+  try { fold.open = localStorage.getItem("dlFold") === "1"; } catch (_) {}
+  fold.addEventListener("toggle", () => { try { localStorage.setItem("dlFold", fold.open ? "1" : "0"); } catch (_) {} });
+  new MutationObserver(() => { fold.hidden = live.hidden; }).observe(live, { attributes: true, attributeFilter: ["hidden"] }); fold.hidden = live.hidden; }
+// Plan ⋯: Report and Every file both live in the folding file list
+$("#plMore").addEventListener("click", e => { if (e.target.closest("[data-tab]")) { $("#plAllRows").open = true; setTimeout(() => $("#plAllRows").scrollIntoView({ behavior: "smooth", block: "start" }), 0); } });
 $("#lsCopy").onclick = () => navigator.clipboard.writeText(lg.lines.map(l => (l.t ? l.t + "  " : "") + l.text).join("\n")).catch(() => {});
 $("#lsAudit").onclick = () => { $("#logSheet").close(); $("#auQ").value = $("#logSheet").dataset.id; location.hash = "#/audit"; if (curPage === "audit") loadAudit(); };
 
@@ -5472,7 +5509,7 @@ async function dhDetail(id) {
     ${d.kind === "audio-cd" && r.cover ? `<img alt="Cover" src="/api/thumb?path=${encodeURIComponent(d.dest + "/cover.jpg")}" style="width:140px;height:140px;border-radius:12px;object-fit:cover">` : ""}
     <div style="display:flex;flex-direction:column;gap:8px;min-width:0"><div class="small muted">${esc(d.id)} · ${esc((d.kind || "").replace("-", " "))}${d.inserted ? " · " + when2(d.inserted) + (d.finished ? " – " + esc(String(d.finished).slice(11, 16)) : "") : ""}</div>
       <h2 style="margin:0;font-size:24px">${d.nsfw ? "NSFW disc" : esc([d.artist, d.album].filter(Boolean).join(" · ") || dhTitle(x))}${d.year && !d.nsfw ? ` <span class="muted" style="font-weight:500">(${esc(d.year)})</span>` : ""}</h2>${bar}${line}</div>
-    <div style="display:flex;flex-direction:column;gap:8px">${d.dest && !d.nsfw ? (d.kind === "audio-cd" ? playBtn(d.dest, d.album) : "") + `<button class="small" data-reveal="${esc(d.dest)}">Show in Finder</button>` : ""}${r.log ? `<button class="small" data-dhlog="${esc(d.id)}">Rip log</button>` : ""}</div></section>`;
+    <div style="display:flex;flex-direction:column;gap:8px">${d.dest && !d.nsfw ? (d.kind === "audio-cd" ? playBtn(d.dest, d.album) : "") + `<button class="small" data-reveal="${esc(d.dest)}">Show in Finder</button>` : ""}<span style="align-self:flex-end">${discMenu({ ...x, ...d, image: d.image || x.image }, { history: true, dhlog: !!r.log })}</span></div></section>`;
   let body = "";
   if (d.kind === "audio-cd" && r.tracks) {
     const live = st.running && st.disc === d.id && st.track;
@@ -5502,7 +5539,7 @@ async function dhDetail(id) {
       <div class="dhtile" style="${r.waiting ? "box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--warn) 50%,transparent)" : ""}"><b style="${r.waiting ? "color:var(--warn)" : ""}">${num(r.waiting || 0)}</b><span class="small muted">not fully read yet: added after a re-insert</span></div>
       <div class="dhtile"><b style="${pend ? "color:var(--warn)" : ""}">${num(pend + appr)}</b><span class="small muted">${pend ? "waiting for your approval" : appr ? "approved, not copied yet" : "waiting for your approval"}</span></div>
       ${err ? `<div class="dhtile"><b style="color:var(--bad)">${num(err)}</b><span class="small muted">failed to copy</span></div>` : ""}
-    </div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${r.plan.length ? `<button class="small${pend ? " primary" : ""}" data-dhplan="${esc(d.id)}">${pend ? `Review &amp; approve ${num(pend)}` : "Open its plan"}</button>` : ""}${d.image ? `<button class="small" data-reveal="${esc(d.image)}">Disc image</button>` : ""}</div></section>`;
+    </div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${r.plan.length ? `<button class="small${pend ? " primary" : ""}" data-dhplan="${esc(d.id)}">${pend ? `Review &amp; approve ${num(pend)}` : "Open its plan"}</button>` : ""}</div></section>`;
     if (copied) steps.push(["good", `${num(copied)} files copied and checked`]);
     if (!r.plan.length && x.state !== "working") steps.push(["warn", "No files could be listed yet"]);
     if (r.waiting) steps.push(["warn", `${num(r.waiting)} files weren't fully read`]);
@@ -5511,6 +5548,8 @@ async function dhDetail(id) {
     steps.push([dhKind(x) === "failed" ? "bad" : "good", esc((d.notes || d.state || "").split("\n")[0].slice(0, 200))]);
     body = head("", "") + dhSteps(steps, dec, dhKind(x) === "retry" ? "Put the disc back in to carry on where it stopped." : "");
   }
+  const ae = document.activeElement;
+  if (document.querySelector("#dhDetail details.kmenu[open]") || (ae && ae.classList.contains("labelInput") && $("#dhDetail").contains(ae))) return;   // keep an open ⋯ menu
   $("#dhDetail").innerHTML = body;
 }
 function dhSteps(steps, dec, finish) {
@@ -7894,7 +7933,19 @@ function imgProgHtml(im, busy) {
       <div class="small muted" style="margin-top:6px">${im.bad ? `<span style="color:var(--bad)">${mb(im.bad)} unreadable so far in ${im.bad_areas} spot${im.bad_areas === 1 ? "" : "s"}</span> · ` : "No read errors so far · "}${mb(im.untried)} not read yet · reading at ${mb(im.pos)}${busy && im.rate ? ` · <b>${(im.rate / 1e6).toFixed(1)} MB/s</b>${im.eta_s ? `, about ${ago(im.eta_s)} left` : ""}` : ""}${busy ? ` · last new data ${ago(im.stalled_s)} ago` : ""}</div>
       ${note}</div>`;
 }
-function discTodo(x) {
+// one ⋯ menu per disc, same on Disc station and History: label, NSFW, name, log, image, reject
+function discMenu(x, o = {}) {
+  const audio = x.kind === "audio-cd", it = [];
+  it.push(`<label class="kfield"><span class="small muted">Your label &amp; sleeve notes</span><input class="labelInput" data-id="${esc(x.id)}" value="${esc(x.label || "")}" placeholder="e.g. Shoebox 3, 'Vacation 1998'"></label>`);
+  it.push(`<label class="kitem"><input type="checkbox" class="nsfwBox" data-id="${esc(x.id)}" ${x.nsfw ? "checked" : ""}> NSFW · route its contents to NSFW/</label><hr>`);
+  if (audio && x.dest && x.state !== "working") it.push(`<button data-dname="${esc(x.id)}">Name this disc…</button>`);
+  it.push(o.dhlog ? `<button data-dhlog="${esc(x.id)}">Rip log</button>` : `<button data-log="${esc(x.id)}">Rip log</button>`);
+  if (x.image) it.push(`<button data-reveal="${esc(x.image)}">Show disc image in Finder</button>`);
+  if (!o.history) it.push(`<a class="kitem" href="#/history/${esc(x.id)}">Open in History</a>`);
+  if (!audio && x.state !== "working") it.push(`<hr><button class="trashb" data-reject="${esc(x.id)}">Reject disc…</button>`);
+  return `<details class="kmenu"><summary aria-label="More for ${esc(x.id)}" title="More">⋯</summary><div class="kpop" role="menu">${it.join("")}</div></details>`;
+}
+function discTodo(x, menu) {
   const audio = x.kind === "audio-cd";
   const b = [];
   if (audio && !x.artist && x.dest && x.state !== "working") b.push(`<button class="primary small" data-dname="${esc(x.id)}">Name it</button>`);
@@ -7904,7 +7955,7 @@ function discTodo(x) {
     b.push(`<button class="small" data-dfinish="${esc(x.id)}" title="Catalogue the files that were read completely (${x.read_pct}% of the disc was read). Re-inserting the disc later still reads the rest.">Use what was read</button>`);
   if (x.state === "error") b.push(`<span class="small muted">Re-insert to retry</span>`);
   if (x.dest && x.state !== "working" && !(x.nsfw && !showNsfw())) b.push(playBtn(x.dest, x.album || x.id), finderBtn(x.dest));
-  b.push(`<button class="small" data-log="${esc(x.id)}">Log</button>`);
+  if (menu) b.push(menu); else b.push(`<button class="small" data-log="${esc(x.id)}">Log</button>`);
   return `<span style="display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap">${b.join("")}</span>`;
 }
 // ---- Review (everything waiting on the owner) + sidebar badge
@@ -7988,7 +8039,7 @@ document.addEventListener("click", e => {
   const src = (state.overview?.sources || []).find(s => s.name === rjId), n = src ? planCounts(src).pending : 0;
   $("#rjTitle").textContent = `Reject ${rjId}?`;
   $("#rjTxt").textContent = `Nothing from this disc goes into the archive${n ? `: the ${num(n)} files waiting to be copied are skipped` : ""}, and its Review notices go away.`;
-  $("#rjTrashL").hidden = !d.image; $("#rjTrash").checked = !!d.image; $("#rjImg").textContent = d.image ? d.image.split("/").pop() : "";
+  $("#rjTrashL").hidden = !d.image; $("#rjTrash").checked = false; $("#rjImg").textContent = d.image ? d.image.split("/").pop() : "";
   $("#rjErr").textContent = ""; $("#rjDlg").showModal();
 });
 $("#rjNo").onclick = () => $("#rjDlg").close();
