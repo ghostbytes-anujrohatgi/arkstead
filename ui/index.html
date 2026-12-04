@@ -1961,7 +1961,7 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
   <section class="card span12" data-page="library" style="display:flex;flex-direction:column;gap:14px">
     <div class="row"><div class="tabs" id="libTabs" hidden><button data-lib="recent">Recently added</button><button data-lib="music" class="on">Music</button><button data-lib="photos">Photos</button><button data-lib="videos">Videos</button><button data-lib="nsfw" title="Your NSFW folder — only shown here when you open it">NSFW</button></div>
       <select id="libSortSel" class="small" aria-label="Sort albums"><option value="added">Recently added</option><option value="artist">Artist A–Z</option><option value="album">Album A–Z</option><option value="year-new">Year, newest first</option><option value="year-old">Year, oldest first</option><option value="tracks">Most songs</option><option value="favs">Favorites first</option></select>
-      <div class="seg" id="libMode" role="group" aria-label="Library layout"><button data-mode="grid" aria-label="Grid of covers" title="Covers"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg></button><button data-mode="table" aria-label="Table" title="Table"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><button data-mode="songs" aria-label="Songs" title="Songs — every track"><svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h10M4 18h6"/><circle cx="17.5" cy="17" r="2.5"/><path d="M20 17V6l-3 1"/></svg></button></div>
+      <div class="seg" id="libMode" role="group" aria-label="Library layout"><button data-mode="grid" aria-label="Grid of covers" title="Covers"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg></button><button data-mode="table" aria-label="List" title="List"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div>
       <details class="kmenu" id="libMore"><summary aria-label="More for the Library" title="More">⋯</summary><div class="kpop" role="menu"><button id="libSelect" class="small" title="Open what's shown here in Find &amp; select, to tick items and export, favorite, put on a cassette or save as a view">Select these…</button><button id="libRebuild" class="small" title="Look through the archive again: album list, search index and views. Nothing is moved or changed.">↻ Rebuild</button><a href="#/settings" class="kitem">Settings › Arkstead’s data</a></div></details>
       <input type="search" id="libQ" placeholder="Search artist, album, year" style="flex:1;max-width:420px"></div>
     <div class="chips" id="libShelves"></div>
@@ -3467,7 +3467,7 @@ const PAGE = {
 };
 let curPage = "disc";
 // Library pages in the sidebar (step 3): each is the Library view with a preset kind, shelf or layout
-const LIB_ALIAS = { library: { tab: "music", shelf: "" }, songs: { tab: "music", mode: "songs" }, floating: { tab: "music", shelf: "floating" },
+const LIB_ALIAS = { library: { tab: "music", shelf: "" }, songs: { tab: "music", shelf: "" }, floating: { tab: "music", shelf: "floating" },
   photos: { tab: "photos" }, videos: { tab: "videos" }, private: { tab: "nsfw" }, recent: { tab: "recent" } };
 function route() {
   const p = (location.hash.match(/^#\/(\w+)/) || [])[1];
@@ -3475,8 +3475,7 @@ function route() {
   if (curPage === "private" && !showNsfw()) curPage = "library";
   const la = LIB_ALIAS[curPage];
   if (la) { libTab = la.tab; if (la.shelf !== undefined) libShelf = la.shelf;
-    if (la.mode) { try { localStorage.setItem("libMode", la.mode); } catch (e) {} }
-    else if (la.tab === "music") { try { if (localStorage.getItem("libMode") === "songs") localStorage.setItem("libMode", "grid"); } catch (e) {} } }
+  }
   document.querySelectorAll("details.kmenu[open]").forEach(d => d.open = false);
   if ($("#logSheet").open) $("#logSheet").close();
   closePlanSheet();
@@ -3849,6 +3848,12 @@ async function loadLibrary() {
   try { lib.virtual = (await get("/api/lost")).discs; } catch (e) { lib.virtual = []; }
   renderLibrary();
 }
+// Albums and other shelves: Covers or List (remembered). Songs is always the song table, with no switch.
+function libLayout() {
+  if (curPage === "songs") return "songs";
+  let m = "grid"; try { m = localStorage.getItem("libMode") || "grid"; } catch (e) {}
+  return m === "table" ? "table" : "grid";
+}
 function renderLibrary() {
   if (!lib) return;
   document.querySelectorAll("#libTabs button").forEach(b => b.classList.toggle("on", b.dataset.lib === libTab));
@@ -3889,8 +3894,8 @@ function renderLibrary() {
   if (libShelf === "twice") al.sort((a, b) => libKey(a).localeCompare(libKey(b)));
   if (q) al = al.filter(a => (a.artist + " " + a.album + " " + a.year).toLowerCase().includes(q));
   if (libShelf !== "twice") al = libSorted(al);
-  let mode = "grid"; try { mode = localStorage.getItem("libMode") || "grid"; } catch (e) {}
-  $("#libMode [data-mode=songs]").hidden = false;
+  let mode = libLayout();
+  $("#libMode").hidden = mode === "songs";
   document.querySelectorAll("#libMode button").forEach(b => { b.classList.toggle("on", b.dataset.mode === mode); b.setAttribute("aria-pressed", b.dataset.mode === mode); });
   $("#libGrid").classList.toggle("tableview", mode === "table" || mode === "songs");
   $("#libFiltBar").hidden = mode !== "songs"; if (mode !== "songs") $("#libFilt").hidden = true;
@@ -4142,7 +4147,7 @@ document.addEventListener("click", async e => {
 // Library → Find & select: same items, ready to tick and act on
 $("#libSelect").onclick = () => {
   const q = $("#libQ").value.trim() || undefined;
-  let mode = "grid"; try { mode = localStorage.getItem("libMode") || "grid"; } catch (e) {}
+  let mode = libLayout();
   let p;
   if (libTab === "music") {
     if (libShelf === "virtual") return toast("Virtual CDs are on the Lost & damaged page");
@@ -4406,9 +4411,7 @@ async function renderGallery(more) {
   const kind = nsfwTab ? gal.nkind : libTab === "photos" ? "photo" : "video", seq = ++galSeq, gk = libTab + kind;
   if (galKind !== gk) { gal = { year: "", month: "", ext: "", sort: "new", nkind: gal.nkind, fav: gal.fav && libTab === "nsfw" && galKind.startsWith("nsfw") }; galKind = gk; }
   const nq = nsfwTab ? "&nsfw=1" : "", hideN = nsfwTab && !showNsfw();
-  let mode = "grid"; try { mode = localStorage.getItem("libMode") || "grid"; } catch (e) {}
-  if (mode === "songs") mode = "grid";
-  $("#libMode [data-mode=songs]").hidden = true;
+  let mode = libLayout();
   document.querySelectorAll("#libMode button").forEach(b => { b.classList.toggle("on", b.dataset.mode === mode); b.setAttribute("aria-pressed", b.dataset.mode === mode); });
   $("#libGrid").classList.add("tableview");
   const qs = new URLSearchParams({ type: kind, q: $("#libQ").value.trim(), year: gal.year, month: gal.month, ext: gal.ext, sort: gal.sort, offset: more ? galNext : 0, limit: 240, nsfw: nsfwTab ? "1" : "", fav: gal.fav ? "1" : "" });
@@ -4695,7 +4698,7 @@ function renderLibTable(al, vc) {
     : `<p class="muted">No albums match.</p>`;
 }
 document.addEventListener("click", e => {
-  const m = e.target.closest("#libMode button"); if (m) { try { localStorage.setItem("libMode", m.dataset.mode); } catch (er) {} return renderLibrary(); }
+  const m = e.target.closest("#libMode button"); if (m) { try { localStorage.setItem("libMode", m.dataset.mode === "table" ? "table" : "grid"); } catch (er) {} return renderLibrary(); }
   const h = e.target.closest("[data-lsort]"); if (h) { const k = h.dataset.lsort; libSortSet(k, libSort.k === k ? -libSort.dir : k === "added" || k === "tracks" ? -1 : 1); renderLibrary(); }
 });
 
