@@ -1290,21 +1290,74 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 @media (prefers-reduced-motion:reduce){.dkc.dkspin .hub,.dkc.dkin,.dkc.dkout{animation:none}.dkcas:hover{transform:none!important}}
 @media (max-width:640px){.deckpill .dt{display:none}.tbar{width:100%;justify-content:flex-start}}
 </style>
+<style id="kit-v2">
+/* ===== UX overhaul step 1: compact kit (rules A–G). Later rules win over the older pill styles above. ===== */
+:root{--r-ctl:6px;--h-ctl:32px}
+button{border-radius:var(--r-ctl);min-height:var(--h-ctl);padding:0 12px;font-size:13.5px;border-width:1px}
+button:hover:not(:disabled){transform:none}
+button:not(:disabled):hover{box-shadow:none;background:var(--sunk)}
+button.primary:not(:disabled):hover{background:var(--accent)}
+button.small,.small>button{min-height:28px;padding:0 10px;font-size:12.5px}
+select,input:not([type=checkbox]):not([type=radio]):not([type=range]){border-radius:var(--r-ctl);min-height:var(--h-ctl);padding:4px 10px;border-width:1px}
+.ib{border-radius:var(--r-ctl);width:32px;height:32px;min-height:32px;flex-basis:32px}
+.tabs,.ptabs,.seg{border-radius:8px;padding:3px;gap:2px}
+.tabs button,.seg button{min-height:28px;border-radius:var(--r-ctl);padding:0 10px}
+.ptabs a{border-radius:var(--r-ctl)!important}
+.chip{border-radius:var(--r-ctl);border-width:1px;padding:2px 8px}
+.pill{border-radius:5px;border-width:1px;padding:1px 7px}
+.btnlike{border-radius:var(--r-ctl)}
+.card{border-radius:12px}
+/* sidebar: words, tighter rows */
+.side{flex-basis:232px;padding:16px 10px}
+.side a{min-height:36px;border-radius:8px;padding:0 10px;gap:10px;font-size:14px}
+.side a:hover{transform:none}
+.side .hsub a{min-height:30px;padding-left:42px;font-size:13.5px}
+.side a.on::before{left:-10px}
+.side svg{flex-basis:18px;width:18px;height:18px}
+html.sb-min .side{flex-basis:64px}
+/* one header: title, a short line, long help behind ⓘ */
+header h1{font-size:26px;line-height:1.15}
+header .htitle{display:flex;align-items:center;gap:8px}
+#pageInfo{width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;border:1px solid var(--line-strong);color:var(--muted);font:600 13px/1 Georgia,serif;font-style:italic;display:inline-grid;place-items:center}
+#pageInfo[aria-expanded=true]{color:var(--accent);border-color:var(--accent)}
+#pageInfo[hidden]{display:none}
+header .sub{font-size:13px}
+/* filter menu with tokens (rule D) */
+.fold{position:relative}
+.fbtn{display:inline-flex;align-items:center;gap:6px}
+.fbtn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fbtn .fn{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:11px;font-weight:700;display:inline-grid;place-items:center;box-sizing:border-box}
+.ftok{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 4px 0 9px;border-radius:var(--r-ctl);background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink);font-size:12.5px;font-weight:600;white-space:nowrap}
+.ftok button{min-height:20px;width:20px;padding:0;border:0;border-radius:4px;color:var(--muted);font-size:14px;line-height:1}
+.ftok button:hover{color:var(--ink)}
+.fmenu{position:absolute;z-index:40;top:calc(100% + 6px);left:0;min-width:240px;max-height:min(420px,70vh);overflow:auto;background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 16px 44px rgba(0,0,0,.45);padding:6px;display:flex;flex-direction:column;gap:1px;animation:mcin .14s var(--ease) both}
+.fmenu[hidden]{display:none}
+.fmenu .pt{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:6px 10px 4px}
+.fmenu .fitem{display:flex;align-items:center;gap:10px;justify-content:flex-start;width:100%;min-height:32px;border:0;border-radius:var(--r-ctl);padding:0 10px;font-weight:500;text-align:left;color:var(--ink);background:transparent}
+.fmenu .fitem:hover{background:var(--sunk)}
+.fmenu .fitem .fc{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px}
+.fmenu .fitem::before{content:"";width:14px;flex:0 0 14px;text-align:center;color:var(--accent);font-weight:700}
+.fmenu .fitem.on::before{content:"✓"}
+.fmenu .fitem.on{font-weight:700}
+@media (max-width:640px){button{min-height:40px}.fmenu .fitem{min-height:44px}}
+</style>
 </head>
 <body>
 <nav class="side" aria-label="Sections">
   <div class="brand"><span class="bt"><svg class="mark" width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 L32 36 L13 36 Z" fill="var(--accent)"/><path d="M32 10 L32 36 L51 36 Z" fill="var(--accent)" fill-opacity="0.6"/><path d="M6 36 H58 L48 52 H16 Z" fill="currentColor"/><path d="M16 52 L32 40 L48 52" fill="none" stroke="var(--panel)" stroke-opacity="0.25" stroke-width="2" stroke-linejoin="round"/></svg><span class="btxt">Arkstead</span></span><button id="sideToggle" type="button" aria-label="Collapse sidebar" title="Collapse sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button></div>
   <a href="#/overview" class="hub" data-hub="home" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg><span>Home</span><b class="nb" id="rvBadge" hidden></b></a>
   <div class="hsub" data-hubsub="home"><a href="#/overview" data-route="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg><span>Overview</span></a><a href="#/review" data-route="review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg><span>Needs you</span></a><a href="#/jobs" data-route="jobs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/></svg><span>Running now</span></a></div>
-  <a href="#/disc" class="hub" data-hub="bringin" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Bring in</span></a>
-  <div class="hsub" data-hubsub="bringin"><a href="#/disc" data-route="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Disc station</span></a><a href="#/history" data-route="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>Disc history</span></a><a href="#/import" data-route="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/></svg><span>Import</span></a><a href="#/sources" data-route="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.9a1 1 0 0 1-.8-.4L9.9 4.4A1 1 0 0 0 9.1 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"/></svg><span>Sources</span></a><a href="#/plan" data-route="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"/></svg><span>Plan</span></a><a href="#/music" data-route="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4"/></svg><span>Identify music</span></a></div>
   <a href="#/library" class="hub" data-hub="library" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Library</span></a>
-  <div class="hsub" data-hubsub="library"><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Browse</span></a><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find &amp; select</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a><a href="#/rebuy" data-route="rebuy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg><span>Re-buy</span></a><a href="#/ownership" data-route="ownership"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg><span>Ownership</span></a><a href="#/lost" data-route="lost"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3l-1.5 5 2.5 2-2 4"/></svg><span>Lost &amp; damaged</span></a></div>
-  <a href="#/cassettes" class="hub" data-hub="carry" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Play &amp; carry</span></a>
-  <div class="hsub" data-hubsub="carry"><a href="#/cassettes" data-route="cassettes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Cassettes</span></a><a href="#/devices" data-route="devices"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg><span>Devices</span></a><a href="#/servers" data-route="servers"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 8.5v4l3.5-2z" fill="currentColor"/></svg><span>Media servers</span></a></div>
+  <div class="hsub" data-hubsub="library"><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Browse</span></a><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find &amp; select</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a></div>
+  <a href="#/disc" class="hub" data-hub="bringin" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Bring in</span></a>
+  <div class="hsub" data-hubsub="bringin"><a href="#/disc" data-route="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Disc station</span></a><a href="#/import" data-route="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/></svg><span>Import</span></a><a href="#/sources" data-route="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.9a1 1 0 0 1-.8-.4L9.9 4.4A1 1 0 0 0 9.1 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"/></svg><span>Sources</span></a><a href="#/plan" data-route="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"/></svg><span>Plan</span></a><a href="#/music" data-route="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4"/></svg><span>Identify</span></a><a href="#/history" data-route="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>History</span></a></div>
+  <a href="#/cassettes" class="hub" data-hub="carry" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Carry</span></a>
+  <div class="hsub" data-hubsub="carry"><a href="#/cassettes" data-route="cassettes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Cassettes</span></a><a href="#/devices" data-route="devices"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg><span>Players</span></a><a href="#/servers" data-route="servers"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 8.5v4l3.5-2z" fill="currentColor"/></svg><span>Media servers</span></a></div>
+  <a href="#/rebuy" class="hub" data-hub="collection" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4z"/><path d="M7 4h10M9 11h6"/></svg><span>Collection</span></a>
+  <div class="hsub" data-hubsub="collection"><a href="#/rebuy" data-route="rebuy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg><span>Re-buy</span></a><a href="#/ownership" data-route="ownership"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg><span>Ownership</span></a><a href="#/lost" data-route="lost"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3l-1.5 5 2.5 2-2 4"/></svg><span>Lost &amp; damaged</span></a></div>
   <div style="flex:1;min-height:12px"></div>
-  <a href="#/rules" class="hub" data-hub="system" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>System</span></a>
-  <div class="hsub" data-hubsub="system"><a href="#/rules" data-route="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Rules</span></a><a href="#/backups" data-route="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Backups</span></a><a href="#/audit" data-route="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Audit log</span></a><a href="#/mcp" data-route="mcp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></a><a href="#/integrations" data-route="integrations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span>Integrations</span></a><a href="#/settings" data-route="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a></div>
+  <a href="#/settings" class="hub" data-hub="system" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
+  <div class="hsub" data-hubsub="system"><a href="#/settings" data-route="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><a href="#/rules" data-route="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Rules</span></a><a href="#/backups" data-route="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Backups</span></a><a href="#/audit" data-route="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Audit log</span></a><a href="#/mcp" data-route="mcp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></a><a href="#/integrations" data-route="integrations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span>Integrations</span></a></div>
   <button type="button" class="gotob" id="gotoBtn" aria-label="Go to… (⌘K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><span>Go to…</span><kbd>⌘K</kbd></button>
   <div class="foot"><span class="dot" id="navDot"></span> <span id="navState">Station off</span></div>
 </nav>
@@ -1331,8 +1384,8 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
   </div>
 </div>
 <header>
-  <div><h1 id="pageTitle">Arkstead</h1>
-  <span class="sub" id="sub">loading…</span><p class="muted" id="pageDesc" style="margin:4px 0 0;max-width:70ch"></p><nav class="ptabs" id="pageTabs" aria-label="Pages in this place" hidden></nav></div>
+  <div><div class="htitle"><h1 id="pageTitle">Arkstead</h1><button type="button" id="pageInfo" aria-expanded="false" aria-controls="pageDesc" aria-label="About this page" title="About this page">i</button></div>
+  <span class="sub" id="sub">loading…</span><p class="muted" id="pageDesc" style="margin:4px 0 0;max-width:70ch" hidden></p><nav class="ptabs" id="pageTabs" aria-label="Pages in this place" hidden></nav></div>
 </header>
 <div class="actpop" id="actPop" role="dialog" aria-label="What's running" hidden></div>
 <div class="actpop devpop" id="devPop" role="dialog" aria-label="Plugged-in players" hidden></div>
@@ -1745,7 +1798,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 
   <!-- ======== Library ======== -->
   <section class="card span12" data-page="library" style="display:flex;flex-direction:column;gap:14px">
-    <div class="row"><div class="tabs" id="libTabs"><button data-lib="recent">Recently added</button><button data-lib="music" class="on">Music</button><button data-lib="photos">Photos</button><button data-lib="videos">Home videos</button><button data-lib="nsfw" title="Your NSFW folder — only shown here when you open it">NSFW</button></div>
+    <div class="row"><div class="tabs" id="libTabs"><button data-lib="recent">Recently added</button><button data-lib="music" class="on">Music</button><button data-lib="photos">Photos</button><button data-lib="videos">Videos</button><button data-lib="nsfw" title="Your NSFW folder — only shown here when you open it">NSFW</button></div>
       <button id="libSelect" class="small" title="Open what's shown here in Find &amp; select, to tick items and export, favorite, put on a cassette or save as a view">Select these…</button>
       <select id="libSortSel" class="small" aria-label="Sort albums"><option value="added">Recently added</option><option value="artist">Artist A–Z</option><option value="album">Album A–Z</option><option value="year-new">Year, newest first</option><option value="year-old">Year, oldest first</option><option value="tracks">Most songs</option><option value="favs">Favorites first</option></select>
       <button id="libRebuild" class="small" title="Look through the archive again: album list, search index and views. Nothing is moved or changed.">↻ Rebuild</button>
@@ -3113,12 +3166,12 @@ setInterval(() => { if (!document.hidden && !$("[data-pane=plan]").hidden && sta
 // ================= pages =================
 const PAGE = {
   search: ["Find & select", "The workbench: narrow the whole archive down with any filter, tick what you want, then export or copy it, favorite it, put it on a cassette or save it as a view. To browse and play, use the Library."],
-  devices: ["Devices", "Players, SD cards and car sticks. Each one carries cassettes and/or a view, and catches up when it's plugged in."],
+  devices: ["Players", "Players, SD cards and car sticks. Each one carries cassettes and/or a view, and catches up when it's plugged in."],
   cassettes: ["Cassettes", "Playlists you can hold: dynamic lists from a view or a search. Put them on any device; a device that's short on space gets a trimmed copy, the cassette itself never changes."],
   integrations: ["Integrations", "Every outside service Arkstead uses or could use: what it's for, if it's set up, what's sent to it and what never is. Set each one up on its own page."],
   servers: ["Media servers", "Jellyfin and Plex: which parts of the archive they show, NSFW kept out, and a rescan after every new rip."],
   views: ["Views", "Different ways to see the same archive, built from links: nothing is copied or re-organised, and they update themselves."],
-  history: ["Disc history", "What happened to every disc: what was filed, what was copied, what's still missing and how to finish it. Accepting a disc as is takes it out of Needs you, never out of here."],
+  history: ["History", "What happened to every disc: what was filed, what was copied, what's still missing and how to finish it. Accepting a disc as is takes it out of Needs you, never out of here."],
   import: ["Import", "Drop songs, photos or videos here, or pick a folder (iCloud Drive works). They're copied into the archive like any source: checked, sorted and duplicates skipped. The originals are never changed."],
   disc: ["Disc station", "Insert a disc: it is identified, ripped or imaged, checked twice, filed and ejected."],
   overview: ["Overview", "What's in the archive and what needs you."],
@@ -3127,7 +3180,7 @@ const PAGE = {
   album: ["Album", ""],
   sources: ["Sources → Archive", "Copy from any number of drives and folders into one archive drive. Sources are only ever read."],
   plan: ["Plan", "What will happen to each file from a source, and why. Nothing is copied until you approve."],
-  music: ["Identify music", "Discs are matched by their layout and track lengths; loose tracks by their sound."],
+  music: ["Identify", "Discs are matched by their layout and track lengths; loose tracks by their sound."],
   lost: ["Lost & damaged", "Discs you own but can't rip (cracked, scratched, missing). Each track is found again: already in the archive, on your subscription, or where to buy it."],
   rebuy: ["Re-buy report", "Albums you only have at low quality — worth buying again on CD or lossless."],
   ownership: ["Ownership", "What you own and what your subscriptions already cover. Albums nobody streams are the ones your copy matters most for."],
@@ -3148,7 +3201,8 @@ function route() {
   shellRoute();
   $("#pageTitle").textContent = PAGE[curPage][0];
   $("#pageDesc").textContent = PAGE[curPage][1];
-  $("#sub").hidden = curPage === "album";
+  $("#pageDesc").hidden = true; $("#pageInfo").hidden = !PAGE[curPage][1]; $("#pageInfo").setAttribute("aria-expanded", "false");
+  $("#sub").hidden = !["overview", "sources"].includes(curPage);   // the archive stats line lives on Home, not on every page
   galPickOff();
   document.title = PAGE[curPage][0] + " · Arkstead";
   ({ overview: loadOverview, library: loadLibrary, plan: () => showTab("plan"), music: loadFp, rebuy: loadRebuy,
@@ -3303,7 +3357,7 @@ async function loadOverview() {
   $("#ovTiles").innerHTML = [
     ["Archive free", a.free != null ? fmt(a.free) : "—"], ["Albums", num(lib.albums.length)], ["My CDs", num(shelf("CD"))],
     ["Hi-Res & lossless", num(shelf("Hi-Res"))], ["MP3", num(shelf("MP3"))], ["Photos", num(lib.photos.files)],
-    ["Home videos", num(lib.videos.files)], ["Logged actions", num(au.total)]].map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join("");
+    ["Videos", num(lib.videos.files)], ["Logged actions", num(au.total)]].map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join("");
   get("/api/health").then(h => { const it = [];
     it.push(h.station ? `<span class="hp ok">● Disc station running${h.station_state ? " · " + esc(h.station_state) : ""}</span>` : `<span class="hp bad">● Disc station not running</span>`);
     it.push(`<span class="hp ok">● App server up</span>`);
@@ -3401,7 +3455,7 @@ function renderLibrary() {
   if (libTab !== "music") { $("#libFiltBar").hidden = $("#libFilt").hidden = true; return renderGallery(); }
   if (false) {
     const x = libTab === "photos" ? lib.photos : lib.videos;
-    $("#libShelves").innerHTML = ""; $("#libGrid").innerHTML = `<div class="tile" style="grid-column:1/-1"><span>${libTab === "photos" ? "Photos" : "Home videos"}</span><b>${num(x.files)} files · ${fmt(x.bytes)}</b><span>Filed by capture date in ${libTab === "photos" ? "Photos/Year/Year-Month-Day" : "Videos/Home/Year/Year-Month-Day"}. A photo browser comes later; open the folder in Finder for now.</span></div>`;
+    $("#libShelves").innerHTML = ""; $("#libGrid").innerHTML = `<div class="tile" style="grid-column:1/-1"><span>${libTab === "photos" ? "Photos" : "Videos"}</span><b>${num(x.files)} files · ${fmt(x.bytes)}</b><span>Filed by capture date in ${libTab === "photos" ? "Photos/Year/Year-Month-Day" : "Videos/Home/Year/Year-Month-Day"}. A photo browser comes later; open the folder in Finder for now.</span></div>`;
     return;
   }
   const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["fav", "★ Favorites"], ["unid", "Unidentified"], ["floating", "Floating songs"], ["unknown", "Unknown songs"], ["nocover", "No cover"], ["twice", "On two shelves"], ["virtual", "Virtual CDs"], ["ghost", "Complete your albums"], ["burned", "Burned from MP3s"]];
@@ -3533,7 +3587,7 @@ async function loadServers(force) {
   const jf = ms.servers.filter(x => x.kind === "jellyfin" && x.online), px = ms.servers.filter(x => x.kind === "plex" && x.online);
   const covBy = sg => ms.servers.flatMap(sv => (sv.libraries || []).filter(l => l.folders.some(f => f.local === sg.local || sg.local.startsWith(f.local + "/") || f.local.startsWith(sg.local + "/"))).map(l => `${sv.name} · ${l.name}`));
   $("#msSugg").innerHTML = ms.suggest.map(sg => { const cb = covBy(sg); return `<tr><td><b>${esc(sg.label)}</b><div class="path muted">${esc(sg.local)}</div>${sg.exists === false ? `<span class="chip warn">view not built yet</span>` : ""}</td>
-    <td class="small">${esc({ music: "Music", homevideos: "Home videos & photos", mixed: "Mixed" }[sg.type] || sg.type)}</td>
+    <td class="small">${esc({ music: "Music", homevideos: "Videos & photos", mixed: "Mixed" }[sg.type] || sg.type)}</td>
     <td class="small">${cb.length ? cb.map(c => `<span class="chip ok">✓ ${esc(c)}</span>`).join(" ") : `<span class="muted">not shown anywhere</span>`}</td>
     <td style="text-align:right;white-space:nowrap">${jf.map(sv => `<button class="small" data-msadd="${esc(sv.id)}" data-mslocal="${esc(sg.local)}" data-msname="${esc(sg.name)}" data-mstype="${esc(sg.type)}">Add to ${esc(sv.name)}</button>`).join(" ")}
       ${px.length ? `<button class="small" data-mscopy="${esc(sg.local)}" data-mssrv="${esc(px[0].id)}" title="Plex libraries are added in Plex: + next to Libraries → pick the type → Add folder → paste">Copy path for Plex</button>` : ""}</td></tr>`; }).join("");
@@ -3873,7 +3927,7 @@ document.addEventListener("click", e => {
 
 // ---------- Library · Recently added (each disc rip and copy run, newest first) ----------
 let recent = null, recentDays = 30, recentSeq = 0, recentAt = 0, recentKind = "";
-const RK = [["", "Everything"], ["songs", "Music"], ["photos", "Photos"], ["videos", "Home videos"], ["other", "Other"]];
+const RK = [["", "Everything"], ["songs", "Music"], ["photos", "Photos"], ["videos", "Videos"], ["other", "Other"]];
 async function renderRecent() {
   const seq = ++recentSeq;
   $("#libQ").placeholder = "Search what came in (name, artist, disc)";
@@ -4883,6 +4937,43 @@ document.addEventListener("click", e => {
   if (b.dataset.shelf !== undefined) { libShelf = b.dataset.shelf; return renderLibrary(); }
   if (b.dataset.rb) { rbMode = b.dataset.rb; return renderRebuy(); }
 });
+// ---------------- filter menu (rule D): a long row of filter chips folds into one Filter button, a tap-only menu and removable tokens
+$("#pageInfo").onclick = () => { const d = $("#pageDesc"); d.hidden = !d.hidden; $("#pageInfo").setAttribute("aria-expanded", String(!d.hidden)); };
+function foldChips(host, label, max = 5) {
+  let open = false, busy = false;
+  const ico = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg>';
+  const build = () => {
+    const chips = [...host.children].filter(c => c.matches("button.chip"));
+    if (!chips.length && host.querySelector(":scope > .fbtn")) return;   // our own rebuild, nothing new
+    host.classList.toggle("fold", chips.length > max);
+    if (chips.length <= max) return;
+    busy = true;
+    const def = chips[0], on = chips.filter(c => c !== def && c.classList.contains("on"));
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "fbtn small";
+    btn.setAttribute("aria-haspopup", "menu"); btn.setAttribute("aria-expanded", String(open));
+    btn.innerHTML = `${ico}<span>${label}</span>${on.length ? `<b class="fn">${on.length}</b>` : ""}`;
+    const pop = document.createElement("div"); pop.className = "fmenu"; pop.setAttribute("role", "menu"); pop.hidden = !open;
+    pop.innerHTML = `<div class="pt">${label}</div>`;
+    chips.forEach(c => { const m = c.textContent.match(/^(.*?)\s·\s([\d,.]+\s*\w*)$/);
+      if (m) c.innerHTML = `<span>${esc(m[1])}</span><span class="fc">${esc(m[2])}</span>`;
+      c.classList.replace("chip", "fitem"); c.setAttribute("role", "menuitemradio"); c.setAttribute("aria-checked", String(c.classList.contains("on"))); pop.appendChild(c); });
+    const toks = on.map(c => { const t = document.createElement("span"); t.className = "ftok";
+      t.innerHTML = `${esc(c.querySelector("span")?.textContent || c.textContent)}<button type="button" aria-label="Remove this filter">×</button>`;
+      t.querySelector("button").onclick = () => def.click(); return t; });
+    const set = v => { open = v; pop.hidden = !v; btn.setAttribute("aria-expanded", String(v)); if (v) (pop.querySelector(".fitem.on") || pop.querySelector(".fitem")).focus(); };
+    btn.onclick = () => set(!open);
+    pop.addEventListener("click", e => { if (e.target.closest(".fitem")) open = false; });
+    pop.addEventListener("keydown", e => { const it = [...pop.querySelectorAll(".fitem")], i = it.indexOf(document.activeElement);
+      if (e.key === "Escape") { set(false); btn.focus(); } else if (e.key === "ArrowDown") { e.preventDefault(); it[(i + 1) % it.length].focus(); } else if (e.key === "ArrowUp") { e.preventDefault(); it[(i - 1 + it.length) % it.length].focus(); } });
+    host.replaceChildren(btn, ...toks, pop);
+    host._foldClose = () => set(false);
+    busy = false;
+  };
+  new MutationObserver(() => { if (!busy) build(); }).observe(host, { childList: true });
+  document.addEventListener("pointerdown", e => { if (open && !host.contains(e.target)) host._foldClose(); });
+  build();
+}
+foldChips($("#libShelves"), "Shelf");
 let libT; $("#libQ").oninput = () => { clearTimeout(libT); libT = setTimeout(renderLibrary, 150); };
 
 // ================= sidebar collapse =================
