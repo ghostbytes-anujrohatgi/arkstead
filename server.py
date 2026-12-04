@@ -337,6 +337,11 @@ def _bg_jobs():
     except Exception: pass
     if _tidy_job.get("state") == "running": out.append(("filing", "%s · %d of %d" % (_tidy_job.get("source"), _tidy_job.get("done", 0), _tidy_job.get("total", 0)), _tidy_job))
     if _nsfw_job.get("state") == "running": out.append(("nsfw-move", "%d of %d" % (_nsfw_job.get("done", 0), _nsfw_job.get("total", 0)), _nsfw_job))
+    try:
+        for tk in list(_TASKS):
+            if tk["state"] in ("queued", "running"):
+                out.append((TASK_KINDS[tk["kind"]][1].lower().replace(" ", "-"), tk["label"] + ("" if tk["state"] == "running" else " · waiting its turn"), {"started": tk["t0"]}))
+    except NameError: pass
     return [{"id": "bg-" + c, "cmd": c, "source": src, "started": t(j).replace("-", "").replace(":", "").replace("T", "-"), "started_at": t(j), "ended": None,
              "result": "", "running": True, "code": None, "log": [], "bg": True} for c, src, j in out]
 
@@ -3036,6 +3041,76 @@ def _own_ips():
         except Exception: pass
         _OWN.update(t=time.time(), ips=ips)
     return _OWN["ips"]
+
+
+# ---------------------------------------------------------------- queued tasks (Needs you)
+# Long actions started from Needs you or the Name dialog (file a disc, identify by sound, save names) run here
+# one at a time, in the order they were asked for, so the owner can start one and move straight on to the next.
+# They show in the top bar and on Running now like any other job, and the page picks up their result later.
+_TASKS, _task_lock, _task_cv = [], threading.Lock(), threading.Condition()
+TASK_KINDS = {   # kind -> (POST path, what it's called on Running now)
+    "file-disc": ("/api/disc-name", "Filing"),
+    "hear-disc": ("/api/disc", "Identifying by sound"),
+    "hear-folder": ("/api/identify", "Identifying by sound"),
+    "save-names": ("/api/identify", "Saving names"),
+}
+
+
+def _task_worker():
+    while True:
+        with _task_cv:
+            while not any(t["state"] == "queued" for t in _TASKS): _task_cv.wait()
+            t = next(t for t in _TASKS if t["state"] == "queued"); t["state"] = "running"; t["t1"] = time.time()
+        try:
+            t["result"] = POST[TASK_KINDS[t["kind"]][0]](t["body"]); t["state"] = "done"
+        except Exception as e:
+            t["error"] = str(e) or e.__class__.__name__; t["state"] = "failed"
+        t["t2"] = time.time()
+        _review_cache["v"] = None
+        with _task_lock:                                   # keep the last 40 finished, for an hour
+            keep = [x for x in _TASKS if x["state"] in ("queued", "running") or time.time() - x.get("t2", 0) < 3600]
+            done = [x for x in keep if x["state"] in ("done", "failed")]
+            drop = {id(x) for x in done[:-40]}
+            _TASKS[:] = [x for x in keep if id(x) not in drop]
+
+
+def _task_view(t):
+    pos = [x for x in _TASKS if x["state"] == "queued"]
+    return {k: t.get(k) for k in ("id", "kind", "subject", "label", "state", "error", "t0", "t1", "t2")} | {
+        "what": TASK_KINDS[t["kind"]][1], "result": t.get("result") if t["state"] == "done" else None,
+        "ahead": pos.index(t) + (1 if any(x["state"] == "running" for x in _TASKS) else 0) if t in pos else None}
+
+
+def api_tasks(qs):
+    with _task_lock:
+        return {"tasks": [_task_view(t) for t in _TASKS]}
+
+
+def api_task_post(body):
+    if body.get("action") == "cancel":                     # only a task that hasn't started can be taken back
+        with _task_lock:
+            t = next((t for t in _TASKS if t["id"] == body.get("id")), None)
+            if not t: raise ValueError("no such task")
+            if t["state"] != "queued": raise ValueError("it has already started, so it finishes")
+            _TASKS.remove(t)
+        return {"ok": True}
+    kind, sub = body.get("kind"), str(body.get("subject") or "")[:300]
+    if kind not in TASK_KINDS: raise ValueError("unknown task")
+    if not sub: raise ValueError("what is it for?")
+    with _task_cv:
+        if any(t["subject"] == sub and t["state"] in ("queued", "running") for t in _TASKS):
+            raise ValueError("%s already has something waiting or running" % sub)
+        t = {"id": "t%d" % int(time.time() * 1000), "kind": kind, "subject": sub, "label": str(body.get("label") or sub)[:200],
+             "body": body.get("body") or {}, "state": "queued", "t0": time.time()}
+        _TASKS.append(t); _task_cv.notify()
+    media.audit("task", kind=kind, subject=sub)
+    return {"ok": True, "task": _task_view(t)}
+
+
+threading.Thread(target=_task_worker, daemon=True, name="tasks").start()
+GET.update({"/api/tasks": api_tasks})
+POST.update({"/api/task": api_task_post})
+
 
 if __name__ == "__main__":
     import paths as _paths
