@@ -1289,6 +1289,11 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .dkcn small{font-size:11px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.dkc.dkspin .hub,.dkc.dkin,.dkc.dkout{animation:none}.dkcas:hover{transform:none!important}}
 @media (max-width:640px){.deckpill .dt{display:none}.tbar{width:100%;justify-content:flex-start}}
+.netgrid{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:20px;align-items:start}
+@media (max-width:640px){.netgrid{grid-template-columns:1fr}.netqr{justify-self:start}}
+.netsw{display:flex;gap:8px;align-items:center;cursor:pointer}
+.netqr svg{width:170px;height:170px;border-radius:8px;display:block}
+.neturl{display:flex;gap:8px;align-items:center;margin:4px 0;flex-wrap:wrap}.neturl>span.small{flex-basis:100%;margin-top:-2px}.neturl a{font-family:var(--mono,ui-monospace,monospace);font-size:14px;word-break:break-all}
 </style>
 <style id="kit-v2">
 /* ===== UX overhaul step 1: compact kit (rules A–G). Later rules win over the older pill styles above. ===== */
@@ -1658,6 +1663,20 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
     </div>
   </div>
 
+  <section class="card span12" data-page="settings" id="netCard">
+    <div class="row"><h2 style="margin:0">Local network access</h2><span id="netBadge"></span></div>
+    <p class="small muted" style="margin:6px 0 12px">Open Arkstead from your phone or another computer on the same Wi-Fi — play music, browse the library and watch videos. It stays off the internet: only devices on your own network can reach it.</p>
+    <div class="netgrid">
+      <div>
+        <label class="netsw"><input type="checkbox" id="netOn"> <b>Allow devices on my network to open Arkstead</b></label>
+        <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><label class="small muted" for="netPort">Port</label><input id="netPort" type="number" min="1024" max="65535" style="width:100px"><button class="small" id="netSave">Save</button><span class="small muted" id="netPortHelp"></span></div>
+        <div id="netErr" class="small" style="color:var(--bad,#e5484d);margin-top:8px"></div>
+        <div id="netUrls" style="margin-top:12px"></div>
+        <p class="small" style="margin:12px 0 0;color:var(--warn,#f2b544)">No password yet: anyone on this Wi-Fi who knows the address can open Arkstead, including private items. Turn it off on networks you don't trust.</p>
+      </div>
+      <div id="netQr" class="netqr"></div>
+    </div>
+  </section>
   <section class="card span12" data-page="settings">
     <div class="row"><h2 style="margin:0">Where Arkstead keeps its data</h2><span id="adBadge"></span></div>
     <p class="small muted" style="margin:6px 0 12px">The catalog, disc records, look-ups, settings, audit log and rip logs. Your media is separate — it stays in the archive. By default the data sits next to the app on the archive drive.</p>
@@ -3981,8 +4000,31 @@ function adDest(key, def) {
   }
   $(`#adQ_${key}`).innerHTML = [...ad.volumes.filter(v => !ad.data.startsWith(v.path + "/") || key === "rs"), ...ad.places].map(v => `<button class="chip" data-adpick="adP_${key}" data-path="${esc(v.path)}">${esc(v.name)}${v.free != null ? " · " + fmt(v.free) + " free" : ""}</button>`).join("");
 }
+async function loadNetwork() {
+  let n; try { n = await get("/api/network"); } catch (e) { $("#netErr").textContent = e.message; return; }
+  $("#netOn").checked = n.enabled;
+  if (document.activeElement !== $("#netPort")) $("#netPort").value = n.port;
+  $("#netPortHelp").textContent = n.port === n.app_port ? "Same port as on this Mac." : `This Mac still uses ${n.app_port}.`;
+  $("#netBadge").innerHTML = n.running ? `<span class="chip ok">on</span>` : n.enabled ? `<span class="chip warn">not running</span>` : `<span class="chip">off</span>`;
+  $("#netErr").textContent = n.error || (n.running && n.firewall === "on" ? "The macOS firewall is on: if your phone can't connect, allow incoming connections for Python in System Settings › Network › Firewall." : "");
+  $("#netUrls").innerHTML = n.running && n.urls.length
+    ? `<div class="small muted" style="margin-bottom:4px">On your phone, open</div>` + n.urls.map(u => `<div class="neturl"><a href="${esc(u.url)}" target="_blank" rel="noopener">${esc(u.url)}</a><button class="small" data-netcopy="${esc(u.url)}">Copy</button><span class="small muted">${u.kind === "name" ? "by name · iPhone, iPad, Mac" : u.kind === "vpn" ? "over your VPN (e.g. Tailscale), also away from home" : "by address · any phone on this Wi-Fi"}</span></div>`).join("")
+    : n.running ? `<div class="small muted">This Mac isn't on a network right now.</div>` : "";
+  $("#netQr").innerHTML = n.running && n.qr_svg ? n.qr_svg + `<div class="small muted" style="margin-top:6px">Point your phone's camera here</div>` : "";
+}
+async function saveNetwork(body) {
+  $("#netErr").textContent = "";
+  let r = {}; try { r = await post("/api/network", body); } catch (e) { r = { error: e.message }; }
+  await loadNetwork(); if (r.error) $("#netErr").textContent = r.error;
+}
+document.addEventListener("change", e => { if (e.target.id === "netOn") saveNetwork({ enabled: e.target.checked, port: +$("#netPort").value }); });
+document.addEventListener("click", e => {
+  if (e.target.id === "netSave") saveNetwork({ port: +$("#netPort").value });
+  const c = e.target.closest("[data-netcopy]"); if (c) navigator.clipboard?.writeText(c.dataset.netcopy).then(() => toast("Address copied"), () => {});
+});
 async function loadSettings() {
   clearTimeout(adPoll);
+  loadNetwork();
   try { ad = await get("/api/appdata"); } catch (e) { $("#adData").textContent = e.message; return; }
   $("#adData").textContent = ad.data; $("#adArch").textContent = ad.archive;
   $("#adBadge").innerHTML = ad.moved ? `<span class="chip act">moved</span>` : `<span class="chip ok">default place</span>`;

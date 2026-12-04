@@ -2101,8 +2101,12 @@ class H(BaseHTTPRequestHandler):
                 pass
 
     def _host_ok(self):
-        h = (self.headers.get("Host") or "").split(":")[0]
-        return h in ("127.0.0.1", "localhost")
+        h = (self.headers.get("Host") or "").split(":")[0].lower().rstrip(".")
+        if h in ("127.0.0.1", "localhost"): return True
+        # On the local network listener, also this Mac's own names and plain IP addresses. A web page
+        # elsewhere can't make a browser send those, so the DNS-rebinding guard still holds.
+        if not LAN["srv"]: return False
+        return h in _lan_names() or (bool(getattr(self.server, "lan", False)) and bool(re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", h)))
 
     def do_GET(self):
         if not self._host_ok(): return self._send(403, {"error": "forbidden"})
@@ -2575,6 +2579,116 @@ POST.update({"/api/movie": api_movie})
 
 
 
+# ---------------- local network access (phones and other computers on the same Wi-Fi) ----------------
+NET_FILE = os.path.join(SYSTEM, "status", "_network.json")
+LAN = {"srv": None, "error": None, "lock": threading.Lock()}
+
+def _net_settings():
+    try: d = json.load(open(NET_FILE))
+    except Exception: d = {}
+    return {"enabled": bool(d.get("enabled")), "port": int(d.get("port") or PORT)}
+
+def _local_host_name():
+    try: return subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True, text=True, timeout=3).stdout.strip()
+    except Exception: return ""
+
+_NAMES = {"t": 0, "v": set()}
+def _lan_names():
+    if time.time() - _NAMES["t"] < 60: return _NAMES["v"]
+    import socket
+    n = {socket.gethostname().lower().rstrip(".")}
+    lh = _local_host_name().lower()
+    if lh: n |= {lh, lh + ".local"}
+    _NAMES["v"] = {x for x in n if x}; _NAMES["t"] = time.time()
+    return _NAMES["v"]
+
+class _DualStack(ThreadingHTTPServer):
+    """Listens on every network address, IPv4 and IPv6 (phones often reach a Mac's .local name over IPv6)."""
+    import socket as _s
+    address_family = _s.AF_INET6
+    def server_bind(self):
+        import socket
+        try: self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        except Exception: pass
+        super().server_bind()
+
+def _lan_ips():
+    """This Mac's IPv4 addresses on its networks (Wi-Fi/Ethernet first, VPN-style ones after)."""
+    out = []
+    try:
+        txt = subprocess.run(["ifconfig"], capture_output=True, text=True, timeout=3).stdout
+        for ip in re.findall(r"inet (\d+\.\d+\.\d+\.\d+)", txt):
+            if not ip.startswith(("127.", "169.254.")): out.append(ip)
+    except Exception: pass
+    home = [i for i in out if i.startswith(("192.168.", "10.")) or re.match(r"172\.(1[6-9]|2\d|3[01])\.", i)]
+    return home + [i for i in out if i not in home]
+
+def lan_apply():
+    """Start, restart or stop the network listener to match the saved settings. Returns an error or None."""
+    with LAN["lock"]:
+        old = LAN["srv"]; LAN["srv"] = None
+        if old:
+            try: old.shutdown(); old.server_close()
+            except Exception: pass
+        cfg = _net_settings(); LAN["error"] = None
+        if not cfg["enabled"]: return None
+        try:
+            try: srv = _DualStack(("::", cfg["port"]), H)
+            except OSError as e6:
+                if e6.errno == 48: raise
+                srv = ThreadingHTTPServer(("0.0.0.0", cfg["port"]), H)
+        except OSError as e:
+            LAN["error"] = ("Port %d is already used by another app — pick another." % cfg["port"]) if e.errno == 48 else str(e)
+            return LAN["error"]
+        srv.lan = True; srv.daemon_threads = True; LAN["srv"] = srv
+        threading.Thread(target=srv.serve_forever, daemon=True, name="lan").start()
+        print("Arkstead also on the local network, port %d" % cfg["port"], flush=True)
+        return None
+
+def _firewall():
+    try:
+        t = subprocess.run(["/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate"], capture_output=True, text=True, timeout=3).stdout
+        return "on" if "enabled" in t.lower() else "off"
+    except Exception: return "unknown"
+
+def api_network(qs):
+    import qr
+    cfg = _net_settings(); lh = _local_host_name()
+    urls = []
+    if cfg["enabled"] and LAN["srv"]:
+        if lh: urls.append({"url": "http://%s.local:%d" % (lh, cfg["port"]), "kind": "name"})
+        for ip in _lan_ips():
+            vpn = bool(re.match(r"100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.", ip))   # Tailscale-style addresses
+            urls.append({"url": "http://%s:%d" % (ip, cfg["port"]), "kind": "vpn" if vpn else "ip"})
+    first = next((u["url"] for u in urls if u["kind"] == "ip"), urls[0]["url"] if urls else None)
+    svg = None
+    if first:
+        m = qr.encode(first); svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' + qr.svg_rects(m, 0, 0, 200) + "</svg>"
+    return {"enabled": cfg["enabled"], "port": cfg["port"], "running": bool(LAN["srv"]), "error": LAN["error"],
+            "urls": urls, "qr_url": first, "qr_svg": svg, "firewall": _firewall(), "app_port": PORT, "name": lh}
+
+def api_network_post(b):
+    cfg = _net_settings()
+    if "enabled" in b: cfg["enabled"] = bool(b["enabled"])
+    if "port" in b:
+        try: port = int(b["port"])
+        except Exception: return {"error": "The port must be a number."}
+        if not 1024 <= port <= 65535: return {"error": "Pick a port between 1024 and 65535."}
+        cfg["port"] = port
+    os.makedirs(os.path.dirname(NET_FILE), exist_ok=True)
+    tmp = NET_FILE + ".tmp"; json.dump(cfg, open(tmp, "w")); os.replace(tmp, NET_FILE)
+    try: import archiver as ar; ar.audit_file("network-access", enabled=cfg["enabled"], port=cfg["port"])
+    except Exception: pass
+    err = lan_apply()
+    r = api_network({})
+    if err: r["error"] = err
+    return r
+
+GET.update({"/api/network": api_network})
+POST.update({"/api/network": api_network_post})
+
+
+
 if __name__ == "__main__":
     import paths as _paths
     if not _paths.CONFIGURED:
@@ -2590,6 +2704,7 @@ if __name__ == "__main__":
                      "or use PORT=8788 to start a second copy)" % PORT)
         raise
     print("Arkstead on http://127.0.0.1:%d" % PORT, flush=True)
+    lan_apply()              # the local network listener, if it's turned on in Settings
     media.watcher()          # keeps the search index and auto-updating views current
     devices.watcher()        # syncs a device when it's plugged in (if set to)
     mirror.watcher()         # runs a mirror when its drive is plugged in (if set to)
