@@ -1536,7 +1536,7 @@ def api_mcp(qs):
     importlib.reload(mcp_server)
     c = mcp_server.conf()
     py = "/opt/homebrew/bin/python3.12" if os.path.exists("/opt/homebrew/bin/python3.12") else sys.executable
-    tools = [{"name": n, "write": w, "description": d, "destructive": n in ("delete_view", "sync_device", "swap_device_view"),
+    tools = [{"name": n, "write": w, "description": d, "destructive": n in mcp_server.DESTRUCTIVE,
               "params": sorted((s.get("properties") or {}).keys())} for n, w, _, d, s in mcp_server.TOOLS]
     calls = [r for r in uiapi._load_audit() if r.get("_g") == "mcp"][:40]
     desktop = {"mcpServers": {"arkstead": {"command": py, "args": ["-I", MCP_PY]}}}
