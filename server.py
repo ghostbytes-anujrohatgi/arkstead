@@ -120,6 +120,7 @@ def _overview():
     sources = []
     if os.path.exists(DB):
         for s in q("SELECT * FROM sources ORDER BY id"):
+            if json.loads(s["config"] or "{}").get("removed"): continue     # taken off the list; its records stay
             sid = s["id"]
             f = q("SELECT COUNT(*) n, COALESCE(SUM(size),0) bytes, SUM(sha256 IS NOT NULL) hashed, "
                   "SUM(meta IS NOT NULL) meta, SUM(kind IN ('audio','image','video')) media FROM files WHERE source_id=?", sid)[0]
@@ -437,6 +438,43 @@ def api_scan(body):
     if inc: extra += ["--include"] + inc
     if nsfw: extra += ["--nsfw"] + nsfw
     return {"job": start_job("scan", name, extra)}
+
+
+def api_source(body):
+    """Edit a source's subfolders or take it off the list. Nothing on the source or in the archive is changed or
+    deleted: edit rewrites its settings (then rescans if the drive is there), remove only hides it. Adding a source
+    with the same name brings it back with its history."""
+    import archiver as ar
+    name, action = str(body.get("name") or ""), body.get("action")
+    if not name or "/" in name: raise ValueError("bad source name")
+    with jobs_lock:
+        if any(j["source"] == name and j["proc"].poll() is None for j in jobs.values()):
+            raise ValueError("a job is running for %s; wait for it to finish" % name)
+    c = sqlite3.connect(DB, timeout=30); c.row_factory = sqlite3.Row
+    try:
+        row = c.execute("SELECT * FROM sources WHERE name=?", (name,)).fetchone()
+        if not row: raise ValueError("no source called %s" % name)
+        cfg = json.loads(row["config"] or "{}")
+        clean = lambda xs: list(dict.fromkeys(str(x).strip().strip("/") for x in (xs or []) if str(x).strip().strip("/") and ".." not in str(x)))
+        if action == "edit":
+            before = {"include": cfg.get("include") or [], "nsfw": cfg.get("nsfw") or []}
+            cfg["include"], cfg["nsfw"] = clean(body.get("include")), clean(body.get("nsfw"))
+            c.execute("UPDATE sources SET config=? WHERE id=?", (json.dumps(cfg), row["id"]))
+            ar.audit(c, "source-edited", source=name, src_abs=row["root"], before=before, after={"include": cfg["include"], "nsfw": cfg["nsfw"]})
+            c.commit()
+            if os.path.isdir(row["root"]):
+                extra = [row["root"]] + (["--include"] + cfg["include"] if cfg["include"] else []) + (["--nsfw"] + cfg["nsfw"] if cfg["nsfw"] else [])
+                return {"ok": True, "job": start_job("scan", name, extra)}
+            return {"ok": True, "job": None, "note": "The drive isn't plugged in: Rebuild plan uses the new subfolders now; plug it in and save again to read folders that weren't scanned."}
+        if action == "remove":
+            cfg["removed"] = dt.datetime.now().isoformat(timespec="seconds")
+            c.execute("UPDATE sources SET config=? WHERE id=?", (json.dumps(cfg), row["id"]))
+            ar.audit(c, "source-removed", source=name, src_abs=row["root"], reason="taken off the list; records and copies kept")
+            c.commit()
+            return {"ok": True}
+        raise ValueError("unknown action")
+    finally:
+        c.close()
 
 
 # ---------------------------------------------------------------- disc station
@@ -861,7 +899,7 @@ GET = {"/api/audit": uiapi.api_audit, "/api/retry": uiapi.api_retry, "/api/discl
        "/api/plan-areas": api_plan_areas, "/api/recent": api_recent,
        "/api/lost": lambda qs: lost.status(), "/api/fp": api_fp_get, "/api/overview": api_overview, "/api/summary": api_summary, "/api/plan": api_plan, "/api/plan-groups": api_plan_groups,
        "/api/report": api_report, "/api/jobs": api_jobs, "/api/discs": api_discs, "/api/disc-history": api_disc_history}
-POST = {"/api/plan-edit": api_plan_edit, "/api/lost": lambda b: api_lost_post(b), "/api/fp": api_fp_post, "/api/run": api_run, "/api/scan": api_scan, "/api/disc": api_disc}
+POST = {"/api/plan-edit": api_plan_edit, "/api/lost": lambda b: api_lost_post(b), "/api/fp": api_fp_post, "/api/run": api_run, "/api/scan": api_scan, "/api/source": api_source, "/api/disc": api_disc}
 
 
 

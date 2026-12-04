@@ -458,6 +458,9 @@ def cmd_plan(a):
             c.execute("UPDATE files SET kind=? WHERE id=?", (k, r["id"]))
     c.commit()
     rows = c.execute("SELECT * FROM files WHERE source_id=?", (sid,)).fetchall()
+    inc = [x.strip("/") for x in cfg.get("include") or [] if x and x.strip("/")]
+    if inc:          # "only these subfolders" (it can be narrowed after a scan): files outside them aren't planned
+        rows = [r for r in rows if any(r["relpath"] == i or r["relpath"].startswith(i + "/") for i in inc)]
     meta = {r["id"]: json.loads(r["meta"] or "{}") for r in rows}
     # accepted fingerprint matches fill in missing tags (real tags always win)
     try:
