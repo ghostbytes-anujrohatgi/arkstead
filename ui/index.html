@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Arkstead</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%230b1220'/%3E%3Cpath d='M32 10 L32 36 L13 36 Z' fill='%235cc8ff'/%3E%3Cpath d='M32 10 L32 36 L51 36 Z' fill='%235cc8ff' fill-opacity='0.6'/%3E%3Cpath d='M6 36 H58 L48 52 H16 Z' fill='%23eef3fa'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1454,6 +1454,35 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
 .tgrow{display:grid;grid-template-columns:minmax(140px,1.2fr) minmax(80px,2fr) 90px auto auto;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
 .tgbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.tgbar i{display:block;height:100%;background:var(--accent)}
 </style>
+<style id="mobile-v1">
+.cxsearch input{padding-left:40px!important}   /* room for the magnifier (the compact kit reset input padding) */
+/* ===== Phones (and the folded iPhone Duo): roomier content, a labelled bottom bar, no doubled titles ===== */
+@media (max-width:640px){
+  .side{justify-content:space-around!important;height:auto!important;min-height:58px;padding:4px 4px calc(4px + env(safe-area-inset-bottom))!important;gap:0!important}
+  .side a.hub{flex:1 1 0!important;max-width:112px;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:50px!important;padding:2px 0!important;font-size:10.5px}
+  .side a.hub>span{display:block!important;font-size:10.5px;line-height:1.1;font-weight:600;white-space:nowrap}
+  .side a.hub>svg{width:21px;height:21px;flex:0 0 auto}
+  .side a.hub .nb{top:0!important;right:calc(50% - 24px)!important}
+  .side a.on::before,.side a.hub.on::before{bottom:-4px!important}
+  .wrap{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
+  .player{bottom:calc(80px + env(safe-area-inset-bottom))!important}
+  .lyrsheet{bottom:calc(80px + env(safe-area-inset-bottom))!important}
+  .uiupd{bottom:calc(84px + env(safe-area-inset-bottom))}
+  body.h1vis .abcrumb{display:none}
+  .htitle h1{font-size:26px}
+  .card{padding:14px}
+  #discCard>.row:first-child>h2,#discSub{display:none}
+  #discCard>.row:first-child{flex-wrap:wrap}
+  #discCard>.row:first-child .actions{width:100%;flex-wrap:wrap;gap:6px}
+  #discCard>.row:first-child .actions button{min-height:38px!important;padding:0 10px;font-size:14px;flex:1 1 auto}
+  .banner{font-size:15px;padding:10px 12px;margin:10px 0 6px}
+  .banner small{font-size:12.5px}
+  .hsec .hh{flex-wrap:wrap;row-gap:8px}
+  .hsec .hh .seg{order:3;flex:1 1 100%}
+  .album .aact{gap:4px!important;flex-wrap:nowrap!important}
+  .album .aact .ib{width:30px!important;height:30px!important;min-height:30px!important;flex:0 0 30px!important}
+}
+</style>
 </head>
 <body>
 <nav class="side" aria-label="Sections">
@@ -2809,7 +2838,7 @@ function renderDiscs(d) {
   let line = on ? (st.note || "Waiting for a disc") : "Station is off. Start it, then insert a disc.";
   if (on && st.state === "identifying") line = `${st.step || st.note || "Identifying the disc…"} (${elapsed(st.since)})`;
   else if (on && st.disc && ["ripping", "imaging", "working", "scanning"].includes(st.state)) line = `${st.disc} · ${st.note || st.state}`;
-  $("#discLine").textContent = `${line}  ·  drive: ${media}`;
+  $("#discLine").textContent = bcls === "busy" ? "" : `${line}  ·  drive: ${media}`;   // the busy banner already says what's being read
   const pct = st.pct;
   $("#discPct").textContent = pct != null && on ? pct.toFixed(1) + "%" : "";
   $("#discBar").style.width = (pct != null && on ? pct : 0) + "%";
@@ -9421,6 +9450,11 @@ async function loadLyricsCard() {
 $("#lyAll").onclick = async () => { try { await post("/api/lyrics", { action: "all" }); } catch (e) { alert(e.message); } loadLyricsCard(); };
 $("#lyRedo").onclick = async () => { try { await post("/api/lyrics", { action: "all", redo: true }); } catch (e) { alert(e.message); } loadLyricsCard(); };
 $("#lyStop").onclick = async () => { try { await post("/api/lyrics", { action: "stop" }); } catch (e) { alert(e.message); } setTimeout(loadLyricsCard, 600); };
+
+// ---- Phones: the top bar shows the page name only once the big page title has scrolled away
+try {
+  new IntersectionObserver(es => es.forEach(e => document.body.classList.toggle("h1vis", e.isIntersecting)), { rootMargin: "-54px 0px 0px 0px" }).observe($("#pageTitle"));
+} catch (e) {}
 </script>
 </body>
 </html>
