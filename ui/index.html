@@ -1340,6 +1340,36 @@ header .sub{font-size:13px}
 .fmenu .fitem.on::before{content:"✓"}
 .fmenu .fitem.on{font-weight:700}
 @media (max-width:640px){button{min-height:40px}.fmenu .fitem{min-height:44px}}
+
+/* ===== Home (step 2) ===== */
+.home .rvcard{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;margin:0;background:none;box-shadow:none}
+.home .rvcard:last-of-type{border-bottom:0}
+.home .rvhead{margin-bottom:4px}.home .rvhead h3{font-size:14px}
+.home .rvhead .tools,.home .rvpeek,.home .rvstep:not(.next){display:none}
+.home .rvstep{padding:4px 0;border:0;background:none}
+.home .rvstep .txt .small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56ch}
+header{display:flex;align-items:flex-start;justify-content:space-between}
+.pacts{display:flex;gap:8px;align-items:center;margin-left:auto;padding-top:4px}.pacts[hidden]{display:none}
+.home{display:flex;flex-direction:column;gap:28px;padding:0 4px}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:32px}
+@media (max-width:1000px){.hgrid{grid-template-columns:1fr}}
+.hh{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.hh h2{margin:0;font-size:17px}.hh a{margin-left:auto;font-size:13px}.hh .seg{margin-left:8px}
+.hn{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--warn);color:#1a1200;font-size:11.5px;display:inline-grid;place-items:center;box-sizing:border-box}
+.hrun{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+.hrun:last-child{border-bottom:0}.hrt{display:flex;gap:10px;justify-content:space-between;font-size:14px}
+.hrun .pbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.hrun .pbar i{display:block;height:100%;background:var(--accent)}
+.hrun .pbar.indet i{width:30%!important;animation:hind 1.4s ease-in-out infinite}@keyframes hind{0%{margin-left:-30%}100%{margin-left:100%}}
+.hadded{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.hadd{display:flex;flex-direction:column;gap:4px;padding:0;border:0;background:none;text-align:left;color:var(--ink);text-decoration:none;min-height:0;font-weight:500}
+.hadd:hover{background:none}.hadd:hover .art{outline:2px solid var(--accent)}
+.hadd .art{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--sunk);display:grid;place-items:center}
+.hadd .art img{width:100%;height:100%;object-fit:cover}.hadd .art i{font-style:normal;font-weight:800;font-size:28px;color:var(--muted)}
+.hadd .art em{position:absolute;left:6px;top:6px;font-style:normal;font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;background:rgba(5,12,24,.75);color:#fff}
+.hadd .art u{position:absolute;right:6px;bottom:6px;text-decoration:none;font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;background:rgba(5,12,24,.75);color:#fff}
+.hadd b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hadd small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home .tiles{margin-top:12px}
+@media (prefers-reduced-motion:reduce){.hrun .pbar.indet i{animation:none}}
 </style>
 </head>
 <body>
@@ -1386,6 +1416,7 @@ header .sub{font-size:13px}
 <header>
   <div><div class="htitle"><h1 id="pageTitle">Arkstead</h1><button type="button" id="pageInfo" aria-expanded="false" aria-controls="pageDesc" aria-label="About this page" title="About this page">i</button></div>
   <span class="sub" id="sub">loading…</span><p class="muted" id="pageDesc" style="margin:4px 0 0;max-width:70ch" hidden></p><nav class="ptabs" id="pageTabs" aria-label="Pages in this place" hidden></nav></div>
+  <div class="pacts" id="pageActs" hidden></div>
 </header>
 <div class="actpop" id="actPop" role="dialog" aria-label="What's running" hidden></div>
 <div class="actpop devpop" id="devPop" role="dialog" aria-label="Plugged-in players" hidden></div>
@@ -1787,14 +1818,20 @@ header .sub{font-size:13px}
   </div>
   </section>
 
-  <!-- ======== Overview ======== -->
-  <section class="card span12" data-page="overview" style="display:flex;flex-direction:column;gap:14px">
-    <div class="health" id="ovHealth" aria-label="Health"></div>
-    <div class="tiles" id="ovTiles"></div>
+  <!-- ======== Home (step 2: one dashboard) ======== -->
+  <section class="span12 home" data-page="overview">
+    <div class="hgrid">
+      <div class="hcol"><div class="hh"><h2>Needs you</h2><b class="hn" id="ovNeedN" hidden></b><a href="#/review">See all</a></div>
+        <div id="ovAttention" class="small muted">Nothing right now.</div></div>
+      <div class="hcol"><div class="hh"><h2>Running now</h2><a href="#/jobs">Jobs and logs</a></div><div id="ovRun"></div></div>
+    </div>
+    <div class="hsec"><div class="hh"><h2>Just added</h2><div class="seg" id="ovAddK" role="group" aria-label="Kind"><button data-ovk="" class="on">All</button><button data-ovk="songs">Music</button><button data-ovk="photos">Photos</button><button data-ovk="videos">Video</button></div><a href="#/library" id="ovAddAll">Open Library</a></div>
+      <div class="hadded" id="ovAdded"><p class="muted small">Loading…</p></div></div>
+    <div class="hsec"><div class="hh"><h2>At a glance</h2></div>
+      <div class="health" id="ovHealth" aria-label="Health"></div>
+      <div class="tiles" id="ovTiles"></div></div>
+    <div class="hsec"><div class="hh"><h2>Recent activity</h2><a href="#/audit">Open audit log</a></div><div id="ovRecent" class="small"></div></div>
   </section>
-  <section class="card span6" data-page="overview"><h2>Needs your attention</h2><div id="ovAttention" class="small muted">Nothing right now.</div></section>
-  <section class="card span6" data-page="overview"><h2>Recent activity</h2><div id="ovRecent" class="small"></div>
-    <div class="actions"><button onclick="location.hash='#/audit'">Open audit log</button></div></section>
 
   <!-- ======== Library ======== -->
   <section class="card span12" data-page="library" style="display:flex;flex-direction:column;gap:14px">
@@ -2361,6 +2398,7 @@ function jobStart(lane, label, opts) {
 function jobRender() {
   const pill = document.getElementById("jobPill"), pop = document.getElementById("jobPop"); if (!pill) return;
   const js = [...JOBS.values()];
+  if (typeof renderHomeRun === "function") renderHomeRun();
   pill.hidden = !js.length; if (!js.length) { pop.hidden = true; pill.setAttribute("aria-expanded", "false"); return; }
   const j = js[0], pct = j.total ? Math.round(j.done / j.total * 100) : 0;
   document.getElementById("jobTxt").textContent = `${j.label}${j.total ? ` · ${num(j.done)}/${num(j.total)}` : "…"}${js.length > 1 ? ` · +${js.length - 1}` : ""}`;
@@ -2497,7 +2535,7 @@ function renderSide(o) {
   $("#disc").innerHTML = dc.present ? `<div>${esc(dc.drive)}</div><div class="muted">${esc(dc.media || "unknown")}</div>` : `<span class="muted">No optical drive detected</span>`;
   $("#tools").innerHTML = Object.entries(o.tools).map(([t, ok]) => `<span class="pill ${ok ? "ok" : "bad"}">${esc(t)}</span>`).join("");
   const tot = o.sources.reduce((a, s) => a + s.files.bytes, 0);
-  $("#sub").textContent = `${o.sources.length} source${o.sources.length === 1 ? "" : "s"} · ${fmt(tot)} scanned · ${num(o.archived)} files archived`;
+  $("#sub").textContent = curPage === "overview" ? homeSub(o) : `${o.sources.length} source${o.sources.length === 1 ? "" : "s"} · ${fmt(tot)} scanned · ${num(o.archived)} files archived`;
   const sel = $("#planSource"), names = o.sources.map(s => s.name);
   if (sel.options.length !== names.length) sel.innerHTML = names.map(n => `<option>${esc(n)}</option>`).join("");
   if (!names.includes(state.source)) state.source = names[0] || "";
@@ -2648,7 +2686,7 @@ function updateActivity(st, jobs) {
   actPrev = { busy: !!(disc || run.length), disc: disc ? disc.disc : "", what: run[0] ? `${JOB_WORD[run[0].cmd] || run[0].cmd} ${run[0].source}` : "" };
   const pill = $("#actPill"); if (!pill) return;
   if (actFlash && Date.now() > actFlash.until) actFlash = null;
-  if (!disc && !run.length && !actFlash) { pill.hidden = true; $("#actPop").hidden = true; return; }
+  if (!disc && !run.length && !actFlash) { pill.hidden = true; $("#actPop").hidden = true; pill._data = {}; renderHomeRun(); return; }
   pill.hidden = false;
   pill.className = "actpill" + (actFlash ? (actFlash.need ? " need" : " ok") : "");
   const ring = pill.querySelector(".aring");
@@ -2668,6 +2706,7 @@ function updateActivity(st, jobs) {
   $("#actTxt").innerHTML = txt;
   pill.setAttribute("aria-label", $("#actTxt").textContent + ". Show details");
   pill._data = { disc, dRow, run };
+  if (typeof renderHomeRun === "function") renderHomeRun();
   if (!$("#actPop").hidden) renderActPop();
 }
 function actEta(d) {
@@ -3174,7 +3213,7 @@ const PAGE = {
   history: ["History", "What happened to every disc: what was filed, what was copied, what's still missing and how to finish it. Accepting a disc as is takes it out of Needs you, never out of here."],
   import: ["Import", "Drop songs, photos or videos here, or pick a folder (iCloud Drive works). They're copied into the archive like any source: checked, sorted and duplicates skipped. The originals are never changed."],
   disc: ["Disc station", "Insert a disc: it is identified, ripped or imaged, checked twice, filed and ejected."],
-  overview: ["Overview", "What's in the archive and what needs you."],
+  overview: ["Home", "What needs you, what's running and what just came in. The things waiting on you are the same list as Needs you and the bell."],
   review: ["Needs you", "Discs to name, songs to identify and copies to approve. Pick one to see its next step."],
   library: ["Library", "Everything in the archive, browsable. NSFW is kept separate."],
   album: ["Album", ""],
@@ -3202,7 +3241,8 @@ function route() {
   $("#pageTitle").textContent = PAGE[curPage][0];
   $("#pageDesc").textContent = PAGE[curPage][1];
   $("#pageDesc").hidden = true; $("#pageInfo").hidden = !PAGE[curPage][1]; $("#pageInfo").setAttribute("aria-expanded", "false");
-  $("#sub").hidden = !["overview", "sources"].includes(curPage);   // the archive stats line lives on Home, not on every page
+  $("#sub").hidden = !["overview", "sources"].includes(curPage);
+  const acts = PAGE_ACTS[curPage]; $("#pageActs").hidden = !acts; $("#pageActs").innerHTML = acts ? acts() : "";   // the archive stats line lives on Home, not on every page
   galPickOff();
   document.title = PAGE[curPage][0] + " · Arkstead";
   ({ overview: loadOverview, library: loadLibrary, plan: () => showTab("plan"), music: loadFp, rebuy: loadRebuy,
@@ -3373,15 +3413,57 @@ async function loadOverview() {
     if (c.pending) ovItems.push({ group: "plan", kind: "plan", tone: "info", id: s.name, title: s.name, why: `${num(c.pending)} copies waiting for approval`, action: "plan" });
     else if (c.approved) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} approved copies not made yet — Copy & verify puts them in the archive`, action: "plan-copy" }); });
   const nSubj = new Set(ovItems.map(x => x.id)).size;
-  if (ovItems.length) att.push(rvCards(ovItems, 3));
-  if (nSubj > 3) att.push(`<div style="padding-top:10px"><a href="#/review">All ${nSubj} on Needs you →</a></div>`);
+  if (ovItems.length) att.push(rvCards(ovItems, 4));
+  if (nSubj > 4) att.push(`<div style="padding-top:10px"><a href="#/review">All ${nSubj} on Needs you →</a></div>`);
+  $("#ovNeedN").hidden = !nSubj; $("#ovNeedN").textContent = nSubj; ovNeed = nSubj;
+  if (curPage === "overview") { $("#sub").textContent = homeSub(o); $("#pageActs").innerHTML = PAGE_ACTS.overview(); }
   if (false) rt.forEach(r => att.push(`<div class="row" style="padding:8px 0;border-bottom:1.5px solid var(--line)"><span><b class="mono">${esc(r.id)}</b> ${esc(r.notes || r.log || r.state)}</span><span class="chip ${r.state === "partial" ? "bad" : "warn"}">${esc(r.state)}</span></div>`));
   if (false) (state.discs || []).filter(d => d.state === "review").forEach(d => att.push(`<div class="row" style="padding:8px 0;border-bottom:1.5px solid var(--line)"><span><b class="mono">${esc(d.id)}</b> unidentified — name it from the sleeve</span><span class="chip warn">review</span></div>`));
   $("#ovAttention").innerHTML = att.join("") || "Nothing right now.";
   $("#ovAttention").classList.toggle("muted", !att.length); $("#ovAttention").classList.toggle("small", !att.length);
+  renderHomeRun(); loadHomeAdded();
   $("#ovRecent").innerHTML = au.rows.map(r => `<div class="row" style="padding:6px 0;border-bottom:1.5px solid var(--line)"><span>${eventChip(r)} <b>${esc(r.source || "")}</b> <span class="muted">${esc(auWhat(r).text)}</span></span><span class="mono muted">${when(r.ts)}</span></div>`).join("");
 }
 
+// ---------- Home (step 2): greeting line, Running now, Just added
+let ovNeed = 0, ovAdd = null, ovAddAt = 0, ovKind = "";
+const homeSub = o => { const h = new Date().getHours(), g = h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  return `${g} · ${ovNeed ? `${ovNeed} thing${ovNeed === 1 ? "" : "s"} need${ovNeed === 1 ? "s" : ""} you` : "nothing needs you"} · ${num((o || {}).archived)} files archived`; };
+const PAGE_ACTS = {
+  overview: () => `<button onclick="location.hash='#/import'">Import files</button>${ovNeed ? `<button class="primary" onclick="location.hash='#/review'">Review next</button>` : ""}`,
+};
+function renderHomeRun() {
+  const box = $("#ovRun"); if (!box || curPage !== "overview") return;
+  const { disc, run } = ($("#actPill") || {})._data || {}, rows = [];
+  const bar = p => `<div class="pbar ${p == null ? "indet" : ""}"><i style="width:${p || 0}%"></i></div>`;
+  if (disc) { const pct = +disc.pct || 0, eta = actEta(disc);
+    rows.push(`<a class="hrun" href="#/disc"><div class="hrt"><b>${esc(disc.disc)} · ${esc(disc.tracks && disc.state === "ripping" ? `ripping track ${disc.track || 0} of ${disc.tracks}` : disc.state)}</b><span class="muted">${pct ? pct + "%" : ""}</span></div>${bar(pct || null)}${eta ? `<small class="muted">${esc(eta)}</small>` : ""}</a>`); }
+  (run || []).forEach(j => rows.push(`<a class="hrun" href="#/jobs"><div class="hrt"><b>${esc(JOB_WORD[j.cmd] || j.cmd)}</b><span class="muted">${esc(j.source || "")}</span></div>${bar(null)}</a>`));
+  JOBS.forEach(j => { const p = j.total ? Math.round(j.done / j.total * 100) : null;
+    rows.push(`<div class="hrun"><div class="hrt"><b>${esc(j.label)}</b><span class="muted">${j.total ? `${num(j.done)} of ${num(j.total)}` : ""}</span></div>${bar(p)}${j.text ? `<small class="muted">${esc(j.text)}</small>` : ""}</div>`); });
+  const dv = $("#devPill");
+  if (dv && !dv.hidden) rows.push(`<a class="hrun" href="#/devices"><div class="hrt"><b>Players</b><span class="muted">${esc($("#devTxt").textContent)}</span></div></a>`);
+  box.innerHTML = rows.join("") || `<p class="muted small" style="margin:0">Nothing running. ${esc(/off/i.test($("#navState").textContent) ? "The disc station is off." : $("#navState").textContent + ".")}</p>`;
+}
+async function loadHomeAdded() {
+  if (!ovAdd || Date.now() - ovAddAt > 20000) { try { ovAdd = await get("/api/recent?days=30"); ovAddAt = Date.now(); } catch (e) { $("#ovAdded").innerHTML = `<p class="muted small">${esc(e.message)}</p>`; return; } }
+  const ago = w => { const t = new Date(w), d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? "today" : d === 1 ? "yesterday" : t.toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
+  const cards = [];
+  ovAdd.groups.forEach(g => {
+    const flo = g.albums.filter(a => /(^|\/)Floating songs(\/|$)/.test(a.path || ""));
+    if ((!ovKind || ovKind === "songs") && flo.length) cards.push(`<a class="hadd" href="#/library" data-ovfloat="1" title="Open Floating songs"><span class="art"><i>♪</i><em>♪ Songs</em><u>${num(g.counts.songs || 0)}</u></span><b>Floating songs</b><small>${num(flo.length)} artist${flo.length === 1 ? "" : "s"} · ${esc(g.source)} · ${ago(g.when)}</small></a>`);
+    if (!ovKind || ovKind === "songs") g.albums.filter(a => !flo.includes(a)).forEach(a => cards.push(`<button class="hadd" data-ralb="${esc(a.path)}" title="Open album"><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<i>${esc((a.album || "?").slice(0, 2))}</i>`}<em>♪ Album</em></span><b>${esc(a.album || "Untitled")}</b><small>${esc(a.artist || "")} · ${esc(g.source)} · ${ago(g.when)}</small></button>`));
+    const items = g.items.filter(x => !ovKind || ovKind === (x.kind === "video" ? "videos" : "photos"));
+    if (items.length && ovKind !== "songs") { const x = items[0], vid = x.kind === "video";
+      cards.push(`<a class="hadd" href="#/library" data-ovrecent="1"><span class="art"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}"><em>${vid ? "▶ Video" : "▦ Photos"}</em><u>${num(items.length)}</u></span><b>${esc(g.title)}</b><small>${esc(g.source)} · ${ago(g.when)}</small></a>`); }
+  });
+  $("#ovAdded").innerHTML = cards.slice(0, 12).join("") || `<p class="muted small" style="margin:0">Nothing new in the last 30 days${ovKind ? " of that kind" : ""}.</p>`;
+}
+document.addEventListener("click", e => {
+  const k = e.target.closest("[data-ovk]"); if (k) { ovKind = k.dataset.ovk; $("#ovAddK").querySelectorAll("button").forEach(b => b.classList.toggle("on", b === k)); return loadHomeAdded(); }
+  if (e.target.closest("[data-ovrecent],#ovAddAll")) { libTab = "recent"; }
+  if (e.target.closest("[data-ovfloat]")) { libTab = "music"; libShelf = "floating"; }
+});
 // ---------- Library ----------
 let lib = null, libTab = "music", libShelf = "";
 async function libRebuild() {
