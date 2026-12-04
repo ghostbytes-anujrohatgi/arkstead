@@ -1395,6 +1395,13 @@ td:has(details.kmenu[open]),tr:has(details.kmenu[open]){position:relative;z-inde
 details.dlfold{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}details.dlfold>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center}
 details.dlfold>summary::before{content:"▸";color:var(--muted)}details.dlfold[open]>summary::before{content:"▾"}details.dlfold>summary::-webkit-details-marker{display:none}
 details.dlfold[open] .dlive{margin-top:10px}
+details.kmenu.kmtext>summary{width:auto;padding:0 12px;color:var(--ink);font-weight:600;background:var(--accent);color:#06121f;border-color:transparent}
+.dfoot{display:flex;flex-direction:column;gap:2px}
+details.fold{border-top:1px solid var(--line);padding:10px 2px}details.fold>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center}
+details.fold>summary::before{content:"▸";color:var(--muted)}details.fold[open]>summary::before{content:"▾"}details.fold>summary::-webkit-details-marker{display:none}
+details.fold>ul,details.fold>p{margin:10px 0 2px}
+#pageActs details.kmenu{vertical-align:middle}
+#loList .card:has(details.kmenu[open]),#loList section:has(details.kmenu[open]){position:relative;z-index:30}
 .selbar:has(details.kmenu[open]),.card:has(>details.kmenu[open]),.row:has(details.kmenu[open]){position:relative;z-index:30}
 
 /* ===== Artists / Movies / Tags (step 3b) ===== */
@@ -1484,12 +1491,12 @@ details.dlfold[open] .dlive{margin-top:10px}
 
 
   <section class="card span12" data-page="devices">
-    <div class="row"><div><h2 style="margin:0">Your players</h2><span class="small muted" id="dSum"></span></div><span style="flex:1"></span><button class="primary" id="dNew">+ Set up a player</button></div>
+    <div class="row"><span class="small muted" id="dSum"></span><span style="flex:1"></span><button class="primary" id="dNew" hidden data-moved="page header">+ Set up a player</button></div>
     <div class="dcards" id="dList" style="margin-top:14px"></div>
   </section>
   <section class="card span12" data-page="cassettes">
    <div id="cxShelfView">
-    <div class="row" style="margin-bottom:12px"><h2 style="margin:0">Your cassettes</h2><span style="flex:1"></span><button data-cxread="1">Open a shared cassette…</button><button data-qcopen="1" title="Everything by an artist, an album, or a genre like instrumental">⚡ Quick cassette</button><button class="primary" id="cxNew">+ New cassette</button></div>
+    <div class="row" style="margin-bottom:12px" hidden data-moved="page header"><h2 style="margin:0">Your cassettes</h2><span style="flex:1"></span><button data-cxread="1">Open a shared cassette…</button><button data-qcopen="1" title="Everything by an artist, an album, or a genre like instrumental">⚡ Quick cassette</button><button class="primary" id="cxNew">+ New cassette</button></div>
     <div class="cxbar">
       <label class="cxsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><input type="search" id="cxQ" placeholder="Find a cassette, or which cassette has a song: name, song, artist, #tag" aria-label="Find a cassette or a song on one"></label>
       <select id="cxDev" aria-label="Player"></select>
@@ -1521,19 +1528,15 @@ details.dlfold[open] .dlive{margin-top:10px}
     <table class="dlist"><tbody id="dDrives"></tbody></table>
     <p class="small muted" style="margin-bottom:0">Anything that shows up as a drive works: music players, SD cards, USB sticks for the car. Drives that hold the archive or a source are never written to.</p>
   </section>
-  <section class="card span6" data-page="devices">
-    <h2>How syncing works</h2>
-    <ul class="small" style="margin:0;padding-left:18px;line-height:1.7">
+  <section class="span12 dfoot" data-page="devices">
+    <details class="fold"><summary><b>How syncing works</b></summary><ul class="small" style="margin:0;padding-left:18px;line-height:1.7">
       <li>A player is filled from its <a href="#/cassettes">cassettes</a>. When a cassette changes, the next sync catches up.</li>
       <li>Devices get <b>copies</b> (links can't reach from an SD card back to the archive). Each copy is checked with sha256.</li>
       <li>Sync is one-way. The archive is never changed by a device.</li>
       <li>Only files the archive put on the device are ever replaced or removed — it keeps a list in <span class="mono">.arkstead-sync.json</span>. Your own files there are left alone.</li>
       <li>If a cassette doesn't fit, songs are left off by your rule (favorites first, or newest first), and the tile says how many fit.</li>
-    </ul>
-  </section>
-  <section class="card span6" data-page="devices" style="border-style:dashed">
-    <div class="row"><h2 style="margin:0">Phone · driving playlists</h2><span class="chip">planned</span></div>
-    <p class="small">Via Go4 Groups. A “Drive” view (for example favorites, upbeat, under 6 minutes) gets copied to the phone with a playlist. How it reaches the phone depends on what Go4 Groups supports — folder sync, playlist import, or its own API.</p>
+    </ul></details>
+    <details class="fold"><summary><b>Phone playlists</b> <span class="chip">planned</span> <span class="small muted">will appear here as another kind of player</span></summary><p class="small">Via Go4 Groups. A “Drive” view (for example favorites, upbeat, under 6 minutes) gets copied to the phone with a playlist. How it reaches the phone depends on what Go4 Groups supports — folder sync, playlist import, or its own API.</p></details>
   </section>
 
   <section class="card span12" data-page="integrations" hidden>
@@ -1688,8 +1691,8 @@ details.dlfold[open] .dlive{margin-top:10px}
   </section>
 
   <section class="card span12" data-page="servers">
-    <div class="row"><h2 style="margin:0">Your media servers</h2><span style="flex:1"></span><button id="msAddJ" class="primary">+ Connect Jellyfin</button><button id="msAddP">+ Connect Plex</button><button id="msAddN">+ Connect Navidrome</button></div>
-    <p class="small muted" style="margin:8px 0 0">Arkstead only <b>reads</b> what each library covers, asks the server to <b>rescan</b> after new rips, and — when you press it — <b>adds a library</b> for a folder or view. It never changes or deletes media through a server. NSFW is never offered, and a library that can see it is flagged and never rescanned from here. Keys stay on this Mac and are never shown again or given to an assistant.</p>
+    <div class="row" hidden data-moved="page header"><h2 style="margin:0">Your media servers</h2><span style="flex:1"></span><button id="msAddJ" class="primary">+ Connect Jellyfin</button><button id="msAddP">+ Connect Plex</button><button id="msAddN">+ Connect Navidrome</button></div>
+    <p class="small muted" id="msAbout" hidden>Arkstead only <b>reads</b> what each library covers, asks the server to <b>rescan</b> after new rips, and — when you press it — <b>adds a library</b> for a folder or view. It never changes or deletes media through a server. NSFW is never offered, and a library that can see it is flagged and never rescanned from here. Keys stay on this Mac and are never shown again or given to an assistant.</p>
     <div id="msDetected"></div>
     <div id="msList" style="display:flex;flex-direction:column;gap:14px;margin-top:14px"><div class="muted small">Loading…</div></div>
   </section>
@@ -1964,13 +1967,13 @@ details.dlfold[open] .dlive{margin-top:10px}
     </div>
   </section>
   <section class="card span12" data-page="lost">
-    <div class="row"><div><h2 style="margin:0">Find a lost or damaged disc again</h2>
+    <div class="row"><div><h2 style="margin:0" hidden>Find a lost or damaged disc again</h2>
       <p class="small muted" style="margin:6px 0 0;max-width:820px">List the tracks from the sleeve or disc label. Each one is checked in this order: <b>1.</b> already in your archive (often on another album) · <b>2.</b> on your subscription (<span id="loSubs">Apple Music</span>) · <b>3.</b> where to buy it, cheapest first. Only track and artist names are sent to Apple's store look-up. Nothing is bought or downloaded for you.</p></div>
-      <button class="primary" id="loAdd">+ Add a disc</button></div>
+      <button class="primary" id="loAdd" hidden data-moved="page header">+ Add a disc</button></div>
     <div class="lobar"><input id="loQ" type="search" placeholder="Find a disc, artist or song" aria-label="Find a lost disc">
       <select id="loSort" aria-label="Sort"><option value="need">Most still missing first</option><option value="pct">Least recovered first</option><option value="name">Name</option><option value="added">Newest first</option></select>
       <div class="seg" id="loMode" role="group" aria-label="Layout"><button data-lomode="cards" title="Cards" aria-label="Cards"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/></svg></button><button data-lomode="table" title="Table" aria-label="Table"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div>
-      <button class="small" id="loOpenAll">Expand all</button><button class="small" id="loCloseAll">Collapse all</button></div>
+      <details class="kmenu" id="loMore"><summary aria-label="More for Lost &amp; damaged" title="More">⋯</summary><div class="kpop" role="menu"><button class="small" id="loOpenAll">Expand all</button><button class="small" id="loCloseAll">Collapse all</button></div></details></div>
   </section>
   <div class="span12" data-page="lost" id="loList" style="display:flex;flex-direction:column;gap:16px"></div>
 
@@ -3321,7 +3324,7 @@ const PAGE = {
   devices: ["Players", "Players, SD cards and car sticks. Each one carries cassettes and/or a view, and catches up when it's plugged in."],
   cassettes: ["Cassettes", "Playlists you can hold: dynamic lists from a view or a search. Put them on any device; a device that's short on space gets a trimmed copy, the cassette itself never changes."],
   integrations: ["Integrations", "Every outside service Arkstead uses or could use: what it's for, if it's set up, what's sent to it and what never is. Set each one up on its own page."],
-  servers: ["Media servers", "Jellyfin and Plex: which parts of the archive they show, NSFW kept out, and a rescan after every new rip."],
+  servers: ["Media servers", "Jellyfin, Plex and Navidrome: which parts of the archive they show, NSFW kept out, and a rescan after every new rip. Arkstead only reads what each library covers, asks for a rescan after new rips and, when you press it, adds a library for a folder or view. It never changes or deletes media on a server."],
   views: ["Views", "Different ways to see the same archive, built from links: nothing is copied or re-organised, and they update themselves."],
   history: ["History", "What happened to every disc: what was filed, what was copied, what's still missing and how to finish it. Accepting a disc as is takes it out of Needs you, never out of here."],
   import: ["Import", "Drop songs, photos or videos here, or pick a folder (iCloud Drive works). They're copied into the archive like any source: checked, sorted and duplicates skipped. The originals are never changed."],
@@ -3631,6 +3634,11 @@ let ovNeed = 0, ovAdd = null, ovAddAt = 0, ovKind = "";
 const homeSub = o => { const h = new Date().getHours(), g = h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
   return `${g} · ${ovNeed ? `${ovNeed} thing${ovNeed === 1 ? "" : "s"} need${ovNeed === 1 ? "s" : ""} you` : "nothing needs you"} · ${num((o || {}).archived)} files archived`; };
 const PAGE_ACTS = {
+  cassettes: () => `<button onclick="$('[data-qcopen]').click()" title="Everything by an artist, an album, or a genre, in one go">⚡ Quick cassette</button><button class="primary" onclick="$('#cxNew').click()">+ New cassette</button>
+    <details class="kmenu"><summary aria-label="More for Cassettes" title="More">⋯</summary><div class="kpop" role="menu"><button data-cxread="1">Open a shared cassette…</button><button onclick="$('#cxExportAll').click()">Export this list… (CSV)</button></div></details>`,
+  devices: () => `<button class="primary" onclick="$('#dNew').click()">+ Set up a player</button>`,
+  servers: () => `<details class="kmenu kmtext"><summary>+ Connect a server ▾</summary><div class="kpop" role="menu"><button onclick="$('#msAddJ').click()">Jellyfin</button><button onclick="$('#msAddP').click()">Plex</button><button onclick="$('#msAddN').click()">Navidrome</button></div></details>`,
+  lost: () => `<button class="primary" onclick="$('#loAdd').click()">+ Add a disc</button>`,
   tags: () => `<button onclick="$('#tgLookup').click()">Look up genres again</button>`,
   movies: () => `<button onclick="location.hash='#/import'">Import a movie file</button>`,
   overview: () => `<button onclick="location.hash='#/import'">Import files</button>${ovNeed ? `<button class="primary" onclick="location.hash='#/review'">Review next</button>` : ""}`,
@@ -8751,7 +8759,7 @@ async function loadLost() {
     return `<details class="lost-card lodet" data-loid="${esc(d.id)}" ${loIsOpen(d, vf) ? "open" : ""}><summary class="losum">
       <div class="row"><div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="locaret" aria-hidden="true">▸</span><b style="font-size:19px">${esc(d.title)}</b><span class="chip bad">${esc(d.condition)}</span><span class="mono small muted">${esc(d.id)}</span></div>
         <div class="small muted lonotes">${esc(d.artist)}${d.year ? " · " + esc(d.year) : ""}${d.label ? " · " + esc(d.label) : ""}${d.catalog ? " · " + esc(d.catalog) : ""} · ${d.tracks.length} tracks${d.notes ? " · " + esc(d.notes) : ""}</div></div>
-        <span class="vacts">${sm.subscription ? `<button class="primary" data-loall="${esc(d.id)}|subscription|streaming">Accept all ${sm.subscription} on Apple Music</button>` : ""}<button data-lorescan="${esc(d.id)}" title="Look for these tracks in the archive again, e.g. after importing purchases">Rescan archive</button><button data-locheck="${esc(d.id)}">Check again</button><button data-loedit="${esc(d.id)}">Edit</button><button data-loremove="${esc(d.id)}">Remove</button></span></div>
+        <span class="vacts">${sm.subscription ? `<button class="primary" data-loall="${esc(d.id)}|subscription|streaming">Accept all ${sm.subscription} on Apple Music</button>` : ""}<details class="kmenu"><summary aria-label="More for ${esc(d.id)}" title="More">⋯</summary><div class="kpop" role="menu"><button data-loedit="${esc(d.id)}">Edit… · label, catalog no., notes, condition</button><button data-locheck="${esc(d.id)}">Check again</button><button data-lorescan="${esc(d.id)}" title="Look for these tracks in the archive again, e.g. after importing purchases">Rescan archive</button><hr><button class="trashb" data-loremove="${esc(d.id)}">Remove…</button></div></details></span></div>
       <div style="display:flex;align-items:center;gap:12px;margin-top:10px"><div class="bar" style="flex:1;max-width:420px" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Recovered"><i style="width:${pct}%;${pct === 100 ? "background:var(--good)" : ""}"></i></div><b>${pct}% recovered</b>${d.resolved >= d.tracks.length && pct < 100 ? `<span class="small muted">· the rest skipped</span>` : ""}</div>
       <div class="sum"><b>${have} of ${d.tracks.length}</b><span class="small muted">recovered (archive, accepted on Apple Music, bought or already had) ·</span>${chips}${buyTotal ? `<span class="small muted">· the rest on iTunes ≈ $${buyTotal.toFixed(2)}</span>` : ""}${job}</div>
       </summary><div class="lobody">${loVcd(d)}
