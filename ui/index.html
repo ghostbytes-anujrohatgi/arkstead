@@ -2451,7 +2451,7 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
 
 <dialog id="addDlg">
   <form method="dialog" id="addForm">
-    <h3 style="margin-top:0">Add a source</h3>
+    <h3 style="margin-top:0" id="addTitle">Add a source</h3>
     <p class="small muted">The source is only read. Nothing in it is moved, renamed or deleted.</p>
     <label>Name (short, no slashes)</label><input name="name" required placeholder="cd-0001 or old-wd-drive">
     <label>Folder path</label><input name="path" required placeholder="/Volumes/OLD_DRIVE">
@@ -2616,7 +2616,9 @@ function renderSources(o) {
           <button data-run="dry-run" data-src="${esc(s.name)}" ${busy || !c.approved ? "disabled" : ""}>Dry run</button>
           <button data-run="apply" data-src="${esc(s.name)}" ${busy || !c.approved ? "disabled" : ""}>Copy &amp; verify ${num(c.approved)} files</button><hr>
           <button data-run="retry" data-src="${esc(s.name)}" ${busy || !c.error ? "disabled" : ""}>Retry ${num(c.error)} failed</button>
-          <button data-failed="${esc(s.name)}" ${c.error ? "" : "disabled"}>Show failed</button>
+          <button data-failed="${esc(s.name)}" ${c.error ? "" : "disabled"}>Show failed</button><hr>
+          <button data-srcedit="${esc(s.name)}" ${busy ? "disabled" : ""}>Edit… · only these subfolders, NSFW subfolders</button>
+          <button class="trashb" data-srcremove="${esc(s.name)}" ${busy ? "disabled" : ""}>Remove source… · nothing is deleted</button>
         </div></details>
       </div></div>`;
   }).join("");
@@ -3304,12 +3306,35 @@ let qt; $("#fQ").oninput = () => { clearTimeout(qt); qt = setTimeout(() => loadP
 const navPriv = () => { const a = $("#navPrivate"); if (a) a.hidden = !showNsfw(); };
 navPriv(); $("#hidensfw").addEventListener("change", () => { navPriv(); if (curPage === "private" && !showNsfw()) location.hash = "#/library"; });
 $("#hidensfw").onchange = e => { try { localStorage.setItem("hidensfw", e.target.checked ? "1" : "0"); } catch (_) {} loadPlan(); loadReport(); refresh(); };
-$("#addSource").onclick = () => { $("#addErr").textContent = ""; $("#addDlg").showModal(); };
+function srcDlg(edit) {   // the same dialog adds a source or edits one (name and folder then stay as they are)
+  const fm = $("#addForm"); fm.reset(); $("#addErr").textContent = "";
+  const f = { name: fm.elements.namedItem("name"), path: fm.elements.namedItem("path"), include: fm.elements.namedItem("include"), nsfw: fm.elements.namedItem("nsfw") };
+  $("#addDlg").dataset.edit = edit ? edit.name : "";
+  $("#addTitle").textContent = edit ? `Edit ${edit.name}` : "Add a source";
+  f.name.readOnly = f.path.readOnly = !!edit;
+  if (edit) { f.name.value = edit.name; f.path.value = edit.root; f.include.value = (edit.config.include || []).join(", "); f.nsfw.value = (edit.config.nsfw || []).join(", "); }
+  $("#addGo").textContent = edit ? "Save and read again" : "Start scan";
+  $("#addDlg").showModal();
+}
+$("#addSource").onclick = () => srcDlg(null);
+document.addEventListener("click", async e => {
+  const ed = e.target.closest("[data-srcedit]"), rm = e.target.closest("[data-srcremove]");
+  if (ed) { const s = (state.overview?.sources || []).find(x => x.name === ed.dataset.srcedit); if (s) srcDlg(s); }
+  if (rm) { const n = rm.dataset.srcremove;
+    if (!confirm(`Take ${n} off the list?\n\nNothing is deleted: files already copied stay in the archive, the source drive isn't touched and the audit log keeps its history. Adding a source with the same name brings it back.`)) return;
+    try { await post("/api/source", { action: "remove", name: n }); toast(`${n} is off the list. Nothing was deleted.`); if (state.source === n) state.source = ""; refresh(); }
+    catch (err) { alert(err.message); } }
+});
 $("#addForm").onsubmit = async e => {
   if (e.submitter?.value !== "ok") return;
   e.preventDefault();
   const fd = new FormData(e.target), split = v => String(v || "").split(",").map(x => x.trim()).filter(Boolean);
   try {
+    const edit = $("#addDlg").dataset.edit;
+    if (edit) {
+      const r = await post("/api/source", { action: "edit", name: edit, include: split(fd.get("include")), nsfw: split(fd.get("nsfw")) });
+      $("#addDlg").close(); toast(r.job ? `${edit}: saved, reading it again. Rebuild its plan when that's done.` : `${edit}: saved. ${r.note || ""}`); refresh(); return;
+    }
     await post("/api/scan", { name: fd.get("name"), path: fd.get("path"), include: split(fd.get("include")), nsfw: split(fd.get("nsfw")) });
     $("#addDlg").close(); e.target.reset(); showTab("jobs"); refresh();
   } catch (err) { $("#addErr").textContent = err.message; }
