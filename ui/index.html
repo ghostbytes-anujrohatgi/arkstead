@@ -1383,6 +1383,31 @@ details.kmenu[open]>summary{color:var(--ink);background:var(--sunk)}
 .kpop hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
 .kpop .trashb{color:var(--bad)}
 .selbar:has(details.kmenu[open]),.card:has(>details.kmenu[open]),.row:has(details.kmenu[open]){position:relative;z-index:30}
+
+/* ===== Artists / Movies / Tags (step 3b) ===== */
+.lpage{display:flex;flex-direction:column;gap:16px;padding:0 4px}
+.ltool{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ltool input[type=search]{flex:1;max-width:420px}
+.azrail{display:flex;gap:2px;flex-wrap:wrap}.azrail[hidden]{display:none}
+.azrail button{min-height:26px;width:26px;padding:0;border:0;font-size:12px;color:var(--muted)}.azrail button:disabled{opacity:.3}
+.argrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px}
+.arcard{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border:0;background:none;min-height:0;text-align:center;font-weight:500;scroll-margin-top:90px}
+.arcard:hover{background:var(--sunk)}
+.arcard .av{width:110px;height:110px;border-radius:50%;overflow:hidden;background:var(--sunk);display:grid;place-items:center;font-size:30px;font-weight:800;color:var(--muted)}
+.arcard .av img{width:100%;height:100%;object-fit:cover}
+.arcard b{font-size:13.5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.arcard small{font-size:12px;color:var(--muted)}
+.mvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px}
+.mvcard{display:flex;flex-direction:column;gap:4px}
+.mvcard .poster{position:relative;aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:var(--sunk)}
+.mvcard .poster img{width:100%;height:100%;object-fit:cover}
+.mvcard .poster em{position:absolute;left:6px;top:6px;font-style:normal;font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;background:rgba(5,12,24,.75);color:#fff}
+.mvcard b{font-size:13.5px}.mvcard small{font-size:12px;color:var(--muted)}.mvacts{display:flex;gap:6px;margin-top:4px}
+.mvempty{grid-column:1/-1;display:flex;flex-direction:column;gap:4px}
+.mvways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;border-top:1px solid var(--line);padding-top:14px}
+.mvways>div{display:flex;flex-direction:column;gap:4px}.mvways code{font-size:11.5px}
+@media (max-width:900px){.mvways{grid-template-columns:1fr}}
+.tglist{display:flex;flex-direction:column}
+.tgrow{display:grid;grid-template-columns:minmax(140px,1.2fr) minmax(80px,2fr) 90px auto auto;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.tgbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.tgbar i{display:block;height:100%;background:var(--accent)}
 </style>
 </head>
 <body>
@@ -1391,7 +1416,7 @@ details.kmenu[open]>summary{color:var(--ink);background:var(--sunk)}
   <a href="#/overview" class="hub" data-hub="home" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg><span>Home</span><b class="nb" id="rvBadge" hidden></b></a>
   <div class="hsub" data-hubsub="home"><a href="#/overview" data-route="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg><span>Overview</span></a><a href="#/review" data-route="review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg><span>Needs you</span></a><a href="#/jobs" data-route="jobs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/></svg><span>Running now</span></a></div>
   <a href="#/library" class="hub" data-hub="library" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Library</span></a>
-  <div class="hsub" data-hubsub="library"><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find &amp; select</span></a><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Albums</span></a><a href="#/songs" data-route="songs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Songs</span></a><a href="#/floating" data-route="floating"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Floating songs</span></a><a href="#/photos" data-route="photos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Photos</span></a><a href="#/videos" data-route="videos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Videos</span></a><a id="navPrivate" href="#/private" data-route="private"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Private</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a></div>
+  <div class="hsub" data-hubsub="library"><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find &amp; select</span></a><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Albums</span></a><a href="#/songs" data-route="songs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Songs</span></a><a href="#/artists" data-route="artists"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Artists</span></a><a href="#/floating" data-route="floating"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Floating songs</span></a><a href="#/photos" data-route="photos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Photos</span></a><a href="#/videos" data-route="videos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Videos</span></a><a href="#/movies" data-route="movies"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Movies</span></a><a id="navPrivate" href="#/private" data-route="private"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Private</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a><a href="#/tags" data-route="tags"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Tags</span></a></div>
   <a href="#/disc" class="hub" data-hub="bringin" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Bring in</span></a>
   <div class="hsub" data-hubsub="bringin"><a href="#/disc" data-route="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Disc station</span></a><a href="#/import" data-route="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/></svg><span>Import</span></a><a href="#/sources" data-route="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.9a1 1 0 0 1-.8-.4L9.9 4.4A1 1 0 0 0 9.1 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"/></svg><span>Sources</span></a><a href="#/plan" data-route="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"/></svg><span>Plan</span></a><a href="#/music" data-route="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4"/></svg><span>Identify</span></a><a href="#/history" data-route="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>History</span></a></div>
   <a href="#/cassettes" class="hub" data-hub="carry" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Carry</span></a>
@@ -1843,6 +1868,27 @@ details.kmenu[open]>summary{color:var(--ink);background:var(--sunk)}
       <div class="health" id="ovHealth" aria-label="Health"></div>
       <div class="tiles" id="ovTiles"></div></div>
     <div class="hsec"><div class="hh"><h2>Recent activity</h2><a href="#/audit">Open audit log</a></div><div id="ovRecent" class="small"></div></div>
+  </section>
+
+
+  <!-- ======== Artists / Movies / Tags (step 3b) ======== -->
+  <section class="span12 lpage" data-page="artists">
+    <div class="ltool"><input type="search" id="arQ" placeholder="Find an artist" aria-label="Find an artist"><select id="arSort" aria-label="Sort artists"><option value="name">A–Z</option><option value="albums">Most albums</option><option value="songs">Most songs</option></select><span class="small muted" id="arN"></span></div>
+    <nav class="azrail" id="arAZ" aria-label="Jump to a letter"></nav>
+    <div class="argrid" id="arGrid"><p class="muted small">Loading…</p></div>
+  </section>
+  <section class="span12 lpage" data-page="movies">
+    <div class="ltool"><input type="search" id="mvQ" placeholder="Find a movie" aria-label="Find a movie"><span class="small muted" id="mvN"></span></div>
+    <div class="mvgrid" id="mvGrid"><p class="muted small">Loading…</p></div>
+    <div class="mvways" id="mvWays">
+      <div><b>A file you already have</b><span class="small muted">MP4, MKV, AVI, MOV, M4V… kept as it is and only renamed: <code>Videos/Movies/Title (Year)/Title (Year).mp4</code></span></div>
+      <div><b>A DVD or Blu-ray rip</b><span class="small muted">The disc station makes an MKV of the main film and keeps the extras in <code>Extras/</code> next to it.</span></div>
+      <div><b>A whole disc, menus and all</b><span class="small muted">An ISO image, or the full VIDEO_TS / BDMV folder in <code>…/Disc/</code>, so the menus still work in a player that opens discs.</span></div>
+    </div>
+  </section>
+  <section class="span12 lpage" data-page="tags">
+    <div class="ltool"><input type="search" id="tgsQ" placeholder="Find a tag" aria-label="Find a tag"><span class="small muted" id="tgsN"></span></div>
+    <div class="tglist" id="tgsList"><p class="muted small">Loading…</p></div>
   </section>
 
   <!-- ======== Library ======== -->
@@ -3234,6 +3280,9 @@ const PAGE = {
   photos: ["Photos", "Filed by the day they were taken. Tap one to see it large."],
   videos: ["Videos", "Filed by the day they were filmed. Tap one to play it."],
   private: ["Private", "Your NSFW folder. Only shown when Hide NSFW names is off; never on players, phones or media servers."],
+  artists: ["Artists", "Everyone in the music library, A to Z. Tap one to see their albums."],
+  movies: ["Movies", "Every movie gets its own folder in Videos/Movies, whatever shape it came in: a file, a disc rip or a whole disc."],
+  tags: ["Tags", "Every song tag in the archive and how many songs carry it. Find the songs, or review which albums have it."],
   recent: ["Recently added", "What came in lately, newest first."],
   album: ["Album", ""],
   sources: ["Sources → Archive", "Copy from any number of drives and folders into one archive drive. Sources are only ever read."],
@@ -3274,7 +3323,7 @@ function route() {
   const acts = PAGE_ACTS[curPage]; $("#pageActs").hidden = !acts; $("#pageActs").innerHTML = acts ? acts() : "";   // the archive stats line lives on Home, not on every page
   galPickOff();
   document.title = PAGE[curPage][0] + " · Arkstead";
-  ({ overview: loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: loadFp, rebuy: loadRebuy,
+  ({ overview: loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, artists: loadArtists, movies: loadMovies, tags: loadTagsPage, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: loadFp, rebuy: loadRebuy,
      history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
   window.scrollTo(0, 0);
   if (/^#\/disc\/lookup/.test(location.hash)) setTimeout(() => {
@@ -3454,11 +3503,82 @@ async function loadOverview() {
   $("#ovRecent").innerHTML = au.rows.map(r => `<div class="row" style="padding:6px 0;border-bottom:1.5px solid var(--line)"><span>${eventChip(r)} <b>${esc(r.source || "")}</b> <span class="muted">${esc(auWhat(r).text)}</span></span><span class="mono muted">${when(r.ts)}</span></div>`).join("");
 }
 
+// ---------- Artists, Movies, Tags (step 3b)
+async function loadArtists() { if (!lib) { try { lib = await get("/api/library"); } catch (e) { $("#arGrid").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; } } renderArtists(); }
+function renderArtists() {
+  const bad = a => !a || /^_/.test(a) || /^(unknown|various unknown|untitled|audio cd)/i.test(a);
+  const by = new Map();
+  lib.albums.forEach(al => { const a = (al.artist || "").trim(); if (bad(a)) return;
+    const k = a.toLowerCase(); if (!by.has(k)) by.set(k, { name: a, albums: 0, songs: 0, cover: "" });
+    const x = by.get(k), flo = /(^|\/)Floating songs(\/|$)/.test(al.path || "");
+    if (!flo) x.albums++; x.songs += al.tracks || 0; if (!x.cover && al.cover && !flo) x.cover = al.cover; });
+  const q = $("#arQ").value.trim().toLowerCase(), sort = $("#arSort").value;
+  let list = [...by.values()].filter(x => !q || x.name.toLowerCase().includes(q));
+  list.sort(sort === "albums" ? (a, b) => b.albums - a.albums || a.name.localeCompare(b.name) : sort === "songs" ? (a, b) => b.songs - a.songs || a.name.localeCompare(b.name) : (a, b) => a.name.localeCompare(b.name));
+  const letter = n => { const c = n.normalize("NFKD")[0].toUpperCase(); return /[A-Z]/.test(c) ? c : "#"; };
+  $("#arN").textContent = `${num(list.length)} artist${list.length === 1 ? "" : "s"}`;
+  const have = new Set(list.map(x => letter(x.name)));
+  $("#arAZ").hidden = sort !== "name";
+  $("#arAZ").innerHTML = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(c => `<button type="button" data-arl="${c}" ${have.has(c) ? "" : "disabled"}>${c}</button>`).join("");
+  let last = "";
+  $("#arGrid").innerHTML = list.map(x => { const l = letter(x.name), mark = sort === "name" && l !== last ? ` id="ar-${l === "#" ? "num" : l}"` : ""; last = l;
+    const ini = x.name.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+    return `<button type="button" class="arcard"${mark} data-artist="${esc(x.name)}" title="Show ${esc(x.name)}'s albums"><span class="av">${x.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(x.cover)}">` : esc(ini)}</span><b>${esc(x.name)}</b><small>${x.albums ? `${num(x.albums)} album${x.albums === 1 ? "" : "s"} · ` : ""}${num(x.songs)} song${x.songs === 1 ? "" : "s"}</small></button>`; }).join("") || `<p class="muted small">No artist matches.</p>`;
+}
+$("#arQ").oninput = () => renderArtists(); $("#arSort").onchange = () => renderArtists();
+document.addEventListener("click", e => {
+  const l = e.target.closest("[data-arl]"); if (l) { const el = document.getElementById("ar-" + (l.dataset.arl === "#" ? "num" : l.dataset.arl)); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  const a = e.target.closest("[data-artist]"); if (a) { $("#libQ").value = a.dataset.artist; location.hash = "#/library"; }
+});
+let mvRows = null;
+async function loadMovies() {
+  try { mvRows = (await get("/api/gallery?type=video&q=" + encodeURIComponent("Videos/Movies/") + "&limit=500&sort=name")).rows.filter(r => /^Videos\/Movies\//.test(r.path)); }
+  catch (e) { $("#mvGrid").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  renderMovies();
+}
+function renderMovies() {
+  const by = new Map();
+  (mvRows || []).forEach(r => { const t = r.path.split("/")[2] || r.name; if (!by.has(t)) by.set(t, { title: t, files: [] }); by.get(t).files.push(r); });
+  const q = $("#mvQ").value.trim().toLowerCase();
+  const list = [...by.values()].filter(m => !q || m.title.toLowerCase().includes(q)).sort((a, b) => a.title.localeCompare(b.title));
+  $("#mvN").textContent = by.size ? `${num(list.length)} movie${list.length === 1 ? "" : "s"}` : "";
+  $("#mvWays").classList.toggle("lead", !by.size);
+  if (!by.size) { $("#mvGrid").innerHTML = `<div class="mvempty"><b>No movies yet.</b><span class="small muted">They show here as soon as there's a folder in <code>Videos/Movies</code>. Each movie gets one, whatever shape it came in:</span></div>`; return; }
+  $("#mvGrid").innerHTML = list.map(m => { const main = m.files.slice().sort((a, b) => (b.size || 0) - (a.size || 0))[0], ext = (main.ext || "").toUpperCase();
+    const mins = main.duration ? Math.round(main.duration / 60) : 0;
+    return `<div class="mvcard"><span class="poster"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(main.path)}"><em>${esc(ext || "FILE")}</em></span><b>${esc(m.title)}</b><small>${mins ? `${Math.floor(mins / 60)} h ${mins % 60} min · ` : ""}${num(m.files.length)} file${m.files.length === 1 ? "" : "s"}</small>
+      <span class="mvacts"><button class="small" data-mvplay="${esc(main.path)}" title="Opens in your default video app">▶ Play</button><button class="small" data-mvreveal="${esc(main.path)}">Show in Finder</button></span></div>`; }).join("") || `<p class="muted small">No movie matches.</p>`;
+}
+$("#mvQ").oninput = () => renderMovies();
+document.addEventListener("click", e => {
+  const p = e.target.closest("[data-mvplay]"); if (p) return post("/api/open", { path: p.dataset.mvplay }).then(() => toast("Opened in your default video app")).catch(err => alert(err.message));
+  const r = e.target.closest("[data-mvreveal]"); if (r) return post("/api/reveal", { path: ARCHIVE_PATH + "/" + r.dataset.mvreveal }).catch(err => alert(err.message));
+});
+let tgsCounts = null;
+async function loadTagsPage() {
+  try { tgsCounts = (await post("/api/tags", { action: "counts" })).tags || {}; } catch (e) { $("#tgsList").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  renderTagsPage();
+}
+function renderTagsPage() {
+  const q = $("#tgsQ").value.trim().toLowerCase().replace(/^#/, "");
+  const all = Object.entries(tgsCounts || {}), list = all.filter(([t]) => !q || t.toLowerCase().includes(q));
+  $("#tgsN").textContent = `${num(all.length)} tag${all.length === 1 ? "" : "s"}${q ? ` · ${num(list.length)} match` : ""}`;
+  const max = Math.max(1, ...all.map(([, n]) => n));
+  $("#tgsList").innerHTML = list.map(([t, n]) => `<div class="tgrow"><b>#${esc(t)}</b><span class="tgbar"><i style="width:${Math.max(2, Math.round(n / max * 100))}%"></i></span><span class="small muted">${num(n)} song${n === 1 ? "" : "s"}</span><button class="small" data-tgsongs="${esc(t)}">Songs</button><button class="small" data-tgreview="${esc(t)}">Review</button></div>`).join("")
+    || `<p class="muted small">${all.length ? "No tag matches." : "No song tags yet. “Look up genres” fills them in from the look-up services, and your own choices always win."}</p>`;
+}
+$("#tgsQ").oninput = () => renderTagsPage();
+document.addEventListener("click", e => {
+  const s = e.target.closest("[data-tgsongs]"); if (s) { sq = { type: ["music"], group: "track", sort: "name", tags: [s.dataset.tgsongs] }; sEditView = null; location.hash = "#/search"; return; }
+  const r = e.target.closest("[data-tgreview]"); if (r) return openTags(r.dataset.tgreview);
+});
 // ---------- Home (step 2): greeting line, Running now, Just added
 let ovNeed = 0, ovAdd = null, ovAddAt = 0, ovKind = "";
 const homeSub = o => { const h = new Date().getHours(), g = h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
   return `${g} · ${ovNeed ? `${ovNeed} thing${ovNeed === 1 ? "" : "s"} need${ovNeed === 1 ? "s" : ""} you` : "nothing needs you"} · ${num((o || {}).archived)} files archived`; };
 const PAGE_ACTS = {
+  tags: () => `<button onclick="$('#tgLookup').click()">Look up genres again</button>`,
+  movies: () => `<button onclick="location.hash='#/import'">Import a movie file</button>`,
   overview: () => `<button onclick="location.hash='#/import'">Import files</button>${ovNeed ? `<button class="primary" onclick="location.hash='#/review'">Review next</button>` : ""}`,
 };
 function renderHomeRun() {
