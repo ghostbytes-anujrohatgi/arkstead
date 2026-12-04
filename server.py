@@ -1149,7 +1149,9 @@ def api_playlist(qs):
     """Playable files for a folder (an album) or a single file, in track order."""
     rel = (qs.get("path") or [""])[0]
     full = os.path.realpath(os.path.join(ARCHIVE, rel))
-    if os.path.isdir(full):
+    if qs.get("p"):                     # a list of songs (Listening: recently / most played), in the order given
+        files = [os.path.relpath(archive_file(x), ARCHIVE) for x in qs["p"][:200]]
+    elif os.path.isdir(full):
         d = archive_file(rel, True)
         files = []                      # the folder and its sub-folders (artist → albums → discs), in name order
         for root, dirs, names in os.walk(d):
@@ -3149,6 +3151,23 @@ def _rg_auto_loop():
 threading.Thread(target=_rg_auto_loop, daemon=True, name="replaygain-auto").start()
 GET.update({"/api/replaygain": api_replaygain})
 POST.update({"/api/replaygain": api_replaygain_post})
+
+
+
+# ---------------------------------------------------------------- listening history
+def api_plays(qs):
+    import plays
+    return plays.overview()
+
+
+def api_plays_post(b):
+    import plays
+    if b.get("action") == "settings": return {"ok": True, "settings": plays.set_on(b.get("on"))}
+    return {"ok": True, "counted": plays.record(b.get("path"), b.get("secs"), b.get("device"))}
+
+
+GET.update({"/api/plays": api_plays})
+POST.update({"/api/plays": api_plays_post})
 
 
 if __name__ == "__main__":
