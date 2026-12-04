@@ -1314,6 +1314,14 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .icjob .bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:4px 0}.icjob .bar i{display:block;height:100%;background:var(--accent);width:0}
 @media (max-width:640px){.lyrsheet{top:auto;height:62vh;bottom:84px}}
 #dnDlg .rvsearch{grid-template-columns:1fr 1fr 150px auto}@media (max-width:640px){#dnDlg .rvsearch{grid-template-columns:1fr 1fr}#dnDlg .rvsearch #dnSearch{align-self:end}}
+.rvtasks{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--sunk);display:flex;flex-direction:column;gap:6px}
+.rvtasks .tkh{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--muted)}
+.rvtasks .tkr{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0}
+.rvtasks .tkr .tkt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rvtasks .tkr small{color:var(--muted)}.rvtasks .tkr.failed .tkt small{color:var(--bad)}
+.rvtasks .tki{width:16px;height:16px;flex:none;display:grid;place-items:center;font-size:12px}.rvtasks .tki.ok{color:var(--good)}.rvtasks .tki.bad{color:var(--bad)}
+.rvtasks .tki.wait{border:2px dotted var(--muted);border-radius:50%;width:12px;height:12px}
+.rvverb.tk{display:flex;align-items:center;gap:5px;color:var(--muted);font-weight:600}.rvverb.tk .rvai{width:14px;height:14px}
 </style>
 <style id="kit-v2">
 /* ===== UX overhaul step 1: compact kit (rules A–G). Later rules win over the older pill styles above. ===== */
@@ -2094,6 +2102,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
         <div class="row" style="gap:8px"><input type="search" id="rvFind" placeholder="Find in Needs you" aria-label="Find in Needs you" style="flex:1;min-height:38px"><button id="rvRefresh" class="small" title="Check again">↻</button></div>
         <div class="rvchips" id="rvChips" role="group" aria-label="Show only"></div>
         <div id="rvSummary" class="xs muted"></div>
+        <div id="rvTasks" class="rvtasks" hidden aria-live="polite"></div>
         <div id="rvQueue" class="rvqueue"></div>
         <div id="rvList" hidden></div>
       </aside>
@@ -8570,7 +8579,7 @@ document.addEventListener("input", e => {
 });
 const RV_GROUP = { discs: "Discs", lost: "Lost & damaged", plan: "Copies to approve", trash: "Arkstead's Trash", archive: "Archive check" };
 // ---- Needs you: a list on the left, the chosen one on the right; songs are identified in place
-let rvSel = null, rvKind = "all", rvSubj = [], rvClearedList = [], rvBusy = {};
+let rvSel = null, rvKind = "all", rvSubj = [], rvClearedList = [];
 try { rvSel = sessionStorage.getItem("rvSel"); rvKind = sessionStorage.getItem("rvKind") || "all"; } catch (e) {}
 const RV_KN = [["all", "All"], ["songs", "Songs to identify"], ["name", "Name a disc"], ["data", "Data discs"], ["copy", "Copies to approve"], ["fix", "Didn't finish"], ["lost", "Lost discs"]];
 const RV_GRP = [["archive", "Archive check"], ["discs", "Discs"], ["library", "Songs in the library"], ["plan", "Copies"], ["lost", "Lost & damaged"], ["other", "Other"]];
@@ -8606,7 +8615,7 @@ async function loadReview(retry) {
   rvClearedList = r.cleared || [];
   if (rvKind !== "all" && !rvSubj.some(x => x.kinds.has(rvKind))) rvKind = "all";
   if (!rvSubj.some(x => x.id === rvSel && (rvKind === "all" || x.kinds.has(rvKind)))) rvSel = (rvSubj.find(x => rvKind === "all" || x.kinds.has(rvKind)) || {}).id || null;
-  rvRenderSide(); rvRenderDetail();
+  rvRenderTasks(); rvRenderSide(); rvRenderDetail();
 }
 function rvRenderSide() {
   const q = ($("#rvFind").value || "").trim().toLowerCase(), had = document.activeElement && document.activeElement.closest && document.activeElement.closest("#rvQueue");
@@ -8620,7 +8629,7 @@ function rvRenderSide() {
     h += `<div class="rvgh">${gl}</div>` + xs.map(x => { const d = rvDisc(x.id), it = x.its[0];
       const name = x.group === "library" ? x.id.split("/").pop() : x.group === "archive" ? it.title : x.id;
       const sub = d && d.artist && d.album ? `${d.artist} — ${d.album}` : it.why;
-      return `<button type="button" class="rvqi ${x.id === rvSel ? "on" : ""}" data-rvsel="${esc(x.id)}" aria-current="${x.id === rvSel}"><span class="rvdot ${x.tone}" aria-hidden="true"></span><span class="rvqt"><b class="${x.group === "discs" ? "mono" : ""}">${esc(name)}</b><small>${esc(sub)}</small></span><span class="rvverb">${x.kinds.has("data") ? "Decide" : RV_VERB[it.kind] || "Open"}</span></button>`; }).join(""); });
+      return `<button type="button" class="rvqi ${x.id === rvSel ? "on" : ""}" data-rvsel="${esc(x.id)}" aria-current="${x.id === rvSel}"><span class="rvdot ${x.tone}" aria-hidden="true"></span><span class="rvqt"><b class="${x.group === "discs" ? "mono" : ""}">${esc(name)}</b><small>${esc(sub)}</small></span>${tkOf(x.id) ? `<span class="rvverb tk">${tkOf(x.id).state === "running" ? `<span class="rvai spin" aria-hidden="true"></span>${esc(tkOf(x.id).what)}…` : "Waiting its turn"}</span>` : `<span class="rvverb">${x.kinds.has("data") ? "Decide" : RV_VERB[it.kind] || "Open"}</span>`}</button>`; }).join(""); });
   if (!rvSubj.length) h = `<div class="rvdone">✓ Nothing is waiting on you.</div>`;
   else if (!shown.length) h = `<p class="small muted">Nothing matches.</p>`;
   if (rvClearedList.length) h += `<details class="rvcleared"><summary class="xs muted">${num(rvClearedList.length)} hidden or accepted</summary>${rvClearedList.map(it => `<div class="rvcl"><span class="small"><b>${esc(it.title)}</b><br><span class="muted xs">${it.cleared.action === "accept" ? "Accepted as is" : "Hidden"} ${when(it.cleared.at)}</span></span><button class="small" data-rvact="restore" data-rvkey="${esc(it.key)}">Bring back</button></div>`).join("")}</details>`;
@@ -8629,7 +8638,11 @@ function rvRenderSide() {
 }
 const rvKeyBox = id => `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>Identifying by sound needs a free AcoustID key</b><small>At acoustid.org/new-application register an application (name Arkstead, version 1.0), then paste the API key it lists. Your user key won't work here.</small>
   <div class="row" style="gap:8px;margin-top:8px"><input id="rvKeyIn" placeholder="application API key" autocomplete="off" style="flex:1;min-width:180px"><button class="primary" data-rvkey2="${esc(id)}">Save key</button></div></div></div>`;
-const rvBusyBox = n => `<div class="rvans q"><span class="rvai spin" aria-hidden="true"></span><div class="rvat"><b>Listening to ${num(n)} song${n === 1 ? "" : "s"}…</b><small>Each one is fingerprinted and looked up on AcoustID. About ${Math.max(5, Math.round(n * 1.5))} seconds; you can keep using the app.</small></div></div>`;
+const rvBusyBox = (t, n) => {
+  const hear = /^hear/.test(t.kind), wait = t.state === "queued";
+  const what = hear ? `Listening to ${num(n)} song${n === 1 ? "" : "s"}` : t.kind === "save-names" ? "Saving the names into the songs" : "Tagging & filing, then checking the audio is unchanged";
+  const how = hear ? `Each one is fingerprinted and looked up on AcoustID. About ${Math.max(5, Math.round(n * 1.5))} seconds.` : `About ${Math.max(10, n * 4)} seconds.`;
+  return `<div class="rvans q"><span class="rvai ${wait ? "" : "spin"}" aria-hidden="true">${wait ? "…" : ""}</span><div class="rvat"><b>${wait ? `Waiting its turn${t.ahead ? ` (${num(t.ahead)} ahead)` : ""}: ` : ""}${what}${wait ? "" : "…"}</b><small>${wait ? "Things you start here run one at a time, in order." : how} It runs in the background: go on to the next item, the result shows here when it's done.</small></div>${wait ? `<div class="rvacts"><button data-tkcancel="${esc(t.id)}">Take it back</button></div>` : ""}</div>`; };
 async function rvRenderDetail() {
   const box = $("#rvDetail"), sj = rvSubj.find(x => x.id === rvSel);
   if (!sj) { box.innerHTML = rvSubj.length ? `<p class="muted">Pick something on the left.</p>` : `<div class="rvempty"><b>✓ Nothing is waiting on you.</b><p class="muted small">New discs to name, songs to identify and copies to approve show up here.</p></div>`; return; }
@@ -8659,13 +8672,13 @@ async function rvDiscSongs(sj) {
   const folder = info.folder, items = folder ? await discItems(folder).catch(() => []) : [];
   const body = $("#rvBody"); if (!body || body.dataset.for !== id) return;
   const tr = info.tracks || [], heard = {}; (info.heard || []).forEach(t => heard[t.n] = t);
-  const got = tr.map(t => heard[t.n] && heard[t.n].heard).filter(Boolean), busy = rvBusy[id];
+  const got = tr.map(t => heard[t.n] && heard[t.n].heard).filter(Boolean), busy = tkOf(id);
   const cnt = k => { const m = {}; got.forEach(h => { const v = h[k]; if (v) m[v] = (m[v] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
   const albums = cnt("album"), artists = cnt("artist"), one = albums.length === 1 && got.length >= Math.max(1, tr.length / 2), part = tr.length - got.length;
   const sc = got.map(h => Math.round(h.score * 100)), lo = Math.min(...sc), hi = Math.max(...sc), pct = got.length ? (lo === hi ? hi : lo + "–" + hi) + "% sure" : "";
   const step = busy || !got.length ? 2 : 3;
   let ans;
-  if (busy) ans = rvBusyBox(tr.length);
+  if (busy) ans = rvBusyBox(busy, tr.length);
   else if (!info.key_set && !got.length) ans = rvKeyBox(id);
   else if (one) {
     const al = albums[0][0], h0 = got[0], art = artists[0][0], dest = `Music/CD/${art}/${h0.year ? h0.year + " - " : ""}${al}`;
@@ -8679,7 +8692,7 @@ async function rvDiscSongs(sj) {
     <div class="rvacts"><button class="primary" data-rvhear="${esc(id)}">Identify each song by sound</button>${folder ? `<button data-discplay="${esc(folder)}|0" data-whole="1">▶ Play the disc</button>` : ""}<button data-dname="${esc(id)}">Type it from the sleeve…</button></div>`;
   const rows = tr.map((t, i) => { const h = heard[t.n] && heard[t.n].heard;
     return `<tr><td><button class="plib" data-discplay="${esc(folder || "")}|${i}" aria-label="Play track ${t.n}" ${items[i] ? "" : "disabled"}>▶</button></td><td class="mono muted">${String(t.n).padStart(2, "0")}</td>
-    <td>${h ? `<b>${esc(h.title)}</b>` : `<span class="muted">${esc(busy ? "listening…" : heard[t.n] ? "not recognised" : t.title || "Track " + t.n)}</span>`}</td><td class="muted">${h ? esc(h.artist || "") : ""}</td><td class="muted">${h ? esc((h.album || "") + (h.year ? ` (${h.year})` : "")) : ""}</td>
+    <td>${h ? `<b>${esc(h.title)}</b>` : `<span class="muted">${esc(busy && /^hear/.test(busy.kind) ? "listening…" : heard[t.n] ? "not recognised" : t.title || "Track " + t.n)}</span>`}</td><td class="muted">${h ? esc(h.artist || "") : ""}</td><td class="muted">${h ? esc((h.album || "") + (h.year ? ` (${h.year})` : "")) : ""}</td>
     <td>${h ? `<span class="rvconf ${h.score >= 0.9 ? "hi" : "mid"}">${Math.round(h.score * 100)}%</span>` : ""}</td><td class="mono muted">${dkT(t.seconds)}</td></tr>`; }).join("");
   body._info = info;
   body.innerHTML = `<div class="rvst"><span class="done">1 Listen</span><span class="${step === 2 ? "on" : "done"}">2 Identify by sound</span><span class="${step === 3 ? "on" : ""}">3 File it</span></div>` + ans
@@ -8692,10 +8705,10 @@ async function rvLibSongs(sj) {
   try { res = await post("/api/identify", { action: "results", path }); } catch (e) {}
   const items = await discItems(path).catch(() => []);
   const body = $("#rvBody"); if (!body || body.dataset.for !== path) return;
-  const busy = rvBusy[path], heard = {}; (res.tracks || []).forEach(t => heard[t.file] = t);
+  const busy = tkOf(path), heard = {}; (res.tracks || []).forEach(t => heard[t.file] = t);
   const files = items.map(x => x.path.split("/").pop()), got = files.filter(f => heard[f] && heard[f].heard), sure = got.filter(f => heard[f].heard.score >= 0.9);
   let ans;
-  if (busy) ans = rvBusyBox(files.length);
+  if (busy) ans = rvBusyBox(busy, files.length);
   else if (!sj.its[0].key_set && !got.length) ans = rvKeyBox(path);
   else if (got.length) ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>${num(got.length)} of ${num(files.length)} songs recognised</b><small>Apply writes the title, artist, album and year into each song's tags in the archive. The sound is checked unchanged, file names stay as they are, and every change is in the audit log.</small></div>
       <div class="rvacts"><button data-rvlhear="${esc(path)}">Listen again</button><button class="primary" data-rvlapply="${esc(path)}" ${sure.length ? "" : "disabled"}>Apply ${num(sure.length)} that are 90%+ sure</button></div></div>`;
@@ -8704,22 +8717,15 @@ async function rvLibSongs(sj) {
     <div class="rvacts"><button class="primary" data-rvlhear="${esc(path)}">Identify each song by sound</button>${files.length ? `<button data-discplay="${esc(path)}|0" data-whole="1">▶ Play them</button>` : ""}<a class="btnlink" href="#/library">Open the Library</a></div>`;
   const rows = files.map((f, i) => { const h = heard[f] && heard[f].heard;
     return `<tr><td><button class="plib" data-discplay="${esc(path)}|${i}" aria-label="Play ${esc(f)}">▶</button></td><td class="mono small">${esc(f)}</td>
-      <td>${h ? `<b>${esc(h.title)}</b> <span class="muted">· ${esc(h.artist || "")}</span>` : `<span class="muted">${busy ? "listening…" : heard[f] ? "not recognised" : ""}</span>`}</td><td class="muted">${h ? esc((h.album || "") + (h.year ? ` (${h.year})` : "")) : ""}</td>
+      <td>${h ? `<b>${esc(h.title)}</b> <span class="muted">· ${esc(h.artist || "")}</span>` : `<span class="muted">${busy && /^hear/.test(busy.kind) ? "listening…" : heard[f] ? "not recognised" : ""}</span>`}</td><td class="muted">${h ? esc((h.album || "") + (h.year ? ` (${h.year})` : "")) : ""}</td>
       <td>${h ? `<span class="rvconf ${h.score >= 0.9 ? "hi" : "mid"}">${Math.round(h.score * 100)}%</span>` : ""}</td><td>${h ? `<button class="small" data-rvlapply1="${esc(path)}" data-file="${esc(f)}">Apply</button>` : ""}</td></tr>`; }).join("");
   body._heard = heard;
   body.innerHTML = ans + `<div class="tablewrap rvtw"><table class="rvtt"><thead><tr><th></th><th>File</th><th>Heard as</th><th>From</th><th>Sure</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="muted small">No songs found in this folder.</td></tr>`}</tbody></table></div>`;
   discMark();
 }
-async function rvHear(id) {
-  rvBusy[id] = true; rvRenderDetail();
-  try {
-    const lib = id.includes("/"), r = lib ? await post("/api/identify", { path: id }) : await post("/api/disc", { action: "identify-tracks", id });
-    if (r.state === "no-key") toast("Identifying by sound needs a free AcoustID application key");
-    else if (r.state === "bad-key") alert("AcoustID says the saved key isn't valid. It needs an application key, not your user key: register an application named Arkstead at acoustid.org/new-application and paste the API key it lists.");
-    else toast(`Recognised ${num(r.heard)} of ${num(r.total)} songs`);
-    if (r.state === "no-key") rvSubj.forEach(x => x.its.forEach(i => i.key_set = false));
-  } catch (e) { alert(e.message); }
-  delete rvBusy[id]; if (curPage === "review") loadReview();
+function rvHear(id) {
+  const lib = id.includes("/");
+  return tkStart(lib ? "hear-folder" : "hear-disc", id, `${lib ? id.split("/").pop() : id}: identify each song by sound`, lib ? { path: id } : { action: "identify-tracks", id });
 }
 document.addEventListener("click", async e => {
   const s = e.target.closest("[data-rvsel]");
@@ -8739,27 +8745,12 @@ document.addEventListener("click", async e => {
   if (f) { const info = $("#rvBody")._info, id = f.dataset.rvfile; if (!info) return;
     const hs = {}; (info.heard || []).forEach(t => hs[t.n] = t.heard); const got = Object.values(hs).filter(Boolean);
     const top = k => { const m = {}; got.forEach(x => { if (x[k]) m[x[k]] = (m[x[k]] || 0) + 1; }); return (Object.entries(m).sort((a, b) => b[1] - a[1])[0] || [""])[0]; };
-    const acts = f.closest(".rvacts"), was = acts ? acts.innerHTML : "", n = info.tracks.length;
-    if (acts) acts.innerHTML = `<span class="rvai spin" style="width:22px;height:22px" aria-hidden="true"></span><span class="small" role="status">Tagging & filing ${num(n)} songs, then checking the audio is unchanged. About ${Math.max(10, n * 4)} seconds; you can keep using the app.</span>`;
-    try { const r = await post("/api/disc-name", { id, artist: top("artist"), album: top("album"), year: top("year"), conductor: "", mix: false, tracks: info.tracks.map(t => ({ n: t.n, title: (hs[t.n] || {}).title || "" })) });
-      toast(`${id} filed to ${r.disc.dest}. Audio checked unchanged`);
-      const b = $("#rvBody"); if (b && b.dataset.for === id) b.innerHTML = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>Filed</b><small>${esc(r.disc.dest)} · audio checked unchanged. Moving on…</small></div></div>`;
-      rvSubj = rvSubj.filter(x => x.id !== id); if (rvSel === id) rvSel = null; rvRenderSide();
-      refresh(); setTimeout(() => loadReview(), 1800); }
-    catch (err) { if (acts && acts.isConnected) acts.innerHTML = was; alert(err.message); }
-    return; }
+    return tkStart("file-disc", id, `${id} → ${top("artist")} — ${top("album")}`, { id, artist: top("artist"), album: top("album"), year: top("year"), conductor: "", mix: false, tracks: info.tracks.map(t => ({ n: t.n, title: (hs[t.n] || {}).title || "" })) }); }
   const lo = e.target.closest("[data-rvloose]");
   if (lo) { const info = $("#rvBody")._info, id = lo.dataset.rvloose; if (!info) return;
     const hs = {}; (info.heard || []).forEach(t => hs[t.n] = t.heard); const n = info.tracks.length, named = info.tracks.filter(t => hs[t.n]).length;
     if (!confirm(`Keep ${id} as ${num(n)} floating songs?\n\nEach song gets its own title and artist and no album, so players list it under its artist. ${n - named ? `${num(n - named)} not recognised are saved with artist Unknown (Library › Unknown songs). ` : ""}The files stay together in Music/CD/Floating songs/${id}. The audio is checked unchanged.`)) return;
-    const acts = lo.closest(".rvacts"), was = acts ? acts.innerHTML : "";
-    if (acts) acts.innerHTML = `<span class="rvai spin" style="width:22px;height:22px" aria-hidden="true"></span><span class="small" role="status">Tagging ${num(n)} floating songs, then checking the audio is unchanged. About ${Math.max(10, n * 4)} seconds; you can keep using the app.</span>`;
-    try { const r = await post("/api/disc-name", { id, loose: true, tracks: info.tracks.map(t => { const h = hs[t.n] || {}; return { n: t.n, title: h.title || "", artist: h.artist || "", from: h.album || "" }; }) });
-      toast(`${id} kept as floating songs in ${r.disc.dest}. Audio checked unchanged`);
-      const b = $("#rvBody"); if (b && b.dataset.for === id) b.innerHTML = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>Kept as floating songs</b><small>${esc(r.disc.dest)} · audio checked unchanged. Moving on…</small></div></div>`;
-      rvSubj = rvSubj.filter(x => x.id !== id); if (rvSel === id) rvSel = null; rvRenderSide(); refresh(); setTimeout(() => loadReview(), 1800); }
-    catch (err) { if (acts && acts.isConnected) acts.innerHTML = was; alert(err.message); }
-    return; }
+    return tkStart("file-disc", id, `${id} → floating songs`, { id, loose: true, tracks: info.tracks.map(t => { const h = hs[t.n] || {}; return { n: t.n, title: h.title || "", artist: h.artist || "", from: h.album || "" }; }) }); }
   const m = e.target.closest("[data-rvmix]");
   if (m) { await openName(m.dataset.rvmix); dnSetMix(true);
     const arts = {}; (dnInfo.heard || []).forEach(t => { const a = t.heard && t.heard.artist; if (a) arts[a] = (arts[a] || 0) + 1; });
@@ -8769,10 +8760,7 @@ document.addEventListener("click", async e => {
   if (ap) { const path = ap.dataset.rvlapply || ap.dataset.rvlapply1, heard = $("#rvBody")._heard || {};
     const files = ap.dataset.file ? [ap.dataset.file] : Object.keys(heard).filter(x => heard[x].heard && heard[x].heard.score >= 0.9);
     const its = files.map(x => Object.assign({ file: x }, heard[x].heard));
-    ap.disabled = true; ap.textContent = "Saving…";
-    try { const r = await post("/api/identify", { action: "apply", path, items: its }); toast(`Names saved into ${num(r.applied)} song${r.applied === 1 ? "" : "s"}${r.failed.length ? `; ${num(r.failed.length)} couldn't be changed: ${r.failed[0].error}` : ""}`); }
-    catch (err) { alert(err.message); }
-    loadReview(); return; }
+    return tkStart("save-names", path, `${path.split("/").pop()}: save ${num(its.length)} name${its.length === 1 ? "" : "s"}`, { action: "apply", path, items: its }, !ap.dataset.file); }
 });
 function rvOpen(id) { rvSel = id; rvKind = "all"; rvSet("rvSel", id); rvSet("rvKind", "all"); if (curPage === "review") loadReview(); else location.hash = "#/review"; }
 $("#rvFind").addEventListener("input", () => rvRenderSide());
@@ -8941,8 +8929,10 @@ $("#dnSave").onclick = async () => {
   const tracks = [...document.querySelectorAll("[data-dnt]")].map(i => { const n = i.dataset.dnt;
     return { n: +n, title: i.value, composer: mix ? "" : $(`[data-dnc="${n}"]`).value, artist: mix ? $(`[data-dna="${n}"]`).value : "", from: mix ? $(`[data-dnf="${n}"]`).value : "" }; });
   try {
-    const r = await post("/api/disc-name", { id: dnInfo.disc.id, artist: $("#dnArtist").value, album: $("#dnAlbum").value, year: $("#dnYear").value, conductor: $("#dnCond").value, tracks, mix });
-    $("#dnDlg").close(); toast(`${dnInfo.disc.id} filed to ${r.disc.dest} — audio checked unchanged`); nowId = null; refresh(); loadReviewBadge(true); if (curPage === "review") loadReview();
+    const id = dnInfo.disc.id, ar = $("#dnArtist").value.trim(), al = $("#dnAlbum").value.trim();
+    if (!mix && !ar && !al) throw new Error("Type at least the artist or the album.");
+    await tkStart("file-disc", id, `${id} → ${[ar, al].filter(Boolean).join(" — ") || "mix"}`, { id, artist: $("#dnArtist").value, album: $("#dnAlbum").value, year: $("#dnYear").value, conductor: $("#dnCond").value, tracks, mix });
+    $("#dnDlg").close(); nowId = null;
   } catch (e) { $("#dnErr").textContent = e.message; }
   b.disabled = false; b.textContent = "Save and file";
 };
@@ -9522,6 +9512,64 @@ function plQualRender(it) {
     + (ear ? " Ear adjustment processes the sound in the browser (at the device's own rate) to apply your EQ." : "");
   q.hidden = false;
 }
+
+// ---- Background tasks: long Needs you actions queue on the server and run one at a time,
+// so the owner can start one and go straight on to the next item. Results come back here on any page.
+let tkList = [], tkSeen = null, tkTimer = null, tkSig = "";
+const tkLive = t => t.state === "queued" || t.state === "running";
+const tkOf = sub => tkList.find(t => t.subject === sub && tkLive(t));
+async function tkStart(kind, subject, label, body, advance = true) {
+  let r;
+  try { r = await post("/api/task", { kind, subject, label, body }); } catch (e) { toast(e.message); throw e; }
+  tkList.push(r.task);
+  toast(r.task.ahead ? `Queued: ${label}. ${num(r.task.ahead)} ahead of it; go on to the next item.` : `Started: ${label}. It runs in the background; go on to the next item.`);
+  if (curPage === "review") {
+    if (advance && rvSel === subject) { const shown = [...document.querySelectorAll("#rvQueue [data-rvsel]")].map(b => b.dataset.rvsel);
+      const nxt = shown.slice(shown.indexOf(subject) + 1).concat(shown.slice(0, shown.indexOf(subject))).find(x => !tkOf(x));
+      if (nxt) { rvSel = nxt; rvSet("rvSel", nxt); } }
+    rvRenderTasks(); rvRenderSide(); rvRenderDetail();
+  }
+  tkLoad();
+  return r.task;
+}
+function tkFinished(t) {
+  const r = t.result || {}, name = t.subject.includes("/") ? t.subject.split("/").pop() : t.subject;
+  if (t.state === "failed") toast(`${t.what} ${name} didn't work: ${t.error}`);
+  else if (t.kind === "file-disc") toast(r.disc ? `${name} filed to ${r.disc.dest}. Audio checked unchanged` : `${name} filed`);
+  else if (t.kind === "save-names") toast(`Names saved into ${num(r.applied || 0)} song${r.applied === 1 ? "" : "s"} in ${name}${(r.failed || []).length ? `; ${num(r.failed.length)} couldn't be changed: ${r.failed[0].error}` : ""}`);
+  else if (r.state === "no-key") { toast("Identifying by sound needs a free AcoustID application key"); rvSubj.forEach(x => x.its.forEach(i => i.key_set = false)); }
+  else if (r.state === "bad-key") toast("AcoustID says the saved key isn't valid. It needs an application key, not your user key (acoustid.org/new-application).");
+  else toast(`${name}: recognised ${num(r.heard || 0)} of ${num(r.total || 0)} songs`);
+}
+async function tkLoad() {
+  clearTimeout(tkTimer);
+  try { tkList = (await get("/api/tasks")).tasks; } catch (e) { tkTimer = setTimeout(tkLoad, 5000); return; }
+  const first = tkSeen === null; if (first) tkSeen = new Set();
+  let ended = false;
+  for (const t of tkList) if (!tkLive(t) && !tkSeen.has(t.id)) { tkSeen.add(t.id); if (!first) { tkFinished(t); ended = true; } }
+  const sig = tkList.map(t => t.id + t.state + (t.ahead || "")).join();
+  if (ended) { loadReviewBadge(true); if (typeof refresh === "function") refresh(); }
+  if (curPage === "review" && sig !== tkSig) { rvRenderTasks(); if (ended) loadReview(); else { rvRenderSide(); const sj = rvSel && tkList.find(t => t.subject === rvSel); if (sj) rvRenderDetail(); } }
+  tkSig = sig;
+  if (tkList.some(tkLive)) tkTimer = setTimeout(tkLoad, 2500);
+}
+function rvRenderTasks() {
+  const box = $("#rvTasks"); if (!box) return;
+  const live = tkList.filter(tkLive), done = tkList.filter(t => !tkLive(t) && Date.now() / 1000 - (t.t2 || 0) < 1800).slice(-4).reverse();
+  box.hidden = !live.length && !done.length; if (box.hidden) return;
+  const row = t => { const icon = t.state === "running" ? `<span class="rvai spin tki" aria-hidden="true"></span>` : t.state === "queued" ? `<span class="tki wait" aria-hidden="true"></span>` : t.state === "done" ? `<span class="tki ok">✓</span>` : `<span class="tki bad">!</span>`;
+    const sub = t.state === "running" ? `${t.what}…` : t.state === "queued" ? `waiting${t.ahead ? ` · ${num(t.ahead)} ahead` : ""}` : t.state === "done" ? `done at ${new Date(t.t2 * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : (t.error || "failed");
+    return `<div class="tkr ${t.state}">${icon}<span class="tkt">${esc(t.label)}<br><small>${esc(sub)}</small></span>${t.state === "queued" ? `<button class="small" data-tkcancel="${esc(t.id)}" title="Take it out of the line">Take back</button>` : t.state !== "running" && t.state !== "done" && rvSubj.some(x => x.id === t.subject) ? `<button class="small" data-rvsel="${esc(t.subject)}">Open</button>` : ""}</div>`; };
+  box.innerHTML = `<div class="tkh">In the background${live.length ? ` · ${num(live.length)} going` : ""}<span style="flex:1"></span><a class="xs" href="#/jobs">Running now</a></div>` + live.concat(done).map(row).join("");
+}
+document.addEventListener("click", async e => {
+  const c = e.target.closest("[data-tkcancel]"); if (!c) return;
+  c.disabled = true;
+  try { await post("/api/task", { action: "cancel", id: c.dataset.tkcancel }); toast("Taken back. Nothing was done to it."); } catch (err) { toast(err.message); }
+  tkLoad(); if (curPage === "review") { tkList = tkList.filter(t => t.id !== c.dataset.tkcancel); rvRenderTasks(); rvRenderSide(); rvRenderDetail(); }
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tkLoad(); });
+tkLoad();
 </script>
 </body>
 </html>
