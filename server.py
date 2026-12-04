@@ -2960,6 +2960,15 @@ GET.update({"/api/integrity": api_integrity})
 POST.update({"/api/integrity": api_integrity_post})
 
 
+
+# ---- the page's version: an open tab compares it to spot an update and reload itself
+def api_ui_version(qs):
+    st = os.stat(os.path.join(HERE, "ui", "index.html"))
+    return {"v": "%d-%d" % (st.st_mtime_ns, st.st_size)}
+
+
+GET.update({"/api/ui-version": api_ui_version})
+
 if __name__ == "__main__":
     import paths as _paths
     if not _paths.CONFIGURED:
