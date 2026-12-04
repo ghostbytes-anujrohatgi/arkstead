@@ -2093,6 +2093,12 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
     <div class="icstats" id="lyStats" style="margin-bottom:10px"></div>
     <div class="actions" style="margin-top:0"><button class="primary" id="lyAll">Find lyrics for every song</button><button id="lyStop" hidden>Stop</button><button class="small" id="lyRedo" hidden title="Ask LRCLIB again for songs it didn't have last time">Try the not-found ones again</button><span class="small muted" id="lyRes"></span></div>
     <div class="icjob" id="lyJob" hidden><div class="bar"><i id="lyBar"></i></div><div class="small muted" id="lyJobT"></div></div>
+    <h2 style="margin-top:22px">Even volume (ReplayGain)</h2>
+    <p class="small muted" style="margin-top:0">Each song's loudness is measured and written into it as a ReplayGain tag, so players that read it (phones, iPods, Rockbox, Plexamp, Navidrome) play loud and quiet albums at about the same volume. Only the tag is added: the sound itself isn't changed, and every song is checked afterwards. Songs that already have their own ReplayGain tags are left alone. FLAC and MP3 for now.</p>
+    <div class="icstats" id="rgStats" style="margin-bottom:10px"></div>
+    <label class="small" style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="rgAuto"> Level new albums by themselves (a few minutes after a rip or copy is filed)</label>
+    <div class="actions" style="margin-top:0"><button class="primary" id="rgAll">Level every album…</button><button id="rgStop" hidden>Stop</button><span class="small muted" id="rgRes"></span></div>
+    <div class="icjob" id="rgJob" hidden><div class="bar"><i id="rgBar"></i></div><div class="small muted" id="rgJobT"></div></div>
 </section>
 
   <!-- ======== Lost & damaged ======== -->
@@ -3595,7 +3601,7 @@ function route() {
   const acts = PAGE_ACTS[curPage]; $("#pageActs").hidden = !acts; $("#pageActs").innerHTML = acts ? acts() : "";   // the archive stats line lives on Home, not on every page
   galPickOff();
   document.title = PAGE[curPage][0] + " · Arkstead";
-  ({ overview: loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, artists: loadArtists, movies: loadMovies, tags: loadTagsPage, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: () => { loadFp(); loadLyricsCard(); }, rebuy: loadRebuy,
+  ({ overview: loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, artists: loadArtists, movies: loadMovies, tags: loadTagsPage, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: () => { loadFp(); loadLyricsCard(); loadRgCard(); }, rebuy: loadRebuy,
      history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, decisions: loadDecisions, trash: loadTrash, check: loadCheck, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
   window.scrollTo(0, 0);
   if (/^#\/disc\/lookup/.test(location.hash)) setTimeout(() => {
@@ -9570,6 +9576,30 @@ document.addEventListener("click", async e => {
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) tkLoad(); });
 tkLoad();
+
+// ---- Even volume (ReplayGain)
+let rgCardT = null;
+async function loadRgCard() {
+  let s; try { s = await get("/api/replaygain"); } catch (e) { $("#rgRes").textContent = e.message; return; }
+  const j = s.job, run = j.state === "running";
+  $("#rgStats").innerHTML = [["Songs", s.songs], ["Levelled", s.tagged], ["Had their own", s.already], ["Still to do", s.todo], ["Not supported yet", s.unsupported]]
+    .map(([k, v]) => `<div class="tile"><span>${k}</span><b>${num(v)}</b></div>`).join("");
+  $("#rgAuto").checked = !!s.settings.auto_new;
+  $("#rgAll").hidden = run; $("#rgStop").hidden = !run; $("#rgAll").disabled = !s.todo;
+  $("#rgAll").textContent = s.tagged ? `Level ${num(s.todo)} more song${s.todo === 1 ? "" : "s"}…` : "Level every album…";
+  const last = j.state === "done" || j.state === "stopped" ? `Last run: ${num(j.written)} song${j.written === 1 ? "" : "s"} levelled${j.skipped ? `, ${num(j.skipped)} had their own tags` : ""}${j.failed ? `, ${num(j.failed)} couldn't be (${j.errors[0] ? j.errors[0].error : ""})` : ""}${j.state === "stopped" ? " · stopped" : ""}.` : "";
+  $("#rgRes").textContent = run ? "" : last || (s.todo ? `About ${Math.max(1, Math.round(s.todo * 5 / 60))} min for ${num(s.todo)} songs.` : "");
+  $("#rgJob").hidden = !run;
+  if (run) { $("#rgBar").style.width = (j.total ? j.done / j.total * 100 : 0).toFixed(1) + "%"; $("#rgJobT").textContent = `${num(j.done)} of ${num(j.total)} songs · ${num(j.albums)} albums${j.current ? ` · ${j.current}` : ""}`; }
+  clearTimeout(rgCardT); if (run && curPage === "music") rgCardT = setTimeout(loadRgCard, 2000);
+}
+$("#rgAll").onclick = async () => {
+  const n = $("#rgAll").textContent.match(/[\d,]+/); 
+  if (!confirm(`Write ReplayGain tags into ${n ? n[0] + " songs" : "every song still to do"}?\n\nOnly a small tag is added to each file; the sound isn't changed, and each song is checked afterwards. Players and your backup mirror will see the files as updated. It pauses while the disc station is reading.\n\nYou can stop it any time, and undo it in Decisions (the tags come back out).`)) return;
+  try { await post("/api/replaygain", { action: "all" }); toast("Levelling the volume in the background · it's on Running now"); } catch (e) { alert(e.message); } setTimeout(loadRgCard, 400);
+};
+$("#rgStop").onclick = async () => { try { await post("/api/replaygain", { action: "stop" }); } catch (e) { alert(e.message); } setTimeout(loadRgCard, 800); };
+$("#rgAuto").onchange = async () => { try { await post("/api/replaygain", { action: "settings", auto_new: $("#rgAuto").checked }); toast($("#rgAuto").checked ? "New albums get levelled by themselves" : "New albums are left as they are"); } catch (e) { alert(e.message); } };
 </script>
 </body>
 </html>

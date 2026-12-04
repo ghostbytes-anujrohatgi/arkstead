@@ -336,6 +336,10 @@ def _bg_jobs():
         if j.get("state") == "running": out.append(("coverage", "%d of %d albums" % (j.get("done", 0), j.get("total", 0)), j))
     except Exception: pass
     if _tidy_job.get("state") == "running": out.append(("filing", "%s · %d of %d" % (_tidy_job.get("source"), _tidy_job.get("done", 0), _tidy_job.get("total", 0)), _tidy_job))
+    try:
+        import replaygain as _RG
+        if _RG.JOB.get("state") == "running": out.append(("even-volume", "%d of %d songs" % (_RG.JOB.get("done", 0), _RG.JOB.get("total", 0)), _RG.JOB))
+    except Exception: pass
     if _nsfw_job.get("state") == "running": out.append(("nsfw-move", "%d of %d" % (_nsfw_job.get("done", 0), _nsfw_job.get("total", 0)), _nsfw_job))
     try:
         for tk in list(_TASKS):
@@ -2691,6 +2695,7 @@ def api_decisions(qs):
             r["way"] = "undo" if any(k in dismissed for k in keys) else "moot"
             if r["way"] == "moot": r["note"] = "the notice changed since, so it shows again by itself"
         elif e["kind"] == "archive-accept": r["way"] = "undo"
+        elif e["kind"] == "replaygain": r["way"] = "undo"
         elif e["kind"] == "lyrics-remove":
             tid = e["undo"].get("trash_id")
             if D.trash_has(tid): r["way"] = "undo"
@@ -2765,6 +2770,10 @@ def api_decisions_post(b):
         import integrity as _I
         _I.unaccept(e["undo"]["row"])
         msg = "Flagged again in Archive check"
+    elif e["kind"] == "replaygain":
+        import replaygain as _RG
+        n = _RG.undo_async(e["undo"].get("folders") or [], e["undo"].get("started"))
+        msg = "Taking the ReplayGain tags back out of %d song%s in the background" % (n, "" if n == 1 else "s")
     elif e["kind"] == "lyrics-remove":
         import lyrics as _L
         D.trash_restore(e["undo"]["trash_id"]); _L.restored(e["undo"]["path"])
@@ -3110,6 +3119,36 @@ def api_task_post(body):
 threading.Thread(target=_task_worker, daemon=True, name="tasks").start()
 GET.update({"/api/tasks": api_tasks})
 POST.update({"/api/task": api_task_post})
+
+
+
+# ---------------------------------------------------------------- even volume (ReplayGain)
+def api_replaygain(qs):
+    import replaygain as RG
+    return RG.summary()
+
+
+def api_replaygain_post(b):
+    import replaygain as RG
+    a = b.get("action")
+    if a == "all": return RG.start(None, kind="all")
+    if a == "stop": return RG.stop()
+    if a == "settings": return {"ok": True, "settings": RG.set_settings(auto_new=bool(b.get("auto_new")))}
+    raise ValueError("unknown action")
+
+
+def _rg_auto_loop():
+    import replaygain as RG
+    time.sleep(90)
+    while True:
+        try: RG.auto_tick()
+        except Exception: pass
+        time.sleep(300)
+
+
+threading.Thread(target=_rg_auto_loop, daemon=True, name="replaygain-auto").start()
+GET.update({"/api/replaygain": api_replaygain})
+POST.update({"/api/replaygain": api_replaygain_post})
 
 
 if __name__ == "__main__":
