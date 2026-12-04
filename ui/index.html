@@ -1299,6 +1299,8 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .toastpop .tundo{margin-left:12px;height:26px;padding:0 10px;font-size:13px}
 .dctbl td{vertical-align:top}.dctbl .way{white-space:nowrap;text-align:right}.dctbl tr.undone td{opacity:.6}
 .trtbl td{vertical-align:middle}.trtbl summary{white-space:nowrap}.trtbl .acts{display:flex;gap:6px;justify-content:flex-end;align-items:center}
+.icstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}.icstats div{border:1px solid var(--line);border-radius:var(--r-ctl);padding:8px 10px}.icstats span{display:block;font-size:12px;color:var(--muted)}.icstats b{font-size:17px}
+.ictbl td{vertical-align:top}.ictbl .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
 </style>
 <style id="kit-v2">
 /* ===== UX overhaul step 1: compact kit (rules A–G). Later rules win over the older pill styles above. ===== */
@@ -1456,7 +1458,7 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
   <div class="hsub" data-hubsub="collection"><a href="#/rebuy" data-route="rebuy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg><span>Re-buy</span></a><a href="#/ownership" data-route="ownership"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg><span>Ownership</span></a><a href="#/lost" data-route="lost"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3l-1.5 5 2.5 2-2 4"/></svg><span>Lost &amp; damaged</span></a></div>
   <div style="flex:1;min-height:12px"></div>
   <a href="#/settings" class="hub" data-hub="system" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
-  <div class="hsub" data-hubsub="system"><a href="#/settings" data-route="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><a href="#/rules" data-route="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Rules</span></a><a href="#/backups" data-route="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Backups</span></a><a href="#/trash" data-route="trash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Trash</span></a><a href="#/audit" data-route="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Audit log</span></a><a href="#/mcp" data-route="mcp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></a><a href="#/integrations" data-route="integrations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span>Integrations</span></a></div>
+  <div class="hsub" data-hubsub="system"><a href="#/settings" data-route="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><a href="#/rules" data-route="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Rules</span></a><a href="#/backups" data-route="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Backups</span></a><a href="#/check" data-route="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="M8.5 12.5l2.3 2.3 4.7-5"/></svg><span>Archive check</span></a><a href="#/trash" data-route="trash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Trash</span></a><a href="#/audit" data-route="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Audit log</span></a><a href="#/mcp" data-route="mcp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></a><a href="#/integrations" data-route="integrations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span>Integrations</span></a></div>
   <button type="button" class="gotob" id="gotoBtn" aria-label="Go to… (⌘K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><span>Go to…</span><kbd>⌘K</kbd></button>
   <div class="foot"><span class="dot" id="navDot"></span> <span id="navState">Station off</span></div>
 </nav>
@@ -1672,6 +1674,32 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
     <div class="row" style="flex-wrap:wrap;gap:10px"><b id="dcCount"></b><span style="flex:1"></span><label class="small"><input type="checkbox" id="dcCan"> Only ones I can undo</label></div>
     <div class="tablewrap" style="max-height:none;margin-top:10px"><table class="dctbl"><thead><tr><th>When</th><th>Item</th><th>Decision</th><th>What it did</th><th style="text-align:right">Way back</th></tr></thead><tbody id="dcRows"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table></div>
     <p class="small muted" style="margin:10px 0 0">Each decision and each undo is also a line in the <a href="#/audit">Audit log</a>.</p>
+  </section>
+  <section class="card span12" data-page="check">
+    <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center"><b id="icSum">Loading…</b><span style="flex:1"></span>
+      <button class="small" id="icFull">Check everything now</button><button class="small" id="icStop" hidden>Stop</button></div>
+    <div id="icJob" class="small muted" style="margin-top:8px" hidden><div class="pbar" style="height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:6px"><i id="icBar" style="display:block;height:100%;width:0;background:var(--accent)"></i></div><span id="icJobT"></span></div>
+    <div class="icstats" id="icStats"></div>
+  </section>
+  <section class="card span12" data-page="check" id="icProbCard" hidden>
+    <h2 style="margin:0 0 8px">Needs a look</h2>
+    <div class="tablewrap" style="max-height:none"><table class="ictbl"><thead><tr><th>File</th><th>What happened</th><th>Since</th><th></th></tr></thead><tbody id="icRows"></tbody></table></div>
+  </section>
+  <section class="card span8" data-page="check">
+    <h2>Schedule</h2>
+    <label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="icOn"> Re-read a slice of the archive every day</label>
+    <label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0">Read the whole archive once every <select id="icCycle"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="60">60 days</option><option value="90">90 days</option></select> <span class="muted" id="icPerDay"></span></label>
+    <label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="icMirror"> Check plugged-in mirror drives once a week (500 files each time)</label>
+    <p class="small muted" style="margin:8px 0 0">Daily checks wait while the disc station is reading, so they never slow a rip. "Check everything now" reads the whole archive in one go (roughly 30–60 minutes per 100 GB on this drive) and can be stopped any time.</p>
+  </section>
+  <section class="card span4" data-page="check">
+    <h2>How it works</h2>
+    <ul class="small" style="margin:0;padding-left:18px;line-height:1.6">
+      <li>The first read records a checksum for every file.</li>
+      <li>Later reads compare. A file whose content changed while its size and date didn't was changed by the drive, not by you: that's damage.</li>
+      <li>Files Arkstead rewrote on purpose (tags, covers) get a new checksum. Moves are followed. Files that went to the Trash or that you removed aren't flagged.</li>
+      <li>It only reads. Bringing back a good copy from a mirror moves the damaged one to Arkstead's Trash first.</li>
+    </ul>
   </section>
   <section class="card span12" data-page="trash">
     <div class="row" style="flex-wrap:wrap;gap:10px"><b id="trSum">Loading…</b><span style="flex:1"></span><button class="small" id="trReveal">Show in Finder</button><button class="small" id="trEmpty">Empty Trash now…</button></div>
@@ -3430,6 +3458,7 @@ const PAGE = {
   decisions: ["Decisions", "Every choice you made about a disc or source — keeping what was read, hiding a notice, setting a disc aside — what it did, and a way back."],
   trash: ["Trash", "Arkstead's own Trash on the archive drive. Things wait here for 30 days before they're deleted for good, so you can always restore them."],
   settings: ["Settings", "Arkstead's own data — the catalog, disc records, settings and logs: where it lives, backing it up, restoring it, moving it."],
+  check: ["Archive check", "Re-reads every file in the archive now and then and makes sure none of them changed on their own."],
   backups: ["Backups", "A second, verified copy of the whole archive on another drive. Nothing on it is ever deleted."],
   mcp: ["AI & MCP", "Let Claude search the archive, build views and sync devices — with the same guardrails, every call audited."],
   audit: ["Audit log", "Every copy, rip, move, rename and deletion — full paths, drives and checksums."],
@@ -3462,7 +3491,7 @@ function route() {
   galPickOff();
   document.title = PAGE[curPage][0] + " · Arkstead";
   ({ overview: loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, artists: loadArtists, movies: loadMovies, tags: loadTagsPage, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: loadFp, rebuy: loadRebuy,
-     history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, decisions: loadDecisions, trash: loadTrash, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
+     history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, decisions: loadDecisions, trash: loadTrash, check: loadCheck, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
   window.scrollTo(0, 0);
   if (/^#\/disc\/lookup/.test(location.hash)) setTimeout(() => {
     const c = $("#lookupCard"); c.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -3620,6 +3649,8 @@ async function loadOverview() {
     if (h.free_pct != null) it.push(`<span class="hp ${h.free_pct < 15 ? "bad" : h.free_pct < 25 ? "warn" : "ok"}">● Archive ${h.free_pct}% free (${fmt(h.free)})${h.free_pct < 15 ? " — running low" : ""}</span>`);
     it.push(h.tools_missing.length ? `<span class="hp warn">● Missing tools: ${h.tools_missing.map(esc).join(", ")}</span>` : `<span class="hp ok">● Tools all found</span>`);
     it.push(h.mirrors ? (h.last_verify ? `<span class="hp ok">● Last integrity check ${when(h.last_verify)}${h.last_verify_result ? " · " + esc(h.last_verify_result) : ""}</span>` : `<span class="hp warn">● Mirror never checked</span>`) : `<span class="hp muted">● No mirror set up</span>`);
+    if (h.check) it.push(h.check.problems ? `<a class="hp bad" href="#/check">● Archive check: ${num(h.check.problems)} file${h.check.problems === 1 ? "" : "s"} need a look</a>`
+      : h.check.last_run ? `<a class="hp ok" href="#/check">● Archive checked ${when(h.check.last_run)}</a>` : `<a class="hp warn" href="#/check">● Archive never checked</a>`);
     $("#ovHealth").innerHTML = it.join(""); }).catch(() => {});
   const att = [];
   const rv = await loadReviewBadge(true);
@@ -8122,6 +8153,7 @@ function rvBtn(it) {
   return it.action === "name" ? `<button class="primary" data-dname="${esc(it.id)}">${it.kind === "disc-titles" ? "Add titles" : it.kind === "disc-check" ? "Check name" : "Name it"}</button>`
     : it.action === "lost" ? `<button onclick="location.hash='#/lost'">Open</button>`
     : it.action === "trash" ? `<button class="primary" onclick="location.hash='#/trash'">Open the Trash</button>`
+    : it.action === "archive" ? `<button class="primary" onclick="location.hash='#/check'">Open Archive check</button>`
     : it.action === "plan" ? `<span style="display:inline-flex;gap:6px"><button data-planfor="${esc(it.id)}">Review</button><button class="primary" data-run="approve-apply" data-src="${esc(it.id)}">Copy into the archive</button></span>`
     : it.action === "plan-copy" ? `<span style="display:inline-flex;gap:6px"><button data-planfor="${esc(it.id)}">Review</button><button class="primary" data-run="apply" data-src="${esc(it.id)}">Copy into the archive</button></span>`
     : `<span style="display:inline-flex;gap:6px">${(state.overview?.sources || []).some(s => s.name === it.id && planCounts(s).pending) ? `<button data-planfor="${esc(it.id)}">Review plan</button>` : ""}<button onclick="location.hash='#/disc'">Disc station</button><button class="small" data-log="${esc(it.id)}">Log</button></span>`;
@@ -8223,6 +8255,54 @@ $("#kpGo").onclick = async () => {
   } catch (e) { $("#kpErr").textContent = e.message; }
   b.disabled = false;
 };
+// ---- System › Archive check (integrity.py): rolling re-read of the archive
+let icTimer = null, icData = null;
+async function loadCheck() {
+  try { icData = await get("/api/integrity"); } catch (e) { $("#icSum").textContent = e.message; return; }
+  const r = icData, s = r.settings, j = r.job, P = r.problems.length;
+  $("#icSum").textContent = P ? `${num(P)} file${P === 1 ? "" : "s"} need a look` : r.recorded < r.files ? `First read: ${num(r.recorded)} of ${num(r.files)} files have a checksum so far` : "Every file read back as it should";
+  $("#icStats").innerHTML = [["Files watched", num(r.files)], ["Size", fmt(r.bytes)], [`Read in the last ${s.cycle_days} days`, `${num(r.in_cycle)} (${r.files ? Math.round(100 * r.in_cycle / r.files) : 0}%)`],
+    ["Last check", s.last_run ? when(s.last_run) : "never"], ["Last full read", s.last_full ? when(s.last_full) : "not yet"]]
+    .map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("") + (s.last_result ? `<div style="grid-column:1/-1"><span>Last result</span>${esc(s.last_result)}</div>` : "");
+  $("#icOn").checked = s.on; $("#icMirror").checked = s.mirror_weekly; $("#icCycle").value = String(s.cycle_days);
+  $("#icPerDay").textContent = r.per_day ? `· about ${fmt(r.per_day)} a day` : "";
+  $("#icJob").hidden = !j.running; $("#icStop").hidden = !j.running; $("#icFull").disabled = j.running;
+  if (j.running) {
+    const pct = j.total_bytes ? Math.min(100, 100 * j.bytes / j.total_bytes) : 0;
+    $("#icBar").style.width = pct.toFixed(1) + "%";
+    $("#icJobT").textContent = `${j.kind === "full" ? "Reading everything" : "Daily check"} · ${num(j.done)} of ${num(j.total)} files · ${fmt(j.bytes)} of ${fmt(j.total_bytes)}${j.file ? " · " + j.file : ""}`;
+  }
+  clearTimeout(icTimer); if (j.running && curPage === "check") icTimer = setTimeout(loadCheck, 2000);
+  $("#icProbCard").hidden = !P;
+  $("#icRows").innerHTML = r.problems.map(p => { const hide = p.nsfw && !showNsfw(), dmg = p.state === "damaged";
+    return `<tr><td>${hide ? `<span class="muted">a private file</span>` : `<span class="mono small">${esc(p.rel)}</span>`}<div class="small muted">${fmt(p.size || 0)}</div></td>
+      <td class="small"><span class="chip bad">${dmg ? "may be damaged" : "missing"}</span> ${esc(p.note || "")}${p.mirror ? `<div class="muted">A good copy is on ${esc(p.mirror)}.</div>` : dmg ? `<div class="muted">Plug in a mirror drive to bring back a good copy, or open it to see if it still plays.</div>` : ""}</td>
+      <td class="small" style="white-space:nowrap">${esc(when(p.since))}</td>
+      <td><div class="acts">${p.mirror ? `<button class="small primary" data-icrestore="${esc(p.rel)}">Bring back from ${esc(p.mirror)}</button>` : ""}
+        <button class="small" data-icshow="${esc(p.rel)}">Show in Finder</button>
+        <button class="small" data-icaccept="${esc(p.rel)}">${dmg ? "It's fine, keep as is…" : "Stop looking for it…"}</button></div></td></tr>`; }).join("");
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-icrestore],[data-icshow],[data-icaccept]"); if (!b) return;
+  try {
+    if (b.dataset.icshow) { await post("/api/integrity", { action: "reveal", rel: b.dataset.icshow }); return; }
+    if (b.dataset.icrestore) { b.disabled = true; const r = await post("/api/integrity", { action: "restore", rel: b.dataset.icrestore }); toast(r.msg); }
+    if (b.dataset.icaccept) {
+      const p = icData.problems.find(x => x.rel === b.dataset.icaccept), dmg = p && p.state === "damaged";
+      if (!confirm(dmg ? "Record this file as it is now?\n\nIt won't be flagged again unless it changes again. Only do this if it opens and plays fine. You can undo it in Decisions."
+                       : "Stop looking for this file?\n\nUse this if you removed it yourself. You can undo it in Decisions.")) return;
+      const r = await post("/api/integrity", { action: "accept", rel: b.dataset.icaccept });
+      toastUndo(dmg ? "Recorded as it is now" : "No longer looking for it", [r.decision]);
+    }
+  } catch (err) { alert(err.message); }
+  loadCheck(); loadReviewBadge(true);
+});
+$("#icFull").onclick = async () => { try { await post("/api/integrity", { action: "full" }); setTimeout(loadCheck, 400); } catch (e) { alert(e.message); } };
+$("#icStop").onclick = async () => { await post("/api/integrity", { action: "stop" }).catch(() => {}); setTimeout(loadCheck, 600); };
+const icSave = kw => post("/api/integrity", Object.assign({ action: "settings" }, kw)).then(() => { toast("Saved"); loadCheck(); }).catch(e => alert(e.message));
+$("#icOn").onchange = () => icSave({ on: $("#icOn").checked });
+$("#icMirror").onchange = () => icSave({ mirror_weekly: $("#icMirror").checked });
+$("#icCycle").onchange = () => icSave({ cycle_days: +$("#icCycle").value });
 // ---- Undo toast and the Decisions page
 async function undoDecisions(ids) {
   let msg = "";
@@ -8386,13 +8466,13 @@ document.addEventListener("input", e => {
   if (!e.target.matches(".rvq")) return; const box = e.target.closest(".rvpk"); box._q = e.target.value; box._lim = 300;
   clearTimeout(box._t); box._t = setTimeout(() => { box.querySelector(".rvfilesbox").innerHTML = rvFilesHtml(box); }, 150);
 });
-const RV_GROUP = { discs: "Discs", lost: "Lost & damaged", plan: "Copies to approve", trash: "Arkstead's Trash" };
+const RV_GROUP = { discs: "Discs", lost: "Lost & damaged", plan: "Copies to approve", trash: "Arkstead's Trash", archive: "Archive check" };
 // ---- Needs you: a list on the left, the chosen one on the right; songs are identified in place
 let rvSel = null, rvKind = "all", rvSubj = [], rvClearedList = [], rvBusy = {};
 try { rvSel = sessionStorage.getItem("rvSel"); rvKind = sessionStorage.getItem("rvKind") || "all"; } catch (e) {}
 const RV_KN = [["all", "All"], ["songs", "Songs to identify"], ["name", "Name a disc"], ["data", "Data discs"], ["copy", "Copies to approve"], ["fix", "Didn't finish"], ["lost", "Lost discs"]];
-const RV_GRP = [["discs", "Discs"], ["library", "Songs in the library"], ["plan", "Copies"], ["lost", "Lost & damaged"], ["other", "Other"]];
-const RV_VERB = { "disc-songs": "Identify", "lib-songs": "Identify", "disc-name": "Name", "disc-check": "Check", "disc-titles": "Titles", "disc-fix": "Fix", plan: "Approve", "plan-copy": "Copy", "lost-check": "Check", "lost-accept": "Accept", "lost-unchecked": "Look up" };
+const RV_GRP = [["archive", "Archive check"], ["discs", "Discs"], ["library", "Songs in the library"], ["plan", "Copies"], ["lost", "Lost & damaged"], ["other", "Other"]];
+const RV_VERB = { "disc-songs": "Identify", "lib-songs": "Identify", "disc-name": "Name", "disc-check": "Check", "disc-titles": "Titles", "disc-fix": "Fix", plan: "Approve", "plan-copy": "Copy", "lost-check": "Check", "lost-accept": "Accept", "lost-unchecked": "Look up", "archive-damaged": "Look", "archive-missing": "Look" };
 const RV_KNAME = { "audio-cd": "Audio CD", "data-cd": "Data CD", "data-dvd": "Data DVD", "video-dvd": "Video DVD", "video-bluray": "Blu-ray" };
 const rvDisc = id => (state.discs || window._discs || []).find(x => x.id === id);
 const rvSet = (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} };
@@ -8436,7 +8516,7 @@ function rvRenderSide() {
   let h = "";
   RV_GRP.forEach(([g, gl]) => { const xs = shown.filter(x => x.group === g); if (!xs.length) return;
     h += `<div class="rvgh">${gl}</div>` + xs.map(x => { const d = rvDisc(x.id), it = x.its[0];
-      const name = x.group === "library" ? x.id.split("/").pop() : x.id;
+      const name = x.group === "library" ? x.id.split("/").pop() : x.group === "archive" ? it.title : x.id;
       const sub = d && d.artist && d.album ? `${d.artist} — ${d.album}` : it.why;
       return `<button type="button" class="rvqi ${x.id === rvSel ? "on" : ""}" data-rvsel="${esc(x.id)}" aria-current="${x.id === rvSel}"><span class="rvdot ${x.tone}" aria-hidden="true"></span><span class="rvqt"><b class="${x.group === "discs" ? "mono" : ""}">${esc(name)}</b><small>${esc(sub)}</small></span><span class="rvverb">${x.kinds.has("data") ? "Decide" : RV_VERB[it.kind] || "Open"}</span></button>`; }).join(""); });
   if (!rvSubj.length) h = `<div class="rvdone">✓ Nothing is waiting on you.</div>`;
@@ -8456,7 +8536,7 @@ async function rvRenderDetail() {
     : sj.group === "library" ? `In the library: ${id}` : sj.group === "plan" ? "Copied-in folder" : sj.group === "lost" ? "Lost or damaged disc" : "";
   const unidAudio = audio && !d.artist && d.dest;
   const chip = sj.kinds.has("songs") || unidAudio ? `<span class="chip warn">unidentified</span>` : sj.kinds.has("data") ? `<span class="chip">data disc</span>` : sj.tone === "bad" ? `<span class="chip bad">needs attention</span>` : "";
-  const head = `<div class="rvdh"><div style="min-width:0"><h3 class="rvdt"><span class="${isDisc ? "mono" : ""}">${esc(sj.group === "library" ? id.split("/").pop() : id)}</span>${chip}</h3><div class="small muted">${esc(what)}</div></div><span style="flex:1"></span>
+  const head = `<div class="rvdh"><div style="min-width:0"><h3 class="rvdt"><span class="${isDisc ? "mono" : ""}">${esc(sj.group === "library" ? id.split("/").pop() : sj.group === "archive" ? sj.its[0].title : id)}</span>${chip}</h3><div class="small muted">${esc(what)}</div></div><span style="flex:1"></span>
     ${isDisc ? `<button class="small" data-log="${esc(id)}">Log</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Hide these notices. Nothing is copied or deleted; bring them back any time in Decisions.">Hide notice</button>` : ""}</div>`;
   if (sj.its.some(x => x.kind === "disc-songs") || unidAudio) { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvDiscSongs(sj); }
   if (sj.group === "library") { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvLibSongs(sj); }

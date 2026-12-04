@@ -1478,7 +1478,7 @@ def api_health(_):
     missing = [t for t in TOOLS if not shutil.which(t, path=ENV["PATH"])]
     return {"station": station, "station_state": st.get("state") if station else None, "status_age": age,
             "free": a and a["free"], "total": a and a["total"], "free_pct": a and round(100 * a["free"] / a["total"], 1),
-            "tools_missing": missing, "mirrors": len(ms), "last_verify": lv, "last_verify_result": lvr}
+            "tools_missing": missing, "mirrors": len(ms), "last_verify": lv, "last_verify_result": lvr, "check": _ic_health()}
 
 
 GET.update({"/api/health": api_health})
@@ -1814,6 +1814,18 @@ def api_review(qs):
                 items.append({"id": d["id"], "group": "lost", "kind": "lost-unchecked", "tone": "info", "action": "lost",
                               "title": "%s · %s" % (d["id"], d.get("title", "")),
                               "why": "%d track%s not looked up yet" % (s["unchecked"], "s" if s["unchecked"] > 1 else "")})
+    except Exception:
+        pass
+    try:                                     # Archive check: a file changed on its own, or went missing
+        import integrity as _I, hashlib
+        for pr in _I.problems():
+            nsfw = pr["rel"].startswith("NSFW/") or "/NSFW/" in pr["rel"]
+            name = "A private file" if nsfw else pr["rel"].split("/")[-1]
+            iid = "check:" + hashlib.sha1(pr["rel"].encode()).hexdigest()[:10]     # no file names (private ones) in ids
+            items.append({"id": iid, "group": "archive", "kind": "archive-" + pr["state"], "tone": "bad", "action": "archive",
+                          "when": pr.get("since"), "title": "%s %s" % (name, "may be damaged" if pr["state"] == "damaged" else "is missing from the archive"),
+                          "why": ("Its content changed but nothing wrote to it. " if pr["state"] == "damaged" else "Not found where it was, and it didn't go to the Trash. ")
+                                 + ("" if nsfw else "In " + "/".join(pr["rel"].split("/")[:-1]) + ". ") + "See System › Archive check."})
     except Exception:
         pass
     try:                                     # Arkstead's Trash: say so 3 days before anything is deleted for good
@@ -2660,6 +2672,7 @@ def api_decisions(qs):
         elif e["kind"] in ("keep-read", "hide"):
             r["way"] = "undo" if any(k in dismissed for k in keys) else "moot"
             if r["way"] == "moot": r["note"] = "the notice changed since, so it shows again by itself"
+        elif e["kind"] == "archive-accept": r["way"] = "undo"
         elif e["kind"] == "set-aside":
             seen_aside.add(e["item"]); r["way"] = "undo"; tid = e["undo"].get("trash_id")
             if tid and not D.trash_has(tid):
@@ -2726,6 +2739,10 @@ def api_decisions_post(b):
     if e["kind"] in ("keep-read", "hide"):
         api_review_post({"action": "restore", "keys": e["undo"].get("keys") or []})
         msg = "Back in Needs you"
+    elif e["kind"] == "archive-accept":
+        import integrity as _I
+        _I.unaccept(e["undo"]["row"])
+        msg = "Flagged again in Archive check"
     elif e["kind"] == "set-aside":
         if (_disc_row(e["item"]) or {}).get("state") != "rejected": raise ValueError("%s isn't set aside any more" % e["item"])
         msg = _undo_set_aside(e)
@@ -2881,6 +2898,68 @@ POST.update({"/api/network": api_network_post})
 
 
 
+# ---------------- Archive check (integrity.py): re-read the archive now and then, catch files that changed on their own
+def _ic_nsfw(rel): return rel.startswith("NSFW/") or "/NSFW/" in rel
+
+
+def _ic_health():
+    try:
+        import integrity as I
+        return {"last_run": I.settings()["last_run"], "problems": len(I.problems())}
+    except Exception:
+        return None
+
+
+def api_integrity(qs):
+    import integrity as I
+    r = I.summary()
+    shas = {x["rel"]: x["sha"] for x in I.problems()}
+    for p in r["problems"]:
+        p["nsfw"] = _ic_nsfw(p["rel"])
+        m = I.mirror_copy_for(p["rel"], shas.get(p["rel"])) if shas.get(p["rel"]) else None
+        p["mirror"] = m["mirror"] if m else None
+    if r["job"].get("file") and _ic_nsfw(r["job"]["file"]): r["job"]["file"] = "a private file"
+    return r
+
+
+def api_integrity_post(b):
+    import integrity as I, decisions as D
+    a = b.get("action")
+    if a == "settings":
+        kw = {}
+        if "on" in b: kw["on"] = bool(b["on"])
+        if "mirror_weekly" in b: kw["mirror_weekly"] = bool(b["mirror_weekly"])
+        if "cycle_days" in b:
+            if b["cycle_days"] not in (7, 14, 30, 60, 90): raise ValueError("pick 7, 14, 30, 60 or 90 days")
+            kw["cycle_days"] = int(b["cycle_days"])
+        s = I.save_settings(**kw)
+        import archiver as ar; ar.audit_file("archive-check-settings", reason=json.dumps(kw))
+        return {"ok": True, "settings": s}
+    if a == "full": return I.start_full()
+    if a == "stop": return I.stop()
+    rel = str(b.get("rel") or "")
+    if a == "accept":
+        row, did = I.accept(rel)
+        name = "a private file" if _ic_nsfw(rel) else rel.split("/")[-1]
+        e = D.log("archive-accept", "Archive check", ("%s: it's fine as it is" if row["state"] == "damaged" else "%s: stop looking for it") % name, did[:1].upper() + did[1:], {"row": row})
+        _review_cache["v"] = None
+        return {"ok": True, "decision": e["id"], "msg": did}
+    if a == "restore":
+        r = I.restore_from_mirror(rel)
+        _review_cache["v"] = None; uiapi.library_forget()
+        return {"ok": True, "msg": "Brought back from %s%s" % (r["mirror"], "; the damaged copy is in Arkstead's Trash" if r["trash_id"] else "")}
+    if a == "reveal":
+        p = os.path.join(ARCHIVE, rel)
+        if not os.path.realpath(p).startswith(os.path.realpath(ARCHIVE) + os.sep): raise ValueError("not in the archive")
+        subprocess.run(["open", "-R", p] if os.path.exists(p) else ["open", os.path.dirname(p)])
+        return {"ok": True}
+    raise ValueError("unknown action")
+
+
+GET.update({"/api/integrity": api_integrity})
+POST.update({"/api/integrity": api_integrity_post})
+
+
 if __name__ == "__main__":
     import paths as _paths
     if not _paths.CONFIGURED:
@@ -2896,6 +2975,7 @@ if __name__ == "__main__":
                      "or use PORT=8788 to start a second copy)" % PORT)
         raise
     print("Arkstead on http://127.0.0.1:%d" % PORT, flush=True)
+    import integrity as _ic; _ic.watcher()     # re-reads a slice of the archive each day; weekly mirror check
     import decisions as _dec; _dec.watcher()   # deletes Trash items whose 30 days are up
     lan_apply()              # the local network listener, if it's turned on in Settings
     media.watcher()          # keeps the search index and auto-updating views current
