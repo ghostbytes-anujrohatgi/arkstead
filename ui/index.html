@@ -1370,6 +1370,19 @@ header{display:flex;align-items:flex-start;justify-content:space-between}
 .hadd b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hadd small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .home .tiles{margin-top:12px}
 @media (prefers-reduced-motion:reduce){.hrun .pbar.indet i{animation:none}}
+
+/* ===== ⋯ menus (step 3) ===== */
+details.kmenu{position:relative;display:inline-block}
+details.kmenu>summary{list-style:none;display:inline-grid;place-items:center;width:32px;height:32px;border:1px solid var(--line-strong);border-radius:var(--r-ctl);cursor:pointer;color:var(--muted);font-weight:700;user-select:none}
+details.kmenu>summary::-webkit-details-marker{display:none}
+details.kmenu[open]>summary{color:var(--ink);background:var(--sunk)}
+.kpop{position:absolute;z-index:45;top:calc(100% + 6px);right:0;min-width:220px;background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 16px 44px rgba(0,0,0,.45);padding:6px;display:flex;flex-direction:column;gap:1px}
+.kpop button,.kpop .kitem{display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:32px;border:0;border-radius:var(--r-ctl);padding:0 10px;font-weight:500;text-align:left;color:var(--ink);background:none;text-decoration:none;font-size:13.5px}
+.kpop button:hover,.kpop .kitem:hover{background:var(--sunk)}
+.kpop button[hidden]{display:none}
+.kpop hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
+.kpop .trashb{color:var(--bad)}
+.selbar:has(details.kmenu[open]),.card:has(>details.kmenu[open]),.row:has(details.kmenu[open]){position:relative;z-index:30}
 </style>
 </head>
 <body>
@@ -1378,7 +1391,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between}
   <a href="#/overview" class="hub" data-hub="home" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg><span>Home</span><b class="nb" id="rvBadge" hidden></b></a>
   <div class="hsub" data-hubsub="home"><a href="#/overview" data-route="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg><span>Overview</span></a><a href="#/review" data-route="review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg><span>Needs you</span></a><a href="#/jobs" data-route="jobs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/></svg><span>Running now</span></a></div>
   <a href="#/library" class="hub" data-hub="library" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Library</span></a>
-  <div class="hsub" data-hubsub="library"><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Browse</span></a><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find &amp; select</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a></div>
+  <div class="hsub" data-hubsub="library"><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find &amp; select</span></a><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Albums</span></a><a href="#/songs" data-route="songs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Songs</span></a><a href="#/floating" data-route="floating"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Floating songs</span></a><a href="#/photos" data-route="photos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Photos</span></a><a href="#/videos" data-route="videos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Videos</span></a><a id="navPrivate" href="#/private" data-route="private"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Private</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a></div>
   <a href="#/disc" class="hub" data-hub="bringin" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Bring in</span></a>
   <div class="hsub" data-hubsub="bringin"><a href="#/disc" data-route="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Disc station</span></a><a href="#/import" data-route="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/></svg><span>Import</span></a><a href="#/sources" data-route="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.9a1 1 0 0 1-.8-.4L9.9 4.4A1 1 0 0 0 9.1 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"/></svg><span>Sources</span></a><a href="#/plan" data-route="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"/></svg><span>Plan</span></a><a href="#/music" data-route="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4"/></svg><span>Identify</span></a><a href="#/history" data-route="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>History</span></a></div>
   <a href="#/cassettes" class="hub" data-hub="carry" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Carry</span></a>
@@ -1593,8 +1606,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between}
       <div class="card selbar" id="sSel" hidden>
         <b id="sSelN"></b><span class="small muted" id="sSelInfo"></span><a href="#" id="sSelAll" class="small"></a><span style="flex:1"></span>
         <button class="primary" id="sPickAdd" title="Keep these songs in Picked, then change the search and add more">+ Add to picked</button>
-        <button id="sExport">Export / copy…</button><button id="sFavOn">★ Favorite</button><button id="sFavOff">Unfavorite</button><button id="sNsfwOn" title="Move the ticked archive copies into the NSFW folder">Mark NSFW</button><button id="sNsfwOff" title="Move the ticked archive copies out of the NSFW folder">Not NSFW</button><button id="sTrash" class="trashb" title="Move the ticked archive copies to the Trash">Move to Trash…</button>
-        <button disabled title="Coming next: re-filing inside the archive needs the rules engine so moved copies stay consistent">Move in archive</button>
+        <button id="sExport">Export / copy…</button><details class="kmenu" id="sMore"><summary aria-label="More for the ticked items" title="More">⋯</summary><div class="kpop" role="menu"><button id="sFavOn">★ Favorite</button><button id="sFavOff">Unfavorite</button><button id="sNsfwOn" title="Move the ticked archive copies into the NSFW folder">Mark private</button><button id="sNsfwOff" title="Move the ticked archive copies out of the NSFW folder">Not private</button><hr><button id="sTrash" class="trashb" title="Move the ticked archive copies to the Trash">Move to Trash…</button></div></details>
         <button id="sClear">Clear</button>
       </div>
       <section class="card" style="padding:6px 8px;overflow-x:auto">
@@ -1825,7 +1837,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between}
         <div id="ovAttention" class="small muted">Nothing right now.</div></div>
       <div class="hcol"><div class="hh"><h2>Running now</h2><a href="#/jobs">Jobs and logs</a></div><div id="ovRun"></div></div>
     </div>
-    <div class="hsec"><div class="hh"><h2>Just added</h2><div class="seg" id="ovAddK" role="group" aria-label="Kind"><button data-ovk="" class="on">All</button><button data-ovk="songs">Music</button><button data-ovk="photos">Photos</button><button data-ovk="videos">Video</button></div><a href="#/library" id="ovAddAll">Open Library</a></div>
+    <div class="hsec"><div class="hh"><h2>Just added</h2><div class="seg" id="ovAddK" role="group" aria-label="Kind"><button data-ovk="" class="on">All</button><button data-ovk="songs">Music</button><button data-ovk="photos">Photos</button><button data-ovk="videos">Video</button></div><a href="#/recent" id="ovAddAll">Recently added</a></div>
       <div class="hadded" id="ovAdded"><p class="muted small">Loading…</p></div></div>
     <div class="hsec"><div class="hh"><h2>At a glance</h2></div>
       <div class="health" id="ovHealth" aria-label="Health"></div>
@@ -1835,11 +1847,10 @@ header{display:flex;align-items:flex-start;justify-content:space-between}
 
   <!-- ======== Library ======== -->
   <section class="card span12" data-page="library" style="display:flex;flex-direction:column;gap:14px">
-    <div class="row"><div class="tabs" id="libTabs"><button data-lib="recent">Recently added</button><button data-lib="music" class="on">Music</button><button data-lib="photos">Photos</button><button data-lib="videos">Videos</button><button data-lib="nsfw" title="Your NSFW folder — only shown here when you open it">NSFW</button></div>
-      <button id="libSelect" class="small" title="Open what's shown here in Find &amp; select, to tick items and export, favorite, put on a cassette or save as a view">Select these…</button>
+    <div class="row"><div class="tabs" id="libTabs" hidden><button data-lib="recent">Recently added</button><button data-lib="music" class="on">Music</button><button data-lib="photos">Photos</button><button data-lib="videos">Videos</button><button data-lib="nsfw" title="Your NSFW folder — only shown here when you open it">NSFW</button></div>
       <select id="libSortSel" class="small" aria-label="Sort albums"><option value="added">Recently added</option><option value="artist">Artist A–Z</option><option value="album">Album A–Z</option><option value="year-new">Year, newest first</option><option value="year-old">Year, oldest first</option><option value="tracks">Most songs</option><option value="favs">Favorites first</option></select>
-      <button id="libRebuild" class="small" title="Look through the archive again: album list, search index and views. Nothing is moved or changed.">↻ Rebuild</button>
       <div class="seg" id="libMode" role="group" aria-label="Library layout"><button data-mode="grid" aria-label="Grid of covers" title="Covers"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg></button><button data-mode="table" aria-label="Table" title="Table"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><button data-mode="songs" aria-label="Songs" title="Songs — every track"><svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h10M4 18h6"/><circle cx="17.5" cy="17" r="2.5"/><path d="M20 17V6l-3 1"/></svg></button></div>
+      <details class="kmenu" id="libMore"><summary aria-label="More for the Library" title="More">⋯</summary><div class="kpop" role="menu"><button id="libSelect" class="small" title="Open what's shown here in Find &amp; select, to tick items and export, favorite, put on a cassette or save as a view">Select these…</button><button id="libRebuild" class="small" title="Look through the archive again: album list, search index and views. Nothing is moved or changed.">↻ Rebuild</button><a href="#/settings" class="kitem">Settings › Arkstead’s data</a></div></details>
       <input type="search" id="libQ" placeholder="Search artist, album, year" style="flex:1;max-width:420px"></div>
     <div class="chips" id="libShelves"></div>
     <div class="libunid" id="libUnidBar" hidden><span>These can be named by their sound: each song is fingerprinted (AcoustID) and you check the names before anything is saved.</span><button class="primary small" data-rvopenkind="songs">Identify in Needs you →</button></div>
@@ -3187,6 +3198,8 @@ $("#more").onclick = () => loadPlan(true);
 $("#planSource").onchange = e => { state.source = e.target.value; try { localStorage.setItem("src", state.source); } catch (_) {} showTab("plan"); };
 ["#fAction", "#fCategory", "#fConf", "#fStatus"].forEach(s => $(s).onchange = () => loadPlan());
 let qt; $("#fQ").oninput = () => { clearTimeout(qt); qt = setTimeout(() => loadPlan(), 250); };
+const navPriv = () => { const a = $("#navPrivate"); if (a) a.hidden = !showNsfw(); };
+navPriv(); $("#hidensfw").addEventListener("change", () => { navPriv(); if (curPage === "private" && !showNsfw()) location.hash = "#/library"; });
 $("#hidensfw").onchange = e => { try { localStorage.setItem("hidensfw", e.target.checked ? "1" : "0"); } catch (_) {} loadPlan(); loadReport(); refresh(); };
 $("#addSource").onclick = () => { $("#addErr").textContent = ""; $("#addDlg").showModal(); };
 $("#addForm").onsubmit = async e => {
@@ -3215,7 +3228,13 @@ const PAGE = {
   disc: ["Disc station", "Insert a disc: it is identified, ripped or imaged, checked twice, filed and ejected."],
   overview: ["Home", "What needs you, what's running and what just came in. The things waiting on you are the same list as Needs you and the bell."],
   review: ["Needs you", "Discs to name, songs to identify and copies to approve. Pick one to see its next step."],
-  library: ["Library", "Everything in the archive, browsable. NSFW is kept separate."],
+  library: ["Albums", "Every album in the archive. Filter by shelf, sort, or switch to a list. NSFW is kept separate, under Private."],
+  songs: ["Songs", "Every song, one row each, with its quality. Filters and columns are in the menus."],
+  floating: ["Floating songs", "Songs that aren't on an album yet, one card per artist. Identify or Sort into artists moves them into an album."],
+  photos: ["Photos", "Filed by the day they were taken. Tap one to see it large."],
+  videos: ["Videos", "Filed by the day they were filmed. Tap one to play it."],
+  private: ["Private", "Your NSFW folder. Only shown when Hide NSFW names is off; never on players, phones or media servers."],
+  recent: ["Recently added", "What came in lately, newest first."],
   album: ["Album", ""],
   sources: ["Sources → Archive", "Copy from any number of drives and folders into one archive drive. Sources are only ever read."],
   plan: ["Plan", "What will happen to each file from a source, and why. Nothing is copied until you approve."],
@@ -3231,11 +3250,21 @@ const PAGE = {
   jobs: ["Jobs", "What the archive is doing and has done, with logs. Jobs keep running if you close this page."],
 };
 let curPage = "disc";
+// Library pages in the sidebar (step 3): each is the Library view with a preset kind, shelf or layout
+const LIB_ALIAS = { library: { tab: "music", shelf: "" }, songs: { tab: "music", mode: "songs" }, floating: { tab: "music", shelf: "floating" },
+  photos: { tab: "photos" }, videos: { tab: "videos" }, private: { tab: "nsfw" }, recent: { tab: "recent" } };
 function route() {
   const p = (location.hash.match(/^#\/(\w+)/) || [])[1];
   curPage = PAGE[p] ? p : "disc";
+  if (curPage === "private" && !showNsfw()) curPage = "library";
+  const la = LIB_ALIAS[curPage];
+  if (la) { libTab = la.tab; if (la.shelf !== undefined) libShelf = la.shelf;
+    if (la.mode) { try { localStorage.setItem("libMode", la.mode); } catch (e) {} }
+    else if (la.tab === "music") { try { if (localStorage.getItem("libMode") === "songs") localStorage.setItem("libMode", "grid"); } catch (e) {} } }
+  document.querySelectorAll("details.kmenu[open]").forEach(d => d.open = false);
   if ($("#logSheet").open) $("#logSheet").close();
-  document.querySelectorAll("[data-page]").forEach(el => el.hidden = el.dataset.page !== curPage);
+  const secPage = LIB_ALIAS[curPage] ? "library" : curPage;
+  document.querySelectorAll("[data-page]").forEach(el => el.hidden = el.dataset.page !== secPage);
   document.querySelectorAll(".side a[data-route]").forEach(a => a.classList.toggle("on", a.dataset.route === curPage));
   shellRoute();
   $("#pageTitle").textContent = PAGE[curPage][0];
@@ -3245,7 +3274,7 @@ function route() {
   const acts = PAGE_ACTS[curPage]; $("#pageActs").hidden = !acts; $("#pageActs").innerHTML = acts ? acts() : "";   // the archive stats line lives on Home, not on every page
   galPickOff();
   document.title = PAGE[curPage][0] + " · Arkstead";
-  ({ overview: loadOverview, library: loadLibrary, plan: () => showTab("plan"), music: loadFp, rebuy: loadRebuy,
+  ({ overview: loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: loadFp, rebuy: loadRebuy,
      history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
   window.scrollTo(0, 0);
   if (/^#\/disc\/lookup/.test(location.hash)) setTimeout(() => {
@@ -3262,7 +3291,7 @@ const HUBS = [...document.querySelectorAll(".side .hub")].map(h => ({ id: h.data
 const hubOf = r => HUBS.find(h => h.pages.some(p => p.r === r));
 const sideMini = () => document.documentElement.classList.contains("sb-min") || (innerWidth <= 1024 && !document.documentElement.classList.contains("sb-max"));
 function shellRoute() {
-  const h = hubOf(curPage === "album" ? "library" : curPage);
+  const h = hubOf(curPage === "album" || (LIB_ALIAS[curPage] && !hubOf(curPage)) ? "library" : curPage);
   HUBS.forEach(x => { x.el.classList.toggle("on", x === h); x.el.toggleAttribute("aria-current", x === h);
     document.querySelector(`.side [data-hubsub="${x.id}"]`).classList.toggle("open", x === h); });
   if (h) { try { localStorage.setItem("hubLast:" + h.id, curPage); } catch (e) {}
@@ -3451,11 +3480,11 @@ async function loadHomeAdded() {
   const cards = [];
   ovAdd.groups.forEach(g => {
     const flo = g.albums.filter(a => /(^|\/)Floating songs(\/|$)/.test(a.path || ""));
-    if ((!ovKind || ovKind === "songs") && flo.length) cards.push(`<a class="hadd" href="#/library" data-ovfloat="1" title="Open Floating songs"><span class="art"><i>♪</i><em>♪ Songs</em><u>${num(g.counts.songs || 0)}</u></span><b>Floating songs</b><small>${num(flo.length)} artist${flo.length === 1 ? "" : "s"} · ${esc(g.source)} · ${ago(g.when)}</small></a>`);
+    if ((!ovKind || ovKind === "songs") && flo.length) cards.push(`<a class="hadd" href="#/floating" data-ovfloat="1" title="Open Floating songs"><span class="art"><i>♪</i><em>♪ Songs</em><u>${num(g.counts.songs || 0)}</u></span><b>Floating songs</b><small>${num(flo.length)} artist${flo.length === 1 ? "" : "s"} · ${esc(g.source)} · ${ago(g.when)}</small></a>`);
     if (!ovKind || ovKind === "songs") g.albums.filter(a => !flo.includes(a)).forEach(a => cards.push(`<button class="hadd" data-ralb="${esc(a.path)}" title="Open album"><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<i>${esc((a.album || "?").slice(0, 2))}</i>`}<em>♪ Album</em></span><b>${esc(a.album || "Untitled")}</b><small>${esc(a.artist || "")} · ${esc(g.source)} · ${ago(g.when)}</small></button>`));
     const items = g.items.filter(x => !ovKind || ovKind === (x.kind === "video" ? "videos" : "photos"));
     if (items.length && ovKind !== "songs") { const x = items[0], vid = x.kind === "video";
-      cards.push(`<a class="hadd" href="#/library" data-ovrecent="1"><span class="art"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}"><em>${vid ? "▶ Video" : "▦ Photos"}</em><u>${num(items.length)}</u></span><b>${esc(g.title)}</b><small>${esc(g.source)} · ${ago(g.when)}</small></a>`); }
+      cards.push(`<a class="hadd" href="#/recent" data-ovrecent="1"><span class="art"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}"><em>${vid ? "▶ Video" : "▦ Photos"}</em><u>${num(items.length)}</u></span><b>${esc(g.title)}</b><small>${esc(g.source)} · ${ago(g.when)}</small></a>`); }
   });
   $("#ovAdded").innerHTML = cards.slice(0, 12).join("") || `<p class="muted small" style="margin:0">Nothing new in the last 30 days${ovKind ? " of that kind" : ""}.</p>`;
 }
@@ -5056,6 +5085,11 @@ function foldChips(host, label, max = 5) {
   build();
 }
 foldChips($("#libShelves"), "Shelf");
+// ⋯ menus (step 3): <details class="kmenu">, tap to open, closes on a pick or a tap elsewhere
+document.addEventListener("click", e => {
+  document.querySelectorAll("details.kmenu[open]").forEach(d => { if (!d.contains(e.target) || e.target.closest(".kpop button, .kpop a")) d.open = false; });
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("details.kmenu[open]").forEach(d => { d.open = false; d.querySelector("summary").focus(); }); });
 let libT; $("#libQ").oninput = () => { clearTimeout(libT); libT = setTimeout(renderLibrary, 150); };
 
 // ================= sidebar collapse =================
