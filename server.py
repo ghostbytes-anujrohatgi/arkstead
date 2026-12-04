@@ -1167,10 +1167,11 @@ def api_playlist(qs):
     try:                                              # the song's own names, so the player shows title · artist — album
         c = media.db(ro=True); c.row_factory = sqlite3.Row
         for it in out:
-            r = c.execute("SELECT title, artist, album, year FROM items WHERE path=?", (it["path"],)).fetchone()
+            r = c.execute("SELECT title, artist, album, year, codec, bits, rate, kbps FROM items WHERE path=?", (it["path"],)).fetchone()
             if r:
                 if r["title"]: it["name"] = r["title"]
-                it.update(artist=r["artist"] or "", album=r["album"] or "", year=r["year"] or "")
+                it.update(artist=r["artist"] or "", album=r["album"] or "", year=r["year"] or "",
+                          codec=r["codec"] or "", bits=r["bits"] or 0, rate=r["rate"] or 0, kbps=r["kbps"] or 0)
         c.close()
     except sqlite3.Error: pass
     return {"items": out}
@@ -2144,6 +2145,11 @@ class H(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 pass
 
+    def _on_this_mac(self):
+        """True when the request comes from this Mac itself (Finder and "open in…" only make sense here)."""
+        ip = (self.client_address[0] or "").replace("::ffff:", "")
+        return ip in ("127.0.0.1", "::1") or ip in _own_ips()
+
     def _host_ok(self):
         h = (self.headers.get("Host") or "").split(":")[0].lower().rstrip(".")
         if h in ("127.0.0.1", "localhost"): return True
@@ -2207,7 +2213,10 @@ class H(BaseHTTPRequestHandler):
         if not fn: return self._send(404, {"error": "not found"})
         try:
             n = int(self.headers.get("Content-Length") or 0)
-            self._send(200, fn(json.loads(self.rfile.read(n) or b"{}")))
+            body = json.loads(self.rfile.read(n) or b"{}")
+            if not self._on_this_mac() and (urlparse(self.path).path in MAC_ONLY_PATHS or (isinstance(body, dict) and body.get("action") in MAC_ONLY_ACTIONS)):
+                return self._send(400, {"error": "That opens on the Mac that runs Arkstead, so it only works there."})
+            self._send(200, fn(body))
         except ValueError as e:
             self._send(400, {"error": str(e)})
         except Exception as e:
@@ -3006,6 +3015,23 @@ def api_lyrics_post(b):
 
 GET.update({"/api/lyrics": api_lyrics})
 POST.update({"/api/lyrics": api_lyrics_post})
+
+
+# ---- things that open a window on the Mac running Arkstead: refused from phones and other computers
+MAC_ONLY_PATHS = {"/api/open", "/api/open-file", "/api/reveal"}
+MAC_ONLY_ACTIONS = {"reveal", "cassette-reveal-share", "open-in-music"}
+_OWN = {"t": 0, "ips": set()}
+
+
+def _own_ips():
+    if time.time() - _OWN["t"] > 300:
+        ips = set()
+        try:
+            out = subprocess.run(["ifconfig"], capture_output=True, text=True, timeout=5).stdout
+            ips = set(re.findall(r"inet6? ([0-9a-f.:]+)", out))
+        except Exception: pass
+        _OWN.update(t=time.time(), ips=ips)
+    return _OWN["ips"]
 
 if __name__ == "__main__":
     import paths as _paths
