@@ -142,13 +142,17 @@ def t_export_view(a):
     r = api("POST", "/api/views", {"action": "export", "id": a.get("id"), "name": a.get("name"), "layout": a.get("layout"), "query": a.get("query"), "format": a.get("format", "markdown")})
     if len(r.get("text", "")) > 60000: r["text"] = r["text"][:60000] + "\n… (cut; %d items in total)" % r.get("count", 0)
     return r
-def t_swap(a): return api("POST", "/api/devices", {"action": "swap", "id": a["id"], "view": a["view"], "sync": a.get("sync_now", False)})
+def t_swap(a): return api("POST", "/api/devices", {"action": "swap", "id": a["id"], "view": a["view"], "sync": False})   # never writes to the device
 def t_mirror(a): return api("GET", "/api/mirror")
 def t_mirror_run(a): return api("POST", "/api/mirror", {"action": "run", "id": a["id"]})
 def t_mirror_verify(a): return api("POST", "/api/mirror", {"action": "verify", "id": a["id"], "n": a.get("n", 200)})
 def t_devices(a): return api("GET", "/api/devices")
 def t_device_plan(a): return api("POST", "/api/devices", {"action": "plan", "id": a["id"]})
-def t_device_sync(a): return api("POST", "/api/devices", {"action": "sync", "id": a["id"]})
+def t_device_sync(a):
+    # writing to a player is the owner's call: only when they asked for this sync in the conversation
+    if a.get("user_asked") is not True:
+        raise ValueError("not synced: a device is only written to when the owner asks for it. Ask them first, then call again with user_asked: true")
+    return api("POST", "/api/devices", {"action": "sync", "id": a["id"]})
 def t_device_job(a): return api("GET", "/api/devjob", params={"id": a["id"]})
 
 
@@ -220,9 +224,10 @@ TOOLS = [
  ("export_status", False, t_export_status, "Progress of an export job (or all recent exports if no id).", S({"id": {"type": "string"}})),
  ("list_devices", False, t_devices, "Devices (players, SD cards, car sticks) filled from Views, whether they're plugged in, plus drives that could be set up.", S({})),
  ("preview_device_sync", False, t_device_plan, "What a sync would add, update and remove on a device, and what doesn't fit.", S({"id": {"type": "string"}}, ["id"])),
- ("sync_device", True, t_device_sync, "Sync a plugged-in device from its View. Copies are verified; only files the archive put on the device are ever removed.", S({"id": {"type": "string"}}, ["id"])),
- ("swap_device_view", True, t_swap, "Point a device at a different View (quick swap). Nothing on the device changes until it syncs; sync_now syncs right away if it's plugged in.",
-  S({"id": {"type": "string"}, "view": {"type": "string", "description": "view id from list_views"}, "sync_now": {"type": "boolean", "default": False}}, ["id", "view"])),
+ ("sync_device", True, t_device_sync, "Sync a plugged-in device with the cassettes and view its owner chose. Writes to the device, so only call it when the owner asked for this sync in the conversation, with user_asked: true. Copies are verified; only files the archive put on the device are ever removed.",
+  S({"id": {"type": "string"}, "user_asked": {"type": "boolean", "description": "true only if the owner asked for this device to be synced now"}}, ["id", "user_asked"])),
+ ("swap_device_view", True, t_swap, "Point a device at a different View (quick swap). Never writes to the device: it changes at the next sync, which the owner starts (or sync_device when they ask).",
+  S({"id": {"type": "string"}, "view": {"type": "string", "description": "view id from list_views"}}, ["id", "view"])),
  ("device_sync_status", False, t_device_job, "Progress of a device sync job.", S({"id": {"type": "string"}}, ["id"])),
  ("mirror_status", False, t_mirror, "Mirror drives (the archive's second copy): plugged in or not, how much they hold, last run and last integrity check.", S({})),
  ("run_mirror", True, t_mirror_run, "Bring a plugged-in mirror drive up to date. Copies out only, each file verified with sha256; nothing on the mirror is deleted.", S({"id": {"type": "string"}}, ["id"])),
@@ -359,7 +364,7 @@ def t_cassette_follow(a): return api("POST", "/api/devices", {"action": "cassett
 def t_cassette_read(a): return api("POST", "/api/devices", {"action": "cassette-read", "text": a["code"]})
 
 
-# ---- devices (writing to a device only ever happens in sync_device / swap_device_view with sync_now)
+# ---- devices (writing to a device only ever happens in sync_device, and only with user_asked: true)
 def t_device_cassettes(a):
     dev = next((d for d in api("GET", "/api/devices").get("devices") or [] if d.get("id") == a["id"]), None)
     if not dev: raise ApiError("no such device")
