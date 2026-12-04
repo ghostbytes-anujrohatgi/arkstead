@@ -223,6 +223,84 @@ def fetch_cover(cands, dest, min_px=500):
     return best
 
 
+# ---------- Barcode (UPC / EAN printed on the back of the case) ----------
+def barcode_ok(code):
+    """True when the last digit is the right check digit for a UPC-A (12) or EAN-13 (13)."""
+    if not code.isdigit() or len(code) not in (12, 13): return False
+    d = [int(x) for x in code.zfill(13)]
+    return (10 - sum(x * (3 if i % 2 else 1) for i, x in enumerate(d[:12])) % 10) % 10 == d[12]
+
+
+def by_barcode(code, tocstr):
+    """Releases with this barcode on Deezer, iTunes and MusicBrainz, each scored against the disc's lengths.
+    A UPC-A and the same code as EAN-13 (a leading 0) are both tried."""
+    code = "".join(ch for ch in code if ch.isdigit())
+    forms = [code] + ([code[1:]] if len(code) == 13 and code[0] == "0" else ["0" + code] if len(code) == 12 else [])
+    lengths = toc_lengths(tocstr) if tocstr else []
+    cands, seen = [], set()
+    for f in forms:
+        try:
+            a = _get("https://api.deezer.com/album/upc:" + f)
+            if a.get("id") and ("deezer", a["id"]) not in seen:
+                seen.add(("deezer", a["id"]))
+                tr = a.get("tracks", {}).get("data", [])
+                cov = a.get("cover_xl")
+                cands.append({"source": "deezer", "id": a["id"], "artist": a.get("artist", {}).get("name", ""),
+                              "title": a.get("title", ""), "date": a.get("release_date", ""), "upc": a.get("upc", f),
+                              "genre": ", ".join(g["name"] for g in a.get("genres", {}).get("data", [])), "label": a.get("label", ""),
+                              "tracks": [{"n": i + 1, "title": t.get("title", ""), "artist": t.get("artist", {}).get("name", ""),
+                                          "secs": t.get("duration")} for i, t in enumerate(tr)],
+                              "cover": [cov.replace("1000x1000", s) for s in ("1800x1800", "1400x1400", "1000x1000")] if cov else []})
+        except Exception:
+            pass
+        try:
+            res = _get("https://itunes.apple.com/lookup?" + urllib.parse.urlencode({"upc": f, "entity": "song"}))["results"]
+            col = next((r for r in res if r.get("wrapperType") == "collection"), None)
+            if col and ("itunes", col["collectionId"]) not in seen:
+                seen.add(("itunes", col["collectionId"]))
+                songs = sorted([r for r in res if r.get("wrapperType") == "track" and r.get("collectionId") == col["collectionId"] and r.get("discNumber", 1) == 1], key=lambda r: r.get("trackNumber", 0))
+                art = col.get("artworkUrl100", "")
+                cands.append({"source": "itunes", "id": col["collectionId"], "artist": col.get("artistName", ""),
+                              "title": col.get("collectionName", ""), "date": col.get("releaseDate", "")[:10], "upc": f,
+                              "genre": col.get("primaryGenreName", ""),
+                              "tracks": [{"n": r["trackNumber"], "title": r.get("trackName", ""), "artist": r.get("artistName", ""),
+                                          "secs": (r.get("trackTimeMillis") or 0) / 1000} for r in songs],
+                              "cover": [art.replace("100x100bb", s) for s in ("3000x3000bb", "1400x1400bb", "600x600bb")] if art else []})
+        except Exception:
+            pass
+    rels = []
+    for attempt in range(3):                                  # MusicBrainz answers 503 when asked too fast
+        time.sleep(1.1 * (attempt + 1))
+        try:
+            rels = _get("https://musicbrainz.org/ws/2/release/?" + urllib.parse.urlencode(
+                {"query": " OR ".join("barcode:%s" % f for f in forms), "limit": 25, "fmt": "json"})).get("releases", [])
+            break
+        except Exception:
+            continue
+    rels = [r for r in rels if (r.get("barcode") or "").lstrip("0") == code.lstrip("0")]   # exact barcode only
+    rels.sort(key=lambda r: (r.get("status") != "Official",                              # official pressings first,
+                             abs((r.get("track-count") or 0) - len(lengths)) if lengths else 0))   # then this disc's track count
+    kinds, uniq = set(), []
+    for r in rels:                                            # one of each title + track count (pressings repeat)
+        k = ((r.get("title") or "").lower(), r.get("track-count"))
+        if k not in kinds: kinds.add(k); uniq.append(r)
+    rels = uniq
+    for r in rels[:3]:
+        try:
+            meds = _mb_release(r["id"])
+        except Exception:
+            continue
+        if meds:
+            m = min(meds, key=lambda m: abs(len(m["tracks"]) - len(lengths))) if lengths else meds[0]
+            m["upc"] = r.get("barcode", "")
+            cands.append(m)
+    for c in cands:
+        c["score"] = round(score(c, lengths), 1) if lengths else None
+        c["via"] = "barcode"
+    cands.sort(key=lambda c: (c["score"] is None, c["score"] or 0))
+    return cands
+
+
 # ---------- AcoustID (identify by sound) ----------
 def _mb_release(mbid):
     """A MusicBrainz release as a candidate (first medium with the most tracks is used by the caller)."""

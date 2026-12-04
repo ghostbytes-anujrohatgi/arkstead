@@ -1313,6 +1313,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 #plLyr[aria-pressed=true],#abPlLyr[aria-pressed=true]{color:var(--accent)}
 .icjob .bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:4px 0}.icjob .bar i{display:block;height:100%;background:var(--accent);width:0}
 @media (max-width:640px){.lyrsheet{top:auto;height:62vh;bottom:84px}}
+#dnDlg .rvsearch{grid-template-columns:1fr 1fr 150px auto}@media (max-width:640px){#dnDlg .rvsearch{grid-template-columns:1fr 1fr}#dnDlg .rvsearch #dnSearch{align-self:end}}
 </style>
 <style id="kit-v2">
 /* ===== UX overhaul step 1: compact kit (rules A–G). Later rules win over the older pill styles above. ===== */
@@ -2409,6 +2410,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
   <div id="dnHearMsg" class="small muted" style="margin:-2px 0 10px" role="status" aria-live="polite"></div>
   <div class="rvsearch"><label class="f" style="margin:0"><span>Search online for artist</span><input id="dnSA" placeholder="e.g. Cowboy Mouth"></label>
     <label class="f" style="margin:0"><span>and/or album</span><input id="dnSB" placeholder="e.g. This Train"></label>
+    <label class="f" style="margin:0"><span>or barcode</span><input id="dnSC" inputmode="numeric" autocomplete="off" placeholder="12 or 13 digits" title="The UPC / EAN under the bars on the back of the case. A USB barcode scanner works here too."></label>
     <button type="button" id="dnSearch">Search</button></div>
   <div id="dnSMsg" class="small muted" style="margin:-4px 0 10px"></div>
   <div style="display:grid;grid-template-columns:1fr 1fr 110px;gap:10px">
@@ -8816,7 +8818,7 @@ async function openName(id, opts) {
 function dnFillPick() {
   const cs = dnInfo.candidates || [];
   const off = c => c.score == null ? "" : c.score >= 1000 ? `${(c.tracks || []).length} tracks (disc has ${dnInfo.tracks.length})` : `lengths within ${(+c.score).toFixed(1)} s`;
-  const lab = c => `${c.score != null && c.score < 5 ? "✓ " : ""}${c.artist} — ${c.title}${c.date ? " (" + String(c.date).slice(0, 4) + ")" : ""} · ${c.source}${c.via === "acoustid" ? " via AcoustID" : c.via === "look-alike" ? " look-alike" : c.via === "search" ? " search" : ""} · ${off(c)}`;
+  const lab = c => `${c.score != null && c.score < 5 ? "✓ " : ""}${c.artist} — ${c.title}${c.date ? " (" + String(c.date).slice(0, 4) + ")" : ""} · ${c.source}${c.via === "acoustid" ? " via AcoustID" : c.via === "look-alike" ? " look-alike" : c.via === "search" ? " search" : c.via === "barcode" ? " barcode" : ""} · ${off(c)}`;
   $("#dnPick").innerHTML = cs.length ? `<option value="">${cs.length} possible match${cs.length > 1 ? "es" : ""} — pick one to fill the form…</option>` +
     cs.map((c, i) => `<option value="${i}">${esc(lab(c))}</option>`).join("") : `<option value="">No possible matches yet — type the name, or Listen</option>`;
   $("#dnPick").disabled = !cs.length;
@@ -8829,23 +8831,27 @@ $("#dnPick").onchange = () => {
   dnPreview();
 };
 async function dnDoSearch() {
-  const a = $("#dnSA").value.trim(), b = $("#dnSB").value.trim(), btn = $("#dnSearch");
-  if (!a && !b) { $("#dnSMsg").textContent = "Type an artist, an album, or both."; return; }
-  btn.disabled = true; btn.textContent = "Searching…"; $("#dnSMsg").textContent = "Asking Deezer, iTunes and MusicBrainz…";
+  const a = $("#dnSA").value.trim(), b = $("#dnSB").value.trim(), code = $("#dnSC").value.replace(/\D/g, ""), btn = $("#dnSearch");
+  if (!a && !b && !code) { $("#dnSMsg").textContent = "Type an artist, an album, or the barcode from the back of the case."; return; }
+  if (code && code.length !== 12 && code.length !== 13) { $("#dnSMsg").textContent = `A CD barcode has 12 digits (UPC, US) or 13 (EAN, elsewhere). That one has ${code.length}.`; return; }
+  btn.disabled = true; btn.textContent = "Searching…"; $("#dnSMsg").textContent = code ? "Looking up the barcode on Deezer, iTunes and MusicBrainz…" : "Asking Deezer, iTunes and MusicBrainz…";
   try {
-    const r = await get(`/api/disc-search?id=${encodeURIComponent(dnInfo.disc.id)}&artist=${encodeURIComponent(a)}&album=${encodeURIComponent(b)}`);
+    const r = await get(`/api/disc-search?id=${encodeURIComponent(dnInfo.disc.id)}` + (code ? `&barcode=${code}` : `&artist=${encodeURIComponent(a)}&album=${encodeURIComponent(b)}`));
     dnInfo.candidates = r.candidates; dnFillPick();
     const best = r.candidates[0];
     if (best && best.score != null && best.score < 5) { $("#dnPick").value = 0; $("#dnPick").onchange();
       $("#dnSMsg").innerHTML = `<b style="color:var(--good)">Found it:</b> ${esc(best.artist)} — ${esc(best.title)} matches this disc's track lengths. Check the titles, then Save.`; }
     else if (r.found) $("#dnSMsg").textContent = `${r.found} result${r.found > 1 ? "s" : ""}, but none has this disc's track lengths. Pick the closest from the list, or type the names yourself below.`;
+    else if (code) $("#dnSMsg").textContent = r.barcode_ok === false ? "Nothing has that barcode, and its last digit doesn't check out: one digit is probably mistyped. Check it against the case." : "No release with that barcode on Deezer, iTunes or MusicBrainz. Try the artist and album names instead.";
     else $("#dnSMsg").textContent = "Nothing found online under that name. Type the artist, album and track titles yourself below and Save.";
   } catch (e) { $("#dnSMsg").textContent = e.message; }
   btn.disabled = false; btn.textContent = "Search";
 }
 $("#dnSearch").onclick = dnDoSearch;
-["dnSA", "dnSB"].forEach(i => $("#" + i).addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(window._dnT); dnDoSearch(); } }));
-["dnSA", "dnSB"].forEach(i => $("#" + i).addEventListener("input", () => { clearTimeout(window._dnT);
+$("#dnSC").addEventListener("input", () => { const c = $("#dnSC").value.replace(/\D/g, ""); clearTimeout(window._dnT);
+  if (c.length === 12 || c.length === 13) window._dnT = setTimeout(dnDoSearch, 600); });
+["dnSA", "dnSB", "dnSC"].forEach(i => $("#" + i).addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(window._dnT); dnDoSearch(); } }));
+["dnSA", "dnSB"].forEach(i => $("#" + i).addEventListener("input", () => { clearTimeout(window._dnT); $("#dnSC").value = "";
   if ((($("#dnSA").value || "") + ($("#dnSB").value || "")).trim().length < 3) return;
   window._dnT = setTimeout(dnDoSearch, 450); }));
 $("#dnListen").onclick = async () => {
