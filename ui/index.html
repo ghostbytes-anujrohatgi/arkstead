@@ -1644,7 +1644,7 @@ details.dlfold[open] .dlive{margin-top:10px}
       <div class="card selbar" id="sSel" hidden>
         <b id="sSelN"></b><span class="small muted" id="sSelInfo"></span><a href="#" id="sSelAll" class="small"></a><span style="flex:1"></span>
         <button class="primary" id="sPickAdd" title="Keep these songs in Picked, then change the search and add more">+ Add to picked</button>
-        <button id="sExport">Export / copy…</button><details class="kmenu" id="sMore"><summary aria-label="More for the ticked items" title="More">⋯</summary><div class="kpop" role="menu"><button id="sFavOn">★ Favorite</button><button id="sFavOff">Unfavorite</button><button id="sNsfwOn" title="Move the ticked archive copies into the NSFW folder">Mark private</button><button id="sNsfwOff" title="Move the ticked archive copies out of the NSFW folder">Not private</button><hr><button id="sTrash" class="trashb" title="Move the ticked archive copies to the Trash">Move to Trash…</button></div></details>
+        <button id="sExport">Export / copy…</button><details class="kmenu" id="sActMore"><summary aria-label="More for the ticked items" title="More">⋯</summary><div class="kpop" role="menu"><button id="sFavOn">★ Favorite</button><button id="sFavOff">Unfavorite</button><button id="sNsfwOn" title="Move the ticked archive copies into the NSFW folder">Mark private</button><button id="sNsfwOff" title="Move the ticked archive copies out of the NSFW folder">Not private</button><hr><button id="sTrash" class="trashb" title="Move the ticked archive copies to the Trash">Move to Trash…</button></div></details>
         <button id="sClear">Clear</button>
       </div>
       <section class="card" style="padding:6px 8px;overflow-x:auto">
@@ -3276,6 +3276,25 @@ document.addEventListener("change", e => {
     post("/api/disc", { action: "label", id: e.target.dataset.id, label: e.target.value }).catch(err => alert(err.message));
 });
 $("#more").onclick = () => loadPlan(true);
+// infinite scroll: a "Load more" / "Show more" button that comes near the bottom of the screen presses itself.
+// The buttons stay as a fallback; one load at a time per list.
+const MORE_IDS = ["sMore", "more", "auMore", "lsMore", "galMore"];
+function moreCheck() {
+  for (const id of MORE_IDS) {
+    const b = document.getElementById(id);
+    if (!b || b.hidden || b.disabled || !b.offsetParent || b.dataset.busy) continue;
+    const r = b.getBoundingClientRect();
+    if (r.top > innerHeight + 700 || r.bottom < -50) continue;
+    b.dataset.busy = "1";
+    let p; try { p = b.onclick ? b.onclick() : b.click(); } catch (_) {}
+    Promise.resolve(p).catch(() => {}).finally(() => setTimeout(() => { delete b.dataset.busy; moreSoon(); }, 150));
+  }
+}
+let moreT = 0;
+function moreSoon() { if (!moreT) moreT = requestAnimationFrame(() => { moreT = 0; moreCheck(); }); }
+addEventListener("scroll", moreSoon, { capture: true, passive: true });
+addEventListener("resize", moreSoon, { passive: true });
+new MutationObserver(moreSoon).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
 $("#planSource").onchange = e => { state.source = e.target.value; try { localStorage.setItem("src", state.source); } catch (_) {} showTab("plan"); };
 ["#fAction", "#fCategory", "#fConf", "#fStatus"].forEach(s => $(s).onchange = () => loadPlan());
 let qt; $("#fQ").oninput = () => { clearTimeout(qt); qt = setTimeout(() => loadPlan(), 250); };
@@ -3997,7 +4016,7 @@ $("#libSelect").onclick = () => {
 };
 
 // ---------- Library · Songs (every track, from the search index) ----------
-let lsSort = "added", lsRows = [], lsRes = null, lsSeq = 0, lsF = {};
+let lsSort = "added", lsRows = [], lsNext = 0, lsRes = null, lsSeq = 0, lsF = {};
 try { lsF = JSON.parse(localStorage.getItem("lsF") || "{}"); } catch (e) {}
 const LF_LAB = { title_q: "Title", artist_q: "Artist", album_q: "Album", folder_q: "Folder", format: "Format", quality: "Quality", fav: "★ Favorites" };
 function lfQuery() {
@@ -4165,11 +4184,11 @@ async function renderLibSongs(more) {
   const seq = ++lsSeq;
   if (libShelf === "virtual") { $("#libGrid").innerHTML = `<p class="muted">Virtual CDs are listed on the Lost &amp; damaged page.</p>`; return; }
   const p = Object.assign({ type: ["music"], group: "track", sort: lsSort, q: $("#libQ").value.trim() || undefined, stacks: !lsAllCopies }, LS_SHELF[libShelf] || {}, lfQuery());
-  const off = more ? lsRows.length : 0;
+  const off = more ? lsNext : 0;
   if (!more) $("#libGrid").innerHTML = `<p class="muted">Loading songs…</p>`;
   const r = await get(`/api/search?offset=${off}&limit=200&p=${encodeURIComponent(JSON.stringify(p))}`);
   if (seq !== lsSeq) return;
-  lsRes = r; lsRows = more ? lsRows.concat(r.rows) : r.rows;
+  lsRes = r; lsRows = more ? lsRows.concat(r.rows) : r.rows; lsNext = r.next ?? lsRows.length;
   const fsel = document.querySelector('[data-lf="format"]'), fv = lsF.format || "";
   fsel.innerHTML = `<option value="">Any</option>` + Object.entries((r.facets || {}).format || {}).map(([k, n]) => `<option value="${esc(k)}">${esc(k.toUpperCase())} · ${num(n)}</option>`).join("");
   fsel.value = fv;
@@ -4182,7 +4201,7 @@ async function renderLibSongs(more) {
       <td class="hide-sm mono">${esc(t.year || "")}</td><td><span class="chip ${QCLS[t.quality] || ""}">${esc(fq(t))}</span></td><td class="num mono">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="hide-sm small muted">${t.mtime ? new Date(t.mtime * 1000).toISOString().slice(0, 10) : ""}</td>
       <td><div class="acts">${favBtn(t.path, t.nsfw, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title)}${playBtn(t.path, t.title || t.name)}${finderBtn(t.path)}</div></td></tr>`).join("")}</tbody></table></div>
-    ${r.matched > lsRows.length ? `<div style="margin-top:10px"><button id="lsMore">Show more (${num(r.matched - lsRows.length)} left)</button></div>` : ""}`
+    ${(r.more ?? r.matched > lsRows.length) ? `<div style="margin-top:10px"><button id="lsMore">Show more (${num(r.matched - lsRows.length)} left)</button></div>` : ""}`
     : `<p class="muted">No songs match.</p>`;
 }
 document.addEventListener("click", e => {
@@ -4234,7 +4253,7 @@ document.addEventListener("click", e => {
   const a = e.target.closest("[data-ralb]"); if (a) return openAlbum(a.dataset.ralb);
 });
 // ---------- Library · Photos & home videos ----------
-let gal = { year: "", month: "", ext: "", sort: "new" }, galRows = [], galRes = null, galSeq = 0, galKind = "";
+let gal = { year: "", month: "", ext: "", sort: "new" }, galRows = [], galNext = 0, galRes = null, galSeq = 0, galKind = "";
 const MONTHS = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const niceDate = d => { if (!d) return "Undated"; const t = new Date(d.slice(0, 10) + "T12:00"); return isNaN(t) ? d : t.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "long", year: "numeric" }); };
 async function renderGallery(more) {
@@ -4248,13 +4267,13 @@ async function renderGallery(more) {
   $("#libMode [data-mode=songs]").hidden = true;
   document.querySelectorAll("#libMode button").forEach(b => { b.classList.toggle("on", b.dataset.mode === mode); b.setAttribute("aria-pressed", b.dataset.mode === mode); });
   $("#libGrid").classList.add("tableview");
-  const qs = new URLSearchParams({ type: kind, q: $("#libQ").value.trim(), year: gal.year, month: gal.month, ext: gal.ext, sort: gal.sort, offset: more ? galRows.length : 0, limit: 240, nsfw: nsfwTab ? "1" : "", fav: gal.fav ? "1" : "" });
+  const qs = new URLSearchParams({ type: kind, q: $("#libQ").value.trim(), year: gal.year, month: gal.month, ext: gal.ext, sort: gal.sort, offset: more ? galNext : 0, limit: 240, nsfw: nsfwTab ? "1" : "", fav: gal.fav ? "1" : "" });
   if (!FAV.size) await favLoad();
   if (!more) $("#libGrid").innerHTML = `<p class="muted">Loading…</p>`;
   const r = await get("/api/gallery?" + qs);
   if (seq !== galSeq) return;
   if (nsfwTab) r.rows.forEach(x => x.nsfw = true);
-  galRes = r; galRows = more ? galRows.concat(r.rows) : r.rows;
+  galRes = r; galRows = more ? galRows.concat(r.rows) : r.rows; galNext = r.next ?? galRows.length;
   const chip = (attr, v, label, on) => `<button class="chip ${on ? "on" : ""}" data-${attr}="${esc(v)}">${label}</button>`;
   $("#libShelves").innerHTML = (nsfwTab ? chip("gk", "photo", "Photos", kind === "photo") + chip("gk", "video", "Videos", kind === "video") : "")
     + `<button class="chip ${gal.fav ? "on" : ""}" data-gfav="1" aria-pressed="${!!gal.fav}" style="display:inline-flex;align-items:center;gap:5px"><span class="favb ${nsfwTab ? "devil" : ""} on" style="width:16px;height:16px;pointer-events:none">${nsfwTab ? DEVIL_SVG : STAR_SVG}</span>${nsfwTab ? "Devil favorites" : "Favorites"}</button><span style="width:100%"></span>` + chip("gy", "", "All years", !gal.year) + r.years.map(([y, n]) => chip("gy", y, `${esc(y)} · ${num(n)}`, gal.year === y)).join("")
@@ -5378,7 +5397,7 @@ async function loadSearch(append) {
   if (!append) { sOff = 0; sSel.clear(); sAll = false; }
   syncInputs(); renderChips();
   const r = await get(`/api/search?offset=${sOff}&limit=100&p=${encodeURIComponent(JSON.stringify(sq))}`);
-  sRes = r; sRows = append ? sRows.concat(r.rows) : r.rows; sOff = sRows.length;
+  sRes = r; sRows = append ? sRows.concat(r.rows) : r.rows; sOff = r.next ?? sRows.length;
   renderFacets(); renderResults();
   const ix = r.index || {};
   loadFit(sq, "#sFit");
@@ -5604,7 +5623,7 @@ function renderResults() {
       <td><div class="rowact">${canShareItem(r.type, album ? r.folder : r.path) && !nsfw && (r.type === "music" || !album) ? shareBtn(album ? "album" : r.type === "music" ? "track" : "movie", album ? r.folder : r.path, title) : ""}${r.type === "music" || r.type === "video" ? playBtn(album ? r.folder : r.path, title) : ""}${finderBtn(album ? r.folder : r.path)}</div></td></tr>`;
   }).join("") || `<tr><td colspan="9" class="muted">Nothing matches. Try removing a filter.</td></tr>`;
   $("#sCount").textContent = `${num(sRes.matched)} ${album ? "albums/folders" : "files"} · ${num(sRes.files)} files · ${fmt(sRes.size)}${sRes.duration ? " · " + fmtDur(sRes.duration) : ""}`;
-  $("#sMore").hidden = sRows.length >= sRes.matched;
+  $("#sMore").hidden = !(sRes.more ?? sRows.length < sRes.matched);
   renderSel();
 }
 function selStats() {

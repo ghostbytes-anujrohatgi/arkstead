@@ -878,7 +878,11 @@ def api_search_fit(qs):
 
 def api_search(qs):
     p = _p(qs)
-    r = media.search(p, int(qs.get("offset", ["0"])[0]), min(int(qs.get("limit", ["100"])[0]), 500))
+    off = int(qs.get("offset", ["0"])[0])
+    r = media.search(p, off, min(int(qs.get("limit", ["100"])[0]), 500))
+    # where the next page starts and whether there is one, counted before rows are dropped below
+    # (stacked copies, files deleted in Finder), so paging never repeats or skips a row
+    r["next"] = off + len(r["rows"]); r["more"] = r["next"] < r["matched"]
     if p.get("group") == "track" and p.get("stacks"):       # Songs view: one row per song, its best copy (stacks)
         try:
             import albums; stk = albums.stacks()
