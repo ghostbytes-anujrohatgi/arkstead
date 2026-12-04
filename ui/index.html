@@ -1294,6 +1294,11 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .netsw{display:flex;gap:8px;align-items:center;cursor:pointer}
 .netqr svg{width:170px;height:170px;border-radius:8px;display:block}
 .neturl{display:flex;gap:8px;align-items:center;margin:4px 0;flex-wrap:wrap}.neturl>span.small{flex-basis:100%;margin-top:-2px}.neturl a{font-family:var(--mono,ui-monospace,monospace);font-size:14px;word-break:break-all}
+.dcl{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:14px}.dcl li{padding-left:22px;position:relative}.dcl li::before{content:"";position:absolute;left:4px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--muted)}.dcl li.ok::before{background:var(--good)}.dcl li.warn::before{background:var(--warn)}.dcl li.undo::before{background:var(--accent)}
+.dcl details summary{cursor:pointer;color:var(--muted)}.dcl details div{max-height:140px;overflow:auto;font-size:12.5px;margin-top:4px}
+.toastpop .tundo{margin-left:12px;height:26px;padding:0 10px;font-size:13px}
+.dctbl td{vertical-align:top}.dctbl .way{white-space:nowrap;text-align:right}.dctbl tr.undone td{opacity:.6}
+.trtbl td{vertical-align:middle}.trtbl summary{white-space:nowrap}.trtbl .acts{display:flex;gap:6px;justify-content:flex-end;align-items:center}
 </style>
 <style id="kit-v2">
 /* ===== UX overhaul step 1: compact kit (rules A–G). Later rules win over the older pill styles above. ===== */
@@ -1444,14 +1449,14 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
   <a href="#/library" class="hub" data-hub="library" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Library</span></a>
   <div class="hsub" data-hubsub="library"><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find &amp; select</span></a><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Albums</span></a><a href="#/songs" data-route="songs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Songs</span></a><a href="#/artists" data-route="artists"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Artists</span></a><a href="#/floating" data-route="floating"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Floating songs</span></a><a href="#/photos" data-route="photos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Photos</span></a><a href="#/videos" data-route="videos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Videos</span></a><a href="#/movies" data-route="movies"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Movies</span></a><a id="navPrivate" href="#/private" data-route="private"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Private</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a><a href="#/tags" data-route="tags"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Tags</span></a></div>
   <a href="#/disc" class="hub" data-hub="bringin" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Bring in</span></a>
-  <div class="hsub" data-hubsub="bringin"><a href="#/disc" data-route="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Disc station</span></a><a href="#/import" data-route="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/></svg><span>Import</span></a><a href="#/sources" data-route="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.9a1 1 0 0 1-.8-.4L9.9 4.4A1 1 0 0 0 9.1 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"/></svg><span>Sources</span></a><a href="#/plan" data-route="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"/></svg><span>Plan</span></a><a href="#/music" data-route="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4"/></svg><span>Identify</span></a><a href="#/history" data-route="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>History</span></a></div>
+  <div class="hsub" data-hubsub="bringin"><a href="#/disc" data-route="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Disc station</span></a><a href="#/import" data-route="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/></svg><span>Import</span></a><a href="#/sources" data-route="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.9a1 1 0 0 1-.8-.4L9.9 4.4A1 1 0 0 0 9.1 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"/></svg><span>Sources</span></a><a href="#/plan" data-route="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"/></svg><span>Plan</span></a><a href="#/music" data-route="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4"/></svg><span>Identify</span></a><a href="#/history" data-route="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>History</span></a><a href="#/decisions" data-route="decisions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Decisions</span></a></div>
   <a href="#/cassettes" class="hub" data-hub="carry" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Carry</span></a>
   <div class="hsub" data-hubsub="carry"><a href="#/cassettes" data-route="cassettes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Cassettes</span></a><a href="#/devices" data-route="devices"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg><span>Players</span></a><a href="#/servers" data-route="servers"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 8.5v4l3.5-2z" fill="currentColor"/></svg><span>Media servers</span></a></div>
   <a href="#/rebuy" class="hub" data-hub="collection" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4z"/><path d="M7 4h10M9 11h6"/></svg><span>Collection</span></a>
   <div class="hsub" data-hubsub="collection"><a href="#/rebuy" data-route="rebuy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg><span>Re-buy</span></a><a href="#/ownership" data-route="ownership"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg><span>Ownership</span></a><a href="#/lost" data-route="lost"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3l-1.5 5 2.5 2-2 4"/></svg><span>Lost &amp; damaged</span></a></div>
   <div style="flex:1;min-height:12px"></div>
   <a href="#/settings" class="hub" data-hub="system" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
-  <div class="hsub" data-hubsub="system"><a href="#/settings" data-route="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><a href="#/rules" data-route="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Rules</span></a><a href="#/backups" data-route="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Backups</span></a><a href="#/audit" data-route="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Audit log</span></a><a href="#/mcp" data-route="mcp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></a><a href="#/integrations" data-route="integrations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span>Integrations</span></a></div>
+  <div class="hsub" data-hubsub="system"><a href="#/settings" data-route="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><a href="#/rules" data-route="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Rules</span></a><a href="#/backups" data-route="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Backups</span></a><a href="#/trash" data-route="trash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Trash</span></a><a href="#/audit" data-route="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Audit log</span></a><a href="#/mcp" data-route="mcp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></a><a href="#/integrations" data-route="integrations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span>Integrations</span></a></div>
   <button type="button" class="gotob" id="gotoBtn" aria-label="Go to… (⌘K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><span>Go to…</span><kbd>⌘K</kbd></button>
   <div class="foot"><span class="dot" id="navDot"></span> <span id="navState">Station off</span></div>
 </nav>
@@ -1663,6 +1668,16 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
     </div>
   </div>
 
+  <section class="card span12" data-page="decisions">
+    <div class="row" style="flex-wrap:wrap;gap:10px"><b id="dcCount"></b><span style="flex:1"></span><label class="small"><input type="checkbox" id="dcCan"> Only ones I can undo</label></div>
+    <div class="tablewrap" style="max-height:none;margin-top:10px"><table class="dctbl"><thead><tr><th>When</th><th>Item</th><th>Decision</th><th>What it did</th><th style="text-align:right">Way back</th></tr></thead><tbody id="dcRows"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table></div>
+    <p class="small muted" style="margin:10px 0 0">Each decision and each undo is also a line in the <a href="#/audit">Audit log</a>.</p>
+  </section>
+  <section class="card span12" data-page="trash">
+    <div class="row" style="flex-wrap:wrap;gap:10px"><b id="trSum">Loading…</b><span style="flex:1"></span><button class="small" id="trReveal">Show in Finder</button><button class="small" id="trEmpty">Empty Trash now…</button></div>
+    <div class="tablewrap" style="max-height:none;margin-top:10px"><table class="trtbl"><thead><tr><th>Item</th><th>Came from</th><th class="num">Size</th><th>Moved</th><th>Deleted for good</th><th></th></tr></thead><tbody id="trRows"></tbody></table></div>
+    <p class="small muted" style="margin:10px 0 0">What goes in: the disc images of discs you set aside and anything you remove from the library. Nothing on a source drive or disc ever goes in: those are only read. Restore puts it back exactly where it was. Three days before anything is deleted for good, it shows in Needs you.</p>
+  </section>
   <section class="card span12" data-page="settings" id="netCard">
     <div class="row"><h2 style="margin:0">Local network access</h2><span id="netBadge"></span></div>
     <p class="small muted" style="margin:6px 0 12px">Open Arkstead from your phone or another computer on the same Wi-Fi — play music, browse the library and watch videos. It stays off the internet: only devices on your own network can reach it.</p>
@@ -2244,13 +2259,19 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
   <div id="hcBody"></div>
 </dialog>
 
-<dialog class="panel" id="rjDlg" aria-labelledby="rjTitle" style="width:min(540px,96vw)">
-  <h2 id="rjTitle" style="margin:0 0 8px;color:var(--accent)">Reject this disc?</h2>
-  <p id="rjTxt" style="margin:0 0 10px"></p>
-  <label class="small" id="rjTrashL" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="rjTrash" checked style="margin-top:3px"><span>Also move the disc image <span class="mono" id="rjImg"></span> to the Trash. It stays there until you empty the Trash, so you can still put it back.</span></label>
-  <p class="small muted" style="margin:10px 0 0">The disc itself isn't touched, and the audit log records this.</p>
+<dialog class="panel" id="rjDlg" aria-labelledby="rjTitle" style="width:min(560px,96vw)">
+  <h2 id="rjTitle" style="margin:0 0 10px">Set this disc aside and import nothing?</h2>
+  <ul class="dcl" id="rjList"></ul>
+  <label class="small" id="rjTrashL" style="display:flex;gap:8px;align-items:flex-start;margin-top:4px"><input type="checkbox" id="rjKeep" style="margin-top:3px"><span>Keep the disc image where it is (don't move it to the Trash)</span></label>
   <div class="small" id="rjErr" style="color:var(--bad);margin-top:6px"></div>
-  <div class="actions"><button id="rjNo">Cancel</button><button class="primary" id="rjGo">Reject disc</button></div>
+  <div class="actions"><button id="rjNo">Cancel</button><button class="primary" id="rjGo">Set aside, import nothing</button></div>
+</dialog>
+
+<dialog class="panel" id="kpDlg" aria-labelledby="kpTitle" style="width:min(560px,96vw)">
+  <h2 id="kpTitle" style="margin:0 0 10px">Keep what was read?</h2>
+  <ul class="dcl" id="kpList"><li class="muted">Loading…</li></ul>
+  <div class="small" id="kpErr" style="color:var(--bad);margin-top:6px"></div>
+  <div class="actions"><button id="kpNo">Cancel</button><button class="primary" id="kpGo">Keep what was read</button></div>
 </dialog>
 
 <dialog class="panel" id="dnDlg" aria-labelledby="dnTitle" style="width:min(820px,96vw)">
@@ -2298,7 +2319,7 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
   <p class="small muted" style="margin:0 0 12px">A checked copy goes into its own folder in Movies. The video stays where it is unless you tick the box below.</p>
   <div style="display:grid;grid-template-columns:1fr 110px;gap:10px"><label class="small">Title<input id="mvTitle" autocomplete="off" style="width:100%"></label><label class="small">Year<input id="mvYear" inputmode="numeric" maxlength="4" placeholder="1999" style="width:100%"></label></div>
   <p class="small" style="margin:12px 0 4px">Goes to</p><div class="path dest" id="mvDest"></div>
-  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="mvTrash"> Then move the original to the Trash (you can put it back)</label>
+  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="mvTrash"> Then move the original to Arkstead's Trash (kept 30 days)</label>
   <div class="actions"><button id="mvCancel">Cancel</button><button class="primary" id="mvGo">Copy as a movie</button></div>
 </dialog>
 <dialog class="panel" id="lbDlg" aria-labelledby="lbTitle">
@@ -2454,7 +2475,7 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
 <dialog class="sheet" id="planSheet" aria-label="Review what gets copied">
   <div class="hd"><div class="row"><h2 id="psTitle" style="margin:0;font-size:20px;text-transform:none;letter-spacing:0;color:var(--ink)">Review</h2><span style="flex:1"></span><button id="psPage" class="small">Open as a page</button><button id="psClose">Close · Esc</button></div></div>
   <div class="bd" id="planSheetBody"></div>
-  <div class="ft small muted"><span><b style="color:var(--ink)">Copy into the archive</b> is the only button that adds files to the archive. <b style="color:var(--ink)">Done, stop asking</b> and <b style="color:var(--ink)">Reject: import nothing</b> never copy or delete anything. The source is only ever read.</span></div>
+  <div class="ft small muted"><span><b style="color:var(--ink)">Copy into the archive</b> is the only button that adds files to the archive. <b style="color:var(--ink)">Keep what was read…</b> and <b style="color:var(--ink)">Set aside…</b> never copy anything, always ask first and can be undone in Decisions. The source is only ever read.</span></div>
 </dialog>
 <dialog class="sheet" id="logSheet" aria-label="Job log">
   <div class="hd">
@@ -3383,7 +3404,7 @@ const PAGE = {
   integrations: ["Integrations", "Every outside service Arkstead uses or could use: what it's for, if it's set up, what's sent to it and what never is. Set each one up on its own page."],
   servers: ["Media servers", "Jellyfin, Plex and Navidrome: which parts of the archive they show, NSFW kept out, and a rescan after every new rip. Arkstead only reads what each library covers, asks for a rescan after new rips and, when you press it, adds a library for a folder or view. It never changes or deletes media on a server."],
   views: ["Views", "Different ways to see the same archive, built from links: nothing is copied or re-organised, and they update themselves."],
-  history: ["History", "What happened to every disc: what was filed, what was copied, what's still missing and how to finish it. Accepting a disc as is takes it out of Needs you, never out of here."],
+  history: ["History", "What happened to every disc: what was filed, what was copied, what's still missing and how to finish it. Keeping what was read takes a disc out of Needs you, never out of here; Decisions has the way back."],
   import: ["Import", "Drop songs, photos or videos here, or pick a folder (iCloud Drive works). They're copied into the archive like any source: checked, sorted and duplicates skipped. The originals are never changed."],
   disc: ["Disc station", "Insert a disc: it is identified, ripped or imaged, checked twice, filed and ejected."],
   overview: ["Home", "What needs you, what's running and what just came in. The things waiting on you are the same list as Needs you and the bell."],
@@ -3406,6 +3427,8 @@ const PAGE = {
   rebuy: ["Re-buy report", "Albums you only have at low quality — worth buying again on CD or lossless."],
   ownership: ["Ownership", "What you own and what your subscriptions already cover. Albums nobody streams are the ones your copy matters most for."],
   rules: ["Rules", "How files are sorted today. Guardrails apply to everyone; special handling is yours to set."],
+  decisions: ["Decisions", "Every choice you made about a disc or source — keeping what was read, hiding a notice, setting a disc aside — what it did, and a way back."],
+  trash: ["Trash", "Arkstead's own Trash on the archive drive. Things wait here for 30 days before they're deleted for good, so you can always restore them."],
   settings: ["Settings", "Arkstead's own data — the catalog, disc records, settings and logs: where it lives, backing it up, restoring it, moving it."],
   backups: ["Backups", "A second, verified copy of the whole archive on another drive. Nothing on it is ever deleted."],
   mcp: ["AI & MCP", "Let Claude search the archive, build views and sync devices — with the same guardrails, every call audited."],
@@ -3439,7 +3462,7 @@ function route() {
   galPickOff();
   document.title = PAGE[curPage][0] + " · Arkstead";
   ({ overview: loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, artists: loadArtists, movies: loadMovies, tags: loadTagsPage, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: loadFp, rebuy: loadRebuy,
-     history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
+     history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, decisions: loadDecisions, trash: loadTrash, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
   window.scrollTo(0, 0);
   if (/^#\/disc\/lookup/.test(location.hash)) setTimeout(() => {
     const c = $("#lookupCard"); c.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -3776,10 +3799,10 @@ document.addEventListener("click", e => {
 }, true);
 async function trashPaths(paths, what) {
   if (!paths.length) return false;
-  if (!confirm(`Move ${what} to the Trash?\n\nOnly Arkstead's archive copy moves (your original discs and drives aren't touched). You can get it back from the Trash in Finder until you empty it.`)) return false;
+  if (!confirm(`Move ${what} to the Trash?\n\nOnly Arkstead's archive copy moves (your original discs and drives aren't touched). It waits 30 days in Arkstead's Trash (System › Trash), where Restore puts it back.`)) return false;
   const other = jobBusy("songs"); if (other) { toast(`Wait for “${other.label}” to finish first.`); return false; }
   const r = await post("/api/trash", { paths });
-  toast(`Moved ${num(r.trashed)} item${r.trashed === 1 ? "" : "s"} to the Trash`);
+  toast(`Moved ${num(r.trashed)} item${r.trashed === 1 ? "" : "s"} to Arkstead's Trash for 30 days`);
   return true;
 }
 document.addEventListener("click", async e => {
@@ -8054,7 +8077,7 @@ function discMenu(x, o = {}) {
   it.push(o.dhlog ? `<button data-dhlog="${esc(x.id)}">Rip log</button>` : `<button data-log="${esc(x.id)}">Rip log</button>`);
   if (x.image) it.push(`<button data-reveal="${esc(x.image)}">Show disc image in Finder</button>`);
   if (!o.history) it.push(`<a class="kitem" href="#/history/${esc(x.id)}">Open in History</a>`);
-  if (!audio && x.state !== "working") it.push(`<hr><button class="trashb" data-reject="${esc(x.id)}">Reject: import nothing…</button>`);
+  if (!audio && x.state !== "working") it.push(`<hr><button class="trashb" data-reject="${esc(x.id)}">Set aside: import nothing…</button>`);
   return `<details class="kmenu"><summary aria-label="More for ${esc(x.id)}" title="More">⋯</summary><div class="kpop" role="menu">${it.join("")}</div></details>`;
 }
 function discTodo(x, menu) {
@@ -8098,6 +8121,7 @@ async function loadReviewBadge(fresh) {
 function rvBtn(it) {
   return it.action === "name" ? `<button class="primary" data-dname="${esc(it.id)}">${it.kind === "disc-titles" ? "Add titles" : it.kind === "disc-check" ? "Check name" : "Name it"}</button>`
     : it.action === "lost" ? `<button onclick="location.hash='#/lost'">Open</button>`
+    : it.action === "trash" ? `<button class="primary" onclick="location.hash='#/trash'">Open the Trash</button>`
     : it.action === "plan" ? `<span style="display:inline-flex;gap:6px"><button data-planfor="${esc(it.id)}">Review</button><button class="primary" data-run="approve-apply" data-src="${esc(it.id)}">Copy into the archive</button></span>`
     : it.action === "plan-copy" ? `<span style="display:inline-flex;gap:6px"><button data-planfor="${esc(it.id)}">Review</button><button class="primary" data-run="apply" data-src="${esc(it.id)}">Copy into the archive</button></span>`
     : `<span style="display:inline-flex;gap:6px">${(state.overview?.sources || []).some(s => s.name === it.id && planCounts(s).pending) ? `<button data-planfor="${esc(it.id)}">Review plan</button>` : ""}<button onclick="location.hash='#/disc'">Disc station</button><button class="small" data-log="${esc(it.id)}">Log</button></span>`;
@@ -8114,7 +8138,7 @@ function rvStep(it, next) {
   else if (k === "plan-copy") { head = "Finish copying"; txt = it.why;
     acts = `<button data-planfor="${id}">Review</button><button class="${P}" data-run="apply" data-src="${id}">Copy into the archive</button>`; }
   else if (k === "disc-fix") { head = /partly read/.test(it.title) ? "Part of the disc couldn't be read" : "It didn't finish";
-    acts = it.key ? `<button class="${P}" data-rvact="accept" data-rvkey="${esc(it.key)}" title="Keep what was read and stop asking. Re-inserting the disc later still retries the missing parts. Nothing is copied or deleted.">Done, stop asking</button>` : ""; }
+    acts = it.key ? `<button data-rvact="accept" data-rvid="${id}" data-rvkey="${esc(it.key)}" title="Accept that some files may be lost. Re-inserting the disc still retries the missing parts. Asks first; undo any time in Decisions.">Keep what was read…</button>` : ""; }
   else if (k === "lib-songs") { head = "Identify the songs by their sound"; txt = it.why;
     acts = `<button class="${P}" data-rvopen="${id}">Identify</button>`; }
   else if (k === "disc-songs") { head = "Identify the songs by their sound";
@@ -8138,32 +8162,138 @@ function rvCards(items, max) {
     const n = its.length;
     return `<section class="rvcard ${its.some(x => x.tone === "bad") ? "bad" : ""}" aria-label="${esc(id)}"><div class="rvhead"><h3 class="mono">${esc(id)}</h3><span class="sub">${esc(what)}</span>
       <span class="chip ${its.some(x => x.tone === "bad") ? "bad" : its.some(x => x.tone === "warn") ? "warn" : ""}">${n === 1 ? "1 thing to do" : `${n} things to do`}</span>
-      <span class="tools">${isDisc ? `<button class="small" data-log="${esc(id)}">Log</button>` : ""}${isDisc && d && !/audio/.test(d.kind || "") ? `<button class="small" data-reject="${esc(id)}" title="Nothing on it to keep (an installer, a driver disc): import nothing">Reject: import nothing…</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Stop asking about these notices. They come back if something changes; the audit log keeps the record. Nothing is copied or deleted.">Stop asking</button>` : ""}</span></div>
+      <span class="tools">${isDisc ? `<button class="small" data-log="${esc(id)}">Log</button>` : ""}${isDisc && d && !/audio/.test(d.kind || "") ? `<button class="small" data-reject="${esc(id)}" title="Nothing on it to keep (an installer, a driver disc): import nothing">Set aside…</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Hide these notices. Nothing is copied or deleted; bring them back any time in Decisions.">Hide notice</button>` : ""}</span></div>
       ${its.map((it, i) => rvStep(it, i === 0)).join("")}
       ${isDisc && d ? `<details class="rvpeek" data-rvpeek="${esc(id)}"><summary>${/audio/.test(d.kind || "") ? "Listen and see the tracks" : "See what's on it, skipped files too"}</summary><div class="rvpk"><p class="small muted" style="margin:0">Loading…</p></div></details>` : ""}</section>`;
   }).join("");
 }
 // ---- Reject a data disc that holds nothing of the owner's: import nothing, image to the Trash (recoverable)
-let rjId = null;
-document.addEventListener("click", e => {
+// ---- Set aside (import nothing): asks first; the image goes to Arkstead's Trash for 30 days; undo in Decisions
+let rjId = null, rjImg = false;
+const dcDate = iso => iso ? new Date(iso + "T12:00").toLocaleDateString(undefined, { day: "numeric", month: "long" }) : "";
+document.addEventListener("click", async e => {
   const b = e.target.closest("[data-reject]"); if (!b) return;
-  rjId = b.dataset.reject; const d = (state.discs || window._discs || []).find(x => x.id === rjId) || {};
-  const src = (state.overview?.sources || []).find(s => s.name === rjId), n = src ? planCounts(src).pending : 0;
-  $("#rjTitle").textContent = `Reject ${rjId}?`;
-  $("#rjTxt").textContent = `Nothing from this disc goes into the archive${n ? `: the ${num(n)} files waiting to be copied are skipped` : ""}, and its Review notices go away.`;
-  $("#rjTrashL").hidden = !d.image; $("#rjTrash").checked = false; $("#rjImg").textContent = d.image ? d.image.split("/").pop() : "";
-  $("#rjErr").textContent = ""; $("#rjDlg").showModal();
+  rjId = b.dataset.reject;
+  $("#rjTitle").textContent = `Set ${rjId} aside and import nothing?`; $("#rjErr").textContent = "";
+  $("#rjList").innerHTML = `<li class="muted">Loading…</li>`; $("#rjTrashL").hidden = true; $("#rjKeep").checked = false;
+  $("#rjDlg").showModal();
+  try {
+    const p = await get("/api/decision-preview?id=" + encodeURIComponent(rjId)); rjImg = !!p.image;
+    $("#rjList").innerHTML = `<li>${p.waiting ? `The <b>${num(p.waiting)}</b> file${p.waiting === 1 ? "" : "s"} waiting ${p.waiting === 1 ? "is" : "are"} not copied. A re-plan keeps them out.` : "Nothing from it goes into the archive. A re-plan keeps it out."}</li>`
+      + (p.image ? `<li id="rjImgLi">The disc image (${fmt(p.image_size)}) moves to <a href="#/trash">Arkstead's Trash</a>, kept until <b>${dcDate(p.until)}</b>.</li>` : "")
+      + `<li class="undo">Changed your mind? Undo in <a href="#/decisions">Decisions</a>: the files come back to “waiting for you”${p.image ? " and the image comes back from the Trash" : ""}.</li>`;
+    $("#rjTrashL").hidden = !p.image;
+  } catch (err) { $("#rjList").innerHTML = ""; $("#rjErr").textContent = err.message; }
 });
+$("#rjKeep").onchange = () => { const li = $("#rjImgLi"); if (li) li.style.opacity = $("#rjKeep").checked ? .45 : 1; };
 $("#rjNo").onclick = () => $("#rjDlg").close();
 $("#rjGo").onclick = async () => {
-  const b = $("#rjGo"); b.disabled = true; b.textContent = "Rejecting…"; $("#rjErr").textContent = "";
+  const b = $("#rjGo"); b.disabled = true; b.textContent = "Setting aside…"; $("#rjErr").textContent = "";
   try {
-    const r = await post("/api/disc", { action: "reject", id: rjId, trash_image: $("#rjTrash").checked && !$("#rjTrashL").hidden });
+    const r = await post("/api/disc", { action: "reject", id: rjId, keep_image: !rjImg || $("#rjKeep").checked });
     $("#rjDlg").close();
-    toast(`${rjId} rejected: nothing imported.${r.trashed ? ` ${r.trashed} is in the Trash; Finder's Put Back restores it.` : ""}`);
-    refresh(); loadReviewBadge(true); if (curPage === "review") loadReview();
+    toastUndo(`${rjId} set aside${r.trashed ? ` · image in Trash until ${dcDate(r.until)}` : ""}`, [r.decision]);
+    refresh(); loadReviewBadge(true); if (curPage === "review") loadReview(); if (curPage === "decisions") loadDecisions();
   } catch (e) { $("#rjErr").textContent = e.message; }
-  b.disabled = false; b.textContent = "Reject disc";
+  b.disabled = false; b.textContent = "Set aside, import nothing";
+};
+// ---- Keep what was read (a partly read disc): asks first, says what may be lost; retries carry on
+let kpKeys = null, kpId = null;
+async function openKeep(id, keys) {
+  kpKeys = keys; kpId = id; $("#kpErr").textContent = ""; $("#kpTitle").textContent = `Keep what was read from ${id}?`;
+  $("#kpList").innerHTML = `<li class="muted">Loading…</li>`; $("#kpDlg").showModal();
+  try {
+    const p = await get("/api/decision-preview?id=" + encodeURIComponent(id));
+    const audio = p.kind === "audio-cd", what = audio ? "track" : "file";
+    const lost = p.lost_n ? `<li class="warn"><b>${num(p.lost_n)} ${what}${p.lost_n === 1 ? "" : "s"} may be lost</b>${p.lost.length ? ` <details style="display:inline"><summary>${esc(p.lost.slice(0, 2).join(", "))}${p.lost_n > 2 ? ` and ${num(p.lost_n - 2)} more ▾` : " ▾"}</summary><div>${p.lost.map(esc).join("<br>")}</div></details>` : ""}</li>`
+      : `<li class="warn">${p.read_pct != null ? `${p.read_pct}% of the disc was read; ` : ""}whatever wasn't read may be lost.</li>`;
+    $("#kpList").innerHTML = (audio ? `<li class="ok">The tracks that ripped stay in the archive.</li>` : `<li class="ok">${p.waiting ? `The <b>${num(p.waiting)}</b> files that read fully stay planned. They're copied when you press Copy.` : "The files that read fully stay as they are."}</li>`)
+      + lost
+      + `<li>Retrying carries on: put the disc back in any time and only the missing parts are read again.</li>`
+      + `<li class="undo">It leaves Needs you. Undo any time in <a href="#/decisions">Decisions</a>.</li>`;
+  } catch (err) { $("#kpList").innerHTML = ""; $("#kpErr").textContent = err.message; }
+}
+$("#kpNo").onclick = () => $("#kpDlg").close();
+$("#kpGo").onclick = async () => {
+  const b = $("#kpGo"); b.disabled = true;
+  try {
+    const r = await post("/api/review", { action: "accept", keys: kpKeys });
+    $("#kpDlg").close(); toastUndo(`Kept what was read from ${kpId}`, r.decisions);
+    loadReview(); loadReviewBadge(true); if (curPage === "overview") loadOverview(); if (curPage === "decisions") loadDecisions();
+  } catch (e) { $("#kpErr").textContent = e.message; }
+  b.disabled = false;
+};
+// ---- Undo toast and the Decisions page
+async function undoDecisions(ids) {
+  let msg = "";
+  for (const id of ids || []) { if (!id) continue; const r = await post("/api/decisions", { action: "undo", id }); msg = r.msg; }
+  return msg;
+}
+function toastUndo(text, ids) {
+  toast(text);
+  const p = $("#toastPop"); if (!p || !(ids || []).filter(Boolean).length) return;
+  const u = document.createElement("button"); u.className = "small tundo"; u.textContent = "Undo";
+  u.onclick = async ev => { ev.stopPropagation(); u.disabled = true;
+    try { const m = await undoDecisions(ids); toast("Undone" + (m ? ": " + m : "")); } catch (err) { toast(err.message); }
+    refresh(); loadReviewBadge(true); if (curPage === "review") loadReview(); if (curPage === "decisions") loadDecisions(); };
+  p.append(u);
+}
+const DC_WHEN = at => { if (!at) return "—"; const d = new Date(at), t = new Date(); if (isNaN(d)) return at.slice(0, 10);
+  return d.toDateString() === t.toDateString() ? "today " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
+async function loadDecisions() {
+  let r; try { r = await get("/api/decisions"); } catch (e) { $("#dcRows").innerHTML = `<tr><td colspan="5">${esc(e.message)}</td></tr>`; return; }
+  const only = $("#dcCan").checked, rows = r.rows.filter(x => !only || ["undo", "bring-back"].includes(x.way));
+  $("#dcCount").textContent = `${num(r.rows.length)} decision${r.rows.length === 1 ? "" : "s"} · ${num(r.can_undo)} can be undone`;
+  $("#dcRows").innerHTML = rows.length ? rows.map(x => `<tr class="${x.way === "undone" ? "undone" : ""}"><td class="small" style="white-space:nowrap">${esc(DC_WHEN(x.at))}</td>
+    <td class="mono" style="white-space:nowrap">${esc(x.item)}</td><td>${esc(x.title)}</td>
+    <td class="small">${esc(x.did)}${x.note ? `<div class="muted">${esc(x.note)}</div>` : ""}</td>
+    <td class="way">${x.way === "undo" ? `<button class="small" data-dcundo="${esc(x.id)}">Undo</button>` : x.way === "bring-back" ? `<button class="small" data-dcback="${esc(x.key)}">Bring back</button>`
+      : x.way === "undone" ? `<span class="small muted">undone</span>` : x.way === "moot" ? `<span class="small muted">showing again</span>` : `<span class="small muted">can't undo</span>`}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="muted">${only ? "Nothing to undo." : "No decisions yet."}</td></tr>`;
+}
+$("#dcCan").onchange = () => loadDecisions();
+document.addEventListener("click", async e => {
+  const u = e.target.closest("[data-dcundo],[data-dcback]"); if (!u) return;
+  u.disabled = true;
+  try {
+    const r = u.dataset.dcundo ? await post("/api/decisions", { action: "undo", id: u.dataset.dcundo }) : await post("/api/decisions", { action: "bring-back", key: u.dataset.dcback });
+    toast("Undone: " + r.msg);
+  } catch (err) { alert(err.message); }
+  loadDecisions(); refresh(); loadReviewBadge(true);
+});
+// ---- System › Trash (Arkstead's own, 30 days)
+let trData = null;
+async function loadTrash() {
+  try { trData = await get("/api/arktrash"); } catch (e) { $("#trSum").textContent = e.message; return; }
+  const t = trData, n = t.items.length;
+  $("#trSum").textContent = n ? `${num(n)} item${n === 1 ? "" : "s"} · ${fmt(t.size)}${t.next_days != null ? ` · the next is deleted for good ${t.next_days <= 0 ? "today" : t.next_days === 1 ? "tomorrow" : `in ${t.next_days} days`}` : ""}` : "The Trash is empty.";
+  $("#trEmpty").disabled = !n;
+  $("#trRows").innerHTML = t.items.map(x => { const hide = x.nsfw && !showNsfw(); return `<tr><td>${hide ? `<span class="muted">private item</span>` : `<span class="mono small">${esc(x.name)}</span>`}${x.missing ? ` <span class="chip bad">missing</span>` : ""}</td>
+    <td class="small">${esc(x.came_from || "")}</td><td class="num mono small">${fmt(x.size)}</td><td class="small">${esc(DC_WHEN(x.at))}</td>
+    <td class="small">${x.until ? `in ${x.days_left} day${x.days_left === 1 ? "" : "s"} · ${dcDate(x.until)}` : "kept until you delete it"}</td>
+    <td><div class="acts"><button class="small" data-trrestore="${x.id}">Restore</button>
+      <details class="kmenu"><summary class="small kmtext">Keep longer ▾</summary><div class="kpop"><button data-trkeep="${x.id}" data-days="60">60 days</button><button data-trkeep="${x.id}" data-days="365">1 year</button><button data-trkeep="${x.id}" data-days="">Until I delete it</button></div></details>
+      <details class="kmenu"><summary aria-label="More" title="More">⋯</summary><div class="kpop"><button data-trshow="${x.id}">Show in Finder</button><hr><button class="trashb" data-trdel="${x.id}">Delete now…</button></div></details></div></td></tr>`; }).join("")
+    || `<tr><td colspan="6" class="muted">Nothing here. Things you set aside or remove from the library wait here for 30 days.</td></tr>`;
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-trrestore],[data-trkeep],[data-trshow],[data-trdel]"); if (!b) return;
+  try {
+    if (b.dataset.trrestore) { const r = await post("/api/arktrash", { action: "restore", id: b.dataset.trrestore }); toast(r.msg); }
+    else if (b.dataset.trkeep) { await post("/api/arktrash", { action: "keep", id: b.dataset.trkeep, days: b.dataset.days ? +b.dataset.days : null }); toast("Kept longer"); }
+    else if (b.dataset.trshow) { await post("/api/arktrash", { action: "reveal", id: b.dataset.trshow }); return; }
+    else if (b.dataset.trdel) { const x = trData.items.find(i => i.id === b.dataset.trdel);
+      if (!confirm(`Delete ${x && !(x.nsfw && !showNsfw()) ? `“${x.name}”` : "this item"} for good?\n\nThis can't be undone.`)) return;
+      await post("/api/arktrash", { action: "delete", id: b.dataset.trdel, confirm: true }); toast("Deleted for good"); }
+  } catch (err) { alert(err.message); }
+  loadTrash();
+});
+$("#trReveal").onclick = () => post("/api/arktrash", { action: "reveal" }).catch(e => alert(e.message));
+$("#trEmpty").onclick = async () => {
+  if (!trData || !trData.items.length) return;
+  if (!confirm(`Empty Arkstead's Trash?\n\n${num(trData.items.length)} item${trData.items.length === 1 ? "" : "s"} (${fmt(trData.size)}) will be deleted for good. This can't be undone.`)) return;
+  try { const r = await post("/api/arktrash", { action: "empty", confirm: true }); toast(`Deleted ${num(r.n)} for good`); } catch (e) { alert(e.message); }
+  loadTrash();
 };
 // ---- Hear and see what's on a disc: from a Review card ("Listen…" / "See what's on it") and from the Name dialog
 const discPl = {};
@@ -8236,7 +8366,7 @@ async function rvPeek(id, box) {
       <p class="small muted" style="margin:6px 0">Biggest: ${big.map(r => `<span class="mono">${esc(r.relpath.split("/").pop())}</span> ${fmt(r.size || 0)}`).join(" · ")}</p>`}
       <div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><div class="seg" role="group" aria-label="Which files">${[["all", "All " + num(rows.length)], ["copy", "Would copy " + num(copy.length)], ["skip", "Skipped " + num(skip)]].map(([k, l]) => `<button data-rvf="${k}" aria-pressed="${k === "all"}">${l}</button>`).join("")}</div>
         <input type="search" class="rvq" placeholder="Find a file" aria-label="Find a file on the disc" style="flex:1;min-width:160px;min-height:34px">
-        ${x.image ? `<button class="small" data-rvreveal="${esc(x.image)}">Show the disc image in Finder</button>` : ""}${box.closest("#rvDetail") ? "" : `<button class="small" data-reject="${esc(id)}">Reject: import nothing…</button>`}</div>
+        ${x.image ? `<button class="small" data-rvreveal="${esc(x.image)}">Show the disc image in Finder</button>` : ""}${box.closest("#rvDetail") ? "" : `<button class="small" data-reject="${esc(id)}">Set aside…</button>`}</div>
       <div class="rvfilesbox">${hide ? `<p class="small muted">Untick “Hide NSFW names” at the top to see the file list.</p>` : rvFilesHtml(box)}</div>`;
   } catch (e) { box.innerHTML = `<p class="small muted" style="margin:0">${esc(e.message)}</p>`; }
 }
@@ -8256,7 +8386,7 @@ document.addEventListener("input", e => {
   if (!e.target.matches(".rvq")) return; const box = e.target.closest(".rvpk"); box._q = e.target.value; box._lim = 300;
   clearTimeout(box._t); box._t = setTimeout(() => { box.querySelector(".rvfilesbox").innerHTML = rvFilesHtml(box); }, 150);
 });
-const RV_GROUP = { discs: "Discs", lost: "Lost & damaged", plan: "Copies to approve" };
+const RV_GROUP = { discs: "Discs", lost: "Lost & damaged", plan: "Copies to approve", trash: "Arkstead's Trash" };
 // ---- Needs you: a list on the left, the chosen one on the right; songs are identified in place
 let rvSel = null, rvKind = "all", rvSubj = [], rvClearedList = [], rvBusy = {};
 try { rvSel = sessionStorage.getItem("rvSel"); rvKind = sessionStorage.getItem("rvKind") || "all"; } catch (e) {}
@@ -8327,13 +8457,13 @@ async function rvRenderDetail() {
   const unidAudio = audio && !d.artist && d.dest;
   const chip = sj.kinds.has("songs") || unidAudio ? `<span class="chip warn">unidentified</span>` : sj.kinds.has("data") ? `<span class="chip">data disc</span>` : sj.tone === "bad" ? `<span class="chip bad">needs attention</span>` : "";
   const head = `<div class="rvdh"><div style="min-width:0"><h3 class="rvdt"><span class="${isDisc ? "mono" : ""}">${esc(sj.group === "library" ? id.split("/").pop() : id)}</span>${chip}</h3><div class="small muted">${esc(what)}</div></div><span style="flex:1"></span>
-    ${isDisc ? `<button class="small" data-log="${esc(id)}">Log</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Stop asking about these notices. They come back if something changes; the audit log keeps the record. Nothing is copied or deleted.">Stop asking</button>` : ""}</div>`;
+    ${isDisc ? `<button class="small" data-log="${esc(id)}">Log</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Hide these notices. Nothing is copied or deleted; bring them back any time in Decisions.">Hide notice</button>` : ""}</div>`;
   if (sj.its.some(x => x.kind === "disc-songs") || unidAudio) { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvDiscSongs(sj); }
   if (sj.group === "library") { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvLibSongs(sj); }
   if (isDisc && d && !audio) {
     const src = (state.overview?.sources || []).find(s => s.name === id), pend = src ? planCounts(src).pending : 0;
     const canUse = ["error", "partial"].includes(d.state) && d.read_pct;      // a part-read data disc: catalogue what was read, from the saved copy
-    box.innerHTML = head + `<div class="rvacts">${canUse ? `<button class="primary" data-dfinish="${esc(id)}" title="Catalogue the files that were read completely (${d.read_pct}% of the disc was read). Re-inserting the disc later still reads the rest.">List the files that were read</button>` : ""}<button class="" data-reject="${esc(id)}">Reject: import nothing…</button>${pend ? `<button data-planfor="${esc(id)}">Review</button><button class="${canUse ? "" : "primary"}" data-run="approve-apply" data-src="${esc(id)}">Copy ${num(pend)} into the archive</button>` : ""}</div>`
+    box.innerHTML = head + `<div class="rvacts">${canUse ? `<button class="primary" data-dfinish="${esc(id)}" title="Catalogue the files that were read completely (${d.read_pct}% of the disc was read). Re-inserting the disc later still reads the rest.">List the files that were read</button>` : ""}<button class="" data-reject="${esc(id)}">Set aside…</button>${pend ? `<button data-planfor="${esc(id)}">Review</button><button class="${canUse ? "" : "primary"}" data-run="approve-apply" data-src="${esc(id)}">Copy ${num(pend)} into the archive</button>` : ""}</div>`
       + sj.its.filter(x => !/^plan/.test(x.kind)).map(it => `<p class="small muted" style="margin:0">${esc(it.detail || it.why)}</p>`).join("")
       + `<div class="rvpk rvpkd"><p class="small muted" style="margin:0">Reading the file list…</p></div>`;
     return rvPeek(id, box.querySelector(".rvpk"));
@@ -8473,9 +8603,9 @@ $("#rvRefresh").onclick = () => loadReview();
 document.addEventListener("click", async e => {
   const b = e.target.closest("#rvDetail [data-rvact], #rvQueue [data-rvact], #ovAttention [data-rvact]"); if (!b) return;
   const keys = b.dataset.rvkey.split("\u0001"), a = b.dataset.rvact;
-
+  if (a === "accept") return openKeep(b.dataset.rvid || keys[0].split(":")[1], keys);
   b.disabled = true;
-  try { const r = await post("/api/review", { action: a, keys }); toast(a === "accept" ? "Done: it won't ask again — re-insert the disc any time to retry the missing parts" : a === "restore" ? "Brought back" : `Hidden. It comes back if something changes.`); }
+  try { const r = await post("/api/review", { action: a, keys }); a === "restore" ? toast("Brought back") : toastUndo(`Notice hidden. Nothing moved.`, r.decisions); }
   catch (err) { alert(err.message); }
   loadReview(); if (curPage === "overview") loadOverview();
 });

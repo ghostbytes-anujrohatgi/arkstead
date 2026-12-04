@@ -763,34 +763,45 @@ def api_disc(body):
         import archiver as ar
         c = ar.db()
         src = c.execute("SELECT * FROM sources WHERE name=?", (did,)).fetchone()
-        skipped = 0
+        skipped = 0; undo = {"plan": [], "overrides": [], "tops": [], "prev_state": d.get("state"), "prev_notes": d.get("notes")}
         if src:
             done = c.execute("SELECT COUNT(*) FROM plan WHERE source_id=? AND status='done' AND action!='skip'", (src["id"],)).fetchone()[0]
             if done: c.close(); raise ValueError("%d file(s) from %s are already in the archive; reject only works before copying" % (done, did))
             tops = sorted({r[0].split("/")[0] for r in c.execute("SELECT f.relpath FROM plan p JOIN files f ON f.id=p.file_id "
                                                                 "WHERE p.source_id=? AND p.action!='skip'", (src["id"],))})
+            undo["tops"] = tops; undo["sid"] = src["id"]
+            undo["overrides"] = [dict(r) for r in c.execute("SELECT * FROM plan_overrides WHERE source_id=? AND prefix IN (%s)" % ",".join("?" * len(tops)), (src["id"], *tops))] if tops else []
+            undo["plan"] = [[r[0], r[1], r[2]] for r in c.execute("SELECT id, action, reason FROM plan WHERE source_id=? AND status='pending' AND action!='skip'", (src["id"],))]
             if tops: ar.set_overrides(c, src["id"], tops, action="skip")    # a re-plan keeps them skipped
             skipped = c.execute("UPDATE plan SET action='skip', reason='disc rejected by owner' WHERE source_id=? AND status='pending' AND action!='skip'",
                                 (src["id"],)).rowcount
             c.commit()
         c.close()
-        trashed = None
+        import decisions as D
+        trashed = None; tentry = None
         img = d.get("image")
-        if img and body.get("trash_image"):
+        keep_img = body.get("keep_image") if "keep_image" in body else not body.get("trash_image")
+        if img and not keep_img:
             ip = os.path.realpath(os.path.join(ARCHIVE, img))
             if not ip.startswith(os.path.realpath(os.path.join(ARCHIVE, "_Disc Images")) + os.sep): raise ValueError("unexpected image path")
             mp = os.path.join(os.path.expanduser("~/MediaArchiveMounts"), did)
             if os.path.ismount(mp): subprocess.run(["hdiutil", "detach", mp], capture_output=True, timeout=60)
             if os.path.exists(ip):
-                p = subprocess.run(["/usr/bin/trash", ip], capture_output=True, text=True, timeout=120)
-                if p.returncode != 0: raise ValueError("couldn't move the image to the Trash: " + (p.stderr or p.stdout).strip()[:200])
-                trashed = os.path.basename(ip)
+                tentry = D.trash_put(os.path.relpath(ip, os.path.realpath(ARCHIVE)), "disc image · set aside %s" % did, "set aside, import nothing")
+                trashed = os.path.basename(ip); undo["trash_id"] = tentry["id"]
         with sqlite3.connect(DISCS_DB) as dc:
             dc.execute("UPDATE discs SET state='rejected', notes=? WHERE id=?",
-                       ("Rejected by owner: nothing imported%s" % ("; image moved to the Trash" if trashed else ""), did))
-        media.audit("disc-rejected", id=did, reason="nothing imported · %d planned copies skipped%s" % (skipped, " · image %s moved to the Trash (recoverable)" % trashed if trashed else ""))
+                       ("Set aside by you: nothing imported%s" % ("; image in Arkstead's Trash until %s" % tentry["until"] if tentry else ""), did))
+        did_txt = ("%d file%s not imported" % (skipped, "" if skipped == 1 else "s") if skipped else "nothing imported") + ("%s" % (" · image in Arkstead's Trash" if tentry else " · image kept" if img else ""))
+        dec = D.log("set-aside", did, "Set aside, import nothing", did_txt, undo)
+        if tentry:
+            idx = D._load(D.TRASH_IDX, {"items": [], "gone": []})
+            for x in idx["items"]:
+                if x["id"] == tentry["id"]: x["decision"] = dec["id"]
+            D._save(D.TRASH_IDX, idx)
+        media.audit("disc-rejected", id=did, reason="set aside: nothing imported · %d planned copies skipped%s" % (skipped, " · image %s in Arkstead's Trash until %s" % (trashed, tentry["until"]) if tentry else ""))
         _review_cache["v"] = None; _cache.pop("discs", None)
-        return {"ok": True, "skipped": skipped, "trashed": trashed}
+        return {"ok": True, "skipped": skipped, "trashed": trashed, "until": tentry["until"] if tentry else None, "decision": dec["id"]}
     if act == "gnudb-test":      # look up the most recent audio CD on GnuDB with the saved e-mail
         import onlinelookup
         try: em = json.load(open(os.path.join(SYSTEM, "status", "_disc_settings.json"))).get("gnudb_email")
@@ -1805,6 +1816,17 @@ def api_review(qs):
                               "why": "%d track%s not looked up yet" % (s["unchecked"], "s" if s["unchecked"] > 1 else "")})
     except Exception:
         pass
+    try:                                     # Arkstead's Trash: say so 3 days before anything is deleted for good
+        import decisions as _D
+        soon = _D.due_soon()
+        if soon:
+            first = min(x["days_left"] for x in soon)
+            items.append({"id": "Trash", "group": "trash", "kind": "trash-soon", "tone": "warn", "action": "trash",
+                          "when": None, "title": "%d item%s in Arkstead's Trash deleted for good %s" % (len(soon), "" if len(soon) == 1 else "s",
+                                   "today" if first <= 0 else "tomorrow" if first == 1 else "in %d days" % first),
+                          "why": "Restore or keep longer in System › Trash · " + ", ".join("a private item" if "NSFW" in (x["orig"] + (x.get("came_from") or "")) else x["name"] for x in soon[:3]) + (" and %d more" % (len(soon) - 3) if len(soon) > 3 else "")})
+    except Exception:
+        pass
     import hashlib
     dis = _review_dismissed()
     shown, cleared = [], []
@@ -1839,7 +1861,8 @@ def api_review_post(body):
     if a not in ("accept", "clear", "restore") or not keys: raise ValueError("unknown action")
     cur = {it["key"]: it for it in api_review({"fresh": ["1"]})["items"]}
     d = _review_dismissed()
-    n = 0
+    n = 0; logged = []
+    import decisions as D
     for k in keys:
         if a == "restore":
             if d.pop(k, None) is not None: n += 1; media.audit("review-restored", source=k.split(":")[1])
@@ -1850,12 +1873,21 @@ def api_review_post(body):
         d[k] = {"action": a, "at": dt.datetime.now().isoformat(timespec="seconds"), "title": it["title"], "why": it.get("why")}
         media.audit("review-accepted" if a == "accept" else "review-cleared", source=it["id"],
                     reason="%s — %s" % (it["title"], (it.get("why") or "")[:160]))
+        if a == "accept":
+            pv = _decision_preview(it["id"])
+            txt = ("%d file%s may be missing" % (pv["lost_n"], "" if pv["lost_n"] == 1 else "s") if pv["lost_n"] else "some parts may be missing") + " · still retried on re-insert"
+            logged.append(D.log("keep-read", it["id"], "Kept what was read", txt, {"keys": [k]})["id"])
+        else:
+            logged.append(D.log("hide", it["id"], "Hid a notice", "“%s” hidden · nothing moved" % it["title"], {"keys": [k]})["id"])
         n += 1
     tmp = REVIEW_DISMISSED + ".tmp"
     with open(tmp, "w") as f: json.dump(d, f, indent=1)
     os.replace(tmp, REVIEW_DISMISSED)
+    if a == "restore":
+        for e in D.entries():
+            if not e["undone_at"] and set(e["undo"].get("keys") or []) & set(keys): D.mark_undone(e["id"], "brought back")
     _review_cache["v"] = None
-    return {"n": n}
+    return {"n": n, "decisions": logged}
 
 
 AUDIO_EXT = (".flac", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".aiff", ".aif", ".wma")
@@ -2211,8 +2243,8 @@ def api_trash(body):
         if not full.startswith(root + os.sep) or rel in TOPS_LOCKED or rel.startswith(("_", ".")) or "/_system" in "/" + rel:
             raise ValueError("can only move archive files or album folders to the Trash")
         if os.path.exists(full):
-            r = subprocess.run(["/usr/bin/trash", full], capture_output=True, text=True, timeout=60)
-            if r.returncode: raise RuntimeError("Trash refused %s: %s" % (os.path.basename(full), (r.stderr or r.stdout).strip()[:200]))
+            import decisions as D
+            D.trash_put(os.path.relpath(full, os.path.realpath(ARCHIVE)), "removed from the library", "Move to Trash")
         done.append(rel)
         media.audit("trashed", dest_abs=full, reason="owner moved it to the Trash (web UI)")
     media.forget(done); uiapi.library_forget()
@@ -2579,6 +2611,166 @@ POST.update({"/api/movie": api_movie})
 
 
 
+# ---------------- decisions you can take back, and Arkstead's 30-day Trash (decisions.py)
+def _decision_preview(did):
+    """What keeping what was read / setting aside would mean for a disc: files that may be lost, files waiting, the image."""
+    d = _disc_row(did) or {}
+    notes = d.get("notes") or ""
+    m = re.search(r"([\d.]+)% read", notes)
+    out = {"id": did, "kind": d.get("kind"), "state": d.get("state"), "read_pct": float(m.group(1)) if m else None,
+           "lost": [], "lost_n": 0, "waiting": 0, "image": None, "image_size": None,
+           "until": (dt.date.today() + dt.timedelta(days=30)).isoformat(), "nsfw": bool(d.get("nsfw"))}
+    if d.get("kind") == "audio-cd":
+        m2 = re.search(r"UNREADABLE track\(s\) ([\d, ]+)", notes)
+        if m2: out["lost"] = ["Track %s" % t.strip() for t in m2.group(1).split(",") if t.strip()]
+    else:
+        try: out["lost"] = [os.path.basename(x) for x in json.load(open(os.path.join(SYSTEM, "discs", did, "incomplete.json")))]
+        except Exception: pass
+    out["lost_n"] = len(out["lost"])
+    if out["nsfw"]: out["lost"] = []                 # counts only, no names
+    out["lost"] = out["lost"][:40]
+    try:
+        import archiver as ar
+        c = ar.db()
+        src = c.execute("SELECT id FROM sources WHERE name=?", (did,)).fetchone()
+        if src: out["waiting"] = c.execute("SELECT COUNT(*) FROM plan WHERE source_id=? AND action!='skip' AND status IN ('pending','approved')", (src[0],)).fetchone()[0]
+        c.close()
+    except Exception: pass
+    if d.get("image"):
+        ip = os.path.join(ARCHIVE, d["image"])
+        if os.path.exists(ip):
+            import decisions as D
+            out["image"] = os.path.basename(ip); out["image_size"] = D._size(ip)
+    return out
+
+
+def api_decision_preview(qs):
+    did = (qs.get("id") or [""])[0]
+    if not DISC_RX.match(did): raise ValueError("bad disc id")
+    return _decision_preview(did)
+
+
+def api_decisions(qs):
+    import decisions as D
+    dismissed = _review_dismissed(); rows = []; seen_keys = set(); seen_aside = set()
+    for e in D.entries():
+        keys = e["undo"].get("keys") or []; seen_keys |= set(keys)
+        r = {"id": e["id"], "at": e["at"], "item": e["item"], "kind": e["kind"], "title": e["title"], "did": e["did"], "way": None, "note": ""}
+        if e["undone_at"]: r["way"] = "undone"; r["note"] = "undone %s" % e["undone_at"][:16].replace("T", " ")
+        elif e["kind"] in ("keep-read", "hide"):
+            r["way"] = "undo" if any(k in dismissed for k in keys) else "moot"
+            if r["way"] == "moot": r["note"] = "the notice changed since, so it shows again by itself"
+        elif e["kind"] == "set-aside":
+            seen_aside.add(e["item"]); r["way"] = "undo"; tid = e["undo"].get("trash_id")
+            if tid and not D.trash_has(tid):
+                g = D.trash_gone(tid)
+                r["note"] = "image deleted for good (%s)" % (g["why"] if g else "no longer in the Trash")
+            elif tid:
+                t = next((x for x in D.trash_list()["items"] if x["id"] == tid), None)
+                if t and t["days_left"] is not None: r["note"] = "image in Trash, %d day%s left" % (t["days_left"], "" if t["days_left"] == 1 else "s")
+        rows.append(r)
+    for k, v in dismissed.items():                      # decisions made before this log existed
+        if k in seen_keys: continue
+        parts = k.split(":")
+        rows.append({"id": None, "key": k, "at": v.get("at") or "", "item": parts[1] if len(parts) > 1 else k,
+                     "kind": "keep-read" if v.get("action") == "accept" else "hide",
+                     "title": "Kept what was read" if v.get("action") == "accept" else "Hid a notice",
+                     "did": ("still retried on re-insert" if v.get("action") == "accept" else "“%s” hidden · nothing moved" % (v.get("title") or "")),
+                     "way": "bring-back", "note": ""})
+    for x in dq("SELECT id, notes, finished, image FROM discs WHERE state='rejected'"):
+        if x["id"] in seen_aside: continue
+        gone = x["image"] and not os.path.exists(os.path.join(ARCHIVE, x["image"]))
+        rows.append({"id": None, "at": x["finished"] or "", "item": x["id"], "kind": "set-aside", "title": "Set aside, import nothing",
+                     "did": "nothing imported", "way": "none",
+                     "note": "image deleted for good when the Mac's Trash was emptied" if gone else "from before Decisions: can't be undone here"})
+    rows.sort(key=lambda r: r["at"] or "", reverse=True)
+    return {"rows": rows, "can_undo": sum(1 for r in rows if r["way"] in ("undo", "bring-back"))}
+
+
+def _undo_set_aside(e):
+    import decisions as D, archiver as ar
+    u = e["undo"]; msg = []
+    if u.get("trash_id"):
+        if D.trash_has(u["trash_id"]): D.trash_restore(u["trash_id"]); msg.append("image back from the Trash")
+        else: msg.append("the image was already deleted for good")
+    back = 0
+    if u.get("sid"):
+        c = ar.db()
+        if u.get("tops"):
+            c.execute("DELETE FROM plan_overrides WHERE source_id=? AND prefix IN (%s)" % ",".join("?" * len(u["tops"])), (u["sid"], *u["tops"]))
+            for o in u.get("overrides") or []:
+                c.execute("INSERT OR REPLACE INTO plan_overrides(%s) VALUES(%s)" % (",".join(o), ",".join("?" * len(o))), tuple(o.values()))
+        for pid, act, reason in u.get("plan") or []:
+            back += c.execute("UPDATE plan SET action=?, reason=? WHERE id=? AND status='pending' AND reason='disc rejected by owner'", (act, reason, pid)).rowcount
+        c.commit(); c.close()
+    with sqlite3.connect(DISCS_DB) as dc:
+        dc.execute("UPDATE discs SET state=?, notes=? WHERE id=? AND state='rejected'", (u.get("prev_state") or "review", u.get("prev_notes"), e["item"]))
+    if back: msg.insert(0, "%d file%s waiting for you again" % (back, "" if back == 1 else "s"))
+    msg.insert(0, "%s is no longer set aside" % e["item"])
+    media.audit("decision-undone", id=e["item"], reason="set aside undone: " + " · ".join(msg))
+    _cache.pop("discs", None)
+    return " · ".join(msg)
+
+
+def api_decisions_post(b):
+    import decisions as D
+    a = b.get("action")
+    if a == "bring-back":
+        k = b.get("key") or ""
+        api_review_post({"action": "restore", "keys": [k]})
+        return {"ok": True, "msg": "Brought back to Needs you"}
+    if a != "undo": raise ValueError("unknown action")
+    e = D.get(b.get("id") or "")
+    if not e: raise ValueError("unknown decision")
+    if e["undone_at"]: raise ValueError("already undone")
+    if e["kind"] in ("keep-read", "hide"):
+        api_review_post({"action": "restore", "keys": e["undo"].get("keys") or []})
+        msg = "Back in Needs you"
+    elif e["kind"] == "set-aside":
+        if (_disc_row(e["item"]) or {}).get("state") != "rejected": raise ValueError("%s isn't set aside any more" % e["item"])
+        msg = _undo_set_aside(e)
+    else: raise ValueError("this decision can't be undone")
+    D.mark_undone(e["id"], msg)
+    _review_cache["v"] = None
+    return {"ok": True, "msg": msg}
+
+
+def api_arktrash(qs):
+    import decisions as D
+    r = D.trash_list()
+    for x in r["items"]:                  # NSFW items: no names in the list
+        if x["orig"].startswith("NSFW/") or "/NSFW/" in x["orig"] or "NSFW" in (x.get("came_from") or ""): x["nsfw"] = True
+    return r
+
+
+def api_arktrash_post(b):
+    import decisions as D
+    a, tid = b.get("action"), b.get("id") or ""
+    if a == "restore":
+        e = D.trash_restore(tid)
+        uiapi.library_forget()
+        return {"ok": True, "msg": "Put back at %s" % e["orig"]}
+    if a == "keep":
+        d = b.get("days")
+        if d not in (None, 30, 60, 365): raise ValueError("pick 30 days, 60 days, 1 year or until you delete it")
+        e = D.trash_keep(tid, d); return {"ok": True, "until": e["until"]}
+    if a == "delete":
+        if b.get("confirm") is not True: raise ValueError("confirm first")
+        D.trash_delete(tid); return {"ok": True}
+    if a == "empty":
+        if b.get("confirm") is not True: raise ValueError("confirm first")
+        return {"ok": True, "n": D.trash_empty()}
+    if a == "reveal":
+        p = os.path.join(D.TRASH_DIR, tid) if tid else D.TRASH_DIR
+        if not os.path.isdir(p): raise ValueError("not there")
+        subprocess.run(["open", p], timeout=10); return {"ok": True}
+    raise ValueError("unknown action")
+
+
+GET.update({"/api/decisions": api_decisions, "/api/decision-preview": api_decision_preview, "/api/arktrash": api_arktrash})
+POST.update({"/api/decisions": api_decisions_post, "/api/arktrash": api_arktrash_post})
+
+
 # ---------------- local network access (phones and other computers on the same Wi-Fi) ----------------
 NET_FILE = os.path.join(SYSTEM, "status", "_network.json")
 LAN = {"srv": None, "error": None, "lock": threading.Lock()}
@@ -2704,6 +2896,7 @@ if __name__ == "__main__":
                      "or use PORT=8788 to start a second copy)" % PORT)
         raise
     print("Arkstead on http://127.0.0.1:%d" % PORT, flush=True)
+    import decisions as _dec; _dec.watcher()   # deletes Trash items whose 30 days are up
     lan_apply()              # the local network listener, if it's turned on in Settings
     media.watcher()          # keeps the search index and auto-updating views current
     devices.watcher()        # syncs a device when it's plugged in (if set to)
