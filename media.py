@@ -243,6 +243,17 @@ def where(p, skip=None):
         if vals and key != skip:
             w.append("%s IN (%s)" % (col, ",".join("?" * len(vals)))); a += vals
     if p.get("fav"): w.append("i.path IN (SELECT path FROM favorites)")
+    lo, hi, days = _num(p.get("plays_min")), _num(p.get("plays_max")), _num(p.get("played_days"))
+    if lo is not None or hi is not None or days:                 # listening history ("Played … times", "in the last N days")
+        import plays
+        n = plays.counts(days)
+        lo = lo or 0
+        if lo <= 0 and not days:                                 # the range takes in songs never played
+            out = [k for k, v in n.items() if hi is not None and v > hi][:30000]
+            if out: w.append("i.path NOT IN (%s)" % ",".join("?" * len(out))); a += out
+        else:
+            keep = [k for k, v in n.items() if v >= max(lo, 1) and (hi is None or v <= hi)][:30000]
+            w.append("i.path IN (%s)" % ",".join("?" * len(keep)) if keep else "0"); a += keep
     tg = [str(x).strip().lower() for x in _list(p.get("tags")) if str(x).strip()]
     words, not_tg = [], []
     for t in str(p.get("q") or "").split():       # "#instrumental" / "tag:instrumental" / "-#live" in the search box
