@@ -340,6 +340,10 @@ def _bg_jobs():
         import replaygain as _RG
         if _RG.JOB.get("state") == "running": out.append(("even-volume", "%d of %d songs" % (_RG.JOB.get("done", 0), _RG.JOB.get("total", 0)), _RG.JOB))
     except Exception: pass
+    try:
+        for _vid, vj in list(media.view_jobs.items()):
+            if vj.get("state") == "running": out.append(("view-copy", "%s · %d of %d files" % (vj.get("view"), vj.get("done", 0), vj.get("total", 0)), vj))
+    except Exception: pass
     if _nsfw_job.get("state") == "running": out.append(("nsfw-move", "%d of %d" % (_nsfw_job.get("done", 0), _nsfw_job.get("total", 0)), _nsfw_job))
     try:
         for tk in list(_TASKS):
@@ -837,6 +841,7 @@ def api_disc(body):
             out.append({"n": n, "heard": {"title": c["title"], "artist": c["artist"], "album": c.get("album"), "year": c.get("year"),
                                           "score": round(best, 2), "also_on": [{"album": a, "year": y} for a, y in albums[1:4]]}})
         heard = [t for t in out if t.get("heard")]
+        _one_album(heard)
         try:
             p = os.path.join(SYSTEM, "discs", did, "tracks-heard.json")
             old = {}
@@ -1045,6 +1050,33 @@ def api_search(qs):
     return r
 
 
+def _album_key(a):
+    return re.sub(r"[^a-z0-9]+", " ", re.sub(r"[\(\[:].*$", lambda m: " " + m.group(0), (a or "").lower())).strip()
+
+
+def _one_album(heard):
+    """When every song heard on a disc is also on one album (say a deluxe or 'Encore' edition that holds the original
+    songs plus new ones), the disc is that album, not a mix of two. Relabel the songs so they file together."""
+    if len(heard) < 3: return None
+    sets = []
+    for t in heard:
+        h = t["heard"]
+        sets.append({_album_key(h.get("album")): h.get("album")} | {_album_key(x.get("album")): x.get("album") for x in h.get("also_on") or []})
+    common = set(sets[0]).intersection(*sets[1:]) - {""}
+    if not common: return None
+    if len({_album_key(t["heard"].get("album")) for t in heard}) == 1: return None      # already one album
+    # the album most songs already name, else the longest name (the fuller edition)
+    best = max(common, key=lambda k: (sum(_album_key(t["heard"].get("album")) == k for t in heard), len(k)))
+    name = next(s[best] for s in sets if best in s)
+    year = next((t["heard"].get("year") for t in heard if _album_key(t["heard"].get("album")) == best), None)
+    for t in heard:
+        h = t["heard"]
+        if _album_key(h.get("album")) != best:
+            h["also_on"] = [{"album": h.get("album"), "year": h.get("year")}] + [x for x in h.get("also_on") or [] if _album_key(x.get("album")) != best]
+            h["album"] = name; h["year"] = year or h.get("year"); h["one_album"] = True
+    return name
+
+
 def api_views(_):
     vs = media.load_views()
     try:
@@ -1060,7 +1092,11 @@ def api_views(_):
                 r = media.search(dict(v["query"]), 0, 1); v["bytes"] = r["size"]; v["duration"] = r["duration"]
         except Exception:
             pass
-    return {"views": vs, "root": media.VIEWS_ROOT, "nsfw_root": media.NSFW_VIEWS, "tokens": media.TOKENS, "index": media.state}
+    for v in vs:
+        v["where"] = media.view_root(v); v["mode_now"] = media.view_mode(v)
+        j = media.view_jobs.get(v["id"])
+        if j: v["job"] = {k: j.get(k) for k in ("state", "total", "done", "bytes", "copied_bytes", "copied", "trashed", "current", "error", "started", "ended")} | {"failed": len(j.get("failed") or []), "skipped": len(j.get("skipped") or [])}
+    return {"views": vs, "root": media.VIEWS_ROOT, "nsfw_root": media.NSFW_VIEWS, "tokens": media.TOKENS, "index": media.state, "types": media.VIEW_TYPES}
 
 
 def api_view_streaming(qs):
@@ -1079,6 +1115,13 @@ def api_views_post(body):
     if a == "build": return media.build_view(body["id"], log=lambda *_: None)
     if a == "delete": return media.delete_view(body["id"])
     if a == "export": return media.export_view_structure(body)
+    if a == "copy-plan":                       # read-only: what bringing a managed copy up to date would do
+        v = next((x for x in media.load_views() if x["id"] == body.get("id")), None)
+        if not v: raise ValueError("no such view")
+        return media.copy_plan(v)
+    if a == "choose-folder":                   # a native folder picker on this Mac, for a view's destination
+        import appdata
+        return appdata.choose_folder(body.get("prompt") or "Choose where this view goes")
     raise ValueError("unknown action")
 
 
@@ -1731,7 +1774,7 @@ def api_discinfo(qs):
     try:
         with open(os.path.join(SYSTEM, "discs", did, "online.json")) as f: cands = json.load(f)[:15]
     except Exception: pass
-    try: heard = json.load(open(os.path.join(SYSTEM, "discs", d["id"], "tracks-heard.json")))
+    try: heard = json.load(open(os.path.join(SYSTEM, "discs", d["id"], "tracks-heard.json"))); _one_album([t for t in heard if t.get("heard")])
     except Exception: heard = None
     return {"disc": d, "tracks": tracks, "candidates": cands, "folder": d.get("dest"), "heard": heard, "key_set": _acoustid_key_set(),
             "busy": d.get("state") == "working"}

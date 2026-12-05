@@ -902,6 +902,40 @@ button[aria-busy=true]{cursor:progress;opacity:.85}
 .star{background:transparent;border:0;min-height:0;padding:2px 4px;font-size:18px;color:#5f7391;cursor:pointer}
 .star.on{color:var(--warn)}
 td.ck,th.ck{width:30px}
+.vtwrap{overflow-x:auto}
+.vtab{width:100%;border-collapse:collapse;font-size:14px}
+.vtab th,.vtab td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left;vertical-align:middle}
+.vtab th{font-size:12px;color:var(--muted);font-weight:700;vertical-align:bottom}
+.vtab .vn b{font-size:15px}.vtab .vn .small{display:block}
+.vtab .chip svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:3px}
+.vtab .wh{max-width:340px;min-width:200px}
+.vpth{display:flex;align-items:center;gap:4px;min-width:0;font-family:var(--mono,ui-monospace,monospace);font-size:12.5px}
+.vpth a{display:flex;min-width:0;color:inherit;text-decoration:none}.vpth .ph{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1 auto}
+.vpth .pt{white-space:nowrap;flex:0 1 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.vtab .vn{min-width:150px}
+.cpbtn{border:0;background:none;padding:3px;min-height:0;color:var(--muted);cursor:pointer;border-radius:6px;flex:0 0 auto}
+.cpbtn:hover{color:var(--accent);background:var(--sunk)}.cpbtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.vtab th.dh{width:40px;min-width:40px;max-width:40px;padding:6px 2px;text-align:center}
+.dh .dhi{display:grid;place-items:center;width:20px;height:20px;margin:0 auto 6px}.dh .dhi svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dht{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11.5px;font-weight:700;white-space:nowrap;display:inline-block;max-height:90px}
+.vtab td.dc{width:40px;text-align:center;padding:6px 2px}.vtab td.dc b{display:block;font-size:12.5px;line-height:1.1}
+.vtab td.dc.none{color:var(--line);font-size:16px}
+.ul{display:flex;height:3px;width:28px;margin:3px auto 0;border-radius:99px;overflow:hidden;background:var(--sunk)}.ul i{display:block;height:100%}
+.vjob{display:flex;align-items:center;gap:6px}.vjob .bar{flex:1;height:4px;border-radius:99px;background:var(--sunk);overflow:hidden;min-width:60px}.vjob .bar i{display:block;height:100%;background:var(--accent)}
+.vkey{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}.vkey i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.vsheet section{display:flex;flex-direction:column;gap:6px;padding:14px 0;border-top:1px solid var(--line)}
+.vsheet section h3{margin:0 0 2px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.vchk{display:flex;gap:8px;align-items:flex-start}.vchk input{flex:0 0 auto;margin-top:2px}
+.vdest{display:flex;gap:6px;align-items:center}.vdest input{flex:1;min-width:0}
+.vnote{display:flex;gap:8px;align-items:flex-start;font-size:13px;border-radius:10px;padding:8px 10px;background:var(--sunk)}
+.vnote.ok{border-left:3px solid var(--good)}.vnote.copy{border-left:3px solid var(--accent)}.vnote.bad{border-left:3px solid var(--bad);color:var(--bad)}
+.vpre{flex-wrap:wrap}
+.vper summary{cursor:pointer;font-size:13px;color:var(--accent)}
+.vper .f{margin:8px 0 0}
+.vtypes{display:flex;gap:6px;flex-wrap:wrap}
+.vcrow{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:14px;margin:12px 0}.vcrow dt{color:var(--muted)}
+.vcdo{display:flex;flex-direction:column;gap:6px;margin:10px 0}.vcdo div{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;background:var(--sunk);font-size:13.5px}
+.vcdo b{min-width:88px}
 .vcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
 .vcard{background:var(--sunk);border:1.5px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
 .tree{font-family:var(--mono,ui-monospace);font-size:12px;line-height:1.7;background:#0b1220;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;white-space:pre;overflow:auto;max-height:300px;color:#c9d4e3}
@@ -1853,17 +1887,18 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
 
   <section class="card span12 explain" data-page="views">
     <div><h2 style="color:var(--accent)">1 · Rules file it once</h2><p class="small" style="margin:0">The archive keeps one real layout (Music/CD, Music/Hi-Res, Photos/Year/…). Files never move again just to see them differently.</p></div>
-    <div><h2 style="color:var(--accent)">2 · A view is a saved search</h2><p class="small" style="margin:0">Pick what goes in (any search) and how folders are named. The view is a folder of links pointing back into the archive — it uses almost no space.</p></div>
+    <div><h2 style="color:var(--accent)">2 · A view is a saved search</h2><p class="small" style="margin:0">Pick what goes in, how folders are named and where it goes. On the archive's drive it's a folder of links that uses almost no space. On another drive Arkstead keeps a checked copy, and asks first.</p></div>
     <div><h2 style="color:var(--accent)">3 · It stays ready</h2><p class="small" style="margin:0">Rip a CD or add a purchase and matching views update themselves within a few minutes. Delete a view and only the links go — never the media.</p></div>
   </section>
   <section class="card span12" data-page="views">
     <div class="row"><h2 style="margin:0">Your views</h2><span class="small muted" id="vRootInfo"></span><span style="flex:1"></span><button class="primary" id="vNew">+ New view</button></div>
-    <div class="vcards" id="vList" style="margin-top:14px"></div>
+    <div class="vtwrap" style="margin-top:14px"><table class="vtab" id="vTab"><thead id="vHead"></thead><tbody id="vList"></tbody></table></div>
+    <div class="vkey small muted" id="vKey"></div>
     <div style="margin-top:16px"><span class="small muted">Starters ·</span> <span id="vSuggest" style="display:inline-flex;gap:8px;flex-wrap:wrap"></span></div>
   </section>
   <section class="card span12" data-page="views">
     <h2>Use a view elsewhere</h2>
-    <p class="small" style="margin:0">Point Jellyfin, Plex or a music app at a view folder to give it just that slice of the archive. Views that include NSFW live inside <span class="mono">NSFW/_Views</span> and are never offered to media servers. Devices (players, car sticks, phones) need copies rather than links — that comes with the Devices page.</p>
+    <p class="small" style="margin:0">Point Jellyfin, Plex or a music app at a view folder to give it just that slice of the archive: pick the server's folder as the view's destination and the Plex/Jellyfin layout. A copy on another drive only ever changes files Arkstead put there (listed in <span class="mono">.arkstead-view.json</span>); files that leave the view go to <span class="mono">.arkstead-trash</span> on that drive, never deleted. Views that include NSFW live inside <span class="mono">NSFW/_Views</span> and are never copied or offered to media servers.</p>
   </section>
   <section class="span12" data-page="import" hidden>
     <div id="impDrop" class="impdrop" tabindex="0" role="button" aria-label="Drop files or folders here, or press to pick files">
@@ -2591,22 +2626,47 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
   <div id="exProg" class="small" hidden><div class="bar"><i id="exBar" style="width:0"></i></div><span id="exTxt"></span></div>
   <div class="actions" style="justify-content:flex-end"><button id="exCancel">Cancel</button><button class="primary" id="exGo">Copy</button></div>
 </dialog>
-<dialog class="panel" id="vDlg" aria-labelledby="vTitle" style="width:min(760px,94vw)">
-  <div class="row"><h2 id="vTitle" style="margin:0;color:var(--accent)">New view</h2><button id="vClose" aria-label="Close">Close</button></div>
-  <label class="f" style="margin-top:14px"><span>Name</span><input id="vName" placeholder="e.g. Snowsky Echo Nano"></label>
-  <div class="f"><span>What goes in</span><div id="vQuery" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div></div>
-  <div class="f"><span>Also include</span><div id="vAlso" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div></div>
-  <div id="vPick" class="vpick" hidden><div style="display:flex;gap:8px;align-items:center"><input id="vPickQ" type="search" placeholder="Find albums (artist, album, year)" aria-label="Find albums" style="flex:1"><button class="small" id="vPickCancel">Cancel</button><button class="small primary" id="vPickAdd">Add albums</button></div><div id="vPickList" class="vpicklist"></div></div>
-  <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="vBest"> Best copy of each song only: no duplicates, and where you have a better copy (say FLAC for an MP3), that one goes in</label>
-  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="vNoBurn"> Leave out CDs that were burned from MP3s</label>
-  <label class="f"><span>Folder layout</span><input id="vLayout" class="mono" value="{artist}/{year} - {album}/{track} {title}"></label>
-  <div id="vTokens" style="display:flex;gap:6px;flex-wrap:wrap;margin:-6px 0 14px"></div>
-  <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="vAuto" checked> Keep it up to date automatically</label>
-  <p class="small" id="vNsfwNote" style="color:#c9a3ff"></p>
-  <div class="row small"><span>Preview · <b id="vCount">…</b></span><span class="mono muted" id="vRoot"></span></div>
-  <div id="vFit" class="sfit" hidden></div>
-  <div class="tree" id="vPrev" style="margin-top:6px">…</div>
-  <div class="actions" style="justify-content:space-between"><button id="vDel" style="color:var(--bad);border-color:var(--bad)">Delete view</button><span style="display:flex;gap:10px"><button id="vCancel">Cancel</button><button class="primary" id="vSave">Save &amp; build</button></span></div>
+<dialog class="sheet" id="vDlg" aria-labelledby="vTitle">
+  <div class="hd"><div class="row"><h2 id="vTitle" style="margin:0;font-size:20px;text-transform:none;letter-spacing:0;color:var(--ink)">New view</h2><button id="vClose" aria-label="Close">Close · Esc</button></div>
+    <div class="small muted" id="vSub" style="margin-top:4px">A saved search, laid out as folders wherever you want it.</div></div>
+  <div class="bd vsheet">
+    <label class="f"><span>Name</span><input id="vName" placeholder="e.g. Everything Disney"></label>
+    <section><h3>What goes in</h3>
+      <div id="vQuery" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div>
+      <div class="f" style="margin-top:10px"><span>Also include / leave out</span><div id="vAlso" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div></div>
+      <div id="vPick" class="vpick" hidden><div style="display:flex;gap:8px;align-items:center"><input id="vPickQ" type="search" placeholder="Find albums (artist, album, year)" aria-label="Find albums" style="flex:1"><button class="small" id="vPickCancel">Cancel</button><button class="small primary" id="vPickAdd">Add albums</button></div><div id="vPickList" class="vpicklist"></div></div>
+      <label class="small vchk"><input type="checkbox" id="vBest"> Best copy of each song only: no duplicates, and where you have a better copy (say FLAC for an MP3), that one goes in</label>
+      <label class="small vchk"><input type="checkbox" id="vNoBurn"> Leave out CDs that were burned from MP3s</label>
+    </section>
+    <section><h3>Where it goes</h3>
+      <div class="vdest"><input id="vDest" class="mono" placeholder="Default: beside the archive, in Views/&lt;name&gt;" aria-label="Destination folder" spellcheck="false">
+        <button type="button" class="cpbtn" id="vDestCopy" aria-label="Copy the path" title="Copy the full path"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>
+        <button type="button" class="small" id="vChoose">Choose folder…</button></div>
+      <div class="vnote" id="vDestNote"></div>
+      <label class="small vchk"><input type="checkbox" id="vForceCopy"> Always make a copy, even on this drive (for a server or player that can't follow links)</label>
+      <p class="small" id="vNsfwNote" style="color:#c9a3ff;margin:6px 0 0"></p>
+    </section>
+    <section><h3>Folder layout</h3>
+      <div class="seg vpre" id="vPresets" role="group" aria-label="Layout presets"></div>
+      <label class="f" style="margin-top:10px"><span>Every type, unless set below</span><input id="vLayout" class="mono" value="{artist}/{year} - {album}/{track} {title}"></label>
+      <div id="vTokens" style="display:flex;gap:6px;flex-wrap:wrap;margin:-6px 0 10px"></div>
+      <details class="vper" id="vPer"><summary>Different folders per type</summary><div id="vLayouts"></div></details>
+    </section>
+    <section><h3>Keep it up to date</h3>
+      <label class="small vchk"><input type="checkbox" id="vAuto" checked> Update by itself when matching files arrive or change<span class="muted" id="vAutoCopy"></span></label>
+    </section>
+    <section><div class="row small"><h3 style="margin:0">Preview · <b id="vCount">…</b></h3><button type="button" class="small" id="vTreeCopy">Copy tree</button></div>
+      <div class="vtypes" id="vTypes"></div>
+      <div class="mono muted small" id="vRoot" style="margin-top:6px;word-break:break-all"></div>
+      <div id="vFit" class="sfit" hidden></div>
+      <div class="tree" id="vPrev" style="margin-top:6px">…</div></section>
+  </div>
+  <div class="ft"><div class="actions" style="justify-content:space-between;width:100%;margin:0"><button id="vDel" style="color:var(--bad);border-color:var(--bad)">Delete view</button><span style="display:flex;gap:10px"><button id="vCancel">Cancel</button><button class="primary" id="vSave">Save &amp; build</button></span></div></div>
+</dialog>
+<dialog class="panel" id="vCopyDlg" aria-labelledby="vcTitle" style="width:min(600px,94vw)">
+  <div class="row"><h2 id="vcTitle" style="margin:0;color:var(--accent)">Make a copy?</h2><button id="vcClose" aria-label="Close">Close</button></div>
+  <div id="vcBody"></div>
+  <div class="actions"><button id="vcCancel">Cancel</button><button class="primary" id="vcGo">Copy</button></div>
 </dialog>
 <dialog class="sheet" id="discOpts" aria-label="Disc station options">
   <div class="hd"><div class="row"><h2 style="margin:0;font-size:20px;text-transform:none;letter-spacing:0;color:var(--ink)">Options</h2><button id="doClose">Close · Esc</button></div>
@@ -6103,52 +6163,109 @@ const STARTERS = [
   { name: "Photos by month", layout: "{yyyy}/{yyyy}-{mm}/{filename}", query: { type: ["photo"], group: "track" } },
   { name: "NSFW by date", layout: "{yyyy}/{date}/{filename}", query: { type: ["photo", "video"], nsfw: true, nsfw_only: true, group: "track" } },
 ];
+const VT = [
+  { k: "movies", label: "Movies", c: "#c9a3ff", ic: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>' },
+  { k: "tv", label: "TV shows", c: "#8fb3ff", ic: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="m8 2 4 4 4-4"/>' },
+  { k: "songs", label: "Songs", c: "#5cc8ff", ic: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>' },
+  { k: "audiobooks", label: "Audiobooks", c: "#5fd39a", ic: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/>' },
+  { k: "photos", label: "Photos", c: "#ffb38a", ic: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 8"/>' },
+  { k: "home", label: "Home video", c: "#ff9ad5", ic: '<path d="M15 10l5-3v10l-5-3z"/><rect x="3" y="6" width="12" height="12" rx="2"/>' },
+];
+const VSPLIT = { "Hi-Res": "#c9a3ff", "Lossless": "#5fd39a", "Lossy 256+": "#ffc24a", "Lossy 192": "#ffa24a", "Lossy low": "#ff7a66", "Other": "#7d8ba3",
+  "4K": "#ff9ad5", "HD": "#c9a3ff", "SD": "#ffc24a" };
+const vSplitColor = (lab, i) => VSPLIT[lab] || ["#8fb3ff", "#ffb38a", "#5fd39a", "#ffc24a", "#c9a3ff"][i % 5];
+const VICON = { links: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/>' };
+const CPI = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>`;
+const shortN = n => n < 1000 ? String(n) : (n / 1000).toFixed(n < 10000 ? 1 : 0).replace(/\.0$/, "") + "k";
+const VPRESETS = [
+  { id: "artist", label: "By artist", layout: "{artist}/{year} - {album}/{track} {title}", layouts: {} },
+  { id: "plex", label: "Plex", layout: "{albumartist}/{album}/{track} - {title}", layouts: { movies: "{title} ({year})/{title} ({year})", home: "{yyyy}/{filename}", photos: "{yyyy}/{yyyy}-{mm}/{filename}" } },
+  { id: "jellyfin", label: "Jellyfin", layout: "{albumartist}/{album}/{track} - {title}", layouts: { movies: "{title} ({year})/{title} ({year})", home: "{yyyy}/{filename}", photos: "{yyyy}/{yyyy}-{mm}/{filename}" } },
+  { id: "player", label: "Music player", layout: "{artist}/{album}/{track} {title}", layouts: {} },
+  { id: "flat", label: "One folder", layout: "{artist} - {title}", layouts: { photos: "{filename}", home: "{filename}" } },
+];
+function vPath(full, masked) {
+  if (!full) return "";
+  const i = full.lastIndexOf("/", full.lastIndexOf("/") - 1), head = full.slice(0, i + 1).replace(/^\/Volumes\//, ""), tail = full.slice(i + 1);
+  return `<div class="vpth" title="${esc(full)}"><a href="#" data-reveal-abs="${esc(full)}"><span class="ph">${masked ? "" : esc(head)}</span><span class="pt">${esc(masked ? maskPath(full) : tail)}</span></a>${masked ? "" : `<button type="button" class="cpbtn" data-vcopy="${esc(full)}" aria-label="Copy path" title="Copy the full path">${CPI}</button>`}</div>`;
+}
+function vCell(t, split) {
+  const ORD = Object.keys(VSPLIT), ent = Object.entries(split || {}).sort((a, b) => (ORD.indexOf(a[0]) + 1 || 99) - (ORD.indexOf(b[0]) + 1 || 99)); if (!ent.length) return `<td class="dc none" aria-label="no ${esc(t.label)}">·</td>`;
+  const tot = ent.reduce((a, [, n]) => a + n, 0);
+  const tip = ent.map(([l, n]) => `${l} ${num(n)} (${Math.round(100 * n / tot)}%)`).join(", ");
+  return `<td class="dc" title="${esc(t.label)}: ${esc(tip)}"><b style="color:${t.c}">${shortN(tot)}</b><span class="ul">${ent.map(([l, n], i) => `<i style="width:${(100 * n / tot).toFixed(1)}%;background:${vSplitColor(l, i)}"></i>`).join("")}</span></td>`;
+}
 async function loadViews() {
   vInfo = await get("/api/views"); views = vInfo.views;
-  $("#vRootInfo").innerHTML = `in <span class="mono">${esc(vInfo.root)}</span>`;
+  $("#vRootInfo").innerHTML = `${num(views.length)} · default folder <span class="mono">${esc(vInfo.root)}</span>`;
   const hide = !showNsfw();
+  $("#vHead").innerHTML = `<tr><th>View</th><th>Made of</th><th>Where it is</th>${VT.map(t => `<th class="dh" style="color:${t.c}" title="${esc(t.label)}"><span class="dhi"><svg viewBox="0 0 24 24" aria-hidden="true">${t.ic}</svg></span><span class="dht">${esc(t.label)}</span></th>`).join("")}<th>Updated</th><th><span class="vh">Actions</span></th></tr>`;
+  const splits = new Set();
   $("#vList").innerHTML = views.map(v => {
-    const nsfw = !!v.query.nsfw;
-    return `<div class="vcard"><div class="row"><b style="font-size:17px" class="${nsfw && hide ? "blur" : ""}">${esc(v.name)}</b>
-        ${nsfw ? `<span class="chip live">special handling</span>` : v.auto ? `<span class="chip ok">auto-updates</span>` : `<span class="chip">manual</span>`}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">${qSummary(v.query).map(t => `<span class="chip act">${esc(t)}</span>`).join("")}</div>
-      <div class="small"><span class="muted">Folders:</span> <span class="mono">${esc(v.layout)}</span></div>
-      <a href="#" class="path muted" data-reveal-abs="${esc(v.root || "")}" title="Open in Finder">${nsfw && hide ? maskPath(v.root || "") : esc(v.root || "")}</a>
-      <div class="small" data-vlinked="${esc(v.id)}"></div>
-      ${v.kept_old ? `<div class="small" style="color:var(--warn)">An old copy of this view was kept because someone put real files in it: <span class="mono">${esc(v.kept_old)}</span></div>` : ""}
-      <div class="small"><b>${num(v.count || 0)}</b> links${v.bytes != null ? ` · <b>${fmt(v.bytes)}</b>` : ""}${v.duration ? ` · ${fmtDur(v.duration)}` : ""} · <span class="muted">built ${when(v.built)}</span></div>
-      ${v.streaming_only ? `<div class="small" style="color:var(--warn)">♪ ${num(v.streaming_only)} more song${v.streaming_only > 1 ? "s" : ""} would belong here but ${v.streaming_only > 1 ? "are" : "is"} streaming-only (not on devices). <a href="#/lost?view=${encodeURIComponent(v.id)}">Review &amp; buy</a></div>` : ""}
-        <div class="vacts"><details class="vexp"><summary class="btnlike">Export</summary><div class="vexpm">
-          <button data-vexp="${esc(v.id)}|json">JSON</button><button data-vexp="${esc(v.id)}|csv">CSV</button><button data-vexp="${esc(v.id)}|md">Markdown tree</button><button data-vexp="${esc(v.id)}|copy">Copy tree</button>
-          <span class="small muted">Describes the view · copies no media</span></div></details><button data-vbuild="${esc(v.id)}">Rebuild</button><button data-vsearch="${esc(v.id)}">Open in Search</button><button data-vedit="${esc(v.id)}">Edit</button></div></div>`;
-  }).join("") || `<p class="muted">No views yet. Start from one below, or build a search and press “Save as view”.</p>`;
+    const nsfw = !!v.query.nsfw, mask = nsfw && hide, mode = v.mode_now || v.mode || "links", j = v.job;
+    Object.values(v.types || {}).forEach(o => Object.keys(o).forEach(k => splits.add(k)));
+    const chip = mode === "copy" ? `<span class="chip act" title="A managed copy on another drive">${`<svg viewBox="0 0 24 24" aria-hidden="true">${VICON.copy}</svg>`}copy</span>`
+      : `<span class="chip ok" title="A folder of links: uses no space">${`<svg viewBox="0 0 24 24" aria-hidden="true">${VICON.links}</svg>`}links</span>`;
+    const sub = [nsfw ? "special handling" : v.auto ? "" : "manual", mode === "copy" && v.copy ? fmt(v.copy.bytes) : (v.bytes != null ? fmt(v.bytes) : ""),
+      v.pending || "", v.kept_old ? "old copy kept (it had real files)" : ""].filter(Boolean).join(" · ");
+    const upd = j && j.state === "running" ? `<div class="vjob small"><span class="bar"><i style="width:${j.total ? Math.round(100 * j.done / j.total) : 0}%"></i></span>${num(j.done)}/${num(j.total)}</div>`
+      : j && j.state === "failed" ? `<span class="small" style="color:var(--bad)" title="${esc(j.error || "")}">copy failed</span>` : `<span class="small muted">${when(v.built)}</span>`;
+    return `<tr><td class="vn"><b class="${mask ? "blur" : ""}">${esc(v.name)}</b><span class="small muted">${num(v.count || 0)} ${mode === "copy" ? "files" : "links"}${v.streaming_only ? ` · <a href="#/lost?view=${encodeURIComponent(v.id)}">${num(v.streaming_only)} streaming-only</a>` : ""}</span></td>
+      <td>${chip}</td><td class="wh">${vPath(v.where || v.root, mask)}${sub ? `<div class="small muted">${esc(sub)}</div>` : ""}</td>
+      ${VT.map(t => vCell(t, (v.types || {})[t.k])).join("")}
+      <td>${upd}</td>
+      <td><div class="vacts"><button class="small" data-vedit="${esc(v.id)}">Edit</button><details class="vexp"><summary class="btnlike small" aria-label="More">⋯</summary><div class="vexpm">
+        <button data-vbuild="${esc(v.id)}">${mode === "copy" ? "Update the copy now" : "Rebuild"}</button><button data-vsearch="${esc(v.id)}">Open in Search</button>
+        <button data-vexp="${esc(v.id)}|json">Export JSON</button><button data-vexp="${esc(v.id)}|csv">Export CSV</button><button data-vexp="${esc(v.id)}|md">Markdown tree</button><button data-vexp="${esc(v.id)}|copy">Copy tree</button>
+        <span class="small muted">Exports describe the view · copy no media</span><span class="small" data-vlinked="${esc(v.id)}"></span></div></details></div></td></tr>`;
+  }).join("") || `<tr><td colspan="${VT.length + 5}" class="muted">No views yet. Start from one below, or build a search and press “Save as view”.</td></tr>`;
+  $("#vKey").innerHTML = [...splits].map((l, i) => `<span><i style="background:${vSplitColor(l, i)}"></i>${esc(l)}</span>`).join("") + (splits.size ? `<span>· hover a number for the exact split</span>` : "");
   viewLinks();
   const have = new Set(views.map(v => v.name.toLowerCase()));
   $("#vSuggest").innerHTML = STARTERS.filter(s => !have.has(s.name.toLowerCase())).map((s, i) => `<button class="small" data-starter="${STARTERS.indexOf(s)}">+ ${esc(s.name)}</button>`).join("");
+  clearTimeout(vPoll); if (views.some(v => v.job && v.job.state === "running") && curPage === "views") vPoll = setTimeout(loadViews, 3000);
 }
+let vPoll = null;
+function vLayoutsRender(lay) {
+  $("#vLayouts").innerHTML = VT.map(t => `<label class="f"><span style="color:${t.c}">${esc(t.label)}</span><input class="mono" data-vlay="${t.k}" value="${esc((lay || {})[t.k] || "")}" placeholder="same as above"></label>`).join("");
+  $("#vPer").open = Object.values(lay || {}).some(Boolean);
+}
+function vPresetsRender() {
+  const cur = $("#vLayout").value.trim(), lay = vLayouts();
+  $("#vPresets").innerHTML = VPRESETS.map(p => `<button type="button" data-vpre="${p.id}" class="${p.layout === cur && JSON.stringify(p.layouts) === JSON.stringify(lay) ? "on" : ""}">${esc(p.label)}</button>`).join("");
+}
+const vLayouts = () => { const o = {}; document.querySelectorAll("[data-vlay]").forEach(i => { if (i.value.trim()) o[i.dataset.vlay] = i.value.trim(); }); return o; };
 function openView(v) {
   vEdit = v.id ? v : null;
   $("#vTitle").textContent = vEdit ? "Edit view" : "New view";
   $("#vName").value = v.name || "";
   $("#vLayout").value = v.layout || ((v.query.group === "track") ? "{artist} - {title}" : "{artist}/{year} - {album}/{track} {title}");
+  vLayoutsRender(v.layouts || {});
+  $("#vDest").value = v.dest || ""; $("#vForceCopy").checked = !!v.force_copy;
   $("#vAuto").checked = v.auto !== false;
   $("#vDel").hidden = !vEdit;
   $("#vDlg").dataset.q = JSON.stringify(v.query);
   $("#vQuery").innerHTML = qSummary(v.query).map(t => `<span class="chip act">${esc(t)}</span>`).join("") + ` <button class="small" id="vEditQ">Change which files (opens Find &amp; select)</button>`;
   vMix = { also: (v.query.also || []).slice(), except: (v.query.except || []).slice() };
   $("#vBest").checked = !!v.query.best_only; $("#vNoBurn").checked = !!v.query.no_burned; $("#vPick").hidden = true; vMixRender();
-  $("#vNsfwNote").textContent = v.query.nsfw ? "Includes NSFW, so this view is kept inside NSFW/_Views and never offered to media servers (your special-handling setting)." : "NSFW is left out.";
+  const nsfw = !!v.query.nsfw;
+  $("#vNsfwNote").textContent = nsfw ? "Includes NSFW, so this view stays inside NSFW/_Views as links: it can't be sent to another folder, copied, or offered to media servers." : "";
+  $("#vDest").disabled = $("#vChoose").disabled = $("#vForceCopy").disabled = nsfw;
   $("#vTokens").innerHTML = (vInfo?.tokens || ["artist", "album", "year", "title", "track", "letter", "format", "quality", "date", "yyyy", "mm", "dd", "shelf", "filename", "folder"])
     .map(t => `<button type="button" class="tok" data-tok="{${t}}">{${t}}</button>`).join("");
-  sEditView = null;
+  sEditView = null; vLastTok = $("#vLayout");
+  vPresetsRender();
   if (!$("#vDlg").open) $("#vDlg").showModal();
   previewView();
 }
+let vLastTok = null;
 const vBody = () => {
   const q = JSON.parse($("#vDlg").dataset.q || "{}"); ["also", "except", "best_only", "no_burned"].forEach(k => delete q[k]);
   if (vMix.also.length) q.also = vMix.also; if (vMix.except.length) q.except = vMix.except;
   if ($("#vBest").checked) q.best_only = true; if ($("#vNoBurn").checked) q.no_burned = true;
-  return { id: vEdit?.id, name: $("#vName").value.trim(), layout: $("#vLayout").value.trim(), auto: $("#vAuto").checked, query: q };
+  return { id: vEdit?.id, name: $("#vName").value.trim(), layout: $("#vLayout").value.trim(), layouts: vLayouts(), auto: $("#vAuto").checked,
+           dest: $("#vDest").value.trim(), force_copy: $("#vForceCopy").checked, query: q };
 };
 // ---- Mixed views: more parts added ("Also include"), parts left out, picked albums
 let vMix = { also: [], except: [] }, vPickSel = new Set(), vAlbums = null;
@@ -6183,15 +6300,26 @@ document.addEventListener("change", e => {
   if (e.target.id === "vBest" || e.target.id === "vNoBurn") previewView();
 });
 document.addEventListener("input", e => { if (e.target.id === "vPickQ") vPickRender(); });
+let vLastPrev = null;
 function previewView() {
   clearTimeout(vT);
   vT = setTimeout(async () => {
     try {
-      const r = await post("/api/views", { action: "preview", ...vBody(), name: vBody().name || "New view" });
-      $("#vCount").textContent = `${num(r.count)} links in ${num(r.folders)} folders`;
+      const r = vLastPrev = await post("/api/views", { action: "preview", ...vBody(), name: vBody().name || "New view" });
+      $("#vCount").textContent = `${num(r.count)} ${r.mode === "copy" ? "files" : "links"} in ${num(r.folders)} folders`;
       loadFit(vBody().query, "#vFit");
       $("#vRoot").textContent = r.root;
+      const n = $("#vDestNote");
+      if (r.dest_error) { n.className = "vnote bad"; n.textContent = r.dest_error; }
+      else if (r.nsfw) { n.className = "vnote ok"; n.textContent = "Links inside NSFW/_Views."; }
+      else if (r.mode === "copy") { n.className = "vnote copy";
+        n.innerHTML = `<span><b>A managed copy</b> · ${r.same_drive ? "you asked for a copy on this drive" : `<span class="mono">${esc(r.volume || "")}</span> is another drive, so links can't reach the archive`}. ${fmt(r.total || 0)} in all${r.need ? `, ${fmt(r.need)} to copy now` : ""}${r.free != null ? ` · ${fmt(r.free)} free` : ""}${r.fits === false ? ` · <b style="color:var(--bad)">not enough space</b>` : ""}. Arkstead asks before it copies.</span>`; }
+      else { n.className = "vnote ok"; n.innerHTML = `<span><b>Links</b> · same drive as the archive, so it uses almost no space.</span>`; }
+      $("#vAutoCopy").textContent = r.mode === "copy" ? " · copies new and changed files whenever the drive is plugged in" : "";
+      $("#vTypes").innerHTML = VT.filter(t => (r.types || {})[t.k]).map(t => { const o = r.types[t.k], tot = Object.values(o).reduce((a, b) => a + b, 0);
+        return `<span class="chip" style="color:${t.c}" title="${esc(Object.entries(o).map(([l, c]) => l + " " + c).join(", "))}"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:-2px">${t.ic}</svg> ${num(tot)} ${esc(t.label.toLowerCase())}</span>`; }).join("");
       $("#vPrev").textContent = treeText(r.sample, r.count);
+      vPresetsRender();
     } catch (e) { $("#vPrev").textContent = e.message; }
   }, 300);
 }
@@ -6206,18 +6334,47 @@ function treeText(paths, total) {
   return out.join("\n") || "Nothing matches this search yet — the view will fill itself when matching files arrive.";
 }
 $("#vName").oninput = previewView; $("#vLayout").oninput = previewView;
+$("#vDest").oninput = previewView; $("#vForceCopy").onchange = previewView;
+$("#vLayouts").addEventListener("input", previewView);
+$("#vLayouts").addEventListener("focusin", e => { if (e.target.matches("input")) vLastTok = e.target; });
+$("#vLayout").addEventListener("focus", () => { vLastTok = $("#vLayout"); });
+$("#vChoose").onclick = async () => { try { const r = await post("/api/views", { action: "choose-folder", prompt: "Choose where this view goes" }); if (r.path) { const nm = vBody().name;
+  $("#vDest").value = r.path + (nm && !r.path.endsWith("/" + nm) ? "/" + nm.replace(/[\/:]/g, "-") : ""); previewView(); } } catch (e) { alert(e.message); } };
+$("#vDestCopy").onclick = () => { const p = $("#vDest").value.trim() || (vLastPrev && vLastPrev.root) || ""; if (p) navigator.clipboard.writeText(p).then(() => toast("Copied " + p), () => {}); };
+$("#vTreeCopy").onclick = () => navigator.clipboard.writeText($("#vPrev").textContent).then(() => toast("Tree copied"), () => {});
+$("#vPresets").addEventListener("click", e => { const b = e.target.closest("[data-vpre]"); if (!b) return; const p = VPRESETS.find(x => x.id === b.dataset.vpre);
+  $("#vLayout").value = p.layout; vLayoutsRender(p.layouts); previewView(); });
+$("#vcClose").onclick = $("#vcCancel").onclick = () => $("#vCopyDlg").close();
+function vCopyConfirm(r, body) {
+  const p = r.plan, v = r.view;
+  $("#vcTitle").textContent = `Copy “${v.name}” to ${p.volume}?`;
+  $("#vcBody").innerHTML = `<p class="small muted" style="margin:8px 0 0">${p.volume} is another drive (or you asked for a copy), and links can't reach the archive from there, so Arkstead keeps a checked copy instead.</p>
+    <dl class="vcrow"><dt>Destination</dt><dd style="margin:0">${vPath(p.root)}</dd><dt>Files</dt><dd style="margin:0"><b>${num(p.count)}</b> · ${fmt(p.total)}</dd>
+      <dt>Copy now</dt><dd style="margin:0">${num(p.new)} new${p.changed ? ` · ${num(p.changed)} changed` : ""} · <b>${fmt(p.need)}</b></dd>
+      <dt>Free there</dt><dd style="margin:0">${p.free != null ? fmt(p.free) : "unknown"}${p.fits ? "" : ` · <b style="color:var(--bad)">not enough space</b>`}</dd></dl>
+    <div class="vcdo"><div style="border-left:3px solid #5cc8ff"><b>Copy</b><span>each file, then check it byte for byte (sha-256) before it counts.</span></div>
+      <div style="border-left:3px solid var(--good)"><b>Keep in step</b><span>${body.auto ? "new and changed files are copied whenever the drive is plugged in" : "only when you press Update the copy now"}.</span></div>
+      <div style="border-left:3px solid #c9a3ff"><b>Remember</b><span>what it copied, in <span class="mono">.arkstead-view.json</span> in that folder.</span></div>
+      <div style="border-left:3px solid var(--line-strong)"><b>Never touch</b><span>the archive, or any file there it didn't put there. Files that leave the view go to <span class="mono">.arkstead-trash</span> on that drive, not deleted.</span></div></div>`;
+  $("#vcGo").disabled = !p.fits; $("#vcGo").textContent = `Copy ${fmt(p.need)}`;
+  $("#vcGo").onclick = async () => { $("#vcGo").disabled = true; try { const v2 = await post("/api/views", { action: "save", ...body, confirm_copy: true }); $("#vCopyDlg").close(); $("#vDlg").close();
+    toast(`Copying “${v2.name}” to ${p.volume}: it shows on Jobs`); location.hash = "#/views"; loadViews(); } catch (e) { alert(e.message); $("#vcGo").disabled = false; } };
+  $("#vCopyDlg").showModal();
+}
 $("#vClose").onclick = $("#vCancel").onclick = () => { $("#vDlg").close(); if (cBack) { cPending = cBack; cBack = null; location.hash = "#/cassettes"; if (curPage === "cassettes") loadCassettes(); } };
 $("#vNew").onclick = () => openView({ query: { type: ["music"], group: "album" } });
 $("#vSave").onclick = async () => {
   try { $("#vSave").disabled = true; $("#vSave").textContent = "Building…";
-    const v = await post("/api/views", { action: "save", ...vBody() });
-    $("#vDlg").close(); toast(`View “${v.name}” built: ${num(v.count)} links`); dkRefresh();
+    const body = vBody(), v = await post("/api/views", { action: "save", ...body });
+    if (v.needs_confirm) return vCopyConfirm(v, body);
+    $("#vDlg").close(); toast(v.job ? `Updating the copy of “${v.name}”` : `View “${v.name}” built: ${num(v.count)} links`); dkRefresh();
     if (cBack) { cPending = { ...cBack, view: v.id }; cBack = null; location.hash = "#/cassettes"; if (curPage === "cassettes") loadCassettes(); return; }
     location.hash = "#/views"; loadViews();
   } catch (e) { alert(e.message); } finally { $("#vSave").disabled = false; $("#vSave").textContent = "Save & build"; }
 };
 $("#vDel").onclick = async () => {
-  if (!vEdit || !confirm(`Delete the view “${vEdit.name}”? Only its links are removed — no media is touched.`)) return;
+  const cp = !!vEdit && (vEdit.mode_now || vEdit.mode) === "copy";
+  if (!vEdit || !confirm(cp ? `Stop keeping “${vEdit.name}” up to date? The copy on that drive stays where it is; nothing is deleted.` : `Delete the view “${vEdit.name}”? Only its links are removed — no media is touched.`)) return;
   await post("/api/views", { action: "delete", id: vEdit.id }); $("#vDlg").close(); loadViews();
 };
 
@@ -6246,11 +6403,12 @@ document.addEventListener("click", async e => {
     await post("/api/favorite", { query: sq, keys: [b.dataset.star], on }); r.favs = on ? (r.files || 1) : 0; return renderResults(); }
   if (b.dataset.reveal) { e.preventDefault(); return post("/api/reveal", { path: ARCHIVE_PATH + "/" + b.dataset.reveal }).catch(err => alert(err.message)); }
   if (b.dataset.revealAbs) { e.preventDefault(); return post("/api/reveal", { path: b.dataset.revealAbs }).catch(err => alert(err.message)); }
-  if (b.dataset.tok) { const i = $("#vLayout"), p = i.selectionStart ?? i.value.length; i.value = i.value.slice(0, p) + b.dataset.tok + i.value.slice(i.selectionEnd ?? p); i.focus(); return previewView(); }
+  if (b.dataset.tok) { const i = vLastTok || $("#vLayout"), p = i.selectionStart ?? i.value.length; i.value = i.value.slice(0, p) + b.dataset.tok + i.value.slice(i.selectionEnd ?? p); i.focus(); return previewView(); }
   if (b.dataset.starter !== undefined) return openView({ ...STARTERS[+b.dataset.starter], query: { ...STARTERS[+b.dataset.starter].query } });
+  if (b.dataset.vcopy) { e.preventDefault(); return navigator.clipboard.writeText(b.dataset.vcopy).then(() => toast("Copied " + b.dataset.vcopy), () => {}); }
   if (b.dataset.vedit) return openView(views.find(v => v.id === b.dataset.vedit));
   if (b.dataset.vsearch) { const v = views.find(x => x.id === b.dataset.vsearch); sq = { ...v.query }; sEditView = { ...v, origQuery: v.query }; location.hash = "#/search"; return; }
-  if (b.dataset.vbuild) { b.disabled = true; b.textContent = "Building…"; try { await post("/api/views", { action: "build", id: b.dataset.vbuild }); dkRefresh(); } catch (err) { alert(err.message); } return loadViews(); }
+  if (b.dataset.vbuild) { b.disabled = true; b.textContent = "Working…"; try { const r = await post("/api/views", { action: "build", id: b.dataset.vbuild }); if (r.pending) toast(r.pending); dkRefresh(); } catch (err) { alert(err.message); } return loadViews(); }
 });
 
 // ================= Devices =================
