@@ -903,6 +903,33 @@ button[aria-busy=true]{cursor:progress;opacity:.85}
 .star.on{color:var(--warn)}
 td.ck,th.ck{width:30px}
 .vtwrap{overflow-x:auto}
+dialog.rulefull{position:fixed;inset:0;margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;padding:0;background:var(--bg);color:var(--ink);display:none;flex-direction:column}
+dialog.rulefull[open]{display:flex}
+.ruhd{display:flex;align-items:center;gap:10px;padding:14px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}.ruhd h2{margin:0;font-size:20px;text-transform:none;letter-spacing:0;color:var(--ink)}
+.rubd{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
+.rumain{overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:14px}
+.ruside{overflow:auto;padding:18px 20px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;gap:14px}
+@media (max-width:900px){.rubd{grid-template-columns:minmax(0,1fr);overflow:auto}.rumain,.ruside{overflow:visible}.ruside{border-left:0;border-top:1px solid var(--line)}}
+.rug{border:1px solid var(--line);border-left:4px solid var(--gc);border-radius:14px;padding:12px 14px;background:var(--panel);display:flex;flex-direction:column;gap:8px}
+.rug .gh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rug .gh b{color:var(--gc)}.rug .gh .n{margin-left:auto;font-size:13px;color:var(--muted)}
+.rug .gh .x{border:0;background:none;min-height:0;color:var(--muted);font-size:18px;padding:0 4px;cursor:pointer}
+.rucond{display:grid;grid-template-columns:170px minmax(0,1fr) 70px 28px;gap:10px;align-items:center;padding:6px 8px;border-radius:10px;background:var(--sunk)}
+.rucond .fl{font-weight:600;font-size:14px}
+@media (max-width:700px){.rucond{grid-template-columns:minmax(0,1fr) auto 24px}.rucond .ruval{grid-column:1 / -1;grid-row:2}.ruhd{padding:12px 16px}.rumain{padding:14px 16px}}.rucond .ct{font-size:12.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.rucond .x{border:0;background:none;min-height:0;color:var(--muted);font-size:17px;padding:0;cursor:pointer}
+.ruval{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ruval input{min-height:34px}.ruval input[type=number]{width:96px}.ruval input[type=date]{width:150px}
+.ruval .tok2{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:3px 6px 3px 10px;background:var(--panel);border:1px solid var(--line-strong);font-size:13px}
+.ruval .tok2 button{border:0;background:none;min-height:0;padding:0 3px;color:var(--muted);cursor:pointer}
+.ruval select{min-height:32px;font-size:13px}
+.ruadd{display:flex;gap:8px;flex-wrap:wrap}.ruadd button{font-size:13px}
+.ruthen label{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+.rupick{position:fixed;z-index:70;width:300px;max-height:60vh;overflow:auto;background:var(--panel);border:1px solid var(--line-strong);border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.4);padding:10px}
+.rupick input{width:100%;margin-bottom:6px}.rupick h4{margin:8px 4px 4px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.rupick button{display:block;width:100%;text-align:left;border:0;background:none;min-height:32px;padding:4px 8px;border-radius:8px}.rupick button:hover{background:var(--sunk)}
+.rures .big{font-size:34px;font-weight:800;line-height:1}.rures .types{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ruwhy{display:flex;flex-direction:column;gap:4px}.ruwhy div{display:flex;gap:8px;align-items:center;font-size:13px}.ruwhy .dots{display:inline-flex;gap:3px;flex:0 0 auto}
+.ruwhy .dots i{width:9px;height:9px;border-radius:99px;display:block}.ruwhy .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ruwhy .gone .t{text-decoration:line-through;opacity:.7}
+.ruplain{font-size:14px;line-height:1.6}.ruplain span{font-weight:700}
 .vcdl{display:flex;flex-direction:column;gap:2px;margin:6px 0 14px}.vcdl .tr{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:10px}
 .vcdl .tr:hover{background:var(--sunk)}.vcdl .n{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}.vcdl .tt b{display:block}
 .vcdl .tt a{color:var(--accent);text-decoration:none}.vcdl .tr.gone{opacity:.55}.vcdl .tr button{min-height:30px}
@@ -2674,6 +2701,13 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
       <div class="tree" id="vPrev" style="margin-top:6px">…</div></section>
   </div>
   <div class="ft"><div class="actions" style="justify-content:space-between;width:100%;margin:0"><button id="vDel" style="color:var(--bad);border-color:var(--bad)">Delete view</button><span style="display:flex;gap:10px"><button id="vCancel">Cancel</button><button class="primary" id="vSave">Save &amp; build</button></span></div></div>
+</dialog>
+<dialog class="rulefull" id="ruleDlg" aria-labelledby="ruTitle">
+  <div class="ruhd"><div><h2 id="ruTitle">What goes in</h2><div class="small muted" id="ruSub">Rules for this view. Numbers update as you change them.</div></div>
+    <span style="flex:1"></span><div class="seg" id="ruGroupBy" role="group" aria-label="Count by"><button data-rugb="album">Whole albums</button><button data-rugb="track">Single songs</button></div>
+    <button id="ruCancel">Cancel</button><button class="primary" id="ruApply">Use these rules</button></div>
+  <div class="rubd"><div class="rumain" id="ruMain"></div><aside class="ruside" id="ruSide"></aside></div>
+  <div id="ruPick" class="rupick" hidden></div>
 </dialog>
 <div id="vPop" class="vpop" role="dialog" aria-label="Breakdown" hidden></div>
 <dialog class="sheet" id="vcdSheet" aria-labelledby="vcdTitle">
@@ -6292,7 +6326,7 @@ function openView(v) {
   $("#vAuto").checked = v.auto !== false;
   $("#vDel").hidden = !vEdit;
   $("#vDlg").dataset.q = JSON.stringify(v.query);
-  $("#vQuery").innerHTML = qSummary(v.query).map(t => `<span class="chip act">${esc(t)}</span>`).join("") + ` <button class="small" id="vEditQ">Change which files (opens Find &amp; select)</button>`;
+  vQueryRender(v.query);
   vMix = { also: (v.query.also || []).slice(), except: (v.query.except || []).slice() };
   $("#vBest").checked = !!v.query.best_only; $("#vNoBurn").checked = !!v.query.no_burned; $("#vPick").hidden = true; vMixRender();
   const nsfw = !!v.query.nsfw;
@@ -6306,6 +6340,178 @@ function openView(v) {
   previewView();
 }
 let vLastTok = null;
+function vQueryRender(q) {
+  const parts = (q.also || []).length + (q.except || []).length;
+  $("#vQuery").innerHTML = qSummary(q).map(t => `<span class="chip act">${esc(t)}</span>`).join("") + (parts ? ` <span class="chip">+ ${parts} more group${parts === 1 ? "" : "s"}</span>` : "")
+    + ` <button class="small primary" id="vRules">Edit rules</button> <button class="small" id="vEditQ">Change in Find &amp; select</button>`;
+}
+// ---------- Rule editor: full screen. Include (all of) + also-include groups (each all of) − leave-out groups, then tidy-ups ----------
+const RF = [
+  { k: "type", label: "Kind", kind: "enum", cat: "Media", names: { music: "Music", photo: "Photos", video: "Videos" } },
+  { k: "quality", label: "Quality", kind: "enum", cat: "Media", names: { hires: "Hi-Res", lossless: "Lossless", good: "Lossy 256+", ok: "Lossy 192", low: "Lossy low" } },
+  { k: "format", label: "Format", kind: "enum", cat: "Media", up: true },
+  { k: "len", label: "Length (minutes)", kind: "range", cat: "Media", keys: ["len_min", "len_max"] },
+  { k: "size", label: "Size (MB)", kind: "range", cat: "Media", keys: ["size_min", "size_max"] },
+  { k: "artist_is", label: "Artist is", kind: "text", cat: "People & release" },
+  { k: "artist_q", label: "Artist contains", kind: "text", cat: "People & release" },
+  { k: "album_q", label: "Album contains", kind: "text", cat: "People & release" },
+  { k: "title_q", label: "Title contains", kind: "text", cat: "People & release" },
+  { k: "year", label: "Year", kind: "range", cat: "People & release", keys: ["year_min", "year_max"] },
+  { k: "q", label: "Any words", kind: "text", cat: "Your library" },
+  { k: "tags", label: "Tagged", kind: "enum", cat: "Your library" },
+  { k: "not_tags", label: "Not tagged", kind: "enum", cat: "Your library", opts: "tags" },
+  { k: "fav", label: "Favorites only", kind: "flag", cat: "Your library" },
+  { k: "added", label: "Added", kind: "date", cat: "Your library", keys: ["added_min", "added_max"] },
+  { k: "shelf", label: "Shelf", kind: "enum", cat: "Where it came from" },
+  { k: "folder_q", label: "Folder contains", kind: "text", cat: "Where it came from" },
+  { k: "folders", label: "Albums picked by hand", kind: "list", cat: "Where it came from" },
+];
+const RU_COL = { base: "#5cc8ff", also: "#c9a3ff", except: "#ff7a66", then: "#5fd39a" };
+const RU_KEYS = new Set(RF.flatMap(f => f.keys || [f.k]).concat(["group", "sort"]));
+let ru = null, ruOpts = {}, ruT = null, ruLast = null, ruView = "";
+function ruFromQ(g) {
+  const conds = [];
+  RF.forEach(f => {
+    if (f.keys) { const v = f.keys.map(k => g[k] ?? ""); if (v.some(x => x !== "" && x != null)) conds.push({ f: f.k, v }); }
+    else if (g[f.k] !== undefined && g[f.k] !== "" && !(Array.isArray(g[f.k]) && !g[f.k].length) && g[f.k] !== false) conds.push({ f: f.k, v: f.kind === "enum" ? [].concat(g[f.k]) : g[f.k] });
+  });
+  const extra = {}; Object.keys(g).forEach(k => { if (!RU_KEYS.has(k) && !["also", "except", "best_only", "no_burned"].includes(k)) extra[k] = g[k]; });
+  return { group: g.group || "album", conds, extra };
+}
+function ruToQ(G) {
+  const g = { ...G.extra, group: G.group };
+  G.conds.forEach(c => { const f = RF.find(x => x.k === c.f);
+    if (f.keys) f.keys.forEach((k, i) => { if (c.v[i] !== "" && c.v[i] != null) g[k] = c.v[i]; });
+    else if (f.kind === "flag") g[f.k] = true;
+    else if (f.kind === "enum") { if (c.v.length) g[f.k] = c.v; }
+    else if (c.v !== "" && c.v != null) g[f.k] = c.v; });
+  return g;
+}
+function ruQuery() {
+  const q = ruToQ(ru.base);
+  const also = ru.also.map(ruToQ).filter(g => Object.keys(g).some(k => !["group", "nsfw", "nsfw_only"].includes(k)));
+  const ex = ru.except.map(ruToQ).filter(g => Object.keys(g).some(k => !["group", "nsfw", "nsfw_only"].includes(k)));
+  if (also.length) q.also = also; if (ex.length) q.except = ex;
+  if (ru.best) q.best_only = true; if (ru.noburn) q.no_burned = true;
+  return q;
+}
+function openRules(q, name) {
+  ru = { base: ruFromQ(q), also: (q.also || []).map(ruFromQ), except: (q.except || []).map(ruFromQ), best: !!q.best_only, noburn: !!q.no_burned };
+  ruView = name || "this view"; ruLast = null;
+  $("#ruTitle").textContent = `What goes in · ${ruView}`;
+  ruRender(); $("#ruleDlg").showModal(); ruCheck();
+}
+function ruValHtml(gid, ci, c) {
+  const f = RF.find(x => x.k === c.f), at = `data-rug="${gid}" data-ruc="${ci}"`;
+  if (f.kind === "flag") return `<span class="small muted">only songs you starred</span>`;
+  if (f.kind === "text") return `<input ${at} data-ruv="t" value="${esc(c.v || "")}" placeholder="type…" style="flex:1;min-width:0">`;
+  if (f.kind === "range") return `<span class="small muted">from</span><input type="number" ${at} data-ruv="0" value="${esc(c.v[0] ?? "")}"><span class="small muted">to</span><input type="number" ${at} data-ruv="1" value="${esc(c.v[1] ?? "")}">`;
+  if (f.kind === "date") return `<span class="small muted">from</span><input type="date" ${at} data-ruv="0" value="${esc(c.v[0] ?? "")}"><span class="small muted">to</span><input type="date" ${at} data-ruv="1" value="${esc(c.v[1] ?? "")}">`;
+  if (f.kind === "list") return `<span class="small">${num((c.v || []).length)} album${(c.v || []).length === 1 ? "" : "s"}</span><span class="small muted">· pick more in the view's “+ Pick albums…”</span>`;
+  const nm = v => (f.names && f.names[v]) || (f.up ? String(v).toUpperCase() : v);
+  const opts = (ruOpts[f.opts || f.k] || Object.keys(f.names || {})).filter(o => !c.v.includes(o));
+  return c.v.map((v, i) => `<span class="tok2">${esc(nm(v))}<button ${at} data-rurm="${i}" aria-label="Remove ${esc(nm(v))}">×</button></span>`).join(c.v.length > 1 ? `<span class="small muted">or</span>` : "")
+    + (opts.length ? `<select ${at} data-ruadd aria-label="Add a value"><option value="">${c.v.length ? "+ or…" : "pick…"}</option>${opts.map(o => `<option value="${esc(o)}">${esc(nm(o))}</option>`).join("")}</select>` : "");
+}
+function ruGroupHtml(kind, i, G) {
+  const gid = kind === "base" ? "base" : kind + i, col = RU_COL[kind];
+  const head = kind === "base" ? "Must match all of these" : kind === "also" ? "Or also include anything matching all of" : "Leave out anything matching all of";
+  return `<section class="rug" style="--gc:${col}"><div class="gh"><b>${head}</b>${kind !== "base" ? `<div class="seg" role="group" aria-label="Count by"><button data-rugb2="${gid}|album" class="${G.group === "album" ? "on" : ""}">albums</button><button data-rugb2="${gid}|track" class="${G.group === "track" ? "on" : ""}">songs</button></div>` : ""}
+      <span class="n" data-run="${gid}">…</span>${kind !== "base" ? `<button class="x" data-rudelg="${gid}" aria-label="Remove this group">×</button>` : ""}</div>
+    ${G.conds.map((c, ci) => `<div class="rucond"><span class="fl">${esc(RF.find(x => x.k === c.f).label)}</span><span class="ruval">${ruValHtml(gid, ci, c)}</span><span class="ct" data-ruct="${gid}|${ci}">…</span><button class="x" data-rudel="${gid}|${ci}" aria-label="Remove this condition">×</button></div>`).join("") || `<p class="small muted" style="margin:0">${kind === "base" ? "No conditions: everything (not private) matches." : "Add a condition, or this group adds nothing."}</p>`}
+    ${Object.keys(G.extra).filter(k => !["nsfw", "nsfw_only"].includes(k)).length ? `<p class="small muted" style="margin:0">Also kept from before: ${esc(Object.keys(G.extra).filter(k => !["nsfw", "nsfw_only"].includes(k)).join(", "))}</p>` : ""}
+    <div class="ruadd"><button class="small" data-rucnew="${gid}">+ Condition</button></div></section>`;
+}
+const ruG = gid => gid === "base" ? ru.base : gid.startsWith("also") ? ru.also[+gid.slice(4)] : ru.except[+gid.slice(6)];
+function ruRender() {
+  document.querySelectorAll("[data-rugb]").forEach(b => b.classList.toggle("on", b.dataset.rugb === ru.base.group));
+  $("#ruMain").innerHTML = ruGroupHtml("base", 0, ru.base) + ru.also.map((G, i) => ruGroupHtml("also", i, G)).join("")
+    + `<div class="ruadd"><button data-runewg="also">+ Also include another group</button><button data-runewg="except">− Leave out a group</button></div>`
+    + ru.except.map((G, i) => ruGroupHtml("except", i, G)).join("")
+    + `<section class="rug ruthen" style="--gc:${RU_COL.then}"><div class="gh"><b>Then tidy up</b></div>
+      <label><input type="checkbox" data-ruthen="best" ${ru.best ? "checked" : ""}> Best copy of each song only (no duplicates; a better copy, say FLAC for an MP3, goes in instead)</label>
+      <label><input type="checkbox" data-ruthen="noburn" ${ru.noburn ? "checked" : ""}> Leave out CDs that were burned from MP3s</label>
+      <p class="small muted" style="margin:0">Private (NSFW) items are left out unless the view was made from the NSFW tab.</p></section>`;
+  if (ruLast) ruShow(ruLast);
+}
+function ruCheck() {
+  clearTimeout(ruT);
+  ruT = setTimeout(async () => {
+    const conds = [], q = ruQuery();
+    const addC = (gid, G) => G.conds.forEach(c => conds.push([gid, ruToQ({ group: G.group, conds: [c], extra: {} })]));
+    addC("base", ru.base); ru.also.forEach((G, i) => addC("also" + i, G)); ru.except.forEach((G, i) => addC("except" + i, G));
+    try { const first = !Object.keys(ruOpts).length; ruLast = await post("/api/views", { action: "rule-check", query: q, conds }); ruLast._conds = conds; ruOpts = ruLast.options || {};
+      if (first && !document.activeElement?.closest?.("#ruleDlg .ruval")) ruRender(); else ruShow(ruLast); }
+    catch (e) { $("#ruSide").innerHTML = `<p style="color:var(--bad)">${esc(e.message)}</p>`; }
+  }, 250);
+}
+function ruShow(r) {
+  Object.entries(r.groups || {}).forEach(([g, n]) => { const el = $(`[data-run="${g}"]`); if (el) el.textContent = `${num(n)} files`; });
+  const idx = {}; (r._conds || []).forEach(([gid], i) => { idx[gid] = (idx[gid] ?? -1) + 1; const el = $(`[data-ruct="${gid}|${idx[gid]}"]`); if (el) el.textContent = r.conds[i] == null ? "?" : num(r.conds[i]); });
+  const dot = g => `<i style="background:${g === "base" ? RU_COL.base : g === "then" ? RU_COL.then : g.startsWith("also") ? RU_COL.also : RU_COL.except}" title="${g === "base" ? "Must match" : g === "then" ? "In as the best copy of a song that matched" : g.startsWith("also") ? "Also include " + (+g.slice(4) + 1) : "Leave out " + (+g.slice(6) + 1)}"></i>`;
+  const types = VT.filter(t => (r.types || {})[t.k]).map(t => { const o = r.types[t.k], tot = Object.values(o).reduce((a, b) => a + b, 0);
+    return `<span class="chip" style="color:${t.c}" title="${esc(Object.entries(o).map(([l, c]) => l + " " + c).join(", "))}">${num(tot)} ${esc(t.label.toLowerCase())}</span>`; }).join("");
+  const words = [];
+  const say = G => G.conds.map(c => { const f = RF.find(x => x.k === c.f), nm = v => (f.names && f.names[v]) || (f.up ? String(v).toUpperCase() : v);
+    if (f.kind === "flag") return "a favorite"; if (f.kind === "enum") return `${f.label.toLowerCase()} ${c.v.map(nm).join(" or ")}`;
+    if (f.kind === "range" || f.kind === "date") return `${f.label.toLowerCase()} ${c.v[0] || "…"}–${c.v[1] || "…"}`; if (f.kind === "list") return `one of ${c.v.length} picked albums`;
+    return `${f.label.toLowerCase()} “${c.v}”`; }).join(" and ") || "anything";
+  words.push(`<span style="color:${RU_COL.base}">Everything that is ${esc(say(ru.base))}</span>`);
+  ru.also.forEach(G => words.push(`<span style="color:${RU_COL.also}">plus anything that is ${esc(say(G))}</span>`));
+  ru.except.forEach(G => words.push(`<span style="color:${RU_COL.except}">but not anything that is ${esc(say(G))}</span>`));
+  if (ru.best || ru.noburn) words.push(`<span style="color:${RU_COL.then}">then ${[ru.best ? "keep only the best copy of each song" : "", ru.noburn ? "leave out CDs burned from MP3s" : ""].filter(Boolean).join(" and ")}</span>`);
+  $("#ruSide").innerHTML = `<div class="rures"><div class="small muted">Result</div><div class="big">${num(r.total)}</div><div class="small muted">files · ${fmt(r.size || 0)}${r.duration ? " · " + fmtDur(r.duration) : ""}</div><div class="types">${types}</div></div>
+    <div><h3 class="small muted" style="margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">Why it's here</h3><div class="ruwhy">${(r.why || []).map(w => `<div><span class="dots">${w.groups.map(dot).join("")}</span><span class="t" title="${esc(w.path)}">${esc(w.title || "")} <span class="muted">· ${esc(w.artist)}${w.album ? " — " + esc(w.album) : ""}</span></span></div>`).join("") || `<span class="small muted">Nothing matches yet.</span>`}
+      ${(r.gone || []).map(w => `<div class="gone"><span class="dots">${dot(w.by)}</span><span class="t" title="${esc(w.path)}">${esc(w.title || "")} <span class="muted">· ${esc(w.artist)}</span></span></div>`).join("")}</div></div>
+    <div><h3 class="small muted" style="margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">In plain words</h3><div class="ruplain">${words.join(", ")}.</div></div>`;
+  $("#ruApply").textContent = `Use these rules · ${num(r.total)}`;
+}
+function ruPickOpen(btn, gid) {
+  const p = $("#ruPick"), cats = [...new Set(RF.map(f => f.cat))];
+  const draw = q => { p.innerHTML = `<input type="search" id="ruPickQ" placeholder="Find a field" value="${esc(q)}" aria-label="Find a field">` + cats.map(c => { const fs = RF.filter(f => f.cat === c && (!q || f.label.toLowerCase().includes(q.toLowerCase())));
+    return fs.length ? `<h4>${esc(c)}</h4>` + fs.map(f => `<button data-rupf="${gid}|${f.k}">${esc(f.label)}</button>`).join("") : ""; }).join(""); };
+  draw(""); p.hidden = false;
+  const r = btn.getBoundingClientRect(); p.style.left = Math.min(innerWidth - 310, r.left) + "px"; p.style.top = Math.min(innerHeight - 200, r.bottom + 6) + "px";
+  p.oninput = e => { if (e.target.id === "ruPickQ") { const v = e.target.value; draw(v); const i = $("#ruPickQ"); i.focus(); i.setSelectionRange(v.length, v.length); } };
+  setTimeout(() => $("#ruPickQ") && $("#ruPickQ").focus());
+}
+document.addEventListener("click", e => {
+  const t = e.target;
+  if (!$("#ruPick").hidden && !t.closest("#ruPick") && !t.closest("[data-rucnew]")) $("#ruPick").hidden = true;
+  if (!t.closest("#ruleDlg") && !t.closest("#ruPick")) return;
+  const b = t.closest("button"); if (!b) return;
+  if (b.id === "vRules") return;
+  if (b.dataset.rugb) { ru.base.group = b.dataset.rugb; ruRender(); return ruCheck(); }
+  if (b.dataset.rugb2) { const [g, v] = b.dataset.rugb2.split("|"); ruG(g).group = v; ruRender(); return ruCheck(); }
+  if (b.dataset.rucnew) return ruPickOpen(b, b.dataset.rucnew);
+  if (b.dataset.rupf) { const [g, k] = b.dataset.rupf.split("|"), f = RF.find(x => x.k === k); $("#ruPick").hidden = true;
+    ruG(g).conds.push({ f: k, v: f.keys ? ["", ""] : f.kind === "enum" ? [] : f.kind === "flag" ? true : f.kind === "list" ? [] : "" }); ruRender();
+    const last = [...document.querySelectorAll(`[data-rug="${g}"]`)].pop(); if (last) last.focus(); return ruCheck(); }
+  if (b.dataset.rudel) { const [g, i] = b.dataset.rudel.split("|"); ruG(g).conds.splice(+i, 1); ruRender(); return ruCheck(); }
+  if (b.dataset.rudelg) { const g = b.dataset.rudelg; if (g.startsWith("also")) ru.also.splice(+g.slice(4), 1); else ru.except.splice(+g.slice(6), 1); ruRender(); return ruCheck(); }
+  if (b.dataset.runewg) { const G = { group: "track", conds: [], extra: ru.base.extra.nsfw ? { nsfw: true } : {} }; ru[b.dataset.runewg].push(G); ruRender();
+    const gid = b.dataset.runewg + (ru[b.dataset.runewg].length - 1); return ruPickOpen($(`[data-rucnew="${gid}"]`), gid); }
+  if (b.dataset.rurm !== undefined) { ruG(b.dataset.rug).conds[+b.dataset.ruc].v.splice(+b.dataset.rurm, 1); ruRender(); return ruCheck(); }
+});
+document.addEventListener("change", e => {
+  const t = e.target; if (!t.closest || !t.closest("#ruleDlg")) return;
+  if (t.dataset.ruthen) { ru[t.dataset.ruthen] = t.checked; return ruCheck(); }
+  if (t.dataset.ruadd !== undefined && t.value) { ruG(t.dataset.rug).conds[+t.dataset.ruc].v.push(t.value); ruRender(); return ruCheck(); }
+});
+document.addEventListener("input", e => {
+  const t = e.target; if (!t.closest || !t.closest("#ruleDlg") || t.dataset.ruv === undefined) return;
+  const c = ruG(t.dataset.rug).conds[+t.dataset.ruc];
+  if (t.dataset.ruv === "t") c.v = t.value; else c.v[+t.dataset.ruv] = t.value;
+  ruCheck();
+});
+$("#ruCancel").onclick = () => $("#ruleDlg").close();
+$("#ruApply").onclick = () => {
+  const q = ruQuery(), base = { ...q }; ["also", "except", "best_only", "no_burned"].forEach(k => delete base[k]);
+  $("#vDlg").dataset.q = JSON.stringify(base);
+  vMix = { also: (q.also || []).slice(), except: (q.except || []).slice() };
+  $("#vBest").checked = !!q.best_only; $("#vNoBurn").checked = !!q.no_burned;
+  vMixRender(); vQueryRender(q); $("#ruleDlg").close(); previewView();
+};
 const vBody = () => {
   const q = JSON.parse($("#vDlg").dataset.q || "{}"); ["also", "except", "best_only", "no_burned"].forEach(k => delete q[k]);
   if (vMix.also.length) q.also = vMix.also; if (vMix.except.length) q.except = vMix.except;
@@ -6464,6 +6670,7 @@ document.addEventListener("click", async e => {
   if (t.id === "sAllPage") { sRows.forEach(r => t.checked ? sSel.add(r.key) : sSel.delete(r.key)); if (!t.checked) sAll = false; return renderResults(); }
   if (t.id === "sReindex") { e.preventDefault(); await post("/api/index", {}); toast("Updating the search index…"); return setTimeout(() => curPage === "search" && loadSearch(), 4000); }
   if (t.id === "sReset") { sq = { type: ["music"], group: "album", sort: sq.sort }; sEditView = null; return loadSearch(); }
+  if (t.id === "vRules") { const q = vBody().query; return openRules(q, vBody().name || "New view"); }
   if (t.id === "vEditQ") { sq = JSON.parse($("#vDlg").dataset.q || "{}"); sEditView = { ...vBody(), id: vEdit?.id, origQuery: vBody().query }; $("#vDlg").close(); location.hash = "#/search"; return; }
   const b = t.closest("button,a"); if (!b) return;
   if (b.dataset.rmf) { const k = b.dataset.rmf, v = b.dataset.v;

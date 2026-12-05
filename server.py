@@ -1115,6 +1115,7 @@ def api_views_post(body):
     if a == "build": return media.build_view(body["id"], log=lambda *_: None)
     if a == "delete": return media.delete_view(body["id"])
     if a == "export": return media.export_view_structure(body)
+    if a == "rule-check": return media.rule_check(body.get("query") or {}, body.get("conds"))
     if a == "copy-plan":                       # read-only: what bringing a managed copy up to date would do
         v = next((x for x in media.load_views() if x["id"] == body.get("id")), None)
         if not v: raise ValueError("no such view")

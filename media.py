@@ -384,6 +384,65 @@ def files_for(p, keys=None):
     return rows
 
 
+_RULE_SKIP = ("group", "sort", "nsfw", "nsfw_only")
+
+
+def rule_check(q, conds=None):
+    """Live numbers for the rule editor: files each group matches, each condition on its own, the final result by type,
+    and a few examples of why something is in (which groups let it in) or left out. Reads the index only."""
+    inherit = {k: q[k] for k in ("nsfw", "nsfw_only") if q.get(k)}
+    base = {k: v for k, v in q.items() if k not in MIX_KEYS}
+    sub = lambda g: dict(inherit, **{k: v for k, v in g.items() if k not in MIX_KEYS})
+    def paths(g):
+        g = sub(g)
+        if not [k for k in g if k not in _RULE_SKIP and g[k] not in (None, "", [], False)]: return set()   # an empty group adds nothing
+        return {r["path"] for r in _files_one(g)}
+    include = [("base", 0, base)] + [("also", i, g) for i, g in enumerate(q.get("also") or []) if isinstance(g, dict)]
+    leave = [("except", i, g) for i, g in enumerate(q.get("except") or []) if isinstance(g, dict)]
+    sets = {(k, i): paths(g) for k, i, g in include + leave}
+    rows = files_for(q)
+    final = {r["path"] for r in rows}
+    counts, size, dur = {}, 0, 0
+    for r in rows:
+        kind, split = view_kind(r)
+        if kind: counts.setdefault(kind, {}); counts[kind][split] = counts[kind].get(split, 0) + 1
+        size += r.get("size") or 0; dur += r.get("duration") or 0
+    names = {r["path"]: r for r in rows}
+    why = []
+    for r in rows[:400]:
+        g = [("base" if k == "base" else "also%d" % i) for k, i, _ in include if r["path"] in sets[(k, i)]]
+        why.append({"path": r["path"], "title": r.get("title") or r.get("name"), "artist": r.get("artist") or "", "album": r.get("album") or "", "groups": g or ["then"]})
+    pick, seen_g = [], set()
+    for w in why:                                   # examples that show each group at least once
+        key = tuple(w["groups"])
+        if key not in seen_g or len(pick) < 4: pick.append(w); seen_g.add(key)
+        if len(pick) >= 10: break
+    gone = []
+    if leave:
+        c = db(ro=True); c.row_factory = sqlite3.Row
+        for k, i, _ in leave:
+            for pth in list(sets[(k, i)] & (set().union(*[sets[(kk, ii)] for kk, ii, _ in include])))[:3]:
+                r = c.execute("SELECT title, name, artist, album FROM items WHERE path=?", (pth,)).fetchone()
+                if r: gone.append({"path": pth, "title": r["title"] or r["name"], "artist": r["artist"] or "", "album": r["album"] or "", "by": "except%d" % i})
+        c.close()
+    out_conds = []
+    for gi, part in conds or []:
+        try:
+            gq = q if gi == "base" else (q.get("also") or [])[int(gi[4:])] if gi.startswith("also") else (q.get("except") or [])[int(gi[6:])]
+            p2 = dict(inherit); p2["group"] = gq.get("group", q.get("group", "album"))
+            p2.update({k: v for k, v in (part or {}).items() if k not in MIX_KEYS})
+            if "type" not in part and gq.get("type"): p2["type"] = gq["type"]
+            out_conds.append(len(_files_one(p2)))
+        except Exception:
+            out_conds.append(None)
+    try: facets = search({"group": "track", "nsfw": bool(q.get("nsfw"))}, 0, 0)["facets"]
+    except Exception: facets = {}
+    return {"total": len(final), "size": size, "duration": dur, "types": counts,
+            "groups": {("base" if k == "base" else k + str(i)): len(sets[(k, i)]) for k, i, _ in include + leave},
+            "conds": out_conds, "why": pick, "gone": gone,
+            "options": {k: list(facets.get(k, {}).keys())[:80] for k in ("format", "shelf", "tags", "quality", "type")}}
+
+
 def _files_one(p, keys=None):
     """All files one query (or a selection of its rows) stands for. Albums expand to their matching files."""
     c = db(ro=True)
