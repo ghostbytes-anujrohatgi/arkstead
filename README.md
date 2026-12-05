@@ -43,6 +43,14 @@ Open http://127.0.0.1:8787. Arkstead keeps its own records (catalog, disc record
 
 You can also keep the code at `<archive>/_system/archiver`, and it finds the archive by itself.
 
+## Run the tests
+
+The standard-library tests need no archive, network access or API keys:
+
+```bash
+python3.12 -I -m unittest discover -s tests
+```
+
 The cover-cleanup helper and the QR code reader are written in Swift. Build them with:
 
 ```bash
