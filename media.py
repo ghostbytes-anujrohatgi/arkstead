@@ -494,25 +494,123 @@ def save_views(vs):
     os.replace(tmp, VIEWS_JSON)
 
 
+MANIFEST = ".arkstead-view.json"
+VIEW_TYPES = ("movies", "tv", "songs", "audiobooks", "photos", "home")
+_EXFAT_BAD = re.compile(r'[?*"<>|]')
+view_jobs = {}          # view id -> the managed copy running (or last run) for it
+
+
+def view_kind(r):
+    """(media type, split label) for one indexed file: the type columns and the per-type folder layouts use it."""
+    t, sh, ext = r.get("type"), (r.get("shelf") or r.get("top") or "").lower(), (r.get("ext") or "").lower()
+    if t == "music":
+        if ext in ("m4b", "aax") or "audiobook" in sh: return "audiobooks", ext.upper() or "Audio"
+        return "songs", QUAL_LABEL.get(r.get("quality"), "Other")
+    if t == "video":
+        h = r.get("height") or 0
+        split = "4K" if h >= 2000 else "HD" if h >= 700 else "SD" if h else (ext.upper() or "Video")
+        if "movie" in sh: return "movies", split
+        if "tv" in sh or "show" in sh or "series" in sh: return "tv", split
+        return "home", split
+    if t == "photo": return "photos", ext.upper() or "Photo"
+    return None, None
+
+
+def _nsfw_view(v): return bool((v.get("query") or {}).get("nsfw"))
+
+
 def view_root(v):
-    return os.path.join(NSFW_VIEWS if v["query"].get("nsfw") else VIEWS_ROOT, clean(v["name"], 80))
+    """The view's own folder: the folder you chose, or <drive>/Views/<name>. NSFW views always stay inside NSFW/_Views."""
+    if _nsfw_view(v): return os.path.join(NSFW_VIEWS, clean(v["name"], 80))
+    if v.get("dest"): return v["dest"]
+    return os.path.join(VIEWS_ROOT, clean(v["name"], 80))
 
 
-def plan_view(v):
-    """[(relative link path, absolute target)] for a view, with name clashes numbered."""
+def _existing(p):
+    while p and not os.path.exists(p): p = os.path.dirname(p)
+    return p or "/"
+
+
+def same_drive(path):
+    """True when `path` (or the nearest folder above it that exists) is on the archive's own drive, so links work."""
+    try: return os.stat(_existing(path)).st_dev == os.stat(ARCHIVE).st_dev
+    except OSError: return False
+
+
+def view_mode(v):
+    """'links' (a folder of links, uses no space) or 'copy' (a managed copy, for another drive or a server that can't follow links)."""
+    if _nsfw_view(v): return "links"
+    return "copy" if v.get("force_copy") or not same_drive(view_root(v)) else "links"
+
+
+def _volume_of(path):
+    m = re.match(r"^(/Volumes/[^/]+)", path or "")
+    return m.group(1) if m else "/"
+
+
+def _volume_name(path):
+    v = _volume_of(path)
+    return os.path.basename(v) if v != "/" else "this Mac's own disk"
+
+
+def _read_manifest(root):
+    try:
+        with open(os.path.join(root, MANIFEST)) as f: return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _write_manifest(root, doc):
+    tmp = os.path.join(root, MANIFEST + ".tmp")
+    with open(tmp, "w") as f: json.dump(doc, f, indent=1, ensure_ascii=False)
+    os.replace(tmp, os.path.join(root, MANIFEST))
+
+
+def check_dest(v, vid=None):
+    """Refuse destinations that would mix a view with your own files or with the archive. Returns the cleaned path."""
+    d = (v.get("dest") or "").strip()
+    if not d: return ""
+    if _nsfw_view(v): raise ValueError("views that include NSFW stay inside NSFW/_Views and can't be sent to another folder")
+    d = os.path.abspath(os.path.expanduser(d)).rstrip("/")
+    if d in ("", "/") or re.match(r"^/Volumes/[^/]+$", d): raise ValueError("pick a folder, not a whole drive: Arkstead will make the view inside it")
+    real, arch = os.path.realpath(d), os.path.realpath(ARCHIVE)
+    if real == arch or real.startswith(arch + os.sep) or arch.startswith(real + os.sep):
+        raise ValueError("pick a folder outside the archive")
+    if not os.path.isdir(os.path.dirname(d)): raise ValueError("the folder above it doesn't exist: %s" % os.path.dirname(d))
+    for x in load_views():
+        if x.get("id") != vid and os.path.realpath(view_root(x)) == real: raise ValueError("the view %s already uses that folder" % x["name"])
+    if os.path.isdir(d):
+        m = _read_manifest(d)
+        mine = m and m.get("id") == vid
+        stray = [n for n in os.listdir(d) if not n.startswith(".")]
+        if stray and not mine:
+            raise ValueError("%s already has things in it. Pick an empty or new folder: Arkstead only fills folders it made, "
+                             "so it never mixes a view with your own files" % d)
+    return d
+
+
+def plan_view(v, counts=None):
+    """[(relative path, absolute target)] for a view, with name clashes numbered. Each media type can have its own layout.
+    `counts`, when given, is filled with {type: {split: n}}."""
     rows = files_for(v["query"])
     out, used, cover_done = [], set(), set()
-    album_dirs = bool(re.search(r"\{(album|folder)\}", os.path.dirname(v["layout"])))
+    layouts = v.get("layouts") or {}
+    copy = view_mode(v) == "copy"
     for r in rows:
-        rel = render(v["layout"], r)
+        kind, split = view_kind(r)
+        if counts is not None and kind:
+            counts.setdefault(kind, {}); counts[kind][split] = counts[kind].get(split, 0) + 1
+        tpl = layouts.get(kind) or v["layout"]
+        rel = render(tpl, r)
+        if copy: rel = _EXFAT_BAD.sub("-", rel)         # names exFAT and FAT drives accept
         base, ext = os.path.splitext(rel); k = 2
         while rel.lower() in used:
             rel = "%s (%d)%s" % (base, k, ext); k += 1
         used.add(rel.lower())
         out.append((rel, os.path.join(ARCHIVE, r["path"])))
         d = os.path.dirname(rel)
-        if album_dirs and r["type"] == "music" and d and d not in cover_done:     # players like a cover next to the tracks
-            cover_done.add(d)
+        if r["type"] == "music" and d and d not in cover_done and re.search(r"\{(album|folder)\}", os.path.dirname(tpl)):
+            cover_done.add(d)                                                   # players like a cover next to the tracks
             cv = covers_in(r["folder"])
             if cv and (d + "/cover.jpg").lower() not in used:
                 used.add((d + "/cover.jpg").lower()); out.append((d + "/cover" + os.path.splitext(cv)[1], os.path.join(ARCHIVE, cv)))
@@ -526,6 +624,7 @@ def _remove_link_tree(path):
         for fn in fns:
             full = os.path.join(dp, fn)
             if os.path.islink(full): os.unlink(full)
+            elif fn in (MANIFEST, ".DS_Store"): os.unlink(full)
             else: kept += 1
         for dn in dns:
             full = os.path.join(dp, dn)
@@ -538,13 +637,16 @@ def _remove_link_tree(path):
     return kept
 
 
-def build_view(vid, log=print):
+def build_view(vid, log=print, wait=False):
     vs = load_views()
     v = next(x for x in vs if x["id"] == vid)
+    if view_mode(v) == "copy":
+        return start_view_copy(vid, log=log, wait=wait)
     root = view_root(v)
     parent = os.path.dirname(root)
     os.makedirs(parent, exist_ok=True)
-    links = plan_view(v)
+    counts = {}
+    links = plan_view(v, counts)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     stage = os.path.join(parent, ".%s.building-%s" % (os.path.basename(root), stamp))
     os.makedirs(stage)
@@ -552,16 +654,22 @@ def build_view(vid, log=print):
         dst = os.path.join(stage, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         os.symlink(target, dst)
+    _write_manifest(stage, {"id": vid, "name": v["name"], "mode": "links", "by": "Arkstead", "built": dt.datetime.now().isoformat(timespec="seconds"),
+                            "note": "A folder of links into the archive, made by Arkstead. Removing it never touches the media."})
     old = None
     if os.path.lexists(root):
         if os.path.islink(root) or not os.path.isdir(root):
             raise ValueError("%s exists and is not a view folder — leaving it alone" % root)
+        m = _read_manifest(root)
+        if v.get("dest") and not (m and m.get("id") == vid) and any(not n.startswith(".") for n in os.listdir(root)):
+            _remove_link_tree(stage)
+            raise ValueError("%s has things in it that Arkstead didn't make — leaving it alone" % root)
         old = os.path.join(parent, ".%s.old-%s" % (os.path.basename(root), stamp))
         os.rename(root, old)
     os.rename(stage, root)
     kept = _remove_link_tree(old) if old else 0
-    size = 0
-    v.update(built=dt.datetime.now().isoformat(timespec="seconds"), count=len(links), root=root, kept_old=old if kept else None)
+    v.update(built=dt.datetime.now().isoformat(timespec="seconds"), count=len(links), root=root, kept_old=old if kept else None,
+             mode="links", types=counts)
     save_views(vs)
     audit("view-built", source="views", dest_abs=root, reason="%s · %d links" % (v["name"], len(links)))
     try:
@@ -572,24 +680,158 @@ def build_view(vid, log=print):
     return v
 
 
+def copy_plan(v):
+    """What a managed copy would do now: new / changed / left the view, and the space it needs. Reads only."""
+    root = view_root(v)
+    counts = {}
+    items = plan_view(v, counts)
+    man = (_read_manifest(root) or {}).get("files") or {}
+    new, changed, same, need = [], [], 0, 0
+    for rel, src in items:
+        try: st = os.stat(src)
+        except OSError: continue
+        m = man.get(rel)
+        if m and m.get("size") == st.st_size and int(m.get("mtime") or 0) == int(st.st_mtime) and os.path.exists(os.path.join(root, rel)):
+            same += 1; continue
+        (changed if m else new).append(rel); need += st.st_size
+    keep = {rel for rel, _ in items}
+    gone = [rel for rel in man if rel not in keep]
+    try: free = shutil.disk_usage(_existing(root)).free
+    except OSError: free = None
+    total = 0
+    for _, src in items:
+        try: total += os.path.getsize(src)
+        except OSError: pass
+    return {"root": root, "mode": "copy", "count": len(items), "new": len(new), "changed": len(changed), "same": same, "gone": len(gone),
+            "need": need, "free": free, "total": total, "fits": free is None or need < free - (256 << 20),
+            "mounted": os.path.isdir(_volume_of(root)), "volume": _volume_name(root), "types": counts,
+            "sample": {"new": new[:12], "changed": changed[:12], "gone": gone[:12]}}
+
+
+def start_view_copy(vid, log=print, wait=False):
+    """Bring a managed copy up to date: copy new and changed files (checked by checksum), and move files that left the view
+    into <view>/.arkstead-trash/<date>/ on that drive. Only files listed in the view's manifest are ever touched there."""
+    vs = load_views()
+    v = next(x for x in vs if x["id"] == vid)
+    j = view_jobs.get(vid)
+    if j and j.get("state") == "running": return dict(v, job=j)
+    root = view_root(v)
+    if not os.path.isdir(_volume_of(root)):
+        v["pending"] = "waiting for %s to be plugged in" % _volume_name(root); save_views(vs)
+        log("view %s: %s" % (v["name"], v["pending"])); return v
+    plan = copy_plan(v)
+    if not plan["fits"]:
+        raise ValueError("not enough space on %s: the copy needs %s more and %s is free" % (plan["volume"], _hsize(plan["need"]), _hsize(plan["free"] or 0)))
+    job = {"state": "running", "view": v["name"], "root": root, "total": plan["new"] + plan["changed"], "done": 0, "bytes": plan["need"],
+           "copied_bytes": 0, "copied": 0, "trashed": 0, "skipped": [], "failed": [], "started": time.time(), "current": ""}
+    view_jobs[vid] = job
+
+    def run():
+        try:
+            os.makedirs(root, exist_ok=True)
+            m = _read_manifest(root) or {}
+            if m and m.get("id") not in (None, vid): raise ValueError("%s belongs to another view" % root)
+            man = m.get("files") or {}
+            doc = {"id": vid, "name": v["name"], "mode": "copy", "by": "Arkstead", "files": man,
+                   "note": "A managed copy made by Arkstead. Arkstead only changes files listed here; anything else in this folder is yours and left alone."}
+            items = plan_view(v, {})
+            keep = {rel for rel, _ in items}
+            n = 0
+            for rel, src in items:
+                try: st = os.stat(src)
+                except OSError: continue
+                me = man.get(rel); dst = os.path.join(root, rel)
+                if me and me.get("size") == st.st_size and int(me.get("mtime") or 0) == int(st.st_mtime) and os.path.exists(dst): continue
+                job["current"] = rel
+                try:
+                    if os.path.exists(dst) and not me:          # a file of yours already sits there: never overwrite it
+                        job["skipped"].append(rel); job["done"] += 1; continue
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    h = _sha(src); tmp = os.path.join(os.path.dirname(dst), ".%s.arkpart" % os.path.basename(dst))
+                    shutil.copyfile(src, tmp)
+                    if _sha(tmp) != h: os.unlink(tmp); raise IOError("checksum didn't match after copying")
+                    with open(tmp, "rb") as f: os.fsync(f.fileno())
+                    os.replace(tmp, dst)
+                    try: shutil.copystat(src, dst)
+                    except OSError: pass
+                    man[rel] = {"src": os.path.relpath(src, ARCHIVE), "size": st.st_size, "mtime": int(st.st_mtime), "sha256": h}
+                    job["copied"] += 1; job["copied_bytes"] += st.st_size
+                    audit("view-copied", source="views", src_abs=src, dest_abs=dst, sha256=h, size=st.st_size)
+                except Exception as e:
+                    job["failed"].append({"path": rel, "error": str(e)[:200]})
+                    audit("view-copy-failed", source="views", src_abs=src, dest_abs=dst, error=str(e)[:300])
+                job["done"] += 1; n += 1
+                if n % 50 == 0: _write_manifest(root, doc)
+            stamp = time.strftime("%Y-%m-%d %H%M%S")
+            for rel in [r for r in man if r not in keep]:       # left the view: set aside on that drive, never deleted
+                p = os.path.join(root, rel)
+                if os.path.exists(p):
+                    dst = os.path.join(root, ".arkstead-trash", stamp, rel)
+                    os.makedirs(os.path.dirname(dst), exist_ok=True); os.replace(p, dst); job["trashed"] += 1
+                    audit("view-copy-set-aside", source="views", src_abs=p, dest_abs=dst, reason="left the view %s" % v["name"])
+                man.pop(rel, None)
+            if job["trashed"]:                                  # folders left empty by files that left the view
+                for dp, dns, fns in os.walk(root, topdown=False):
+                    if dp == root or "/.arkstead-trash" in dp[len(root):]: continue
+                    names = [n for n in os.listdir(dp) if n != ".DS_Store"]
+                    if not names:
+                        try:
+                            if os.path.exists(os.path.join(dp, ".DS_Store")): os.unlink(os.path.join(dp, ".DS_Store"))
+                            os.rmdir(dp)
+                        except OSError: pass
+            doc["built"] = dt.datetime.now().isoformat(timespec="seconds")
+            _write_manifest(root, doc)
+            vs2 = load_views(); v2 = next((x for x in vs2 if x["id"] == vid), None)
+            if v2:
+                cnt = {}; plan_view(v2, cnt)
+                v2.update(built=doc["built"], count=len(man), root=root, mode="copy", types=cnt, pending=None,
+                          copy={"files": len(man), "bytes": sum(x.get("size") or 0 for x in man.values()), "trashed": job["trashed"]})
+                save_views(vs2)
+            audit("view-built", source="views", dest_abs=root, reason="%s · managed copy · %d copied, %d set aside, %d failed"
+                  % (v["name"], job["copied"], job["trashed"], len(job["failed"])))
+            job["state"] = "failed" if job["failed"] and not job["copied"] else "done"
+        except Exception as e:
+            job["state"] = "failed"; job["error"] = str(e)[:300]
+            audit("view-copy-failed", source="views", dest_abs=root, error=str(e)[:300])
+        job["ended"] = time.time(); job["current"] = ""
+
+    if wait: run()
+    else: threading.Thread(target=run, daemon=True).start()
+    return dict(v, job=job)
+
+
+def _hsize(n):
+    for u in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or u == "TB": return ("%.0f %s" if u in ("B", "KB") else "%.1f %s") % (n, u)
+        n /= 1024.0
+
+
 def upsert_view(body):
     name = (body.get("name") or "").strip()
     if not name: raise ValueError("give the view a name")
     layout = (body.get("layout") or "").strip() or "{artist}/{year} - {album}/{track} {title}"
-    if not re.search(r"\{(title|filename|track)\}", layout):
-        raise ValueError("the layout needs {title}, {filename} or {track} so files don't collide")
+    layouts = {k: (t or "").strip() for k, t in (body.get("layouts") or {}).items() if k in VIEW_TYPES and (t or "").strip()}
+    for t in [layout] + list(layouts.values()):
+        if not re.search(r"\{(title|filename|track)\}", t):
+            raise ValueError("each layout needs {title}, {filename} or {track} so files don't collide")
     query = {k: v for k, v in (body.get("query") or {}).items() if v not in (None, "", [])}
     vs = load_views()
     vid = body.get("id") or re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "view"
     old = next((x for x in vs if x["id"] == vid), None)
     if any(x["name"].lower() == name.lower() and x["id"] != vid for x in vs):
         raise ValueError("there is already a view called %s" % name)
-    if old and view_root(old) != view_root(dict(old, name=name, query=query)) and os.path.isdir(view_root(old)):
-        _remove_link_tree(view_root(old))         # renamed or moved in/out of NSFW: old links go
-    v = dict(old or {}, id=vid, name=name, layout=layout, query=query, auto=bool(body.get("auto", True)),
-             kind="symlink", created=(old or {}).get("created") or dt.datetime.now().isoformat(timespec="seconds"))
+    v = dict(old or {}, id=vid, name=name, layout=layout, layouts=layouts, query=query, auto=bool(body.get("auto", True)),
+             force_copy=bool(body.get("force_copy")), created=(old or {}).get("created") or dt.datetime.now().isoformat(timespec="seconds"))
+    v["dest"] = check_dest(dict(v, dest=body.get("dest") or ""), vid)
+    mode = view_mode(v)
+    if mode == "copy" and not body.get("confirm_copy"):
+        return {"needs_confirm": True, "view": v, "plan": copy_plan(v)}
+    if old and view_root(old) != view_root(v) and os.path.isdir(view_root(old)) and (old.get("mode") or "links") == "links":
+        _remove_link_tree(view_root(old))         # renamed, moved, or in/out of NSFW: the old links go
+    v["kind"] = "symlink" if mode == "links" else "copy"
     vs = [x for x in vs if x["id"] != vid] + [v]
     save_views(vs)
+    audit("view-saved", source="views", dest_abs=view_root(v), reason="%s · %s" % (name, "links" if mode == "links" else "managed copy"))
     return build_view(vid, log=lambda *_: None)
 
 
@@ -597,6 +839,13 @@ def delete_view(vid):
     vs = load_views()
     v = next(x for x in vs if x["id"] == vid)
     root = view_root(v)
+    if view_mode(v) == "copy" or v.get("mode") == "copy":
+        # A managed copy is a real copy on another drive: stop managing it and leave the files where they are.
+        if os.path.isfile(os.path.join(root, MANIFEST)):
+            os.replace(os.path.join(root, MANIFEST), os.path.join(root, MANIFEST + ".ended"))
+        save_views([x for x in vs if x["id"] != vid])
+        audit("view-deleted", source="views", dest_abs=root, reason="%s · managed copy left in place, no longer kept up to date" % v["name"])
+        return {"deleted": vid, "kept": 0, "copy_left": root}
     kept = _remove_link_tree(root) if os.path.isdir(root) else 0
     save_views([x for x in vs if x["id"] != vid])
     audit("view-deleted", source="views", dest_abs=root, reason="%s · links removed%s" % (v["name"], ", %d real files left in place" % kept if kept else ""))
@@ -604,11 +853,20 @@ def delete_view(vid):
 
 
 def preview_view(body):
-    v = {"name": body.get("name") or "Preview", "layout": body.get("layout") or "{artist}/{year} - {album}/{track} {title}",
-         "query": body.get("query") or {}}
-    links = plan_view(v)
-    return {"root": view_root(v), "count": len(links), "sample": [l[0] for l in links[:40]],
-            "folders": len({os.path.dirname(l[0]) for l in links})}
+    v = {"id": body.get("id"), "name": body.get("name") or "Preview", "layout": body.get("layout") or "{artist}/{year} - {album}/{track} {title}",
+         "layouts": {k: t for k, t in (body.get("layouts") or {}).items() if k in VIEW_TYPES and (t or "").strip()},
+         "query": body.get("query") or {}, "force_copy": bool(body.get("force_copy"))}
+    err = None
+    try: v["dest"] = check_dest(dict(v, dest=body.get("dest") or ""), body.get("id"))
+    except ValueError as e: err = str(e); v["dest"] = ""
+    counts = {}
+    links = plan_view(v, counts)
+    out = {"root": view_root(v), "count": len(links), "sample": [l[0] for l in links[:40]], "dest_error": err,
+           "folders": len({os.path.dirname(l[0]) for l in links}), "mode": view_mode(v), "same_drive": same_drive(view_root(v)),
+           "types": counts, "nsfw": _nsfw_view(v)}
+    if out["mode"] == "copy":
+        p = copy_plan(v); out.update(need=p["need"], free=p["free"], fits=p["fits"], total=p["total"], volume=p["volume"])
+    return out
 
 
 def export_view_structure(body):
