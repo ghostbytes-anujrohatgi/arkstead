@@ -2303,10 +2303,11 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
   <label class="f"><span>A line about it <span class="muted" style="font-weight:400">(optional)</span></span><input id="cNote" maxlength="160" placeholder="e.g. for the drive to Grandma's"></label>
   <div class="f"><span>Songs from</span>
     <div class="csrc"><label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="csrc" value="view" id="cSrcView" checked> A view</label>
-      <label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="csrc" value="search" id="cSrcSearch"> A search</label></div>
-    <div id="cViewBox" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="cView" style="flex:1 1 240px"></select><button type="button" class="small" id="cNewView">New view…</button></div>
+      <label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="csrc" value="search" id="cSrcSearch"> Its own rules or search</label></div>
+    <div id="cViewBox" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="cView" style="flex:1 1 240px"></select><button type="button" class="small" id="cNewView">New view…</button><button type="button" class="small" id="cViewRules" title="Start this cassette's own rules from the view's; the view itself doesn't change">Copy into rules…</button></div>
     <div id="cSearchBox" hidden><div id="cSearchChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"></div>
-      <input id="cSearchName" placeholder="Name this song set (e.g. Joe Hisaishi piano)"><span class="small muted">To change it, go to <a href="#/search" id="cToSearch">Find &amp; select</a>, set the search, and press “Make a cassette” there.</span></div></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><button type="button" class="small primary" id="cRules">Edit rules</button><span class="small muted" id="cRulesHint">or build a search on <a href="#/search" id="cToSearch">Find &amp; select</a> and press “Make a cassette” there.</span></div>
+      <input id="cSearchName" placeholder="Name this song set (e.g. Joe Hisaishi piano)"></div></div>
   <p class="small muted">The cassette follows its view or search: when that changes, the cassette does too (every change is kept as a version). Folder layout and what to do when it doesn't fit are set per device.</p>
   <p class="small" id="cErr" style="color:var(--bad)"></p>
   <div class="actions" style="justify-content:space-between"><button id="cForget" style="color:var(--bad);border-color:var(--bad)">Take off the shelf</button><span style="display:flex;gap:10px"><button id="cCancel">Cancel</button><button class="primary" id="cSave">Save</button></span></div>
@@ -5808,6 +5809,12 @@ function qSummary(q) {
   if (q.size_min || q.size_max) out.push(`size ${q.size_min || 0}–${q.size_max || "∞"} MB`);
   if (q.year_min || q.year_max) out.push(`year ${q.year_min || "…"}–${q.year_max || "…"}`);
   if (q.fav) out.push("★ favorites");
+  if (q.plays_min || q.plays_max != null && q.plays_max !== "") out.push(String(q.plays_max) === "0" && !+q.plays_min ? "never played" : `played ${q.plays_min || 0}–${q.plays_max ?? "∞"} times`);
+  if (q.played_days) out.push(`played in the last ${q.played_days} days`);
+  if (q.artist_is) out.push(`artist: ${q.artist_is}`);
+  if (q.also && q.also.length) out.push(`+ ${q.also.length} more group${q.also.length === 1 ? "" : "s"}`);
+  if (q.except && q.except.length) out.push(`− ${q.except.length} left out`);
+  if (q.best_only) out.push("best copy only");
   if (q.folder_q) out.push(`folder: ${q.folder_q}`);
   if (q.folders && q.folders.length) out.push(`${q.folders.length} picked album${q.folders.length === 1 ? "" : "s"}`);
   if (q.nsfw_only) out.push("NSFW only"); else if (q.nsfw) out.push("incl. NSFW");
@@ -6362,13 +6369,15 @@ const RF = [
   { k: "not_tags", label: "Not tagged", kind: "enum", cat: "Your library", opts: "tags" },
   { k: "fav", label: "Favorites only", kind: "flag", cat: "Your library" },
   { k: "added", label: "Added", kind: "date", cat: "Your library", keys: ["added_min", "added_max"] },
+  { k: "plays", label: "Played (times)", kind: "range", cat: "Listening", keys: ["plays_min", "plays_max"] },
+  { k: "played_days", label: "Played in the last … days", kind: "num", cat: "Listening", unit: "days" },
   { k: "shelf", label: "Shelf", kind: "enum", cat: "Where it came from" },
   { k: "folder_q", label: "Folder contains", kind: "text", cat: "Where it came from" },
   { k: "folders", label: "Albums picked by hand", kind: "list", cat: "Where it came from" },
 ];
 const RU_COL = { base: "#5cc8ff", also: "#c9a3ff", except: "#ff7a66", then: "#5fd39a" };
 const RU_KEYS = new Set(RF.flatMap(f => f.keys || [f.k]).concat(["group", "sort"]));
-let ru = null, ruOpts = {}, ruT = null, ruLast = null, ruView = "";
+let ru = null, ruOpts = {}, ruT = null, ruLast = null, ruView = "", ruOnApply = null;
 function ruFromQ(g) {
   const conds = [];
   RF.forEach(f => {
@@ -6395,7 +6404,9 @@ function ruQuery() {
   if (ru.best) q.best_only = true; if (ru.noburn) q.no_burned = true;
   return q;
 }
-function openRules(q, name) {
+function openRules(q, name, onApply) {
+  ruOnApply = onApply || null;
+  $("#ruSub").textContent = `Rules for this ${onApply ? "cassette" : "view"}. Numbers update as you change them.`;
   ru = { base: ruFromQ(q), also: (q.also || []).map(ruFromQ), except: (q.except || []).map(ruFromQ), best: !!q.best_only, noburn: !!q.no_burned };
   ruView = name || "this view"; ruLast = null;
   $("#ruTitle").textContent = `What goes in · ${ruView}`;
@@ -6404,6 +6415,7 @@ function openRules(q, name) {
 function ruValHtml(gid, ci, c) {
   const f = RF.find(x => x.k === c.f), at = `data-rug="${gid}" data-ruc="${ci}"`;
   if (f.kind === "flag") return `<span class="small muted">only songs you starred</span>`;
+  if (f.kind === "num") return `<input type="number" min="1" ${at} data-ruv="t" value="${esc(c.v ?? "")}" placeholder="30" style="width:90px"><span class="small muted">${esc(f.unit || "")}</span>`;
   if (f.kind === "text") return `<input ${at} data-ruv="t" value="${esc(c.v || "")}" placeholder="type…" style="flex:1;min-width:0">`;
   if (f.kind === "range") return `<span class="small muted">from</span><input type="number" ${at} data-ruv="0" value="${esc(c.v[0] ?? "")}"><span class="small muted">to</span><input type="number" ${at} data-ruv="1" value="${esc(c.v[1] ?? "")}">`;
   if (f.kind === "date") return `<span class="small muted">from</span><input type="date" ${at} data-ruv="0" value="${esc(c.v[0] ?? "")}"><span class="small muted">to</span><input type="date" ${at} data-ruv="1" value="${esc(c.v[1] ?? "")}">`;
@@ -6431,7 +6443,7 @@ function ruRender() {
     + `<section class="rug ruthen" style="--gc:${RU_COL.then}"><div class="gh"><b>Then tidy up</b></div>
       <label><input type="checkbox" data-ruthen="best" ${ru.best ? "checked" : ""}> Best copy of each song only (no duplicates; a better copy, say FLAC for an MP3, goes in instead)</label>
       <label><input type="checkbox" data-ruthen="noburn" ${ru.noburn ? "checked" : ""}> Leave out CDs that were burned from MP3s</label>
-      <p class="small muted" style="margin:0">Private (NSFW) items are left out unless the view was made from the NSFW tab.</p></section>`;
+      <p class="small muted" style="margin:0">Private (NSFW) items are left out${ruOnApply ? "; a cassette never holds them" : " unless the view was made from the NSFW tab"}.</p></section>`;
   if (ruLast) ruShow(ruLast);
 }
 function ruCheck() {
@@ -6506,6 +6518,7 @@ document.addEventListener("input", e => {
 });
 $("#ruCancel").onclick = () => $("#ruleDlg").close();
 $("#ruApply").onclick = () => {
+  if (ruOnApply) { const q = ruQuery(); $("#ruleDlg").close(); return ruOnApply(q); }
   const q = ruQuery(), base = { ...q }; ["also", "except", "best_only", "no_burned"].forEach(k => delete base[k]);
   $("#vDlg").dataset.q = JSON.stringify(base);
   vMix = { also: (q.also || []).slice(), except: (q.except || []).slice() };
@@ -7733,7 +7746,7 @@ function openCassette(c, uuid, query) {
   $("#cView").innerHTML = dev.views.map(v => `<option value="${esc(v.id)}" ${c && c.view === v.id ? "selected" : ""}>${esc(v.name)} · ${num(v.count || 0)} links</option>`).join("") || `<option value="">No views yet</option>`;
   const isSearch = !!cQuery;
   $("#cSrcSearch").checked = isSearch; $("#cSrcView").checked = !isSearch;
-  $("#cSearchChips").innerHTML = cQuery ? qSummary(cQuery).map(t => `<span class="chip act">${esc(t)}</span>`).join("") : `<span class="small muted">No search picked — build one on the Find &amp; select page and press “Make a cassette”.</span>`;
+  cSearchRender();
   $("#cSearchName").value = c && c.source_name ? c.source_name : (cQuery && cQuery.paths ? `Picked songs (${num(cQuery.paths.length)})` : cQuery && cQuery.q) || "";
   cSrcToggle();
   $("#cForget").hidden = !c; $("#cErr").textContent = "";
@@ -7741,6 +7754,25 @@ function openCassette(c, uuid, query) {
   cRenderPreview();
   if (!$("#cDlg").open) $("#cDlg").showModal();
 }
+function cSearchRender() {
+  $("#cSearchChips").innerHTML = cQuery ? qSummary(cQuery).map(t => `<span class="chip act">${esc(t)}</span>`).join("") : `<span class="small muted">No rules yet. Press “Edit rules” to say what goes on it.</span>`;
+  const fixed = !!(cQuery && cQuery.paths);
+  $("#cRules").hidden = fixed; $("#cRules").textContent = cQuery ? "Edit rules" : "Set the rules";
+}
+function cRulesOpen(q) {
+  openRules(q || { type: ["music"], group: "track", best_only: true }, $("#cLabel").value.trim() || "this cassette", nq => {
+    cQuery = nq; $("#cSrcSearch").checked = true; $("#cSrcView").checked = false; cSrcToggle(); cSearchRender();
+    if (!$("#cSearchName").value.trim() || $("#cSearchName").value === "Search") $("#cSearchName").value = "Rules";
+    $("#cErr").textContent = "";
+  });
+}
+$("#cRules").onclick = () => cRulesOpen(cQuery);
+$("#cViewRules").onclick = async () => {
+  let v = null; try { v = ((await get("/api/views")).views || []).find(x => x.id === $("#cView").value); } catch (_) {}
+  if (!v || !v.query) { $("#cErr").textContent = "Pick a view first."; return; }
+  const q = JSON.parse(JSON.stringify(v.query)); delete q.nsfw; delete q.nsfw_only;
+  cRulesOpen(q);
+};
 function cSrcToggle() { const s = $("#cSrcSearch").checked; $("#cViewBox").hidden = s; $("#cSearchBox").hidden = !s; }
 function cRestoreDraft(p) {
   if (p.name != null) $("#cLabel").value = p.name;
@@ -7762,7 +7794,7 @@ $("#cClose").onclick = $("#cCancel").onclick = () => $("#cDlg").close();
 $("#cToSearch").onclick = () => $("#cDlg").close();
 $("#cSave").onclick = async () => {
   const search = $("#cSrcSearch").checked;
-  if (search && !cQuery) { $("#cErr").textContent = "Pick a search first: build it on the Find & select page and press “Make a cassette”."; return; }
+  if (search && !cQuery) { $("#cErr").textContent = "Set the rules first (Edit rules), or build a search on Find & select and press “Make a cassette”."; return; }
   try {
     try { if ($("#cMadeBy").value.trim()) localStorage.setItem("madeBy", $("#cMadeBy").value.trim()); } catch (_) {}
     const r = await post("/api/devices", { action: "cassette-save", id: cEdit?.id, name: $("#cLabel").value, color: cColor, tags: $("#cTags").value, made_by: $("#cMadeBy").value, note: $("#cNote").value,

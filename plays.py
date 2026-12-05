@@ -89,3 +89,18 @@ def overview(limit=200):
         return out
     return {"recent": keep(recent), "most": keep(most), "played_folders": sorted({os.path.dirname(f) for f in folders}),
             "plays": tot[0], "since": tot[1], "settings": settings()}
+
+
+def counts(days=None):
+    """{path: times played}, all time or within the last `days` days. Used by the "Played" rules."""
+    try:
+        p = db()
+        if days:
+            since = (dt.datetime.now() - dt.timedelta(days=float(days))).isoformat(timespec="seconds")
+            rows = p.execute("SELECT path, COUNT(*) FROM plays WHERE at>=? GROUP BY path", (since,)).fetchall()
+        else:
+            rows = p.execute("SELECT path, COUNT(*) FROM plays GROUP BY path").fetchall()
+        p.close()
+    except sqlite3.Error:
+        return {}
+    return {r[0]: r[1] for r in rows}
