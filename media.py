@@ -316,10 +316,17 @@ QRANK = "CASE i.quality WHEN 'hires' THEN 0 WHEN 'lossless' THEN 1 WHEN 'good' T
 def search(p, offset=0, limit=100):
     c = db(ro=True)
     try:
-        w, a = where(p)
+        mixed = any(p.get(k) for k in MIX_KEYS)
+        if mixed:   # rule groups (also / leave out / best copy): resolve the files first, then list and count those
+            paths = [r["path"] for r in files_for(p)]
+            c.execute("CREATE TEMP TABLE IF NOT EXISTS mix(path TEXT PRIMARY KEY)"); c.execute("DELETE FROM mix")
+            c.executemany("INSERT OR IGNORE INTO mix VALUES (?)", [(x,) for x in paths])
+            w, a = "WHERE i.path IN (SELECT path FROM mix)", []
+        else:
+            w, a = where(p)
         sort = SORTS.get(p.get("sort") or "quality", SORTS["quality"])
         if p.get("group", "album") == "album":
-            h, ha = having(p)
+            h, ha = ("", []) if mixed else having(p)
             sql = ("SELECT i.folder AS key, i.folder AS folder, MAX(i.artist) AS artist, MAX(i.album) AS album, MAX(i.year) AS year, "
                    "MIN(i.type) AS type, MAX(i.top) AS top, MAX(i.shelf) AS shelf, COUNT(*) AS files, SUM(i.duration) AS duration, "
                    "SUM(i.size) AS size, MAX(%s) AS qrank, GROUP_CONCAT(DISTINCT i.ext) AS formats, MAX(i.mtime) AS mtime, "
@@ -338,10 +345,10 @@ def search(p, offset=0, limit=100):
             r["quality"] = QUALITY_ORDER[r["qrank"]] if r.get("qrank") is not None and r["qrank"] < 5 else None
         facets = {}
         for key, col in (("type", "i.type"), ("quality", "i.quality"), ("shelf", "i.top || '/' || i.shelf"), ("format", "i.ext")):
-            fw, fa = where(p, skip=key)
+            fw, fa = (w, a) if mixed else where(p, skip=key)
             facets[key] = {r[0]: r[1] for r in c.execute("SELECT %s, COUNT(*) FROM items i %s GROUP BY 1 ORDER BY 2 DESC" % (col, fw), fa) if r[0]}
         try:
-            fw, fa = where(p, skip="tags")
+            fw, fa = (w, a) if mixed else where(p, skip="tags")
             facets["tags"] = {r[0]: r[1] for r in c.execute("SELECT t.tag, COUNT(*) FROM items i JOIN song_tags t ON t.path=i.path AND t.state='on' %s GROUP BY 1 ORDER BY 2 DESC LIMIT 40" % fw, fa)}
         except sqlite3.OperationalError:
             facets["tags"] = {}
