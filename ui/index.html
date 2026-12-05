@@ -1007,6 +1007,12 @@ dialog.rulefull[open]{display:flex}
 .vpop{position:fixed;z-index:60;width:280px;background:var(--panel);color:var(--ink);border:1px solid var(--line-strong);border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.4);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
 .vpop .phd{display:flex;justify-content:space-between;align-items:center;font-size:15px}.vpop .px{border:0;background:none;min-height:0;padding:0 4px;font-size:18px;color:var(--muted);cursor:pointer}
 .vpop .psub{font-size:12px;color:var(--muted);margin-top:-4px}
+.vchg{display:block;margin-top:3px;padding:1px 6px;border-radius:6px;background:transparent;border:1px solid var(--line);color:var(--muted);font-size:12px;min-height:0}
+.vchg:hover,.vchg.on{border-color:var(--accent)}
+.vca{color:var(--good)}.vcr{color:var(--warn)}
+.vpop .vcl{margin-top:8px}.vpop .vclh{font-size:12px;font-weight:600;margin-bottom:3px}
+.vpop .vcl ul{margin:0;padding-left:16px;max-height:160px;overflow:auto;font-size:12px}
+.vpop .vcl li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vpop .prow{display:grid;grid-template-columns:10px 1fr auto 38px;grid-template-rows:auto 4px;column-gap:8px;row-gap:3px;align-items:center;font-size:13px}
 .vpop .prow>i{width:10px;height:10px;border-radius:3px}.vpop .prow em{font-style:normal;color:var(--muted);text-align:right}
 .vpop .pbar{grid-column:2 / 5;height:4px;border-radius:99px;background:var(--sunk);overflow:hidden;display:block}.vpop .pbar i{display:block;height:100%}
@@ -6368,6 +6374,7 @@ const VPRESETS = [
   { id: "artist", label: "By artist", layout: "{artist}/{year} - {album}/{track} {title}", layouts: {} },
   { id: "plex", label: "Plex", layout: "{albumartist}/{album}/{track} - {title}", layouts: { movies: "{title} ({year})/{title} ({year})", home: "{yyyy}/{filename}", photos: "{yyyy}/{yyyy}-{mm}/{filename}" } },
   { id: "jellyfin", label: "Jellyfin", layout: "{albumartist}/{album}/{track} - {title}", layouts: { movies: "{title} ({year})/{title} ({year})", home: "{yyyy}/{filename}", photos: "{yyyy}/{yyyy}-{mm}/{filename}" } },
+  { id: "kodi", label: "Kodi", layout: "{albumartist}/{album}/{track} - {title}", layouts: { movies: "{title} ({year})/{title} ({year})", home: "{yyyy}/{filename}", photos: "{yyyy}/{yyyy}-{mm}/{filename}" } },
   { id: "player", label: "Music player", layout: "{artist}/{album}/{track} {title}", layouts: {} },
   { id: "flat", label: "One folder", layout: "{artist} - {title}", layouts: { photos: "{filename}", home: "{filename}" } },
 ];
@@ -6396,7 +6403,7 @@ async function loadViews() {
     const sub = [nsfw ? "special handling" : v.auto ? "" : "manual", mode === "copy" && v.copy ? fmt(v.copy.bytes) : (v.bytes != null ? fmt(v.bytes) : ""),
       v.pending || "", v.kept_old ? "old copy kept (it had real files)" : ""].filter(Boolean).join(" · ");
     const upd = j && j.state === "running" ? `<div class="vjob small"><span class="bar"><i style="width:${j.total ? Math.round(100 * j.done / j.total) : 0}%"></i></span>${num(j.done)}/${num(j.total)}</div>`
-      : j && j.state === "failed" ? `<span class="small" style="color:var(--bad)" title="${esc(j.error || "")}">copy failed</span>` : `<span class="small muted">${when(v.built)}</span>`;
+      : j && j.state === "failed" ? `<span class="small" style="color:var(--bad)" title="${esc(j.error || "")}">copy failed</span>` : `<span class="small muted">${when(v.built)}</span>${vChgBtn(v)}`;
     return `<tr data-vid="${esc(v.id)}"><td class="vn"><b class="${mask ? "blur" : ""}">${esc(v.name)}</b><span class="small muted">${num(v.count || 0)} ${mode === "copy" ? "files" : "links"}${v.streaming_only ? ` · <a href="#/lost?view=${encodeURIComponent(v.id)}">${num(v.streaming_only)} streaming-only</a>` : ""}</span></td>
       <td>${chip}</td><td class="wh">${vPath(v.where || v.root, mask)}${sub ? `<div class="small muted">${esc(sub)}</div>` : ""}</td>
       ${VT.map(t => vCell(t, (v.types || {})[t.k])).join("")}
@@ -6413,7 +6420,33 @@ async function loadViews() {
   clearTimeout(vPoll); if (views.some(v => v.job && v.job.state === "running") && curPage === "views") vPoll = setTimeout(loadViews, 3000);
 }
 let vPoll = null;
+function vChgBtn(v) {
+  const c = v.change; if (!c) return "";
+  const lab = c.first ? "first build" : c.added || c.removed ? `<b class="vca">+${shortN(c.added)}</b> <b class="vcr">−${shortN(c.removed)}</b>` : "no change";
+  return `<button type="button" class="vchg small" data-vchg="${esc(v.id)}" title="What the last rebuild changed" aria-label="What changed: ${c.added} came in, ${c.removed} left">${lab}</button>`;
+}
+function vChgShow(btn) {
+  const pop = $("#vPop"), was = btn.classList.contains("on");
+  document.querySelectorAll(".dcb.on,.vchg.on").forEach(x => x.classList.remove("on"));
+  if (was) { pop.hidden = true; return; }
+  const v = views.find(x => x.id === btn.dataset.vchg) || {}, c = v.change || {}, mask = !!(v.query && v.query.nsfw) && !showNsfw();
+  const list = (arr, n, cls, word) => !n ? "" : `<div class="vcl"><div class="vclh ${cls}">${word} · ${num(n)}</div>${mask ? `<div class="small muted">Names hidden (special handling)</div>`
+    : `<ul>${arr.map(r => `<li title="${esc(r)}">${esc(r.split("/").slice(-2).join(" / "))}</li>`).join("")}</ul>${n > arr.length ? `<div class="small muted">and ${num(n - arr.length)} more</div>` : ""}`}</div>`;
+  pop.innerHTML = `<div class="phd"><span><b>What changed</b></span><button type="button" class="px" data-vpopx aria-label="Close">×</button></div>
+    <div class="psub">${esc(v.name || "")} · rebuilt ${when(c.at)}${c.checked ? ` · checked again ${when(c.checked)}, nothing new` : ""}</div>
+    ${c.layout_changed ? `<div class="small" style="margin:6px 0">The layout changed, so every path moved: the same items, in new folders.</div>` : ""}
+    ${c.first ? `<div class="small" style="margin:6px 0">First build: ${num(c.added)} came in.</div>` : !c.added && !c.removed ? `<div class="small muted" style="margin:6px 0">Nothing came in or left.</div>` : ""}
+    ${c.first ? "" : list(c.added_sample || [], c.added, "vca", "Came in") + list(c.removed_sample || [], c.removed, "vcr", "Left the view")}
+    <div class="pft"><button type="button" class="small" data-vsearch="${esc(v.id || "")}">Open in Search</button></div>`;
+  btn.classList.add("on"); pop.hidden = false; window.vPopAt = Date.now();
+  const r = btn.getBoundingClientRect(), w = Math.min(340, innerWidth - 16);
+  pop.style.width = w + "px";
+  pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+  pop.style.top = (r.bottom + 6) + "px";
+  const pr = pop.getBoundingClientRect(); if (pr.bottom > innerHeight - 8) pop.style.top = Math.max(8, r.top - pr.height - 6) + "px";
+}
 function vPopShow(btn) {
+  $("#vPop").style.width = "";
   const pop = $("#vPop"), was = btn.classList.contains("on");
   document.querySelectorAll(".dcb.on").forEach(x => x.classList.remove("on"));
   if (was) { pop.hidden = true; return; }
@@ -6423,7 +6456,7 @@ function vPopShow(btn) {
     <div class="psub">in ${esc(view.name || "")}</div>
     ${e.map(([l, n], i) => `<div class="prow"><i style="background:${vSplitColor(l, i)}"></i><span>${esc(l)}</span><b>${num(n)}</b><em>${Math.round(100 * n / tot)}%</em><span class="pbar"><i style="width:${(100 * n / tot).toFixed(1)}%;background:${vSplitColor(l, i)}"></i></span></div>`).join("")}
     <div class="pft"><button type="button" class="small" data-vsearch="${esc(view.id || "")}">Open in Search</button></div>`;
-  btn.classList.add("on"); pop.hidden = false;
+  btn.classList.add("on"); pop.hidden = false; window.vPopAt = Date.now();
   const r = btn.getBoundingClientRect(), w = 280;
   pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
   pop.style.top = (r.bottom + 6) + "px";
@@ -6431,9 +6464,10 @@ function vPopShow(btn) {
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-vpop]"); if (b) return vPopShow(b);
-  if (e.target.closest("[data-vpopx]") || (!e.target.closest("#vPop") && !$("#vPop").hidden)) { $("#vPop").hidden = true; document.querySelectorAll(".dcb.on").forEach(x => x.classList.remove("on")); }
+  const cb = e.target.closest("[data-vchg]"); if (cb) return vChgShow(cb);
+  if (e.target.closest("[data-vpopx]") || (!e.target.closest("#vPop") && !$("#vPop").hidden)) { $("#vPop").hidden = true; document.querySelectorAll(".dcb.on,.vchg.on").forEach(x => x.classList.remove("on")); }
 });
-addEventListener("scroll", () => { if (!$("#vPop").hidden) { $("#vPop").hidden = true; document.querySelectorAll(".dcb.on").forEach(x => x.classList.remove("on")); } }, true);
+addEventListener("scroll", e => { if (!$("#vPop").hidden && Date.now() - (window.vPopAt || 0) > 400 && !(e.target.closest && e.target.closest("#vPop"))) { $("#vPop").hidden = true; document.querySelectorAll(".dcb.on,.vchg.on").forEach(x => x.classList.remove("on")); } }, true);
 function vLayoutsRender(lay) {
   $("#vLayouts").innerHTML = VT.map(t => `<label class="f"><span style="color:${t.c}">${esc(t.label)}</span><input class="mono" data-vlay="${t.k}" value="${esc((lay || {})[t.k] || "")}" placeholder="same as above"></label>`).join("");
   $("#vPer").open = Object.values(lay || {}).some(Boolean);

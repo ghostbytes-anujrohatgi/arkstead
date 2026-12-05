@@ -710,6 +710,30 @@ def _remove_link_tree(path):
     return kept
 
 
+def _change(old, new, prev_layout=None, layout=None):
+    """What a rebuild changed: songs/files that came in and went out, with a short sample of each (paths inside the view)."""
+    old, new = set(old), set(new)
+    add, gone = sorted(new - old), sorted(old - new)
+    return {"at": dt.datetime.now().isoformat(timespec="seconds"), "added": len(add), "removed": len(gone),
+            "added_sample": add[:25], "removed_sample": gone[:25], "first": not old,
+            "layout_changed": bool(prev_layout and layout and prev_layout != layout)}
+
+
+def _set_change(v, c):
+    """Keep the last real change: a rebuild that changed nothing only updates when it was checked."""
+    if c["added"] or c["removed"] or not v.get("change"): v["change"] = c
+    else: v["change"]["checked"] = c["at"]
+
+
+def _link_rels(root):
+    out = []
+    for dp, dns, fns in os.walk(root):
+        for n in fns + dns:
+            full = os.path.join(dp, n)
+            if os.path.islink(full): out.append(os.path.relpath(full, root))
+    return out
+
+
 def build_view(vid, log=print, wait=False):
     vs = load_views()
     v = next(x for x in vs if x["id"] == vid)
@@ -729,7 +753,7 @@ def build_view(vid, log=print, wait=False):
         os.symlink(target, dst)
     _write_manifest(stage, {"id": vid, "name": v["name"], "mode": "links", "by": "Arkstead", "built": dt.datetime.now().isoformat(timespec="seconds"),
                             "note": "A folder of links into the archive, made by Arkstead. Removing it never touches the media."})
-    old = None
+    old, prev_rels = None, []
     if os.path.lexists(root):
         if os.path.islink(root) or not os.path.isdir(root):
             raise ValueError("%s exists and is not a view folder — leaving it alone" % root)
@@ -737,12 +761,15 @@ def build_view(vid, log=print, wait=False):
         if v.get("dest") and not (m and m.get("id") == vid) and any(not n.startswith(".") for n in os.listdir(root)):
             _remove_link_tree(stage)
             raise ValueError("%s has things in it that Arkstead didn't make — leaving it alone" % root)
+        prev_rels = _link_rels(root)
         old = os.path.join(parent, ".%s.old-%s" % (os.path.basename(root), stamp))
         os.rename(root, old)
     os.rename(stage, root)
     kept = _remove_link_tree(old) if old else 0
     v.update(built=dt.datetime.now().isoformat(timespec="seconds"), count=len(links), root=root, kept_old=old if kept else None,
              mode="links", types=counts)
+    lay = json.dumps([v.get("layout"), v.get("layouts")], sort_keys=True)
+    _set_change(v, _change(prev_rels, [rel for rel, _ in links], v.get("built_layout"), lay)); v["built_layout"] = lay
     save_views(vs)
     audit("view-built", source="views", dest_abs=root, reason="%s · %d links" % (v["name"], len(links)))
     try:
@@ -805,6 +832,7 @@ def start_view_copy(vid, log=print, wait=False):
             m = _read_manifest(root) or {}
             if m and m.get("id") not in (None, vid): raise ValueError("%s belongs to another view" % root)
             man = m.get("files") or {}
+            before = set(man)
             doc = {"id": vid, "name": v["name"], "mode": "copy", "by": "Arkstead", "files": man,
                    "note": "A managed copy made by Arkstead. Arkstead only changes files listed here; anything else in this folder is yours and left alone."}
             items = plan_view(v, {})
@@ -857,6 +885,8 @@ def start_view_copy(vid, log=print, wait=False):
             vs2 = load_views(); v2 = next((x for x in vs2 if x["id"] == vid), None)
             if v2:
                 cnt = {}; plan_view(v2, cnt)
+                lay = json.dumps([v2.get("layout"), v2.get("layouts")], sort_keys=True)
+                _set_change(v2, _change(before, set(man), v2.get("built_layout"), lay)); v2["built_layout"] = lay
                 v2.update(built=doc["built"], count=len(man), root=root, mode="copy", types=cnt, pending=None,
                           copy={"files": len(man), "bytes": sum(x.get("size") or 0 for x in man.values()), "trashed": job["trashed"]})
                 save_views(vs2)
