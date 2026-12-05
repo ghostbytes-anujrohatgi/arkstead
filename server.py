@@ -362,8 +362,94 @@ def api_jobs(_):
                 except OSError: pass
             result = next((l.strip() for l in reversed(lg) if l.strip()), "")
             out.append({"id": jid, "cmd": j["cmd"], "source": j["source"], "started": j["started"], "started_at": j.get("t0"),
-                        "ended": ended, "result": result[:200], "running": running, "code": j["proc"].poll(), "log": lg})
+                        "ended": ended, "result": _job_mask(result)[:200], "running": running, "code": j["proc"].poll(),
+                        "tone": None if running else _job_tone(lg, j["proc"].poll()), "log": [_job_mask(x) for x in lg]})
+        live = {j["log"] for j in jobs.values()}
+    out += [h for h in _job_history() if h["_log"] not in live][:30]
+    for h in out: h.pop("_log", None)
     return out
+
+
+# ---- finished jobs from earlier server runs (their log files stay in logs/), and one job's whole log for the log sheet
+_JOB_FILE = re.compile(r"^(\d{8})-(\d{6})-(.+?)-(approve-apply|quick-import|retag-preview|dry-run|apply|approve|scan|plan|retry|fingerprint|retag|report)\.log$")
+
+
+def _job_mask(line):
+    """Never show a private file's name: a line that mentions the NSFW folder becomes a placeholder."""
+    return "(a private file)" if re.search(r"(^|[\s/])NSFW/", line) else line
+
+
+def _job_tone(lines, code=None):
+    txt = "\n".join(lines[-12:])
+    if code not in (None, 0) or re.search(r"Traceback|^\w*Error:", txt, re.M): return "bad"
+    if re.search(r"errors?: [1-9]|\d+ files? failed|skipped", txt): return "warn"
+    return "ok"
+
+
+def _job_history():
+    try: names = sorted((f for f in os.listdir(LOGS) if _JOB_FILE.match(f)), reverse=True)[:40]
+    except OSError: return []
+    out = []
+    for f in names:
+        m = _JOB_FILE.match(f); path = os.path.join(LOGS, f)
+        lg = tail(path, 25)
+        try: ended = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(os.path.getmtime(path)))
+        except OSError: continue
+        d, t = m.group(1), m.group(2)
+        started = "%s-%s-%sT%s:%s:%s" % (d[:4], d[4:6], d[6:], t[:2], t[2:4], t[4:])
+        result = next((l.strip() for l in reversed(lg) if l.strip()), "")
+        out.append({"id": "%s-%s" % (d, t), "cmd": m.group(4), "source": m.group(3), "started": "%s-%s" % (d, t), "started_at": started,
+                    "ended": ended, "result": _job_mask(result)[:200], "running": False, "code": None, "tone": _job_tone(lg),
+                    "log": [_job_mask(x) for x in lg], "past": True, "_log": path})
+    return out
+
+
+def _job_kind(t):
+    s = t.strip()
+    if not s: return None
+    if re.search(r"Traceback|^\w*Error\b|\berror\b|failed|FAILED", s): return "error"
+    if re.search(r"warn|skipp|retry|mismatch|low.conf", s, re.I): return "warning"
+    if re.match(r"^\d+(\.\d+)?%\s", s): return "tool"          # one progress line per file
+    if s.startswith(("File ", "  File ", "^")): return "tool"
+    return "step"
+
+
+def api_joblog(qs):
+    """One archive job's whole log, sorted into kinds the log sheet can filter (steps, warnings, errors, per-file progress)."""
+    jid = (qs.get("id") or [""])[0]
+    if not re.match(r"^\d{8}-\d{6}$", jid): raise ValueError("bad job id")
+    path, running, code, cmd, source = None, False, None, "", ""
+    with jobs_lock:
+        j = jobs.get(jid)
+        if j: path, running, code, cmd, source = j["log"], j["proc"].poll() is None, j["proc"].poll(), j["cmd"], j["source"]
+    if not path:
+        f = next((f for f in os.listdir(LOGS) if f.startswith(jid + "-") and _JOB_FILE.match(f)), None)
+        if not f: raise ValueError("that job's log is gone")
+        path = os.path.join(LOGS, f); m = _JOB_FILE.match(f); cmd, source = m.group(4), m.group(3)
+    try: raw = open(path, encoding="utf-8", errors="replace").read().splitlines()[-5000:]
+    except OSError: raw = []
+    lines, counts = [], {}
+    for l in raw:
+        k = _job_kind(l)
+        if not k: continue
+        lines.append({"t": "", "text": _job_mask(l.rstrip()), "kind": k}); counts[k] = counts.get(k, 0) + 1
+    st = os.stat(path)
+    d, t = jid.split("-")
+    started = "%s-%s-%sT%s:%s:%s" % (d[:4], d[4:6], d[6:], t[:2], t[2:4], t[4:])
+    ended = None if running else time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(st.st_mtime))
+    errs = [x["text"] for x in lines if x["kind"] == "error"]; warns = [x["text"] for x in lines if x["kind"] == "warning"]
+    tone = None if running else _job_tone(raw, code)
+    result = next((l.strip() for l in reversed(raw) if l.strip()), "")
+    hl = []
+    if running: hl.append({"tone": "act", "text": "Still running; this log follows it."})
+    elif result: hl.append({"tone": "ok" if tone == "ok" else tone, "text": "Result: " + _job_mask(result)})
+    for e in errs[:4]: hl.append({"tone": "bad", "text": e})
+    for w in warns[:3]: hl.append({"tone": "warn", "text": w})
+    if not errs and not warns and not running: hl.append({"tone": "ok", "text": "No warnings that need attention."})
+    return {"job": {"id": jid, "cmd": cmd, "source": source, "running": running, "code": code, "started_at": started, "ended": ended, "tone": tone},
+            "lines": lines, "counts": counts, "verdict": "bad" if tone == "bad" else "warn" if errs or warns or tone == "warn" else "ok",
+            "highlights": hl, "size": st.st_size}
+
 
 
 def start_job(cmd, source, extra=()):
@@ -1120,7 +1206,8 @@ def api_open_file(body):
 
 
 def api_reveal(body):
-    p = os.path.realpath(body.get("path", ""))
+    p = str(body.get("path", ""))
+    p = os.path.realpath(p if os.path.isabs(p) else os.path.join(ARCHIVE, p))     # a path inside the archive may be given relative to it
     ok = [os.path.realpath(x) for x in (ARCHIVE, media.VIEWS_ROOT)]
     if not any(p == r or p.startswith(r + os.sep) for r in ok) or not os.path.exists(p):
         raise ValueError("can only show folders in the archive or Views")
@@ -3168,6 +3255,9 @@ def api_plays_post(b):
 
 GET.update({"/api/plays": api_plays})
 POST.update({"/api/plays": api_plays_post})
+
+
+GET.update({"/api/joblog": api_joblog})     # Jobs page: one job's whole log
 
 
 if __name__ == "__main__":
