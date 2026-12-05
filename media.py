@@ -210,6 +210,9 @@ def build(log=print):
             try:
                 import cassettes; cassettes.refresh(None, "new or changed music")   # cassettes filled from a search
             except Exception as e: log("cassettes: %s" % e)
+            try:
+                import vcd; vcd.rebuild_all(log)                                    # virtual CDs follow songs that moved
+            except Exception as e: log("virtual CDs: %s" % e)
         return n
     except Exception as e:
         state["error"] = str(e); raise

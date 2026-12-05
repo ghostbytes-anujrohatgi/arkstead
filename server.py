@@ -1798,6 +1798,11 @@ def api_disc_name(body):
     Audio is checked bit-identical by the station's own commands; every file is in the audit log."""
     did = body.get("id", "")
     if not DISC_RX.match(did): raise ValueError("bad disc id")
+    vcd_spec = None
+    if body.get("mix") and not body.get("loose"):   # a mix: songs go to their own albums, the disc becomes a virtual CD (no copies)
+        vcd_spec = {"name": _clean_name(body.get("album")) or "Mix", "artist": _clean_name(body.get("artist")) or "Various Artists",
+                    "year": re.sub(r"\D", "", str(body.get("year") or ""))[:4]}
+        body = dict(body, loose=True)
     loose = bool(body.get("loose"))     # songs identified one by one, not an album: Music/CD/Floating songs/<disc>, no album tags
     if loose: body = dict(body, artist=LOOSE_FOLDER, album=did, year="", conductor="", mix=True)
     artist, album = _clean_name(body.get("artist")), _clean_name(body.get("album"))
@@ -1841,6 +1846,35 @@ def api_disc_name(body):
             albums.link_many([{"folder": rel, "artist": artist, "album": str(body.get("album") or album).strip()[:120],
                                "n": len(fb), "fallback": fb}], source="disc %s" % did)
         except Exception: pass
+    if vcd_spec and nd and nd.get("dest"):
+        import vcd
+        src = nd["dest"]
+        try: _reindex([os.path.join(src, f) for f in sorted(os.listdir(os.path.join(ARCHIVE, src))) if f.lower().endswith(AUDIO_EXT)])
+        except Exception: pass
+        r = vcd.file_mix(did, vcd_spec["name"], vcd_spec["artist"], vcd_spec["year"], body.get("tracks") or [], src, log=lambda *_: None)
+        if r["moved"]:
+            media.repath(r["moved"]); media.forget([o for o, _ in r["moved"]]); _reindex([n for _, n in r["moved"]])
+            try:
+                with sqlite3.connect(DISCS_DB) as dc:
+                    for o, n in r["moved"]: dc.execute("UPDATE ripped SET dest=? WHERE dest=?", (n, o))
+            except sqlite3.Error: pass
+            try:                                            # the albums the songs went into: full track lists, so missing songs show as ghosts
+                import albums
+                seen = {}
+                for t in r["record"]["tracks"]:
+                    if t.get("album") and t.get("path") and not t["path"].startswith(src + "/"):
+                        seen.setdefault(os.path.dirname(t["path"]), {"folder": os.path.dirname(t["path"]), "artist": t["artist"], "album": t["album"]})
+                if seen: albums.link_many(list(seen.values()), source="mix %s" % did)
+            except Exception: pass
+        try:
+            with sqlite3.connect(DISCS_DB) as dc:
+                dc.execute("UPDATE discs SET label=?, notes=? WHERE id=?", ("%s - %s" % (vcd_spec["artist"], vcd_spec["name"]),
+                           "Virtual CD “%s”: %d songs filed under their albums, %d floating" % (vcd_spec["name"], len(r["moved"]), len(r["floating"])), did))
+        except sqlite3.Error: pass
+        uiapi.library_forget(); _review_cache["v"] = None
+        out.append("virtual CD %s: %d songs filed under their albums, %d floating songs, %d failed" % (vcd_spec["name"], len(r["moved"]), len(r["floating"]), len(r["failed"])))
+        return {"ok": True, "disc": _disc_row(did), "virtual": r["record"], "moved": len(r["moved"]), "floating": len(r["floating"]),
+                "failed": r["failed"], "log": "\n".join(x for x in out if x)}
     return {"ok": True, "disc": nd, "log": "\n".join(x for x in out if x)}
 
 
@@ -3300,7 +3334,40 @@ GET.update({"/api/plays": api_plays})
 POST.update({"/api/plays": api_plays_post})
 
 
-GET.update({"/api/joblog": api_joblog})     # Jobs page: one job's whole log
+GET.update({"/api/joblog": api_joblog})
+
+
+def api_virtualcds(qs):
+    """Mix discs kept as virtual CDs: each with its songs in burned order and where they live now. Read-only."""
+    import vcd
+    did = (qs.get("id") or [""])[0]
+    if did:
+        rec = vcd.load(did)
+        if not rec: raise ValueError("no virtual CD for %s" % did)
+        return vcd.summary(rec)
+    return {"virtual": vcd.all_summaries(), "root": vcd.VIRTUAL_ROOT}
+
+
+def api_virtualcds_post(body):
+    import vcd
+    did = body.get("id", ""); rec = vcd.load(did)
+    if not rec: raise ValueError("no virtual CD for %s" % did)
+    if body.get("action") == "rename":
+        name = _clean_name(body.get("name"))
+        if not name: raise ValueError("give it a name")
+        old = vcd.folder(rec); rec["name"] = name; rec["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S"); vcd.save(rec)
+        if os.path.isdir(old) and old != vcd.folder(rec):
+            for fn in os.listdir(old):
+                full = os.path.join(old, fn)
+                if os.path.islink(full) or fn in vcd.OURS: os.unlink(full)
+            try: os.rmdir(old)
+            except OSError: pass
+        media.audit("virtual-cd-renamed", id=did, reason=name)
+    return {"ok": True, "folder": vcd.build_links(rec), "virtual": vcd.summary(rec)}
+
+
+GET.update({"/api/virtualcds": api_virtualcds})
+POST.update({"/api/virtualcds": api_virtualcds_post})     # Jobs page: one job's whole log
 
 
 if __name__ == "__main__":
