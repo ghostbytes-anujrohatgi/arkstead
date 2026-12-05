@@ -1330,6 +1330,10 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .pyalb .art{aspect-ratio:1;border-radius:10px;background:var(--sunk);overflow:hidden;display:grid;place-items:center;color:var(--muted)}.pyalb .art img{width:100%;height:100%;object-fit:cover}
 .pyalb b,.pyalb small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.pyalb small{color:var(--muted);font-size:12px}
 @media (max-width:640px){.pyrow{grid-template-columns:32px minmax(0,1fr) auto}.pyrow .pyc.n{display:none}}
+.jobrun{display:flex;flex-direction:column;gap:10px}.jobrunrow{display:flex;gap:12px;align-items:center;background:var(--sunk);border-radius:12px;padding:10px 12px}
+.jrbar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}.jrbar i{display:block;height:100%;background:var(--good);transition:width .6s}
+.jobrunrow .dot{width:8px;height:8px;border-radius:99px;background:var(--accent);flex:0 0 8px;animation:jrpulse 1.6s ease-in-out infinite}
+@keyframes jrpulse{50%{opacity:.4;transform:scale(.8)}}@media (prefers-reduced-motion:reduce){.jobrunrow .dot{animation:none}}
 </style>
 <style id="kit-v2">
 /* ===== UX overhaul step 1: compact kit (rules A–G). Later rules win over the older pill styles above. ===== */
@@ -2184,8 +2188,9 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
   <section class="card span12" data-page="audit"><h2>Needs a retry</h2><p class="small muted" style="margin-top:0">Failures are logged, skipped and wait here — nothing is lost. Re-insert the disc to retry; only missing parts are redone.</p><div id="auRetry"></div></section>
 
   <!-- ======== Jobs ======== -->
-  <section class="card span12" data-page="jobs"><h2>Disc jobs</h2><div class="tablewrap"><table><thead><tr><th>Disc</th><th>What</th><th>When</th><th>Result</th><th></th></tr></thead><tbody id="jobDiscs"></tbody></table></div></section>
-  <section class="card span12" data-page="jobs"><h2>Archive jobs (scan, plan, copy, fingerprint)</h2><div id="jobs" class="small muted">No jobs started since the server started.</div></section>
+  <section class="card span12" data-page="jobs" id="jobRunCard" hidden><h2>Running now</h2><div id="jobRun" class="jobrun"></div></section>
+  <section class="card span12" data-page="jobs"><h2>Archive jobs (scan, plan, copy, fingerprint)</h2><div class="tablewrap"><table><thead><tr><th>Job</th><th>Started</th><th>Took</th><th>Result</th><th></th></tr></thead><tbody id="jobs"><tr><td colspan="5" class="muted">No archive jobs yet.</td></tr></tbody></table></div></section>
+  <section class="card span12" data-page="jobs"><h2>Disc jobs</h2><div class="tablewrap"><table><thead><tr><th>Disc</th><th>What</th><th>Started</th><th>Took</th><th>Result</th><th></th></tr></thead><tbody id="jobDiscs"></tbody></table></div></section>
 </main>
 </div>
 
@@ -2646,7 +2651,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
       <div class="loglines" id="lsLines" style="margin-top:10px"></div>
       <div class="small muted" id="lsMatches" style="margin-top:6px"></div></div>
   </div>
-  <div class="ft"><button id="lsCopy">Copy log</button><button id="lsAudit">See in audit log</button></div>
+  <div class="ft"><button class="primary" id="lsFolder" hidden>Show album folder in Finder</button><button id="lsAudit">See in audit log</button><button id="lsCopy">Copy log</button><button id="lsSave">Save log…</button></div>
 </dialog>
 
 <dialog id="addDlg">
@@ -2942,7 +2947,7 @@ async function refresh() {
     const [o, jobs, discs] = await Promise.all([get("/api/overview"), get("/api/jobs"), get("/api/discs")]);
     state.overview = o; state.jobs = jobs; state.discs = discs.discs || [];
     if (curPage === "jobs") renderJobDiscs(); if (curPage === "sources") renderDest(o);
-    renderSide(o); renderSources(o); renderJobs(jobs); renderDiscs(discs);
+    renderSide(o); renderSources(o); renderJobs(jobs, discs.status); renderDiscs(discs);
     updateActivity(discs.status || {}, jobs);
     if (curPage === "plan" || $("#planSheet").open) { const sig = JSON.stringify(o.sources.map(x => [x.name, x.plan, x.status && x.status.phase])) + state.source; renderPlanSide(); if (sig !== state.plSig) { state.plSig = sig; loadPlanGroups(); } }
   } catch (e) { $("#sub").textContent = "server busy or not reachable: " + e.message; }
@@ -2951,13 +2956,31 @@ async function refresh() {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 
 function jobTook(a, b) { const s = Math.max(0, Math.round((new Date(b) - new Date(a)) / 1000)); return s < 60 ? s + " s" : s < 3600 ? Math.round(s / 60) + " min" : (s / 3600).toFixed(1) + " h"; }
-function renderJobs(jobs) {
-  if (!jobs.length) return;
-  $("#jobs").innerHTML = jobs.map(j => `<div style="margin-bottom:14px">
-    <div class="row"><b>${esc(j.cmd)} · ${esc(j.source)}</b><span class="pill ${j.running ? "warn" : j.code ? "bad" : "ok"}">${j.running ? "running" : j.code ? "failed (exit " + j.code + ")" : "finished"}</span>
-      <span class="small muted">${j.started_at ? (j.running ? "started " + when(j.started_at) + " · " + elapsed(j.started_at) : j.ended ? "took " + jobTook(j.started_at, j.ended) : "") : ""}</span></div>
-    ${!j.running && j.result ? `<div class="small" style="margin:4px 0"><span class="muted">Result:</span> ${esc(j.result)}</div>` : ""}
-    <pre class="log">${esc(j.log.join("\n"))}</pre></div>`).join("");
+const JOB_TITLE = { "approve-apply": "Copy", apply: "Copy", approve: "Approve", "quick-import": "Import", scan: "Scan", plan: "Plan", "dry-run": "Dry run", retry: "Retry failed files", fingerprint: "Identify by sound", retag: "Tag", "retag-preview": "Preview tags", report: "Report" };
+function jobName(j) { return JOB_TITLE[j.cmd] || JOB_WORD[j.cmd] || j.cmd; }
+function jobChip(j) {
+  if (j.running) return `<span class="chip act">running</span>`;
+  const tone = j.tone || (j.code ? "bad" : "ok"), word = { ok: "done", warn: "done, check", bad: "failed" }[tone];
+  const r = (j.result || "").replace(/^finished\.\s*/i, "");
+  return `<span class="chip ${tone}" title="${esc(j.result || "")}">${word}${r && r.length < 48 ? " · " + esc(r) : ""}</span>`;
+}
+function renderJobs(jobs, st) {
+  const run = (jobs || []).filter(j => j.running), done = (jobs || []).filter(j => !j.running && !j.bg && j.cmd !== "retag-preview");
+  if ($("#jobRunCard")) {
+    const disc = st && st.running && st.disc && !/^(idle|stopped|no-drive|starting)$/.test(st.state) ? st : null;
+    const dRow = disc && (state.discs || []).find(x => x.id === disc.disc), priv = dRow && dRow.nsfw && !showNsfw();
+    $("#jobRunCard").hidden = !run.length && !disc;
+    $("#jobRun").innerHTML = (disc ? `<div class="jobrunrow"><span class="dot" aria-hidden="true"></span><div style="flex:1;min-width:0"><b>${disc.kind && !/audio/.test(disc.kind) ? "Image" : "Rip"} ${esc(disc.disc)}${dRow && dRow.artist && !priv ? " · " + esc(dRow.artist) + " — " + esc(dRow.album) : ""}</b>
+      <div class="small muted">${disc.tracks && disc.state === "ripping" ? `track ${disc.track || 0} of ${disc.tracks}` : esc(disc.state)}${+disc.pct ? ` · ${Math.round(+disc.pct)}%` : ""}${actEta(disc) ? " · " + actEta(disc) : ""}</div>
+      ${+disc.pct ? `<div class="jrbar"><i style="width:${Math.min(100, +disc.pct)}%"></i></div>` : ""}</div>
+      ${priv ? "" : `<button class="small" data-log="${esc(disc.disc)}">Follow log</button>`}</div>` : "") + run.map(j => `<div class="jobrunrow"><span class="dot" aria-hidden="true"></span><div style="flex:1;min-width:0"><b>${esc(jobName(j))} · ${esc(j.source)}</b>
+      <div class="small muted">${j.started_at ? "started " + when(j.started_at) + " · " + elapsed(j.started_at) : ""}${j.log && j.log.length ? " · " + esc(j.log[j.log.length - 1].trim().slice(0, 90)) : ""}</div></div>
+      ${j.bg ? "" : `<button class="small" data-joblog="${esc(j.id)}">Follow log</button>`}</div>`).join("");
+  }
+  if (!$("#jobs")) return;
+  $("#jobs").innerHTML = done.map(j => `<tr><td><b>${esc(jobName(j))}</b> · <span class="mono">${esc(j.source)}</span></td>
+    <td class="mono muted">${j.started_at ? when(j.started_at) : ""}</td><td class="mono">${j.started_at && j.ended ? jobTook(j.started_at, j.ended) : "—"}</td>
+    <td>${jobChip(j)}</td><td><button class="small" data-joblog="${esc(j.id)}">Log</button></td></tr>`).join("") || `<tr><td colspan="5" class="muted">No archive jobs yet.</td></tr>`;
 }
 
 async function loadSummary() {
@@ -5386,7 +5409,7 @@ function renderJobDiscs() {
   $("#jobDiscs").innerHTML = ds.map(x => { const [cls, txt] = RESULT[x.state] || ["", x.state];
     const what = x.artist ? `${esc(x.artist)} — ${esc(x.album)}` : x.kind === "audio-cd" ? `${num(x.tracks || 0)} tracks, unidentified` : esc(x.volume || x.kind);
     return `<tr><td class="mono"><b>${esc(x.id)}</b></td><td class="small ${x.nsfw && !showNsfw() ? "blur" : ""}">${what}<div class="muted">${esc(x.kind)}</div></td>
-      <td class="mono muted">${when(x.inserted)}</td><td><span class="chip ${cls}">${esc(txt)}</span></td><td><button data-log="${esc(x.id)}">Log</button></td></tr>`; }).join("") || `<tr><td colspan="5" class="muted">No discs yet.</td></tr>`;
+      <td class="mono muted">${when(x.inserted)}</td><td class="mono">${x.inserted && x.finished ? jobTook(x.inserted, x.finished) : "—"}</td><td><span class="chip ${cls}">${esc(txt)}</span></td><td><button class="small" data-log="${esc(x.id)}">Log</button></td></tr>`; }).join("") || `<tr><td colspan="6" class="muted">No discs yet.</td></tr>`;
 }
 
 // ---------- Disc station: live log (same colours and filters as the log sheet) + this disc's audit trail ----------
@@ -5459,36 +5482,64 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-inse
   if (b.dataset.insel) inSel = b.dataset.insel; else inF = b.dataset.inf; renderIntegrations(); });
 
 // ---------- Log sheet ----------
-let lg = null, lgShow = new Set(["step", "identity", "verified", "warning", "error"]);
-async function openLog(id) {
-  lg = await get("/api/disclog?id=" + encodeURIComponent(id));
+let lg = null, lgShow = new Set(["step", "identity", "verified", "warning", "error"]), lgTimer = null;
+const LG_MAIN_DISC = ["step", "identity", "verified", "warning", "error"], LG_MAIN_JOB = ["step", "warning", "error"];
+function lgStick(fn) { const bd = $("#logSheet .bd"), atEnd = bd.scrollHeight - bd.scrollTop - bd.clientHeight < 60; fn(); if (atEnd && lg && lg.live) bd.scrollTop = bd.scrollHeight; }
+function lgFollow(reload) { clearInterval(lgTimer); lgTimer = null;
+  if (lg && lg.live) lgTimer = setInterval(() => { if (!$("#logSheet").open) { clearInterval(lgTimer); lgTimer = null; return; } reload(); }, 2500); }
+async function openJobLog(jid, again) {
+  let r; try { r = await get("/api/joblog?id=" + encodeURIComponent(jid)); } catch (e) { if (!again) toast(e.message); return; }
+  if (again && (!$("#logSheet").open || $("#logSheet").dataset.job !== jid)) return;
+  const j = r.job; lg = r; lg.main = LG_MAIN_JOB; lg.live = j.running; lg.tool_lines = r.counts.tool || 0; lg.folder = "";
+  const tone = j.running ? "act" : j.tone || "ok";
+  $("#lsChip").className = "chip " + tone; $("#lsChip").textContent = j.running ? "running · live" : { ok: "done", warn: "done, check", bad: "failed" }[tone];
+  $("#lsId").textContent = `${j.source} · ${j.cmd}`;
+  $("#lsTitle").textContent = `${jobName(j)} · ${j.source}`;
+  $("#lsWhen").textContent = `${when(j.started_at)}${j.ended ? " → " + j.ended.slice(11, 19) + " · took " + jobTook(j.started_at, j.ended) : " · running " + elapsed(j.started_at)}`;
+  lgEval(r.verdict, r.highlights, 0);
+  if (!again) { $("#lsQ").value = ""; lgShow = new Set(LG_MAIN_JOB); }
+  lgStick(renderLog);
+  $("#logSheet").dataset.id = j.source; $("#logSheet").dataset.job = jid; $("#lsFolder").hidden = true;
+  if (!$("#logSheet").open) { $("#logSheet").showModal(); if (lg.live) { const bd = $("#logSheet .bd"); bd.scrollTop = bd.scrollHeight; } }
+  if (!again || !lg.live) lgFollow(() => openJobLog(jid, true));
+}
+function lgEval(v, highlights, hcount) {
+  const words = { ok: "healthy", warn: "check this", bad: "problems found" };
+  $("#lsEval").className = "eval " + (v === "ok" ? "" : v);
+  $("#lsEval").innerHTML = `<div class="row"><h2 style="margin:0;color:var(--${v === "ok" ? "good" : v === "warn" ? "warn" : "bad"})">Log evaluation</h2><span class="chip ${v === "ok" ? "ok" : v}">${words[v]}</span></div>
+    <ul>${highlights.map(h => `<li class="${h.tone === "bad" ? "k-error" : h.tone === "warn" ? "k-warning" : h.tone === "act" ? "k-identity" : ""}">${esc(h.text)}</li>`).join("")}</ul>
+    ${hcount ? `<div class="small" style="color:#7f90a8;margin-top:6px">${num(hcount)} known-harmless messages hidden · <a href="#" id="lsShowHarmless" style="color:#7f90a8">show</a></div>` : ""}`;
+  const sh = $("#lsShowHarmless"); if (sh) sh.onclick = ev => { ev.preventDefault(); lgShow.add("harmless"); renderLog(); };
+}
+async function openLog(id, again) {
+  let r; try { r = await get("/api/disclog?id=" + encodeURIComponent(id)); } catch (e) { return; }
+  if (again && (!$("#logSheet").open || $("#logSheet").dataset.job || $("#logSheet").dataset.id !== id)) return;
+  lg = r; lg.main = LG_MAIN_DISC; lg.live = (r.disc || {}).state === "working"; lg.folder = (r.disc || {}).dest || "";
   const d = lg.disc || {};
   const [cls, txt] = RESULT[d.state] || ["", d.state || ""];
   $("#lsChip").className = "chip " + cls; $("#lsChip").textContent = txt;
   $("#lsId").textContent = `${id} · ${d.kind || ""}`;
   $("#lsTitle").textContent = d.artist ? `${d.artist} — ${d.album}` : (d.volume || id);
-  $("#lsWhen").textContent = `${(d.inserted || "").slice(0, 10)} · ${lg.start} → ${lg.end}${d.dest ? " · " + d.dest : ""}`;
-  const v = lg.verdict, words = { ok: "healthy disc", warn: "check this", bad: "problems found" };
-  const hcount = Object.values(lg.harmless).reduce((a, b) => a + b, 0);
-  $("#lsEval").className = "eval " + (v === "ok" ? "" : v);
-  $("#lsEval").innerHTML = `<div class="row"><h2 style="margin:0;color:var(--${v === "ok" ? "good" : v === "warn" ? "warn" : "bad"})">Log evaluation</h2><span class="chip ${v === "ok" ? "ok" : v}">${words[v]}</span></div>
-    <ul>${lg.highlights.map(h => `<li class="${h.tone === "bad" ? "k-error" : h.tone === "warn" ? "k-warning" : h.tone === "act" ? "k-identity" : ""}">${esc(h.text)}</li>`).join("")}</ul>
-    ${hcount ? `<div class="small" style="color:#7f90a8;margin-top:6px">${num(hcount)} known-harmless messages hidden · <a href="#" id="lsShowHarmless" style="color:#7f90a8">show</a></div>` : ""}`;
-  const sh = $("#lsShowHarmless"); if (sh) sh.onclick = ev => { ev.preventDefault(); lgShow.add("harmless"); renderLog(); };
-  $("#lsQ").value = ""; lgShow = new Set(["step", "identity", "verified", "warning", "error"]);
-  renderLog();
-  $("#logSheet").dataset.id = id;
-  if (!$("#logSheet").open) $("#logSheet").showModal();
+  if (lg.live) { $("#lsChip").className = "chip act"; $("#lsChip").textContent = "running · live"; }
+  const took = d.inserted && d.finished ? " · took " + jobTook(d.inserted, d.finished) : "";
+  $("#lsWhen").textContent = `${(d.inserted || "").slice(0, 10)} · ${lg.start} → ${lg.end}${took}${d.dest ? " · " + d.dest : ""}`;
+  lgEval(lg.verdict, lg.highlights, Object.values(lg.harmless).reduce((a, b) => a + b, 0));
+  if (!again) { $("#lsQ").value = ""; lgShow = new Set(LG_MAIN_DISC); }
+  lgStick(renderLog);
+  $("#logSheet").dataset.id = id; delete $("#logSheet").dataset.job;
+  $("#lsFolder").hidden = !lg.folder || (d.nsfw && !showNsfw());
+  if (!$("#logSheet").open) { $("#logSheet").showModal(); if (lg.live) { const bd = $("#logSheet .bd"); bd.scrollTop = bd.scrollHeight; } }
+  if (!again || !lg.live) lgFollow(() => openLog(id, true));
 }
 function renderLog() {
   if (!lg) return;
-  const c = lg.counts, main = ["step", "identity", "verified", "warning", "error"];
-  const lab = { step: "Steps", identity: "Identity", verified: "✓ Verified", warning: "Warnings", error: "Errors", harmless: "+ known harmless", tool: "+ tool output" };
+  const c = lg.counts, main = lg.main || LG_MAIN_DISC;
+  const lab = { step: "Steps", identity: "Identity", verified: "✓ Verified", warning: "Warnings", error: "Errors", harmless: "+ known harmless", tool: main === LG_MAIN_JOB ? "+ per-file progress" : "+ tool output" };
   const tone = { identity: "act", verified: "ok", warning: "warn", error: "bad" };
   const mainN = main.reduce((a, k) => a + (c[k] || 0), 0);
   $("#lsFilters").innerHTML = `<button class="chip ${main.every(k => lgShow.has(k)) ? "on" : ""}" data-lf="all">All · ${mainN}</button>` +
     main.map(k => `<button class="chip ${tone[k] || ""} ${lgShow.has(k) ? "on" : ""}" data-lf="${k}" ${c[k] ? "" : 'style="opacity:.5"'}>${lab[k]} · ${c[k] || 0}</button>`).join("") +
-    ["harmless", "tool"].map(k => `<button class="chip ghost ${lgShow.has(k) ? "on" : ""}" data-lf="${k}">${lab[k]} · ${k === "tool" ? lg.tool_lines : (c[k] || 0)}</button>`).join("");
+    (main === LG_MAIN_JOB ? ["tool"] : ["harmless", "tool"]).map(k => `<button class="chip ghost ${lgShow.has(k) ? "on" : ""}" data-lf="${k}">${lab[k]} · ${k === "tool" ? lg.tool_lines : (c[k] || 0)}</button>`).join("");
   const q = $("#lsQ").value.toLowerCase();
   const hi = t => { let h = esc(t); if (q) h = h.replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), m => `<mark>${m}</mark>`); return h; };
   let out = [], matches = 0, hidden = 0;
@@ -5519,6 +5570,11 @@ $("#discOpts").addEventListener("click", e => { if (e.target === $("#discOpts"))
   new MutationObserver(() => { fold.hidden = live.hidden; }).observe(live, { attributes: true, attributeFilter: ["hidden"] }); fold.hidden = live.hidden; }
 // Plan ⋯: Report and Every file both live in the folding file list
 $("#plMore").addEventListener("click", e => { if (e.target.closest("[data-tab]")) { $("#plAllRows").open = true; setTimeout(() => $("#plAllRows").scrollIntoView({ behavior: "smooth", block: "start" }), 0); } });
+const lgText = () => lg.lines.map(l => (l.t ? l.t + "  " : "") + l.text).join("\n") + "\n";
+$("#lsSave").onclick = () => { if (!lg) return; const a = document.createElement("a"), sh = $("#logSheet");
+  a.href = URL.createObjectURL(new Blob([lgText()], { type: "text/plain" })); a.download = `${sh.dataset.id || "job"}${sh.dataset.job ? "-" + sh.dataset.job : ""}-log.txt`;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
+$("#lsFolder").onclick = async () => { if (!lg || !lg.folder) return; try { await post("/api/reveal", { path: lg.folder }); } catch (e) { toast(e.message); } };
 $("#lsCopy").onclick = () => navigator.clipboard.writeText(lg.lines.map(l => (l.t ? l.t + "  " : "") + l.text).join("\n")).catch(() => {});
 $("#lsAudit").onclick = () => { $("#logSheet").close(); $("#auQ").value = $("#logSheet").dataset.id; location.hash = "#/audit"; if (curPage === "audit") loadAudit(); };
 
@@ -5526,7 +5582,8 @@ $("#lsAudit").onclick = () => { $("#logSheet").close(); $("#auQ").value = $("#lo
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.log) return openLog(b.dataset.log);
-  if (b.dataset.lf) { const k = b.dataset.lf, main = ["step", "identity", "verified", "warning", "error"];
+  if (b.dataset.joblog) return openJobLog(b.dataset.joblog);
+  if (b.dataset.lf) { const k = b.dataset.lf, main = (lg && lg.main) || LG_MAIN_DISC;
     if (k === "all") main.forEach(x => lgShow.add(x)); else if (lgShow.has(k)) lgShow.delete(k); else lgShow.add(k);
     return renderLog(); }
   if (b.dataset.aug !== undefined) { auGroup = b.dataset.aug; return loadAudit(); }
