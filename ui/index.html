@@ -360,6 +360,43 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{box-shadow:0 0 0
 .libt tr:hover .acts,.libt tr:focus-within .acts{opacity:1}
 @media (hover:none){.libt .acts{opacity:1}}
 @media (max-width:760px){.libt .hide-sm{display:none}}
+/* Phone: library toolbar wraps (search on its own line); album sheet actions are normal-size, not big pills */
+@media (max-width:700px){
+  .row:has(>#libQ){flex-wrap:wrap}#libQ{flex:1 1 100%!important;max-width:none!important;order:9}
+  #alShare,#alFinder,#alIdent,#alTrash,[data-alqc],#alCover,#alFavWrap .favb{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
+  #alPlay{min-height:40px}
+}
+/* Phone safety net: long chips wrap, loose tables scroll inside their card, long button labels wrap */
+@media (max-width:700px){
+  main .chip{white-space:normal;max-width:100%;height:auto;min-height:24px}
+  main table:not(.vtab):not(.songt):not(.albt){max-width:100%}
+  main :not(.tablewrap):not(.vtwrap)>table:not(.vtab):not(.songt):not(.albt){display:block;overflow-x:auto}
+  main button,main .btnlike{max-width:100%;white-space:normal}
+  main .tgrow{grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px 8px}main .tgrow .tgbar{grid-column:1 / -1;grid-row:2}
+  .apmiss li{flex-wrap:wrap;min-width:0}.apmiss li>span{min-width:0;overflow-wrap:anywhere}
+  pre,code{white-space:pre-wrap;overflow-wrap:anywhere}
+}
+/* Songs and albums tables on a phone: two-line rows, nothing hidden off the side */
+@media (max-width:700px){
+  .songt thead,.albt thead{display:none}
+  .songt,.songt tbody,.albt,.albt tbody{display:block}
+  .songt tr,.albt tr{display:grid;column-gap:10px;row-gap:2px;align-items:center;padding:10px 8px;border-bottom:1.5px solid var(--line)}
+  .songt td,.albt td{padding:0;border:0;min-width:0}
+  .songt tr{grid-template-columns:auto auto minmax(0,1fr) auto;row-gap:5px}
+  .songt td:nth-child(1){grid-area:1/1/2/4;overflow-wrap:anywhere}
+  .songt td:nth-child(5){grid-area:2/1}.songt td:nth-child(5) .chip{font-size:11px;padding:1px 6px}
+  .songt td:nth-child(6){grid-area:2/2;font-size:12.5px;color:var(--muted)}
+  .songt td:nth-child(2){grid-area:2/3;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .songt td:last-child{grid-area:1/4/3/5}
+  .songt .acts{gap:4px}
+  .albt tr{grid-template-columns:48px minmax(0,1fr) auto}
+  .albt td:nth-child(1){grid-area:1/1/3/2}
+  .albt td:nth-child(2){grid-area:1/2;overflow-wrap:anywhere}
+  .albt td:nth-child(3){grid-area:2/2;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .albt td:nth-child(6){grid-area:1/3;justify-self:end}.albt td:nth-child(6) .chip{font-size:11.5px;padding:2px 7px;white-space:nowrap}
+  .albt td:last-child{grid-area:2/3;justify-self:end}
+  .songt .acts,.albt .acts{opacity:1}
+}
 .player{position:fixed;right:16px;bottom:16px;width:min(460px,calc(100vw - 32px));z-index:60;background:var(--sunk);border:1.5px solid var(--accent);border-radius:16px;padding:12px 14px;box-shadow:0 18px 50px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:10px}
 .player.vid{width:min(400px,calc(100vw - 32px));padding:8px 10px;gap:6px}
 .player.vid.big{width:min(720px,calc(100vw - 32px))}
@@ -829,6 +866,22 @@ button,.btnlike{white-space:nowrap}
 .lbstage:-webkit-full-screen{max-height:none;height:100vh;width:100vw;border-radius:0}
 .lbstage:-webkit-full-screen img,.lbstage:-webkit-full-screen video{max-width:100vw;max-height:100vh}
 .lbstage img{cursor:zoom-in}.lbstage:fullscreen img{cursor:zoom-out}
+/* In-app full screen: works where the browser has no full-screen for photos (iPhone); swipe to move, tap for the bars */
+#lbDlg.imm{inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#000;overflow:hidden}
+#lbDlg.imm::backdrop{background:#000}
+#lbDlg.imm .lbhead{position:absolute;inset:0 0 auto 0;z-index:3;margin:0;padding:10px 12px 26px;padding-top:max(10px,env(safe-area-inset-top));background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0));transition:opacity .2s}
+#lbDlg.imm.chromeoff .lbhead,#lbDlg.imm.chromeoff .lbnav{opacity:0;pointer-events:none}
+#lbDlg.imm #lbTitle,#lbDlg.imm #lbInfo{color:#fff}
+#lbDlg.imm .lbtools>:not(#lbFull):not(#lbClose):not(#lbFavWrap){display:none}
+#lbDlg.imm .lbstage{height:100%;min-height:0;max-height:none;border-radius:0;touch-action:pan-y pinch-zoom}
+#lbDlg.imm .lbstage img,#lbDlg.imm .lbstage video{max-width:100vw;max-height:100vh;max-height:100dvh;width:auto;height:auto;object-fit:contain;cursor:default}
+#lbDlg.imm .lbnav{opacity:.8;transition:opacity .2s}
+.lbstage{touch-action:pan-y pinch-zoom}
+@media (max-width:700px){
+  #lbDlg:not(.imm){width:100vw;max-width:100vw;padding:8px}
+  .lbhead{flex-wrap:wrap;row-gap:8px}.lbhead>div:first-child{flex:1 1 100%}
+  .lbtools{flex-wrap:wrap;width:100%}.lbtools #lbClose{margin-left:auto}
+}
 .rgrp{border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .rgrp .rhead{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
 .rtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
@@ -959,6 +1012,20 @@ dialog.rulefull[open]{display:flex}
 .vpop .pbar{grid-column:2 / 5;height:4px;border-radius:99px;background:var(--sunk);overflow:hidden;display:block}.vpop .pbar i{display:block;height:100%}
 .vpop .pft{display:flex;gap:6px;margin-top:4px}
 .vtab td.dc.none{color:var(--line);font-size:16px}
+/* Views table → cards on a phone: every number and action stays in sight */
+@media (max-width:700px){
+  .vtwrap{overflow:visible}.vtab thead{display:none}.vtab,.vtab tbody{display:block}
+  .vtab tr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 6px;padding:14px 12px;border:1.5px solid var(--line);border-radius:14px;margin-bottom:10px;cursor:pointer}
+  .vtab td{border:0;padding:0;min-width:0!important;max-width:none!important}
+  .vtab td.vn{grid-column:1 / -1}
+  .vtab tr>td:nth-child(2){grid-column:span 2}.vtab td.wh{grid-column:span 4;overflow-wrap:anywhere}
+  .vtab td.dc{width:auto;background:var(--sunk);border-radius:10px;padding:6px 2px}
+  .vtab td.dc::before{display:block;font-size:10.5px;color:var(--muted);font-weight:600;margin-bottom:2px}
+  .vtab td.dc:nth-child(4)::before{content:"Movies"}.vtab td.dc:nth-child(5)::before{content:"TV"}.vtab td.dc:nth-child(6)::before{content:"Songs"}
+  .vtab td.dc:nth-child(7)::before{content:"Books"}.vtab td.dc:nth-child(8)::before{content:"Photos"}.vtab td.dc:nth-child(9)::before{content:"Home"}
+  .vtab tr>td:nth-child(10){grid-column:span 3;align-self:center;font-size:12px;color:var(--muted)}
+  .vtab tr>td:nth-child(11){grid-column:span 3;justify-self:end}
+}
 .ul{display:flex;height:3px;width:28px;margin:3px auto 0;border-radius:99px;overflow:hidden;background:var(--sunk)}.ul i{display:block;height:100%}
 .vjob{display:flex;align-items:center;gap:6px}.vjob .bar{flex:1;height:4px;border-radius:99px;background:var(--sunk);overflow:hidden;min-width:60px}.vjob .bar i{display:block;height:100%;background:var(--accent)}
 .vkey{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}.vkey i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
@@ -4646,7 +4713,7 @@ async function renderLibSongs(more) {
   const fq = t => t.quality === "hires" || t.quality === "lossless" ? `${(t.ext || "").toUpperCase()} ${t.bits || 16}/${Math.round((t.rate || 44100) / 1000)}` : `${(t.ext || "").toUpperCase()}${t.kbps ? " " + t.kbps + " kbps" : ""}`;
   $("#libGrid").innerHTML = lsRows.length ? `<div class="small muted" style="margin-bottom:8px;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><span>${num(r.matched)} songs · ${fmtDur(r.duration)} · ${fmt(r.size)}</span>
     <label class="small" style="display:inline-flex;gap:6px;align-items:center" title="A song you have more than once is listed once, as its best copy (that's the one that plays)"><input type="checkbox" id="lsAll" ${lsAllCopies ? "checked" : ""}> Show every copy${!lsAllCopies && lsRows.some(t => t.copies) ? " (songs with copies show ×N)" : ""}</label></div>
-    <div class="tablewrap" style="max-height:none"><table class="libt"><thead><tr>${th("name", "Song")}${th("", "Artist")}${th("", "Album", "hide-sm")}${th("year", "Year", "hide-sm")}${th("quality", "Quality")}${th("length", "Length", "num")}${th("added", "File date", "hide-sm")}<th></th></tr></thead><tbody>
+    <div class="tablewrap" style="max-height:none"><table class="libt songt"><thead><tr>${th("name", "Song")}${th("", "Artist")}${th("", "Album", "hide-sm")}${th("year", "Year", "hide-sm")}${th("quality", "Quality")}${th("length", "Length", "num")}${th("added", "File date", "hide-sm")}<th></th></tr></thead><tbody>
     ${lsRows.map(t => `<tr><td><b>${esc(t.title || t.name)}</b>${t.copies ? ` <span class="stkb best" title="You have ${t.copies} copies; this is the best one">×${t.copies}</span>` : ""}</td><td>${esc(t.artist || "")}</td><td class="hide-sm">${lsAlbumCell(t)}</td>
       <td class="hide-sm mono">${esc(t.year || "")}</td><td><span class="chip ${QCLS[t.quality] || ""}">${esc(fq(t))}</span></td><td class="num mono">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="hide-sm small muted">${t.mtime ? new Date(t.mtime * 1000).toISOString().slice(0, 10) : ""}</td>
@@ -4856,19 +4923,26 @@ let lbList = [], lbI = 0;
 function openLightbox(list, i) { lbList = list; lbI = i; lbShow(); if (!$("#lbDlg").open) $("#lbDlg").showModal(); }
 const lbFs = () => document.fullscreenElement || document.webkitFullscreenElement;
 const LB_WEB_IMG = /^(jpe?g|png|gif|webp)$/;
+const lbImm = () => $("#lbDlg").classList.contains("imm");
 function lbFull() {
-  const st = $("#lbStage");
-  if (lbFs()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-  const go = st.requestFullscreen || st.webkitRequestFullscreen;
-  if (go) Promise.resolve(go.call(st)).catch(() => toast("Full screen isn't allowed here"));
+  const d = $("#lbDlg");
+  if (lbImm()) {
+    d.classList.remove("imm", "chromeoff");
+    if (lbFs()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    lbShow(); lbFullLabel(); return;
+  }
+  d.classList.add("imm"); lbShow(); lbFullLabel();
+  const go = d.requestFullscreen || d.webkitRequestFullscreen;     // also hide the browser's own bars where it allows it
+  if (go) { try { Promise.resolve(go.call(d)).catch(() => {}); } catch (_) {} }
 }
+function lbFullLabel() { const on = lbImm(); $("#lbFull").title = on ? "Leave full screen (F or Esc)" : "Full screen (F). Swipe left or right for the next one."; $("#lbFull").setAttribute("aria-label", on ? "Leave full screen" : "Full screen"); }
 function lbShow() {
   const x = lbList[lbI]; if (!x) return;
   const vid = x.kind === "video" || /^(mov|mp4|m4v|avi|mkv|mts|webm)$/.test(x.ext || "");
   $("#lbMovie").hidden = !(vid && /^Videos\//.test(x.path || "") && !/^Videos\/Movies\//.test(x.path || ""));
   const nq = x.nsfw ? "&nsfw=1" : "";
   $("#lbStage").innerHTML = (vid ? `<video controls autoplay playsinline poster="/api/thumb?path=${encodeURIComponent(x.path)}${nq}" src="/api/play?path=${encodeURIComponent(x.path)}" data-lbpath="${esc(x.path)}"></video>`
-    : `<img alt="${esc(x.name)}" src="${lbFs() && LB_WEB_IMG.test(x.ext || "") ? "/api/play?path=" + encodeURIComponent(x.path) : "/api/thumb?path=" + encodeURIComponent(x.path) + "&s=1600" + nq}">`)
+    : `<img alt="${esc(x.name)}" src="${(lbFs() || lbImm()) && LB_WEB_IMG.test(x.ext || "") ? "/api/play?path=" + encodeURIComponent(x.path) : "/api/thumb?path=" + encodeURIComponent(x.path) + "&s=1600" + nq}">`)
     + (lbI > 0 ? `<button class="lbnav" style="left:10px" id="lbPrev" aria-label="Previous">‹</button>` : "") + (lbI < lbList.length - 1 ? `<button class="lbnav" style="right:10px" id="lbNext" aria-label="Next">›</button>` : "");
   $("#lbDock").hidden = !vid;
   $("#lbFavWrap").innerHTML = favBtn(x.path, x.nsfw, x.name).replace('class="favb', 'class="ib favb');
@@ -4927,13 +5001,27 @@ $("#plUndock").onclick = () => {
   const v = $("#lbStage video");
   if (v) v.addEventListener("loadedmetadata", () => { try { v.currentTime = t; } catch (_) {} if (!playing) v.pause(); }, { once: true });
 };
-$("#lbStage").addEventListener("dblclick", e => { if (e.target.tagName === "IMG") lbFull(); });
+// a tap on the photo opens full screen; in full screen a tap shows or hides the bars
+$("#lbStage").addEventListener("click", e => {
+  if (lbSwiped) return;
+  if (e.target.closest(".lbnav,button,video")) return;
+  if (!lbImm()) { if (e.target.tagName === "IMG") lbFull(); return; }
+  $("#lbDlg").classList.toggle("chromeoff");
+});
+// swipe left/right for the next/previous one; swipe down leaves full screen
+let lbTx = null, lbSwiped = false;
+$("#lbStage").addEventListener("touchstart", e => { lbSwiped = false; lbTx = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+$("#lbStage").addEventListener("touchend", e => {
+  if (!lbTx || !e.changedTouches.length) return;
+  const dx = e.changedTouches[0].clientX - lbTx[0], dy = e.changedTouches[0].clientY - lbTx[1]; lbTx = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) { lbSwiped = true; setTimeout(() => lbSwiped = false, 350); lbGo(dx < 0 ? 1 : -1); }
+  else if (lbImm() && dy > 90 && dy > 1.5 * Math.abs(dx)) { lbSwiped = true; setTimeout(() => lbSwiped = false, 350); lbFull(); }
+}, { passive: true });
 ["fullscreenchange", "webkitfullscreenchange"].forEach(ev => document.addEventListener(ev, () => {
-  const x = lbList[lbI], img = $("#lbStage img");
-  if (x && img && $("#lbDlg").open) lbShow();      // swap between the preview and the original photo
-  $("#lbFull").lastChild.textContent = lbFs() ? " Exit full screen" : " Full screen";
+  if (!lbFs() && lbImm() && $("#lbDlg").open) { $("#lbDlg").classList.remove("imm", "chromeoff"); lbShow(); lbFullLabel(); }   // the browser's own exit (Esc)
 }));
-$("#lbDlg").addEventListener("close", () => { if (lbFs()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); $("#lbStage").innerHTML = ""; });
+$("#lbDlg").addEventListener("cancel", e => { if (lbImm()) { e.preventDefault(); lbFull(); } });   // Esc leaves full screen first
+$("#lbDlg").addEventListener("close", () => { $("#lbDlg").classList.remove("imm", "chromeoff"); if (lbFs()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); $("#lbStage").innerHTML = ""; });
 $("#lbClose").onclick = () => $("#lbDlg").close();
 // ---------- "This is a movie…" (copy a video into Videos/Movies/Title (Year)/, checked by sha256)
 let mvSrc = null;
@@ -4995,7 +5083,7 @@ function renderLibTable(al, vc) {
     <td><span class="chip ${a.shelf === "CD" ? "ok" : a.rebuy ? "warn" : a.shelf === "Hi-Res" ? "act" : ""}">${esc(fmtTag(a))}${a.rebuy ? " · re-buy?" : ""}</span></td>
     <td class="hide-sm small muted">${a.added ? when(new Date(a.added * 1000).toISOString()).slice(0, 10) : ""}</td>
     <td><div class="acts">${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div></td></tr>`).join("");
-  $("#libGrid").innerHTML = (vrows || arows) ? `<div class="tablewrap" style="max-height:none"><table class="libt"><thead><tr><th style="width:56px"></th>${th("album", "Album")}${th("artist", "Artist")}${th("year", "Year", "hide-sm")}${th("tracks", "Tracks", "hide-sm")}${th("fmt", "Format")}${th("added", "Added", "hide-sm")}<th></th></tr></thead><tbody>${vrows}${arows}</tbody></table></div>`
+  $("#libGrid").innerHTML = (vrows || arows) ? `<div class="tablewrap" style="max-height:none"><table class="libt albt"><thead><tr><th style="width:56px"></th>${th("album", "Album")}${th("artist", "Artist")}${th("year", "Year", "hide-sm")}${th("tracks", "Tracks", "hide-sm")}${th("fmt", "Format")}${th("added", "Added", "hide-sm")}<th></th></tr></thead><tbody>${vrows}${arows}</tbody></table></div>`
     : `<p class="muted">No albums match.</p>`;
 }
 document.addEventListener("click", e => {
@@ -6547,6 +6635,14 @@ document.addEventListener("input", e => {
   const c = ruG(t.dataset.rug).conds[+t.dataset.ruc];
   if (t.dataset.ruv === "t") c.v = t.value; else c.v[+t.dataset.ruv] = t.value;
   ruCheck();
+});
+
+// Phone: tapping a view card (not a button, link or number) opens it, like its Edit button.
+document.addEventListener("click", e => {
+  if (!matchMedia("(max-width:700px)").matches) return;
+  const tr = e.target.closest && e.target.closest("#vList tr[data-vid]"); if (!tr) return;
+  if (e.target.closest("button,a,summary,details,input,label,[data-vpop]")) return;
+  const b = tr.querySelector("[data-vedit]"); if (b) b.click();
 });
 $("#ruCancel").onclick = () => $("#ruleDlg").close();
 $("#ruApply").onclick = () => {
