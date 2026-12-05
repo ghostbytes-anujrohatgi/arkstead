@@ -846,7 +846,8 @@ button,.btnlike{white-space:nowrap}
 .svc.unk a{color:inherit;text-decoration:none}.svc.unk button{min-height:0;padding:0 4px;font-size:11px;border-radius:5px;line-height:1.4}
 .pickbar>*{width:auto!important;margin:0!important}
 .gtile.picked{outline:3px solid var(--accent);outline-offset:-3px}.gtile.picked::after{content:"✓";position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--bg,#000);font-weight:800;display:grid;place-items:center;font-size:14px}
-.pickbar{height:auto!important;min-height:0!important;top:auto!important;position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:55;width:max-content;max-width:calc(100vw - 32px);display:flex!important;flex-direction:row!important;grid-column:1/-1;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:14px;background:var(--panel);border:1.5px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.pickbar{height:auto!important;min-height:0!important;top:auto!important;position:fixed;left:16px;right:16px;margin:0 auto;animation:none;bottom:16px;z-index:55;width:max-content;max-width:calc(100vw - 32px);display:flex!important;flex-direction:row!important;grid-column:1/-1;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:14px;background:var(--panel);border:1.5px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.pickbar[hidden]{display:none!important}
 .gtile .graw{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;letter-spacing:.04em}
 #lbDlg{width:min(1040px,94vw);max-height:92vh;padding:10px}
 .lbhead{display:flex;gap:10px;align-items:center;margin:0 2px 8px}
@@ -1882,7 +1883,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
       <input type="search" id="sQ" placeholder="Find by artist, album, title, path or #tag (-#tag leaves it out)…" aria-label="Find">
       <div class="tabs" id="sType" role="group" aria-label="What to search"><button data-t="music">Music</button><button data-t="photo">Photos</button><button data-t="video">Videos</button><button data-t="">Everything</button><button data-t="nsfw" title="Only your NSFW folder">NSFW</button></div>
       <div class="tabs" id="sGroup" role="group" aria-label="Show as"><button data-g="album" class="on">Albums</button><button data-g="track">Songs</button></div>
-      <button id="sFiltBtn" aria-expanded="false" title="Show the filters">⚲ Filters</button>
+      <button id="sFiltBtn" aria-expanded="false" title="Show the filters">⚲ Filters</button><button id="sRules" title="Edit this search as rules: several groups, leave things out, plays, best copy only">Rules…</button>
       <select id="sSort" aria-label="Sort"><option value="quality">Best quality first</option><option value="added">Newest first</option><option value="year">Year</option><option value="name">Name</option><option value="length">Longest</option><option value="size">Largest</option></select>
       <button id="sSaveView">Save as view</button>
       <button id="sCass" title="Make a cassette (a playlist you can put on devices) from this search">Make a cassette</button>
@@ -5968,6 +5969,13 @@ function renderChips() {
   [["title_q", "Title has"], ["artist_q", "Artist has"], ["album_q", "Album has"], ["folder_q", "Folder has"]].forEach(([k, l]) => { if (sq[k]) ch.push([l, sq[k], k]); });
   if (sq.added_min || sq.added_max) ch.push(["File date", `${sq.added_min || "…"} – ${sq.added_max || "…"}`, "added"]);
   if (sq.fav) ch.push(["", "★ Favorites", "fav"]);
+  if (sq.plays_min != null || sq.plays_max != null) ch.push(["Played", !+sq.plays_min && +sq.plays_max === 0 ? "never" : `${sq.plays_min || 0}–${sq.plays_max ?? "∞"} times`, "plays"]);
+  if (sq.played_days) ch.push(["Played in the last", `${sq.played_days} days`, "played_days"]);
+  if (sq.artist_is) ch.push(["Artist", sq.artist_is, "artist_is"]);
+  if (sq.also && sq.also.length) ch.push(["Rules", `+ ${sq.also.length} more group${sq.also.length === 1 ? "" : "s"}`, "also"]);
+  if (sq.except && sq.except.length) ch.push(["Rules", `− ${sq.except.length} left out`, "except"]);
+  if (sq.best_only) ch.push(["", "Best copy only", "best_only"]);
+  if (sq.no_burned) ch.push(["", "No CDs burned from MP3s", "no_burned"]);
   if (sq.nsfw) ch.push(["", "Including NSFW", "nsfw"]);
   $("#sFiltBtn").textContent = ch.filter(c => c[2] !== "type").length ? `⚲ Filters · ${ch.filter(c => c[2] !== "type").length}` : "⚲ Filters";
   $("#sChips").innerHTML = ch.map(([k, v, key, val]) => `<span class="fchip"><span class="muted">${esc(k)}</span><b>${esc(v)}</b><button data-rmf="${key}" data-v="${esc(val || "")}" aria-label="Remove ${esc(v)}">×</button></span>`).join("")
@@ -6261,6 +6269,7 @@ $("#sTrash").onclick = async () => {
   const keys = [...sSel]; if (!keys.length) return;
   try { if (await trashPaths(keys, `${num(keys.length)} ticked item${keys.length === 1 ? "" : "s"}`)) { sSel.clear(); loadSearch(); } } catch (e) { alert(e.message); }
 };
+$("#sRules").onclick = () => openRules(sq, "this search", q => { const keep = { sort: sq.sort }; sq = { ...q, ...keep }; if (!sq.sort) delete sq.sort; loadSearch(); }, "search");
 $("#sSaveView").onclick = () => { const keep = {}; if (sEditView) ["also", "except", "best_only", "no_burned"].forEach(k => { const o = (sEditView.origQuery || {})[k]; if (o) keep[k] = o; });
   openView(sEditView ? { ...sEditView, query: { ...sq, ...keep } } : { query: { ...sq } }); };
 document.addEventListener("click", e => {
@@ -6558,9 +6567,10 @@ function ruQuery() {
   if (ru.best) q.best_only = true; if (ru.noburn) q.no_burned = true;
   return q;
 }
-function openRules(q, name, onApply) {
-  ruOnApply = onApply || null;
-  $("#ruSub").textContent = `Rules for this ${onApply ? "cassette" : "view"}. Numbers update as you change them.`;
+let ruKind = "view";
+function openRules(q, name, onApply, kind) {
+  ruOnApply = onApply || null; ruKind = kind || (onApply ? "cassette" : "view");
+  $("#ruSub").textContent = `Rules for this ${ruKind}. Numbers update as you change them.`;
   ru = { base: ruFromQ(q), also: (q.also || []).map(ruFromQ), except: (q.except || []).map(ruFromQ), best: !!q.best_only, noburn: !!q.no_burned };
   ruView = name || "this view"; ruLast = null;
   $("#ruTitle").textContent = `What goes in · ${ruView}`;
@@ -6597,7 +6607,7 @@ function ruRender() {
     + `<section class="rug ruthen" style="--gc:${RU_COL.then}"><div class="gh"><b>Then tidy up</b></div>
       <label><input type="checkbox" data-ruthen="best" ${ru.best ? "checked" : ""}> Best copy of each song only (no duplicates; a better copy, say FLAC for an MP3, goes in instead)</label>
       <label><input type="checkbox" data-ruthen="noburn" ${ru.noburn ? "checked" : ""}> Leave out CDs that were burned from MP3s</label>
-      <p class="small muted" style="margin:0">Private (NSFW) items are left out${ruOnApply ? "; a cassette never holds them" : " unless the view was made from the NSFW tab"}.</p></section>`;
+      <p class="small muted" style="margin:0">Private (NSFW) items are left out${ruKind === "cassette" ? "; a cassette never holds them" : ruKind === "search" ? " unless Include NSFW is on" : " unless the view was made from the NSFW tab"}.</p></section>`;
   if (ruLast) ruShow(ruLast);
 }
 function ruCheck() {
@@ -6850,7 +6860,7 @@ document.addEventListener("click", async e => {
   const b = t.closest("button,a"); if (!b) return;
   if (b.dataset.rmf) { const k = b.dataset.rmf, v = b.dataset.v;
     if (["type", "quality", "shelf", "format", "tags"].includes(k)) { sq[k] = (sq[k] || []).filter(x => x !== v); if (!sq[k].length) delete sq[k]; }
-    else if (k === "len" || k === "size" || k === "year" || k === "added") { delete sq[k + "_min"]; delete sq[k + "_max"]; }
+    else if (k === "len" || k === "size" || k === "year" || k === "added" || k === "plays") { delete sq[k + "_min"]; delete sq[k + "_max"]; }
     else { delete sq[k]; if (k === "nsfw") delete sq.nsfw_only; }
     return loadSearch(); }
   if (b.dataset.g) { sq.group = b.dataset.g; try { localStorage.setItem("sGroup", sq.group); } catch (er) {} return loadSearch(); }
