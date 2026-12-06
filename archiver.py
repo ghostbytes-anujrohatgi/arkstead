@@ -563,6 +563,8 @@ def cmd_plan(a):
     seen_hash = {}
     import tidy; _known = tidy.known_artists(); hh = None
     ovs = {r["prefix"]: dict(r) for r in c.execute("SELECT * FROM plan_overrides WHERE source_id=?", (sid,))}
+    try: pinned = json.load(open(os.path.join(SYSTEM, "moved-by-you.json")))      # files you moved in Find & select
+    except (OSError, ValueError): pinned = {}
     for r in sorted(rows, key=lambda r: r["relpath"]):
         is_done = r["id"] in done_ids      # already copied: work out where it *should* live now
         rel, k, m = r["relpath"], r["kind"], meta[r["id"]]
@@ -648,7 +650,7 @@ def cmd_plan(a):
 
         if is_done:
             cur = done_dest[r["id"]]
-            final = cur if (not dest or dest.lower() == cur.lower()) else dest
+            final = cur if (not dest or dest.lower() == cur.lower() or str(r["id"]) in pinned) else dest   # moved by you: it stays
             if final != cur and (final.lower() in used or os.path.exists(os.path.join(ARCHIVE, final))):
                 final = cur                         # never clobber; keep where it is
             used[final.lower()] = 1; seen_hash[r["sha256"]] = final
@@ -780,6 +782,8 @@ def cmd_apply(a):
         c.commit(); print("re-queued %d failed files" % n)
     rows = c.execute("SELECT p.id pid, p.dest, p.attempts, f.* FROM plan p JOIN files f ON f.id=p.file_id "
                      "WHERE p.source_id=? AND p.status='approved' AND p.action='copy' ORDER BY p.dest", (sid,)).fetchall()
+    only = {int(x) for x in (getattr(a, "ids", "") or "").split(",") if x.strip().isdigit()}
+    if only: rows = [r for r in rows if r["pid"] in only]       # the rest of the approved files wait for their own copy
     total = sum(r["size"] for r in rows); done = 0; errs = 0
     svi = json.loads(src["volume"]) if src["volume"] else volume_info(root)
     dvi = volume_info(ARCHIVE)
@@ -929,6 +933,7 @@ def main():
         s.add_parser(n).add_argument("name")
     x = s.add_parser("apply"); x.add_argument("name"); x.add_argument("--dry-run", action="store_true")
     x.add_argument("--retry-errors", action="store_true", help="re-queue previously failed files first")
+    x.add_argument("--ids", default="", help="only these plan rows (comma-separated), e.g. the ones ticked in Find & select")
     s.add_parser("failures").add_argument("name")
     x = s.add_parser("relayout"); x.add_argument("name"); x.add_argument("--dry-run", action="store_true")
     a = p.parse_args()

@@ -1576,6 +1576,10 @@ header .sub{font-size:13px}
 .ftok button:hover{color:var(--ink)}
 .fmenu{position:absolute;z-index:40;top:calc(100% + 6px);left:0;min-width:240px;max-height:min(420px,70vh);overflow:auto;background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 16px 44px rgba(0,0,0,.45);padding:6px;display:flex;flex-direction:column;gap:1px;animation:mcin .14s var(--ease) both}
 .fmenu[hidden]{display:none}
+.amlist{display:flex;flex-direction:column;max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:8px 0}
+.amlist button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:transparent;min-height:34px;padding:4px 10px;font-weight:400}
+.amlist button:hover,.amlist button.on{background:var(--sunk)}.amlist button.on{font-weight:700}
+.amlist .amd{color:var(--muted)}
 .fmenu .pn{padding:4px 10px 0;font-size:11.5px}
 .fmenu .pt+.pt,.fmenu .fitem+.pt{margin-top:6px;border-top:1px solid var(--line);padding-top:10px}
 .fmenu .pt{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:6px 10px 4px}
@@ -1945,6 +1949,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
       <button id="sFiltBtn" aria-expanded="false" title="Show the filters">⚲ Filters</button><button id="sRules" title="Edit this search as rules: several groups, leave things out, plays, best copy only">Rules…</button>
       <select id="sSort" aria-label="Sort"><option value="quality">Best quality first</option><option value="added">Newest first</option><option value="year">Year</option><option value="name">Name</option><option value="length">Longest</option><option value="size">Largest</option></select>
       <button id="sSaveView">Save as view</button>
+      <button id="sNotYet" hidden title="Files a source scan found that aren't copied into the archive yet">Not in the archive yet</button>
       <button id="sCass" title="Open the cassette builder with the ticked songs (or, with nothing ticked, this search as a rule)">Add to a cassette…</button>
     </div>
     <div id="sEditBar" class="veditbar" hidden></div>
@@ -1977,7 +1982,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
       <div class="card selbar" id="sSel" hidden>
         <b id="sSelN"></b><span class="small muted" id="sSelInfo"></span><a href="#" id="sSelAll" class="small"></a><span style="flex:1"></span>
         <button class="primary" id="sPickAdd" title="Keep these songs in Picked, then change the search and add more">+ Add to picked</button>
-        <button id="sExport">Export / copy…</button><details class="kmenu" id="sActMore"><summary aria-label="More for the ticked items" title="More">⋯</summary><div class="kpop" role="menu"><button id="sFavOn">★ Favorite</button><button id="sFavOff">Unfavorite</button><button id="sNsfwOn" title="Move the ticked archive copies into the NSFW folder">Mark private</button><button id="sNsfwOff" title="Move the ticked archive copies out of the NSFW folder">Not private</button><hr><button id="sTrash" class="trashb" title="Move the ticked archive copies to the Trash">Move to Trash…</button></div></details>
+        <button id="sExport">Export / copy…</button><details class="kmenu" id="sActMore"><summary aria-label="More for the ticked items" title="More">⋯</summary><div class="kpop" role="menu"><button id="sFavOn">★ Favorite</button><button id="sFavOff">Unfavorite</button><button id="sNsfwOn" title="Move the ticked archive copies into the NSFW folder">Mark private</button><button id="sNsfwOff" title="Move the ticked archive copies out of the NSFW folder">Not private</button><hr><button id="sMoveBtn" title="Put the ticked albums or songs in another folder inside the archive (same shelf). Undo is in Decisions.">Move to another folder…</button><button id="sTrash" class="trashb" title="Move the ticked archive copies to the Trash">Move to Trash…</button></div></details>
         <button id="sClear">Clear</button>
       </div>
       <section class="card" style="padding:6px 8px;overflow-x:auto">
@@ -2435,6 +2440,22 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
 
 
 
+<dialog class="panel" id="amDlg" aria-labelledby="amTitle" style="width:min(640px,94vw)">
+  <div class="row"><h2 id="amTitle" style="margin:0;color:var(--accent)">Move to another folder</h2></div>
+  <p class="small muted" id="amWhat"></p>
+  <label class="f"><span>Folder in the archive</span><input id="amDest" autocomplete="off" spellcheck="false" aria-describedby="amHelp"></label>
+  <span class="small muted" id="amHelp">Pick a folder below or type a new one. A move stays on its shelf, never replaces anything that's already there, and the source drives aren't touched.</span>
+  <div class="amlist" id="amList" role="listbox" aria-label="Folders"></div>
+  <div class="small" id="amPrev" aria-live="polite"></div>
+  <div class="actions" style="justify-content:flex-end;gap:10px"><button id="amCancel">Cancel</button><button class="primary" id="amGo" disabled>Move</button></div>
+</dialog>
+<dialog class="panel" id="nyDlg" aria-labelledby="nyTitle" style="width:min(860px,96vw)">
+  <div class="row"><h2 id="nyTitle" style="margin:0;color:var(--accent)">Not in the archive yet</h2><span style="flex:1"></span><button class="small" id="nyClose" aria-label="Close">Close</button></div>
+  <p class="small muted" style="margin:4px 0 10px">Files your sources have that aren't copied in: waiting for you in a plan, or a copy that failed. Tick the ones you want; only those are copied and checked. The source is only read.</p>
+  <div class="row" style="gap:8px"><input type="search" id="nyQ" placeholder="Find by name, folder or where it would go" style="flex:1" aria-label="Find"><span class="small muted" id="nyN"></span></div>
+  <div class="tablewrap" style="max-height:52vh;margin-top:8px"><table><thead><tr><th class="ck"><input type="checkbox" id="nyAll" aria-label="Tick all shown"></th><th>File</th><th>Goes to</th><th class="num">Size</th></tr></thead><tbody id="nyRows"></tbody></table></div>
+  <div class="actions" style="justify-content:flex-end;gap:10px;margin-top:10px"><span class="small muted" id="nySel" style="margin-right:auto"></span><button class="primary" id="nyGo" disabled>Copy into the archive</button></div>
+</dialog>
 <dialog class="panel" id="keepDlg" aria-labelledby="keepTitle" style="width:min(600px,94vw)">
   <div class="row"><h2 id="keepTitle" style="margin:0;color:var(--accent)">Where should these go?</h2></div>
   <p class="small muted" id="keepWhat"></p>
@@ -6121,6 +6142,7 @@ function renderChips() {
   $("#sSaveView").classList.toggle("primary", !!sEditView);
 }
 async function loadSearch(append) {
+  if (!append) nyCount();
   if (!append) { sOff = 0; sSel.clear(); sAll = false; }
   syncInputs(); renderChips();
   const r = await get(`/api/search?offset=${sOff}&limit=100&p=${encodeURIComponent(JSON.stringify(sq))}`);
@@ -6385,6 +6407,71 @@ $("#sSort").onchange = () => { sq.sort = $("#sSort").value; loadSearch(); };
 [["#sLenMin", "len_min"], ["#sLenMax", "len_max"], ["#sSizeMin", "size_min"], ["#sSizeMax", "size_max"], ["#sYearMin", "year_min"], ["#sYearMax", "year_max"]]
   .forEach(([id, k]) => $(id).oninput = () => { const v = $(id).value; if (v === "") delete sq[k]; else sq[k] = +v; sRefresh(); });
 $("#sNsfwOn").onclick = () => sNsfw(true);
+// ---- Move (inside the archive only): ticked albums move as whole folders, ticked songs on their own; always within one shelf
+let am = null;
+const AM_SHELF = p => { const x = (p || "").split("/"); return x[0] === "Music" && ["CD", "Hi-Res", "MP3"].includes(x[1]) ? x.slice(0, 2).join("/") : x[0]; };
+$("#sMoveBtn").onclick = async () => {
+  const album = (sq.group || "album") === "album", picked = sAll ? sRows : sRows.filter(r => sSel.has(r.key));
+  if (!picked.length) return;
+  if (picked.some(r => (r.path || r.folder || "").startsWith("NSFW"))) return alert("NSFW items move with Mark private / Not private.");
+  const first = album ? picked[0].folder : picked[0].path, shelf = AM_SHELF(first);
+  const n = sAll ? sRes.matched : picked.length, what = `${num(n)} ${album ? (n === 1 ? "album" : "albums") : (n === 1 ? "song" : "songs")}`;
+  am = { album, shelf, what, body: selBody(), seq: 0 };
+  $("#amWhat").innerHTML = `${what} from <b>${esc(shelf)}</b>. ${album ? "Each album moves as its whole folder, cover and lyrics included." : "Each song moves with its lyrics file."} Favorites, plays, tags, cassettes and views follow.`;
+  $("#amDest").value = shelf + "/"; $("#amPrev").textContent = ""; $("#amGo").disabled = true; $("#amGo").textContent = "Move";
+  $("#amDlg").showModal(); $("#amDest").focus(); amFolders();
+};
+async function amFolders() {
+  const v = $("#amDest").value.trim(), seq = ++am.seq;
+  const q = v.startsWith(am.shelf + "/") ? v.slice(am.shelf.length + 1) : v;
+  let r; try { r = await get(`/api/archive-folders?under=${encodeURIComponent(am.shelf)}&q=${encodeURIComponent(q.replace(/\/$/, ""))}`); } catch (e) { $("#amList").innerHTML = `<p class="small muted" style="padding:8px">${esc(e.message)}</p>`; return; }
+  if (seq !== am.seq) return;
+  $("#amList").innerHTML = r.folders.map(f => `<button type="button" role="option" data-amf="${esc(f)}" class="${f === v.replace(/\/$/, "") ? "on" : ""}"><span class="amd">${esc(am.shelf)}/</span>${esc(f.slice(am.shelf.length + 1))}</button>`).join("")
+    + (r.more ? `<p class="small muted" style="padding:6px 10px">${num(r.more)} more: type to narrow down</p>` : "") || `<p class="small muted" style="padding:8px 10px">No folder matches. Moving creates it.</p>`;
+  amPreview();
+}
+let amPT;
+function amPreview() { clearTimeout(amPT); amPT = setTimeout(async () => {
+  const dest = $("#amDest").value.trim().replace(/\/+$/, ""), seq = am.seq;
+  if (!dest || dest === am.shelf) { $("#amPrev").textContent = "Pick or type a folder."; $("#amGo").disabled = true; return; }
+  try { const r = await post("/api/archive-move", { ...am.body, dest, action: "preview" }); if (seq !== am.seq) return;
+    const why = {}; r.problems.forEach(p => why[p.why] = (why[p.why] || 0) + 1);
+    $("#amPrev").innerHTML = `${r.moves.length ? `<b>${num(r.moves.length)}</b> will move to <span class="path dest">${esc(r.dest)}</span>` : "Nothing would move."}${Object.entries(why).map(([w, k]) => `<div class="muted">${num(k)} left where ${k === 1 ? "it is" : "they are"}: ${esc(w)}</div>`).join("")}`;
+    $("#amGo").disabled = !r.moves.length; $("#amGo").textContent = r.moves.length ? `Move ${num(r.moves.length)}` : "Move";
+  } catch (e) { if (seq === am.seq) { $("#amPrev").innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`; $("#amGo").disabled = true; } }
+}, 250); }
+$("#amDest").oninput = () => amFolders();
+$("#amList").onclick = e => { const b = e.target.closest("[data-amf]"); if (!b) return; $("#amDest").value = b.dataset.amf; amFolders(); };
+$("#amCancel").onclick = () => $("#amDlg").close();
+$("#amGo").onclick = async () => {
+  const dest = $("#amDest").value.trim().replace(/\/+$/, ""); $("#amGo").disabled = true; $("#amGo").textContent = "Moving…";
+  try { const r = await post("/api/archive-move", { ...am.body, dest, action: "move" }); $("#amDlg").close();
+    toastUndo(`Moved ${num(r.moved)} to ${r.dest.split("/").pop()}${r.failed.length ? ` · ${num(r.failed.length)} left where they were` : ""}`, [r.decision]);
+    sSel.clear(); sAll = false; loadSearch(); lib = null;
+  } catch (e) { alert(e.message); $("#amGo").disabled = false; $("#amGo").textContent = "Move"; }
+};
+// ---- Not in the archive yet: files a source found that still wait to be copied; copy just the ticked ones
+let ny = { rows: [], sel: new Set() };
+async function nyCount() { try { const r = await get("/api/not-yet?limit=0"); $("#sNotYet").hidden = !r.matched; $("#sNotYet").textContent = `Not in the archive yet · ${num(r.matched)}`; } catch (e) {} }
+async function nyLoad() {
+  let r; try { r = await get("/api/not-yet?q=" + encodeURIComponent($("#nyQ").value.trim())); } catch (e) { $("#nyRows").innerHTML = `<tr><td colspan="4">${esc(e.message)}</td></tr>`; return; }
+  ny.rows = r.rows; $("#nyN").textContent = `${num(r.matched)} file${r.matched === 1 ? "" : "s"} · ${fmt(r.size)}`;
+  $("#nyRows").innerHTML = r.rows.map(x => `<tr><td class="ck"><input type="checkbox" data-nyk="${x.id}" ${ny.sel.has(x.id) ? "checked" : ""} ${x.online ? "" : "disabled"} aria-label="Tick ${esc(x.from.split("/").pop())}"></td>
+    <td><b>${esc(x.title || x.from.split("/").pop())}</b><div class="small muted">${esc(x.artist ? x.artist + " · " : "")}${esc(x.source)}: ${esc(x.from)}</div>${x.status === "error" ? `<div class="small" style="color:var(--bad)">Last copy failed: ${esc(x.note)}</div>` : x.low ? `<div class="small muted">Not sure where it goes: check the folder</div>` : ""}${x.online ? "" : `<div class="small muted">Its drive isn't plugged in</div>`}</td>
+    <td class="path">${esc(x.dest)}</td><td class="num mono">${fmt(x.size)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nothing is waiting.</td></tr>`;
+  nySel();
+}
+function nySel() { $("#nySel").textContent = ny.sel.size ? `${num(ny.sel.size)} ticked` : ""; $("#nyGo").disabled = !ny.sel.size; $("#nyGo").textContent = ny.sel.size ? `Copy ${num(ny.sel.size)} into the archive` : "Copy into the archive"; }
+$("#sNotYet").onclick = () => { ny.sel.clear(); $("#nyQ").value = ""; $("#nyDlg").showModal(); nyLoad(); };
+$("#nyClose").onclick = () => $("#nyDlg").close();
+let nyT; $("#nyQ").oninput = () => { clearTimeout(nyT); nyT = setTimeout(nyLoad, 250); };
+$("#nyRows").onchange = e => { const c = e.target.closest("[data-nyk]"); if (!c) return; const k = +c.dataset.nyk; c.checked ? ny.sel.add(k) : ny.sel.delete(k); nySel(); };
+$("#nyAll").onchange = e => { ny.rows.filter(x => x.online).forEach(x => e.target.checked ? ny.sel.add(x.id) : ny.sel.delete(x.id)); nyLoad(); };
+$("#nyGo").onclick = async () => {
+  if (!confirm(`Copy ${num(ny.sel.size)} file${ny.sel.size === 1 ? "" : "s"} into the archive?\n\nEach copy is checked against the original. The source is only read, never changed.`)) return;
+  try { const r = await post("/api/copy-in", { ids: [...ny.sel] }); $("#nyDlg").close(); toast(`Copying ${num(r.n)} into the archive: follow it in Jobs`); ny.sel.clear(); setTimeout(nyCount, 4000); }
+  catch (e) { alert(e.message); }
+};
 $("#sNsfwOff").onclick = () => sNsfw(false);
 $("#sFav").onchange = e => { if (e.target.checked) sq.fav = true; else delete sq.fav; loadSearch(); };
 $("#sNsfw").onchange = e => { if (e.target.checked) sq.nsfw = true; else { delete sq.nsfw; delete sq.nsfw_only; } loadSearch(); };

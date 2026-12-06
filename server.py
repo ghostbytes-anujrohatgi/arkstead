@@ -2768,6 +2768,94 @@ POST.update({"/api/import/pick": api_import_pick, "/api/import/start": api_impor
 
 GET.update({"/api/tidy": api_tidy, "/api/favorites": api_favorites, "/api/nsfw-mark": lambda qs: dict(_nsfw_job)})
 POST.update({"/api/nsfw-mark": api_nsfw_mark})
+
+
+# ---- Find & select: Move (inside the archive only) and Copy into the archive (files still only on a source)
+def _move_items(body):
+    if body.get("items"): return [{"path": str(x.get("path") or ""), "folder": bool(x.get("folder"))} for x in body["items"]][:5000]
+    q = body.get("query") or {}
+    rows = media.files_for(q, body.get("keys"))
+    if q.get("group", "album") == "album":           # albums move as whole folders: covers, lyrics and all
+        return [{"path": f, "folder": True} for f in dict.fromkeys(r["folder"] for r in rows)][:5000]
+    return [{"path": r["path"], "folder": False} for r in rows][:5000]
+
+
+def api_archive_move(body):
+    import archmove, decisions as D
+    items = _move_items(body)
+    if any(i["path"].startswith("NSFW/") for i in items) and not body.get("nsfw_ok"):
+        raise ValueError("NSFW items move with Mark private / Not private, or inside the NSFW tab")
+    pl = archmove.plan(items, body.get("dest") or "")
+    if body.get("action") != "move": return pl
+    if not pl["moves"]: raise ValueError(pl["problems"][0]["why"] if pl["problems"] else "nothing to move")
+    files, done, failed = archmove.run(pl["moves"], media.audit)
+    if files:
+        media.repath(files); media.forget([o for o, _ in files]); _reindex([n for _, n in files])
+        try:
+            import albums
+            for o, n, fol in done:
+                if fol: albums.moved(o, n)
+        except Exception: pass
+        try:
+            import vcd; vcd.rebuild_all(lambda *a: None)
+        except Exception: pass
+        uiapi.library_forget()
+    e = None
+    if done:
+        what = "%d album%s" % (len(done), "" if len(done) == 1 else "s") if done[0][2] else "%d song%s" % (len(done), "" if len(done) == 1 else "s")
+        e = D.log("archive-move", pl["dest"], "Moved %s inside the archive" % what, "to %s" % pl["dest"],
+                  {"moves": [{"old": n, "new": o, "folder": f} for o, n, f in done]})
+    return {"moved": len(done), "files": len(files), "failed": failed + pl["problems"], "decision": e and e["id"], "dest": pl["dest"]}
+
+
+def _undo_archive_move(e):
+    import archmove
+    back = [m for m in e["undo"].get("moves") or [] if os.path.exists(os.path.join(ARCHIVE, m["old"])) and not os.path.exists(os.path.join(ARCHIVE, m["new"]))]
+    if not back: raise ValueError("those have moved again or are gone, so there's nothing to put back")
+    files, done, failed = archmove.run(back, media.audit, why="undo: put back where it was", pin=False)
+    if files:
+        media.repath(files); media.forget([o for o, _ in files]); _reindex([n for _, n in files]); uiapi.library_forget()
+        try:
+            import albums
+            for o, n, fol in done:
+                if fol: albums.moved(o, n)
+        except Exception: pass
+    return "%d put back%s" % (len(done), " · %d couldn't" % len(failed) if failed else "")
+
+
+def api_archive_folders(qs):
+    """Folders inside one shelf, for the Move destination picker."""
+    import archmove
+    under = archmove.clean_rel((qs.get("under") or [""])[0]); q = (qs.get("q") or [""])[0].strip().lower()
+    c = media.db(ro=True)
+    try: fs = [r[0] for r in c.execute("SELECT DISTINCT folder FROM items WHERE folder=? OR folder LIKE ?", (under, under + "/%"))]
+    finally: c.close()
+    al = set()
+    for f in fs:
+        while f and f != under and f.startswith(under + "/"): al.add(f); f = os.path.dirname(f)
+    out = sorted((f for f in al if not q or q in f.lower()), key=lambda f: (f.count("/"), f.lower()))
+    return {"under": under, "folders": out[:80], "more": max(0, len(out) - 80)}
+
+
+def api_not_yet(qs):
+    import archmove
+    g = lambda k: (qs.get(k) or [""])[0]
+    return archmove.waiting(g("q"), g("kind"), int(g("limit") or 500))
+
+
+def api_copy_in(body):
+    import archmove
+    by = archmove.approve(body.get("ids") or [])
+    if not by: raise ValueError("those are already copied, or no longer waiting")
+    jobs_ = {}
+    for name, ids in by.items():
+        media.audit("approved", source=name, rows=len(ids), reason="ticked in Find & select", by="owner (web UI)")
+        jobs_[name] = start_job("apply", name, ("--ids", ",".join(str(i) for i in ids)))
+    return {"jobs": jobs_, "n": sum(len(v) for v in by.values())}
+
+
+GET.update({"/api/archive-folders": api_archive_folders, "/api/not-yet": api_not_yet})
+POST.update({"/api/archive-move": api_archive_move, "/api/copy-in": api_copy_in})
 POST.update({"/api/tidy": api_tidy_post, "/api/trash": api_trash})
 
 MOVIE_EXT = {"mp4", "m4v", "mkv", "mov", "avi", "mpg", "mpeg", "wmv", "webm", "ts", "m2ts", "vob"}
@@ -2864,6 +2952,7 @@ def api_decisions(qs):
             if r["way"] == "moot": r["note"] = "the notice changed since, so it shows again by itself"
         elif e["kind"] == "archive-accept": r["way"] = "undo"
         elif e["kind"] == "replaygain": r["way"] = "undo"
+        elif e["kind"] == "archive-move": r["way"] = "undo"
         elif e["kind"] == "lyrics-remove":
             tid = e["undo"].get("trash_id")
             if D.trash_has(tid): r["way"] = "undo"
@@ -2946,6 +3035,8 @@ def api_decisions_post(b):
         import lyrics as _L
         D.trash_restore(e["undo"]["trash_id"]); _L.restored(e["undo"]["path"])
         msg = "Lyrics put back"
+    elif e["kind"] == "archive-move":
+        msg = _undo_archive_move(e)
     elif e["kind"] == "set-aside":
         if (_disc_row(e["item"]) or {}).get("state") != "rejected": raise ValueError("%s isn't set aside any more" % e["item"])
         msg = _undo_set_aside(e)
