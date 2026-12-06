@@ -3,7 +3,7 @@
 Previews come from macOS Quick Look (qlmanage), which reads JPEG, HEIC, RAW (ORF, CR2, NEF…) and video poster
 frames. They are cached in _system/thumbs; the originals are only ever read. NSFW is never listed here.
 """
-import hashlib, os, sqlite3, subprocess, tempfile, threading, time
+import hashlib, os, re, sqlite3, subprocess, tempfile, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 from paths import SYSTEM, ARCHIVE
@@ -22,7 +22,7 @@ def _db():
 def listing(kind, q="", year="", month="", ext="", sort="new", offset=0, limit=200, nsfw=False, fav=False):
     """nsfw=True lists only the NSFW folder (the owner opened that tab; it's never mixed into the normal lists)."""
     if kind not in ("photo", "video"): raise ValueError("photos or videos")
-    priv = "(nsfw=1 OR top LIKE 'NSFW%')" if nsfw else "nsfw=0 AND top NOT LIKE 'NSFW%'"
+    priv = "(nsfw=1 OR top LIKE 'NSFW%')" if nsfw else "nsfw=0 AND top NOT LIKE 'NSFW%' AND " + NOT_MOVIE   # movies have their own page
     w, a = ["type=?", priv], [kind]
     if year: w.append("COALESCE(substr(date,1,4), year)=?"); a.append(str(year))
     if month: w.append("substr(date,6,2)=?"); a.append("%02d" % int(month))
@@ -44,6 +44,47 @@ def listing(kind, q="", year="", month="", ext="", sort="new", offset=0, limit=2
         c.close()
     return {"rows": rows, "matched": tot[0] or 0, "size": tot[1] or 0, "duration": tot[2] or 0,
             "years": [[y, n] for y, n in years if y], "exts": [[e, n] for e, n in exts if e], "months": [[m, n] for m, n in months if m]}
+
+
+NOT_MOVIE = "top NOT IN ('Movies','TV') AND path NOT LIKE 'Videos/Movies/%'"
+POSTER = ("poster", "folder", "cover", "movie")
+_YEAR = re.compile(r"\((\d{4})\)")
+
+
+def movies():
+    """One card per movie folder, from Movies/<Title> (the disc station) and Videos/Movies/<Title> ("This is a movie…").
+    Main film = the longest video; Extras/ and other videos count as extras; a poster/folder/cover picture is used
+    when there is one, else a frame of the film. Nothing is read beyond the index."""
+    c = _db(); c.row_factory = sqlite3.Row
+    try:
+        rows = [dict(r) for r in c.execute(
+            "SELECT path, name, ext, type, size, duration, width, height, mtime FROM items WHERE nsfw=0 AND "
+            "(top='Movies' OR path LIKE 'Videos/Movies/%') AND type IN ('video','artwork','photo')")]
+    finally:
+        c.close()
+    by = {}
+    for r in rows:
+        parts = r["path"].split("/")
+        root = parts[:3] if parts[0] == "Videos" else parts[:2]
+        if len(parts) <= len(root): continue                     # a file sitting loose in Movies/
+        m = by.setdefault("/".join(root), {"folder": "/".join(root), "files": [], "pics": []})
+        (m["files"] if r["type"] == "video" else m["pics"]).append(r)
+    out = []
+    for f, m in by.items():
+        if not m["files"]: continue
+        main = max(m["files"], key=lambda r: (r["duration"] or 0, r["size"] or 0))
+        name = f.split("/")[-1]
+        y = _YEAR.search(name)
+        title = re.sub(r"\s*\[[A-Z]+-\d+\]\s*$", "", _YEAR.sub("", name)).strip(" -") or name
+        pic = next((p for k in POSTER for p in m["pics"] if os.path.splitext(p["name"])[0].lower() == k), None)
+        h = main["height"] or 0
+        disc = any("/Disc/" in r["path"] or r["ext"] in ("iso",) for r in m["files"]) or os.path.isdir(os.path.join(ARCHIVE, f, "Disc"))
+        out.append({"folder": f, "title": title, "year": y.group(1) if y else "", "main": main["path"], "ext": main["ext"],
+                    "duration": main["duration"] or 0, "height": h, "res": "4K" if h >= 2000 else "HD" if h >= 700 else "SD" if h else "",
+                    "extras": len(m["files"]) - 1, "size": sum(r["size"] or 0 for r in m["files"]), "disc": disc,
+                    "poster": pic["path"] if pic else "", "added": max(r["mtime"] or 0 for r in m["files"])})
+    out.sort(key=lambda m: m["title"].lower())
+    return {"movies": out}
 
 
 def thumb(rel, size=360, nsfw=False):
