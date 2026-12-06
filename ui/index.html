@@ -658,7 +658,7 @@ details.buy>summary::-webkit-details-marker{display:none}
 @media (max-width:620px){.qcwrap{grid-template-columns:1fr}.qcart{max-width:220px;margin:0 auto}}
 .qcart{position:relative}
 .qcart .reel{transform-box:fill-box;transform-origin:center}
-.qcart.busy .reel{animation:cxReel 1.1s linear infinite}
+.qcart.busy .cart{animation:qcBreathe 1.4s ease-in-out infinite}@keyframes qcBreathe{50%{opacity:.7}}
 .qcart.made svg{animation:cxEject .45s var(--ease) forwards}
 .qcart .cart{transition:transform .25s var(--ease)}
 .qcart.picked .cart{animation:qcPop .4s var(--ease)}
@@ -678,7 +678,7 @@ details.buy>summary::-webkit-details-marker{display:none}
 .qcsw button{width:22px;height:22px;min-height:0;padding:0;border-radius:50%;border:2px solid transparent}
 .qcsw button.on{border-color:var(--ink)}
 .qcbtn{min-height:34px;padding:0 12px;font-size:13px}
-@media (prefers-reduced-motion:reduce){.qcart.busy .reel,.qcart.made svg,.qcart.picked .cart,.qcpick{animation:none}}
+@media (prefers-reduced-motion:reduce){.qcart.busy .cart,.qcart.made svg,.qcart.picked .cart,.qcpick{animation:none}}
 .apmiss ol{margin:6px 0 0;padding-left:22px;display:grid;gap:2px}
 .apmiss li{display:flex;justify-content:space-between;gap:10px;align-items:center}
 .apmiss li>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -701,7 +701,7 @@ details.buy>summary::-webkit-details-marker{display:none}
 .dcart.insert svg{animation:cxInsert .5s var(--ease) both}
 .dcart.insert .reel{transform-box:fill-box;transform-origin:center;animation:cxReel .9s .25s linear 2}
 .dcart.eject svg,.dcart.eject .clabel{animation:cxEject .32s var(--ease) forwards}
-.dctile.on .reel{transform-box:fill-box;transform-origin:center;animation:cxReel 2.4s linear infinite}
+.dctile .reel{transform-box:fill-box;transform-origin:center}
 .dcrules{margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:var(--sunk);border-left:4px solid var(--cc,var(--accent));display:grid;gap:10px;animation:rise .25s var(--ease) both}
 .dcrules .lbl{font-size:12px;color:var(--muted);min-width:110px}
 .dcrules .ln{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;align-items:center}
@@ -737,6 +737,14 @@ details.buy>summary::-webkit-details-marker{display:none}
 .cart{container-type:inline-size}
 .cass .reel{transform-box:fill-box;transform-origin:center}
 .cass.writing .reel{animation:reel 1.6s linear infinite}
+/* Reels turn only while the cassette plays or sits in a plugged-in player; picked or dragged, it lifts and holds still */
+.reel{transform-box:fill-box;transform-origin:center}
+.cass.in .reel,.cxlive .reel,.dptile.live .reel,.dctile.live .reel{animation:reel 4s linear infinite}
+.cxplay .reel{animation:reel 1.9s linear infinite}
+.dppick svg,.dptile .dpart svg,.dctile .cart svg,.cxli .cart svg{transition:transform .2s var(--ease),filter .2s var(--ease)}
+.dppick:hover:not(:disabled) svg,.dppick:focus-visible svg,.dppick.dragging svg,.dptile.sel .dpart svg,.dptile.dragging .dpart svg,.dctile.on .cart svg{transform:translateY(-5px) rotate(-1.5deg);filter:drop-shadow(0 8px 9px rgba(0,0,0,.45))}
+.dppick:hover .reel,.dppick:focus-visible .reel,.dppick.dragging .reel,.dptile.sel .reel,.dptile.dragging .reel,.dctile.on .reel{animation:none!important}
+@media (prefers-reduced-motion:reduce){.cass.in .reel,.cxlive .reel,.dptile.live .reel,.dctile.live .reel,.cxplay .reel{animation:none}.dppick svg,.dptile .dpart svg,.dctile .cart svg{transition:none}}
 @keyframes reel{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.cass.writing .reel{animation:none}.cass:hover{transform:none}}
 .cswatch{display:flex;gap:8px;flex-wrap:wrap}
@@ -1974,7 +1982,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
 
   <section class="card span12" data-page="decisions">
     <div class="row" style="flex-wrap:wrap;gap:10px"><b id="dcCount"></b><span style="flex:1"></span><label class="small"><input type="checkbox" id="dcCan"> Only ones I can undo</label></div>
-    <div class="tablewrap" style="max-height:none;margin-top:10px"><table class="dctbl"><thead><tr><th>When</th><th>Item</th><th>Decision</th><th>What it did</th><th style="text-align:right">Way back</th></tr></thead><tbody id="dcRows"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table></div>
+    <div class="tablewrap" style="max-height:none;margin-top:10px"><table class="dctbl"><thead><tr><th>When</th><th>Item</th><th>Decision</th><th>What it did</th><th style="text-align:right">Way back</th></tr></thead><tbody id="decRows"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table></div>
     <p class="small muted" style="margin:10px 0 0">Each decision and each undo is also a line in the <a href="#/audit">Audit log</a>.</p>
   </section>
   <section class="card span12" data-page="check">
@@ -3416,7 +3424,7 @@ function dpTileHtml(t, sl) {
   const c = (dpLive.cassettes || []).find(x => x.id === sl.id) || { id: sl.id, name: sl.id, count: 0 };
   const f = ((c.devices || []).find(x => x.id === t.id) || {}).fit, sel = dpSel[t.id] === c.id;
   const use = sl.use && (c.playlists || []).find(p => p.id === sl.use);
-  return `<div class="dptile ${sel ? "sel" : ""}" role="button" tabindex="0" draggable="true" aria-pressed="${sel}" data-dpslot="${esc(t.id)}|${esc(c.id)}" data-dpdrag="${esc(c.id)}" data-dpfrom="${esc(t.id)}" data-dpdrop="${esc(t.id)}|${esc(c.id)}" title="Tap to swap or take out · drag another cassette here to swap">
+  return `<div class="dptile ${sel ? "sel" : ""} ${t.connected ? "live" : ""}" role="button" tabindex="0" draggable="true" aria-pressed="${sel}" data-dpslot="${esc(t.id)}|${esc(c.id)}" data-dpdrag="${esc(c.id)}" data-dpfrom="${esc(t.id)}" data-dpdrop="${esc(t.id)}|${esc(c.id)}" title="Tap to swap or take out · drag another cassette here to swap">
     <button class="x" data-dpout="${esc(t.id)}|${esc(c.id)}" aria-label="Take ${esc(c.name)} out" title="Take it out">×</button>
     <span class="dpart">${cassetteSvg(c.color || "#5cc8ff")}</span><span class="nm">${esc(c.name)}</span>
     <span class="sub">${use ? `${esc(use.name)} · ${num(use.paths.length)}` : num(c.count)} songs${f ? f.trimmed ? ` · <span style="color:var(--warn)">${num(f.kept)} fit</span>` : " · all fit" : ""}</span></div>`;
@@ -7184,7 +7192,7 @@ function renderCxTable(list) {
   const arrow = k => cxSortK === k ? (cxSortDir > 0 ? " ▴" : " ▾") : "";
   $("#cxTable").innerHTML = `<thead><tr><th style="width:72px"><span class="sr-only">Cassette picture</span></th>${H.map(([k, l]) => `<th ${/count|duration|bytes|versions/.test(k) ? 'class="num"' : ""} aria-sort="${cxSortK === k ? (cxSortDir > 0 ? "ascending" : "descending") : "none"}">${k === "source" ? l : `<button data-cxsort="${k}">${l}${arrow(k)}</button>`}</th>`).join("")}<th><span class="sr-only">Actions</span></th></tr></thead><tbody>${list.map(c => {
     const src = c.source || {}, lu = cxLastUse(c);
-    return `<tr class="${c.id === cxSel ? "on" : ""}"><td><button class="cxtart" data-cxopen2="${esc(c.id)}" aria-label="Open ${esc(c.name)}" tabindex="-1">${cassetteSvg(c.color || "#5cc8ff")}</button></td><td><button class="linkish" data-cxopen2="${esc(c.id)}" style="background:none;border:0;padding:0;min-height:0;font-weight:700;color:inherit;text-align:left"><span class="cxsw" style="background:${esc(c.color || "#5cc8ff")}"></span>${esc(c.name)}</button>${c._hits ? `<button class="cxhit" data-cxhits="${esc(c.id)}" style="background:none;border:0;padding:0;min-height:0">♪ ${num(c._hits)} matching song${c._hits > 1 ? "s" : ""}</button>` : ""}</td>
+    return `<tr class="${c.id === cxSel ? "on" : ""}"><td><button class="cxtart ${c.connected ? "cxlive" : ""}" data-cxopen2="${esc(c.id)}" aria-label="Open ${esc(c.name)}" tabindex="-1">${cassetteSvg(c.color || "#5cc8ff")}</button></td><td><button class="linkish" data-cxopen2="${esc(c.id)}" style="background:none;border:0;padding:0;min-height:0;font-weight:700;color:inherit;text-align:left"><span class="cxsw" style="background:${esc(c.color || "#5cc8ff")}"></span>${esc(c.name)}</button>${c._hits ? `<button class="cxhit" data-cxhits="${esc(c.id)}" style="background:none;border:0;padding:0;min-height:0">♪ ${num(c._hits)} matching song${c._hits > 1 ? "s" : ""}</button>` : ""}</td>
       <td>${(c.tags || []).map(t => `<button class="chip" data-cxtag="${esc(t)}" style="min-height:0">${esc(t)}</button>`).join(" ")}</td>
       <td class="num">${num(c.count)}</td><td class="num">${c.duration ? fmtDurL(c.duration) : ""}</td><td class="num">${fmt(c.bytes)}</td>
       <td class="small">${src.kind === "view" ? "view · " : src.kind === "search" ? "search · " : "fixed · "}${esc(src.name || "")}</td>
@@ -7227,7 +7235,7 @@ function renderCxList() {
   if (cxMode === "list") {        // the original layout: the list on the left, the open cassette beside it
     if (!shown.some(c => c.id === cxSel)) { cxSel = shown[0] ? shown[0].id : null; cxSongF = "all"; }
     $("#cxList").innerHTML = shown.map(c => { const ds = c.devices || [], trim = c._trim;
-      return `<button class="cxli ${c.id === cxSel ? "on" : ""}" data-cxpick="${esc(c.id)}" aria-pressed="${c.id === cxSel}"><span class="cart">${cassetteSvg(c.color || "#5cc8ff")}</span>
+      return `<button class="cxli ${c.id === cxSel ? "on" : ""} ${c.connected ? "cxlive" : ""}" data-cxpick="${esc(c.id)}" aria-pressed="${c.id === cxSel}"><span class="cart">${cassetteSvg(c.color || "#5cc8ff")}</span>
       <span style="min-width:0"><b>${esc(c.name)}</b><span class="small muted" style="display:block">${num(c.count)} songs · ${ds.length ? `on ${ds.length} player${ds.length > 1 ? "s" : ""}` : "not on a player"}${trim ? ` · <span style="color:var(--warn)">trimmed</span>` : ""}</span>${c._hits ? `<span class="cxhit">♪ ${num(c._hits)} matching song${c._hits > 1 ? "s" : ""}</span>` : ""}</span></button>`; }).join("") || `<p class="small muted">${cs.length ? "No cassette matches." : "No cassettes yet."}</p>`;
     const pg = $("#cxPage");
     if (!cxSel) { pg.hidden = true; return; }
@@ -7701,7 +7709,7 @@ function renderDcRows() {
   const songsOf = (c, sl) => { const p = sl && sl.use && (c.playlists || []).find(x => x.id === sl.use); return p ? `${esc(p.name)} · ${num(p.paths.length)}` : `${num(c.count)} songs`; };
   const deck = dcSlots.map(sl => { const c = all.find(x => x.id === sl.id); if (!c) return "";
       const f = ((c.devices || []).find(x => x.id === dcFor) || {}).fit;
-      return `<div class="dctile ${dcFocus === c.id ? "on" : ""}" role="button" tabindex="0" aria-pressed="${dcFocus === c.id}" data-dcfocus="${esc(c.id)}" style="--cc:${esc(c.color || "#5cc8ff")}" title="Tap to see how ${esc(c.name)} goes on">
+      return `<div class="dctile ${dcFocus === c.id ? "on" : ""} ${d.connected ? "live" : ""}" role="button" tabindex="0" aria-pressed="${dcFocus === c.id}" data-dcfocus="${esc(c.id)}" style="--cc:${esc(c.color || "#5cc8ff")}" title="Tap to see how ${esc(c.name)} goes on">
         <button class="x" data-dcout="${esc(c.id)}" aria-label="Take ${esc(c.name)} out" title="Take it out">×</button>
         <div class="cart dcart ${dcJustIn === c.id ? "insert" : ""}">${cassetteArt(c.name, c.color || "#5cc8ff")}</div>
         <span class="nm">${esc(c.name)}</span><span class="sub">${songsOf(c, sl)}${f && f.trimmed ? ` · <span style="color:var(--warn)">${num(f.kept)} fit</span>` : f ? " · all fit" : ""}</span></div>`; }).join("")
@@ -8008,20 +8016,31 @@ document.addEventListener("click", async e => {
 // ---------------- Cassettes (shared drawing + the make / change dialog)
 let cEdit = null, cPending = null, cColor = null, cQuery = null, cBack = null;
 const C_COLORS = ["#5cc8ff", "#7ad6c8", "#ffc24a", "#ff8a7a", "#a99bff", "#9be36b", "#f2f2f2", "#ff7ac8"];
-function cassetteSvg(color, writing) {
-  const reel = (cx) => `<g class="reel"><circle cx="${cx}" cy="61" r="11" fill="#e9e4d6"/><circle cx="${cx}" cy="61" r="4" fill="#1b2232"/>${[0, 60, 120, 180, 240, 300].map(a => { const r = a * Math.PI / 180; return `<rect x="${cx - 1.2}" y="${61 - 9.5}" width="2.4" height="4" rx="1" fill="#1b2232" transform="rotate(${a} ${cx} 61)"/>`; }).join("")}</g>`;
+let cxClipN = 0;
+function cassetteSvg(color, writing, opts) {   // a real-looking cassette: toothed hubs, tape wound on two spools seen through the window, guide rollers below
+  const p = Math.max(0, Math.min(1, (opts && opts.wound) ?? 0.32)), lr = 9.5 + 5.5 * (1 - p), rr = 9.5 + 5.5 * p, id = "cxw" + (++cxClipN);
+  const teeth = [0, 60, 120, 180, 240, 300].map(a => `<path d="M-1.3 -4.6 L1.3 -4.6 L0.9 -2.6 L-0.9 -2.6 Z" fill="#e9e4d6" transform="rotate(${a})"/>`).join("");
+  const hub = cx => `<g transform="translate(${cx} 61)"><g class="reel"><circle r="7.6" fill="#e9e4d6"/><circle r="5.3" fill="#141c2b"/>${teeth}<circle r="7.6" fill="none" stroke="#b9b2a2" stroke-width=".8"/></g></g>`;
+  const spool = (cx, r) => `<circle cx="${cx}" cy="61" r="${r.toFixed(1)}" fill="#6a4630"/><circle cx="${cx}" cy="61" r="${(r - 1.6).toFixed(1)}" fill="none" stroke="#8a6044" stroke-width=".8" stroke-dasharray="2 2.5"/><circle cx="${cx}" cy="61" r="${r.toFixed(1)}" fill="none" stroke="#2a1b13" stroke-width=".8"/>`;
   return `<svg viewBox="0 0 200 128" aria-hidden="true">
+    <defs><clipPath id="${id}"><rect x="48" y="45" width="104" height="32" rx="16"/></clipPath></defs>
     <rect x="3" y="3" width="194" height="122" rx="12" fill="#1c2740" stroke="${color}" stroke-width="3"/>
-    ${[[12, 12], [188, 12], [12, 116], [188, 116]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#0b1220"/><path d="M${x - 2} ${y}h4" stroke="#3a4a66" stroke-width="1"/>`).join("")}
+    <rect x="7.5" y="7.5" width="185" height="113" rx="9" fill="none" stroke="#ffffff" stroke-opacity=".05" stroke-width="1.5"/>
+    ${[[12, 12], [188, 12], [12, 116], [188, 116], [100, 120]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#0b1220"/><path d="M${x - 2} ${y}h4" stroke="#3a4a66" stroke-width="1"/>`).join("")}
     <rect x="18" y="14" width="164" height="66" rx="6" fill="#f4efe2"/>
     <rect x="18" y="14" width="164" height="10" rx="5" fill="${color}"/><rect x="18" y="19" width="164" height="5" fill="${color}"/>
-    <path d="M24 44 H176" stroke="#d9d2c0" stroke-width="1"/>
-    <rect x="50" y="48" width="100" height="26" rx="13" fill="#0b1220"/>
-    <path d="M83 61 H117" stroke="#3b2b20" stroke-width="7" stroke-linecap="round" opacity=".55"/>
-    ${reel(72)}${reel(128)}
+    <path d="M24 34 H176" stroke="#d9d2c0" stroke-width="1"/>
+    <text x="171" y="33" font-family="Lexend, system-ui, sans-serif" font-size="8" font-weight="700" fill="#b4ab96" text-anchor="end">A</text>
+    <rect x="46" y="43" width="108" height="36" rx="18" fill="#d9d2c0"/>
+    <g clip-path="url(#${id})"><rect x="48" y="45" width="104" height="32" fill="#121a2b"/>${spool(72, lr)}${spool(128, rr)}
+      <path d="M72 ${(61 + lr).toFixed(1)} L128 ${(61 + rr).toFixed(1)}" stroke="#6a4630" stroke-width="1.3"/>
+      <path d="M58 47 L74 75 M66 47 L82 75" stroke="#ffffff" stroke-opacity=".07" stroke-width="5"/></g>
+    ${hub(72)}${hub(128)}
     <path d="M42 125 L54 96 H146 L158 125 Z" fill="#141d31" stroke="#2a3850" stroke-width="1.5"/>
-    <circle cx="74" cy="112" r="4" fill="#0b1220"/><circle cx="126" cy="112" r="4" fill="#0b1220"/>
-    <rect x="94" y="104" width="12" height="7" rx="2" fill="#0b1220"/>
+    <path d="M57 103 H143" stroke="#6a4630" stroke-width="1.8"/>
+    <circle cx="57" cy="106" r="3.2" fill="#2a3850"/><circle cx="143" cy="106" r="3.2" fill="#2a3850"/>
+    <circle cx="74" cy="114" r="4" fill="#0b1220"/><circle cx="126" cy="114" r="4" fill="#0b1220"/>
+    <rect x="93" y="105" width="14" height="8" rx="2" fill="#0b1220"/><rect x="96" y="108" width="8" height="3" rx="1" fill="#2a3850"/>
   </svg>`;
 }
 function cassetteArt(label, color, sub, writing) {
@@ -8653,7 +8672,14 @@ function dkProg() {
   if (!tot) return (plI + (v.duration ? cur / v.duration : 0)) / plQ.length;
   return (plQ.slice(0, plI).reduce((a, x) => a + (x.secs || 0), 0) + cur) / tot;
 }
+function cxPlayMark() {   // the cassette that is playing turns its reels wherever it is drawn
+  const v = plEl(), id = plCx && plQ.length && !v.paused ? plCx.id : null;
+  const want = id ? new Set(document.querySelectorAll(["data-cxpick", "data-cxopen2", "data-dcfocus", "data-dpdrag"].map(a => `[${a}="${CSS.escape(id)}"]`).join(","))) : new Set();
+  document.querySelectorAll(".cxplay").forEach(n => { if (!want.has(n)) n.classList.remove("cxplay"); });
+  want.forEach(n => n.classList.add("cxplay"));
+}
 function dkTick() {
+  cxPlayMark();
   const v = plEl(), p = Math.max(0, Math.min(1, dkProg())), lr = 13 + 6 * (1 - p), rr = 13 + 6 * p, on = !!plCx && !!plQ.length && !v.paused;
   document.querySelectorAll(".dkc.live").forEach(s => {
     const set = (q, a, val) => { const n = s.querySelector(q); if (n) n.setAttribute(a, val.toFixed(1)); };
@@ -8825,7 +8851,7 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#deckPop").hidden) { dkToggle(false); $("#deckBtn").focus(); } });
 addEventListener("resize", () => { if (!$("#deckPop").hidden) dkPlace(); });
 ["play", "pause", "ended", "loadedmetadata", "emptied"].forEach(ev => plOn(ev, deckRender));
-plOn("timeupdate", dkTick);
+plOn("timeupdate", dkTick); ["play", "pause", "ended"].forEach(ev => plOn(ev, cxPlayMark));
 if (!dev) get("/api/devices").then(d => { if (!dev) dev = d; deckRender(); }).catch(() => {});
 // when the top of the page scrolls away, the deck floats in the top corner so it's always one click away
 $("#abGo").onclick = () => openGoto();
@@ -9495,10 +9521,10 @@ function toastUndo(text, ids) {
 const DC_WHEN = at => { if (!at) return "—"; const d = new Date(at), t = new Date(); if (isNaN(d)) return at.slice(0, 10);
   return d.toDateString() === t.toDateString() ? "today " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
 async function loadDecisions() {
-  let r; try { r = await get("/api/decisions"); } catch (e) { $("#dcRows").innerHTML = `<tr><td colspan="5">${esc(e.message)}</td></tr>`; return; }
+  let r; try { r = await get("/api/decisions"); } catch (e) { $("#decRows").innerHTML = `<tr><td colspan="5">${esc(e.message)}</td></tr>`; return; }
   const only = $("#dcCan").checked, rows = r.rows.filter(x => !only || ["undo", "bring-back"].includes(x.way));
   $("#dcCount").textContent = `${num(r.rows.length)} decision${r.rows.length === 1 ? "" : "s"} · ${num(r.can_undo)} can be undone`;
-  $("#dcRows").innerHTML = rows.length ? rows.map(x => `<tr class="${x.way === "undone" ? "undone" : ""}"><td class="small" style="white-space:nowrap">${esc(DC_WHEN(x.at))}</td>
+  $("#decRows").innerHTML = rows.length ? rows.map(x => `<tr class="${x.way === "undone" ? "undone" : ""}"><td class="small" style="white-space:nowrap">${esc(DC_WHEN(x.at))}</td>
     <td class="mono" style="white-space:nowrap">${esc(x.item)}</td><td>${esc(x.title)}</td>
     <td class="small">${esc(x.did)}${x.note ? `<div class="muted">${esc(x.note)}</div>` : ""}</td>
     <td class="way">${x.way === "undo" ? `<button class="small" data-dcundo="${esc(x.id)}">Undo</button>` : x.way === "bring-back" ? `<button class="small" data-dcback="${esc(x.key)}">Bring back</button>`
