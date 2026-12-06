@@ -7145,7 +7145,7 @@ async function vcdPlayFrom(n) {
   const ts = vcdCur.tracks.filter(t => t.path), i = Math.max(0, ts.findIndex(t => t.n === n));
   const r = await get("/api/playlist?" + ts.map(t => "p=" + encodeURIComponent(t.path)).join("&"));
   if (!r.items.length) return toast("Nothing playable");
-  dkPark(); plQ = r.items; plI = Math.min(i, r.items.length - 1); plStart();
+  dkPark(); plQ = r.items; plI = Math.min(i, r.items.length - 1); plStart(n != null);
 }
 $("#vcdClose").onclick = () => $("#vcdSheet").close();
 $("#vcdPlay").onclick = () => vcdPlayFrom(-1);
@@ -8767,7 +8767,15 @@ function plFade(to, ms) {
   else { clearInterval(plFadeT); const from = v.volume, t0 = performance.now(); plFadeT = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); try { v.volume = from + (to - from) * k; } catch (e) {} if (k >= 1) clearInterval(plFadeT); }, 25); }
   return new Promise(r => setTimeout(r, ms));
 }
-function plStart() {
+// Disliked songs and songs on a break are skipped when the player moves on by itself; a song you pick still plays
+const plMarked = it => !!it && it.kind !== "video" && !!it.path && (MARKS.dis.has(it.path) || MARKS.tired.has(it.path));
+function plStep(from, dir) { for (let j = from + dir; j >= 0 && j < plQ.length; j += dir) if (!plMarked(plQ[j])) return j; return -1; }
+function plStart(pick) {
+  if (!pick && plQ.length > 1 && plMarked(plQ[plI])) {
+    const j = plStep(plI, 1);
+    if (j < 0) return toast("Every song left here is disliked or on a break, so nothing plays. Tap one to play it anyway.");
+    plI = j;
+  }
   const it = plQ[plI], v = plEl();
   $("#player").hidden = false;
   $("#player").classList.toggle("vid", it.kind === "video");
@@ -8777,7 +8785,7 @@ function plStart() {
   $("#plBig").hidden = $("#plUndock").hidden = it.kind !== "video"; $("#plEq").hidden = it.kind === "video";
   $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, it.album].filter(Boolean).join(" — ") || it.path.split("/").slice(-3, -1).filter(x => !/^(_Unidentified|Floating songs)$/.test(x)).join(" / ")} · ${it.better ? `best copy: ${it.better}` : (it.ext || "").toUpperCase()}`;
   if (plCx && it.artist) $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, (dkCass() || {}).name].filter((v, i, a) => v && a.indexOf(v) === i).join(" · ")}`;
-  $("#plPrev").disabled = $("#pmPrev").disabled = plI === 0; $("#plNext").disabled = $("#pmNext").disabled = plI >= plQ.length - 1;
+  $("#plPrev").disabled = $("#pmPrev").disabled = plStep(plI, -1) < 0; $("#plNext").disabled = $("#pmNext").disabled = plStep(plI, 1) < 0;
   plQualRender(it);
   setTimeout(() => { deckRender(); plDockApply(); lyrFollow(); });
   $("#plDock").hidden = it.kind === "video"; $("#plLyr").hidden = it.kind === "video";
@@ -8791,10 +8799,10 @@ function plStart() {
   else { clearInterval(plFadeT); const g = eqA && eqA.fade; if (g) { g.gain.cancelScheduledValues(0); g.gain.value = 1; } v.volume = 1; }
   v.play().catch(() => {});
 }
-plOn("ended", () => { if (plI < plQ.length - 1) { plI++; plStart(); } });
+plOn("ended", () => { const j = plStep(plI, 1); if (j >= 0) { plI = j; plStart(); } });
 plOn("error", () => { if (plEl().getAttribute("src")) { $("#plNo").hidden = false; plEl().hidden = true; } });
-$("#plPrev").onclick = () => { if (plI > 0) { plI--; plStart(); } };
-$("#plNext").onclick = () => { if (plI < plQ.length - 1) { plI++; plStart(); } };
+$("#plPrev").onclick = () => { const j = plStep(plI, -1); if (j >= 0) { plI = j; plStart(); } };
+$("#plNext").onclick = () => { const j = plStep(plI, 1); if (j >= 0) { plI = j; plStart(); } };
 $("#plClose").onclick = () => { dkPark(); const v = plEl(); v.pause(); v.removeAttribute("src"); v.load(); $("#player").hidden = true; deckRender(); plDockApply(); };
 $("#plOpen").onclick = () => post("/api/open", { path: plQ[plI].path }).then(() => { plEl().pause(); toast("Opened in your default player"); }).catch(e => alert(e.message));
 $("#plShare").onclick = () => { const it = plQ[plI]; if (it) openShare(it.kind === "video" ? "movie" : "track", it.path); };
@@ -8871,7 +8879,7 @@ async function cxPlay(id, plId, at, t) {
   plCx = { id, pl: pl ? pl.id : null }; dkResume = null;
   try { const m = dkLately(); m[id] = Date.now(); localStorage.setItem("dkLately", JSON.stringify(m)); } catch (e) {}
   if (t && plQ[plI] && plQ[plI].path === at) { const v = plEl(); v.addEventListener("loadedmetadata", () => { v.currentTime = Math.min(t, (v.duration || t) - 1); }, { once: true }); }
-  plStart();
+  plStart(!!at);
 }
 function deckRender() {
   const cs = (dev && dev.cassettes) || [], park = dkParked(), c = dkCass() || park, it = plQ[plI], v = plEl();
@@ -9748,7 +9756,7 @@ async function discPlay(folder, i) {
     const it = await discItems(folder); if (!it.length) return toast("Nothing playable in that folder");
     const v = plEl();
     if (plQ === it && plI === i && !$("#player").hidden) { v.paused ? v.play().catch(() => {}) : v.pause(); return; }
-    dkPark(); plQ = it; plI = Math.max(0, Math.min(i, it.length - 1)); plStart();
+    dkPark(); plQ = it; plI = Math.max(0, Math.min(i, it.length - 1)); plStart(true);
   } catch (e) { alert(e.message); }
 }
 function discMark() {
