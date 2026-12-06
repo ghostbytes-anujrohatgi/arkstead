@@ -765,6 +765,17 @@ def api_disc(body):
             if em: cur["gnudb_email"] = em
             else: cur.pop("gnudb_email", None)
         if "acoustid_auto" in body: cur["acoustid_auto"] = bool(body["acoustid_auto"])
+        if "lookup_order" in body:            # Identify music: which service is asked first
+            import onlinelookup
+            lo = body["lookup_order"] or {}
+            for grp, allowed in (("disc", onlinelookup.DISC_ORDER), ("name", onlinelookup.NAME_ORDER)):
+                v = lo.get(grp)
+                if v is not None and sorted(v) != sorted(allowed): raise ValueError("the look-up order must list each service once")
+            cur["lookup_order"] = {g: lo.get(g) or (cur.get("lookup_order") or {}).get(g) for g in ("disc", "name") if lo.get(g) or (cur.get("lookup_order") or {}).get(g)}
+        if "lookup_off" in body:
+            off = sorted(set(str(x) for x in body["lookup_off"] or []))
+            if not set(off) <= {"musicbrainz", "gnudb", "deezer", "itunes"}: raise ValueError("unknown look-up service")
+            cur["lookup_off"] = off
         if "acoustid_key" in body:            # shared with Identify music (config/acoustid.key, owner-only)
             k = str(body["acoustid_key"] or "").strip()
             kf = os.path.join(SYSTEM, "config", "acoustid.key")
@@ -779,10 +790,10 @@ def api_disc(body):
         with open(tmp, "w") as f: json.dump(cur, f)
         os.replace(tmp, path)
         cur = dict(cur, acoustid_key_set=_acoustid_key_set())
-        changed = [k for k in ("gnudb_email", "acoustid_key", "acoustid_auto") if k in body]
+        changed = [k for k in ("gnudb_email", "acoustid_key", "acoustid_auto", "lookup_order", "lookup_off") if k in body]
         if changed:   # which setting changed, never the e-mail or key itself
             media.audit("lookup-settings", changed=changed, gnudb_email_set=bool(cur.get("gnudb_email")), acoustid_key_set=cur["acoustid_key_set"],
-                        acoustid_auto=cur.get("acoustid_auto") is not False, by="owner (web UI)")
+                        acoustid_auto=cur.get("acoustid_auto") is not False, lookup_order=cur.get("lookup_order"), lookup_off=cur.get("lookup_off"), by="owner (web UI)")
         _cache.pop("discs", None)
         return {"ok": True, "settings": cur}
     if act == "acoustid-test":   # fingerprint one track of the most recent ripped CD and ask AcoustID about it

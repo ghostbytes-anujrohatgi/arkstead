@@ -374,6 +374,24 @@ def rip_audio(c, disc_id, dev, disc_log):
         rip_guard = None
 
 
+def _gnudb_step(tocstr, n_tracks, disc_log):
+    """Ask GnuDB about the disc's layout; a usable answer (same track count) becomes the disc's name, marked 'please verify'."""
+    g = onlinelookup.gnudb(tocstr, settings()["gnudb_email"])
+    gl = onlinelookup.gnudb_last
+    if gl["state"] == "not-registered":
+        log(disc_log, "GnuDB knows this disc (%d entr%s) but won't answer until the app is registered — see Look-up services on the Disc station page" % (gl["matches"], "y" if gl["matches"] == 1 else "ies"))
+    elif gl["state"] == "no-match": log(disc_log, "No GnuDB match")
+    elif gl["state"] == "error": log(disc_log, "GnuDB look-up failed: %s" % gl.get("error"))
+    with open(os.path.join(os.path.dirname(disc_log), "gnudb.json"), "w") as f: json.dump(g, f, indent=1)
+    if g and len(g[0]["tracks"]) == n_tracks:
+        g = g[0]
+        rel = {"mbid": None, "title": g["title"], "artist": g["artist"] or "Unknown Artist", "date": g["date"],
+               "disc": 1, "discs": 1, "tracks": g["tracks"], "exact": False, "source": "gnudb"}
+        log(disc_log, "GnuDB: %s — %s (%s)  [please verify]" % (rel["artist"], rel["title"], rel["date"] or "?"))
+        return rel
+    return None
+
+
 def _rip_audio(c, disc_id, dev, disc_log):
     if quit_music_if_autolaunched():
         log(disc_log, "Music opened for this disc and was holding the drive — quit it")
@@ -387,36 +405,34 @@ def _rip_audio(c, disc_id, dev, disc_log):
     log(disc_log, "TOC: %d tracks, disc id %s" % (len(toc["tracks"]), did))
     c.execute("UPDATE discs SET toc=?, mb_discid=?, tracks=? WHERE id=?", (tocstr, did, len(toc["tracks"]), disc_id)); c.commit()
 
-    cands, err = mb_lookup(did, tocstr)
+    lp = onlinelookup.lookup_prefs()     # your look-up order (Identify music): which disc-ID service is asked first
+    use_mb = "musicbrainz" not in lp["off"]
+    use_gnu = "gnudb" not in lp["off"] and bool(settings().get("gnudb_email"))
+    rel = None
+    if use_gnu and lp["disc"][0] == "gnudb":
+        rel = _gnudb_step(tocstr, len(toc["tracks"]), disc_log)
+    cands, err = mb_lookup(did, tocstr) if use_mb and not rel else ([], None)
     if err: log(disc_log, err)
     # Order of trust: exact disc ID (MusicBrainz, GnuDB) > fingerprint confirmed by track lengths > look-alikes.
     # Look-alikes (fuzzy TOC matches) are never filed automatically; they're offered in Name this disc.
     lookalikes = [dict(x, source="musicbrainz", id=x["mbid"], via="look-alike",
                        cover=["https://coverartarchive.org/release/%s/front" % x["mbid"]]) for x in cands if not x["exact"]]
     cands = [x for x in cands if x["exact"]] or cands
-    rel = cands[0] if cands and cands[0]["exact"] else None
+    rel = rel or (cands[0] if cands and cands[0]["exact"] else None)
     if lookalikes and not rel:
         log(disc_log, "MusicBrainz has no exact entry; %d look-alike release(s) with matching track lengths kept for you to pick from" % len(lookalikes))
-    if rel:
+    if rel and rel.get("source") == "gnudb": pass
+    elif rel:
         log(disc_log, "MusicBrainz: %s — %s (%s)%s%s" % (rel["artist"], rel["title"], rel["date"] or "?",
             "" if rel["exact"] else "  [fuzzy TOC match — please verify]", "  +%d other candidates" % (len(cands) - 1) if len(cands) > 1 else ""))
+    elif not use_mb:
+        log(disc_log, "MusicBrainz is turned off in the look-up order")
     else:
         log(disc_log, "No MusicBrainz match")
     with open(os.path.join(os.path.dirname(disc_log), "musicbrainz.json"), "w") as f:
         json.dump(cands, f, indent=1)
-    if not rel and settings().get("gnudb_email"):            # free CDDB look-up by TOC (needs a registered e-mail)
-        g = onlinelookup.gnudb(tocstr, settings()["gnudb_email"])
-        gl = onlinelookup.gnudb_last
-        if gl["state"] == "not-registered":
-            log(disc_log, "GnuDB knows this disc (%d entr%s) but won't answer until the app is registered — see Look-up services on the Disc station page" % (gl["matches"], "y" if gl["matches"] == 1 else "ies"))
-        elif gl["state"] == "no-match": log(disc_log, "No GnuDB match")
-        elif gl["state"] == "error": log(disc_log, "GnuDB look-up failed: %s" % gl.get("error"))
-        with open(os.path.join(os.path.dirname(disc_log), "gnudb.json"), "w") as f: json.dump(g, f, indent=1)
-        if g and len(g[0]["tracks"]) == len(toc["tracks"]):
-            g = g[0]
-            rel = {"mbid": None, "title": g["title"], "artist": g["artist"] or "Unknown Artist", "date": g["date"],
-                   "disc": 1, "discs": 1, "tracks": g["tracks"], "exact": False, "source": "gnudb"}
-            log(disc_log, "GnuDB: %s — %s (%s)  [please verify]" % (rel["artist"], rel["title"], rel["date"] or "?"))
+    if not rel and use_gnu and lp["disc"][0] != "gnudb":            # free CDDB look-up by TOC (needs a registered e-mail)
+        rel = _gnudb_step(tocstr, len(toc["tracks"]), disc_log)
     if lookalikes:
         with open(os.path.join(os.path.dirname(disc_log), "online.json"), "w") as f: json.dump(lookalikes[:8], f, indent=1)
     if rel:      # show the name on the page while the tracks are being read (it's written again when filed)
@@ -1602,16 +1618,23 @@ def recheck_known(c, disc_id, did, tocstr):
     except OSError: pass
     rel, how = None, None
     try:
-        cands, err = mb_lookup(did, tocstr)
-        if err: log(disc_log, err)
-        if cands and cands[0]["exact"]: rel, how = cands[0], "MusicBrainz disc ID"
-        if not rel and settings().get("gnudb_email"):
-            g = onlinelookup.gnudb(tocstr, settings()["gnudb_email"])
-            if g and len(g[0]["tracks"]) == len(onlinelookup.toc_lengths(tocstr)):
-                g = g[0]; rel, how = {"mbid": None, "title": g["title"], "artist": g["artist"], "date": g["date"],
+        lp = onlinelookup.lookup_prefs()     # same look-up order as a first read
+        def ask(sid):
+            if sid == "musicbrainz" and "musicbrainz" not in lp["off"]:
+                cands, err = mb_lookup(did, tocstr)
+                if err: log(disc_log, err)
+                if cands and cands[0]["exact"]: return cands[0], "MusicBrainz disc ID"
+            if sid == "gnudb" and "gnudb" not in lp["off"] and settings().get("gnudb_email"):
+                g = onlinelookup.gnudb(tocstr, settings()["gnudb_email"])
+                if g and len(g[0]["tracks"]) == len(onlinelookup.toc_lengths(tocstr)):
+                    g = g[0]; return {"mbid": None, "title": g["title"], "artist": g["artist"], "date": g["date"],
                                       "tracks": g["tracks"], "exact": True}, "GnuDB disc ID"
-            elif onlinelookup.gnudb_last["state"] == "not-registered":
-                log(disc_log, "GnuDB knows this disc but the app isn't registered yet")
+                if onlinelookup.gnudb_last["state"] == "not-registered":
+                    log(disc_log, "GnuDB knows this disc but the app isn't registered yet")
+            return None, None
+        for sid in lp["disc"]:
+            rel, how = ask(sid)
+            if rel: break
         if not rel:
             folder = os.path.join(ARCHIVE, row["dest"]); flacs = {}
             for f in os.listdir(folder) if os.path.isdir(folder) else []:

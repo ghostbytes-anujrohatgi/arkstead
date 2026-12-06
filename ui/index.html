@@ -814,6 +814,13 @@ button,.btnlike{white-space:nowrap}
 .vacts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 #sRows td.tcol{min-width:220px}
 .idtile a{font-size:12px;font-weight:600;white-space:nowrap}
+.idorder{display:flex;flex-direction:column;gap:14px}.idgrp h3{margin:0 0 2px;font-size:13px}.idgrp>p{margin:0 0 6px}
+.idrow{display:grid;grid-template-columns:18px 20px minmax(0,1fr) auto auto auto;gap:10px;align-items:center;padding:8px 10px;border:1.5px solid var(--line);border-radius:12px;margin-bottom:6px;background:var(--card)}
+.idrow.off{opacity:.6}.idrow.drag{opacity:.4}.idrow.over{border-color:var(--accent)}
+.idrow .grip{cursor:grab;color:var(--muted);font-size:14px;user-select:none}.idrow .n{color:var(--muted);font-weight:700}
+.idrow small{display:block;color:var(--muted)}.idrow .arw{display:flex;gap:4px}.idrow .arw button{min-height:0;padding:2px 8px}
+.idrow a{font-size:12px;font-weight:600;white-space:nowrap}.idrow label{display:flex;gap:6px;align-items:center;font-size:12px}
+@media (max-width:700px){.idrow{grid-template-columns:18px 20px minmax(0,1fr) auto}.idrow .arw,.idrow a{grid-column:3/-1}}
 .idtile>div{flex-wrap:wrap}
 .lusel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .lusel select{flex:1;min-width:260px;min-height:40px}
@@ -2331,17 +2338,10 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
 
   <!-- ======== Identify music ======== -->
   <section class="card span12" data-page="music">
-    <h2>Look-up services · tried in order, all free</h2>
+    <h2>Look-up services · all free</h2>
     <div id="idNeedSetup" class="banner busy" hidden style="margin-bottom:12px"></div>
-    <div class="tiles" style="margin-bottom:16px">
-      <div class="tile"><b style="font-size:15px">MusicBrainz</b><span>disc ID + tags</span><div style="margin-top:8px"><span class="chip ok">on</span></div></div>
-      <div class="tile"><b style="font-size:15px">Cover Art Archive</b><span>covers for MusicBrainz</span><div style="margin-top:8px"><span class="chip ok">on</span></div></div>
-      <div class="tile"><b style="font-size:15px">Deezer</b><span>albums, lengths, covers</span><div style="margin-top:8px"><span class="chip ok">on</span></div></div>
-      <div class="tile"><b style="font-size:15px">iTunes</b><span>albums, lengths, covers</span><div style="margin-top:8px"><span class="chip ok">on</span></div></div>
-      <div class="tile idtile"><b style="font-size:15px">GnuDB</b><span>disc layout only</span><div style="margin-top:8px;display:flex;gap:8px;align-items:center"><span id="idGnuChip"><span class="chip warn">needs e-mail</span></span><a href="#/disc/lookup">Set up →</a></div></div>
-      <div class="tile idtile"><b style="font-size:15px">AcoustID</b><span>identify by sound</span><div style="margin-top:8px;display:flex;gap:8px;align-items:center"><span id="fpKeyChip"><span class="chip warn">needs key</span></span><a href="#/disc/lookup">Set up →</a></div></div>
-      <div class="tile"><b style="font-size:15px">LRCLIB</b><span>synced lyrics</span><div style="margin-top:8px"><span class="chip ok">on</span></div></div>
-    </div>
+    <p class="small muted" style="margin-top:0">Drag a service, or use the arrows, to change which one is asked first. Turn one off to stop asking it. Changes apply to the next disc (the disc station picks up a new order after its next restart).</p>
+    <div id="idOrder" class="idorder" style="margin-bottom:16px"></div>
     <h2>Identify untagged tracks by sound</h2>
 
       <p class="small muted" style="margin-top:0">Tracks with no usable tags are identified by their sound (Chromaprint → AcoustID → MusicBrainz). Each folder gets one proposed album, picked by the release most tracks agree on. Accepted matches are used the next time you rebuild the plan. Source files are never changed.</p>
@@ -5886,6 +5886,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-dlf]
 let inData = null, inSel = null, inF = "";
 const IN_STATE = { on: ["on", "Working"], setup: ["setup", "Needs setting up"], off: ["", "Not set up"], link: ["link", "Link only"] };
 async function loadIntegrations() {
+  { const m = location.hash.match(/^#\/integrations\/([\w-]+)/); if (m) { inSel = m[1]; inF = ""; } }
   try { inData = await get("/api/integrations"); } catch (e) { $("#inList").innerHTML = `<p class="bad">${esc(e.message)}</p>`; return; }
   renderIntegrations();
 }
@@ -10579,7 +10580,58 @@ function gnuMail(em) {
   return `To: info@gnudb.org\nSubject: Registering a CDDB client: ${GNU_APP}\n\nHello,\n\nI'd like to register a CDDB client with gnudb.org.\n\nProgram name: ${GNU_APP}\nWhat it is: Arkstead, a free, open-source Mac app (to be published on GitHub) that archives a person's own CD collection to FLAC and identifies each disc by its TOC.\nHow it uses gnudb: cddb query + cddb read over HTTP, protocol 6, one disc at a time, only when MusicBrainz has no exact match. Each user enters their own e-mail, which is sent in the hello field; nothing else about them is sent.\nDeveloper contact: ${em}\n\nThank you for keeping gnudb running.\n`;
 }
 let gnuSaved = null;
+// ---------- Identify music: look-up order ----------
+const ID_SVC = { musicbrainz: ["MusicBrainz", "disc ID: exact matches, tags", "by name: releases and track lists"], gnudb: ["GnuDB", "disc layout (old freedb); answers are marked “please verify”"],
+  deezer: ["Deezer", "albums, track lengths, covers"], itunes: ["iTunes", "albums, track lengths, covers"], acoustid: ["AcoustID", "identifies songs by their sound"],
+  caa: ["Cover Art Archive", "covers for what MusicBrainz finds"], lrclib: ["LRCLIB", "synced lyrics"] };
+const ID_DEF = { disc: ["musicbrainz", "gnudb"], name: ["deezer", "itunes", "musicbrainz"] };
+let idSets = {}, idSig = "", idDrag = null;
+function idOrder(g) { const o = ((idSets.lookup_order || {})[g] || []).filter(x => ID_DEF[g].includes(x)); return [...new Set(o.concat(ID_DEF[g]))]; }
+function idRow(g, sid, i, n) {
+  const off = new Set(idSets.lookup_off || []), [name, d1, d2] = ID_SVC[sid];
+  const isOff = sid === "acoustid" ? idSets.acoustid_auto === false : off.has(sid);
+  const chip = sid === "gnudb" ? `<span id="idGnuChip"></span>` : sid === "acoustid" ? `<span id="fpKeyChip"></span>` : isOff ? `<span class="chip">off</span>` : `<span class="chip ok">on</span>`;
+  const movable = n > 1;
+  return `<div class="idrow ${isOff ? "off" : ""}" ${movable ? `draggable="true" data-idg="${g}" data-ids="${sid}"` : ""}>
+    <span class="grip" aria-hidden="true">${movable ? "⋮⋮" : ""}</span><span class="n">${i + 1}</span>
+    <span><b>${name}</b><small>${g === "name" && sid === "musicbrainz" ? d2 : d1}</small></span>${chip}
+    <span class="arw">${movable ? `<button class="small" data-idmv="${g}|${sid}|-1" ${i === 0 ? "disabled" : ""} aria-label="Ask ${name} earlier">↑</button><button class="small" data-idmv="${g}|${sid}|1" ${i === n - 1 ? "disabled" : ""} aria-label="Ask ${name} later">↓</button>` : ""}
+      <label><input type="checkbox" data-iduse="${sid}" ${isOff ? "" : "checked"}> Use</label></span>
+    <a href="#/integrations/${sid}">Configure →</a></div>`;
+}
+function renderIdOrder(sets) {
+  idSets = sets; const box = $("#idOrder"); if (!box || idDrag) return;
+  const sig = JSON.stringify([sets.lookup_order, sets.lookup_off, sets.acoustid_auto, !!sets.gnudb_email, !!sets.acoustid_key_set]);
+  if (sig === idSig && box.firstChild) return; idSig = sig;
+  const off = new Set(sets.lookup_off || []), discOff = ID_DEF.disc.every(x => off.has(x) || (x === "gnudb" && !sets.gnudb_email));
+  const grp = (g, title, why, list) => `<div class="idgrp"><h3>${title}</h3><p class="small muted">${why}</p>${list.map((sid, i) => idRow(g, sid, i, g === "disc" || g === "name" ? list.length : 1)).join("")}</div>`;
+  box.innerHTML = grp("disc", "1 · By the disc's track layout", "Asked as soon as a CD goes in, before any audio is read. The first one with an answer names the disc." + (discOff ? " <b>Nothing is asked here right now</b>, so every CD waits for AcoustID or for you." : ""), idOrder("disc"))
+    + grp("sound", "2 · By sound", "Used when step 1 finds nothing: three songs are fingerprinted while the rest of the disc is read.", ["acoustid"])
+    + grp("name", "3 · By name", "When you type an artist or album in Name this disc, and when a cover is fetched. Results that fit equally well are listed in this order.", idOrder("name"))
+    + `<div class="idgrp"><h3>Always on</h3>${["caa", "lrclib"].map(sid => `<div class="idrow"><span></span><span></span><span><b>${ID_SVC[sid][0]}</b><small>${ID_SVC[sid][1]}</small></span><span class="chip ok">on</span><span></span><a href="#/integrations/${sid}">Configure →</a></div>`).join("")}</div>`;
+}
+async function idSave(body, msg) {
+  try { const r = await post("/api/disc", Object.assign({ action: "settings" }, body)); idSig = ""; renderLookup(r.settings); if (msg) toast(msg); }
+  catch (e) { alert(e.message); idSig = ""; renderLookup(idSets); }
+}
+function idMove(g, sid, to) { const o = idOrder(g).filter(x => x !== sid); o.splice(Math.max(0, Math.min(o.length, to)), 0, sid);
+  idSave({ lookup_order: { [g]: o } }, `${ID_SVC[sid][0]} is now ${["first", "second", "third"][o.indexOf(sid)] || "#" + (o.indexOf(sid) + 1)} ${g === "disc" ? "for the disc layout" : "for name searches"}`); }
+document.addEventListener("click", e => { const b = e.target.closest("[data-idmv]"); if (!b) return;
+  const [g, sid, d] = b.dataset.idmv.split("|"); idMove(g, sid, idOrder(g).indexOf(sid) + +d); });
+document.addEventListener("change", e => { const c = e.target.closest("[data-iduse]"); if (!c) return; const sid = c.dataset.iduse, name = ID_SVC[sid][0];
+  if (sid === "acoustid") return idSave({ acoustid_auto: c.checked }, `${name} ${c.checked ? "on" : "off"}`);
+  const off = new Set(idSets.lookup_off || []); c.checked ? off.delete(sid) : off.add(sid);
+  idSave({ lookup_off: [...off] }, `${name} ${c.checked ? "will be asked again" : "won't be asked"}`); });
+document.addEventListener("dragstart", e => { const r = e.target.closest && e.target.closest(".idrow[data-ids]"); if (!r) return;
+  idDrag = { g: r.dataset.idg, sid: r.dataset.ids }; r.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.dataset.ids); });
+document.addEventListener("dragover", e => { if (!idDrag) return; const r = e.target.closest(".idrow[data-ids]"); if (!r || r.dataset.idg !== idDrag.g) return;
+  e.preventDefault(); document.querySelectorAll(".idrow.over").forEach(x => x.classList.remove("over")); r.classList.add("over"); });
+document.addEventListener("drop", e => { if (!idDrag) return; const r = e.target.closest(".idrow[data-ids]"); e.preventDefault();
+  const d = idDrag; idDrag = null; if (!r || r.dataset.idg !== d.g || r.dataset.ids === d.sid) { idSig = ""; renderIdOrder(idSets); return; }
+  idMove(d.g, d.sid, idOrder(d.g).indexOf(r.dataset.ids)); });
+document.addEventListener("dragend", () => { if (idDrag) { idDrag = null; idSig = ""; renderIdOrder(idSets); } document.querySelectorAll(".idrow.over,.idrow.drag").forEach(x => x.classList.remove("over", "drag")); });
 function renderLookup(sets) {
+  renderIdOrder(sets);
   const em = sets.gnudb_email || "";
   if (document.activeElement !== $("#luMail") && gnuSaved !== em) { $("#luMail").value = em; gnuSaved = em; }
   $("#luGnuState").innerHTML = em ? `<span class="chip act">e-mail saved</span>` : `<span class="chip warn">needs your e-mail</span>`;
