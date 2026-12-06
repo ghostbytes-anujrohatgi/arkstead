@@ -6,6 +6,7 @@ apply) as subprocesses.  Source material is never touched by this server.
 """
 import datetime as dt, json, os, re, shutil, sqlite3, subprocess, sys, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+ThreadingHTTPServer.request_queue_size = 512     # the default of 5 turns away callers once a few dozen tabs poll at once
 from urllib.parse import urlparse, parse_qs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -355,6 +356,10 @@ def _bg_jobs():
 
 
 def api_jobs(_):
+    return cached("jobs", 1, _jobs)          # every open tab asks every 3 s; reading log tails each time adds up
+
+
+def _jobs():
     out = _bg_jobs()
     with jobs_lock:
         for jid, j in sorted(jobs.items(), reverse=True):
@@ -1006,7 +1011,7 @@ def api_fp_post(body):
 sys.path.insert(0, HERE)
 import uiapi, media, devices  # noqa: E402  audit / library / re-buy / disc logs / rules (read-only)
 GET = {"/api/audit": uiapi.api_audit, "/api/retry": uiapi.api_retry, "/api/disclog": uiapi.api_disclog,
-       "/api/library": uiapi.api_library, "/api/rebuy": uiapi.api_rebuy, "/api/rules": uiapi.api_rules,
+       "/api/library": lambda qs: cached("library", 3, lambda: uiapi.api_library(qs)), "/api/rebuy": uiapi.api_rebuy, "/api/rules": uiapi.api_rules,
        "/api/plan-areas": api_plan_areas, "/api/recent": api_recent,
        "/api/lost": lambda qs: lost.status(), "/api/fp": api_fp_get, "/api/overview": api_overview, "/api/summary": api_summary, "/api/plan": api_plan, "/api/plan-groups": api_plan_groups,
        "/api/report": api_report, "/api/jobs": api_jobs, "/api/discs": api_discs, "/api/disc-history": api_disc_history}
@@ -1327,7 +1332,7 @@ def api_open(body):
 
 
 def api_devices(_):
-    return devices.status()
+    return cached("devices", 1.5, devices.status)          # every open tab asks every few seconds
 
 
 def api_devices_post(body):
@@ -1917,6 +1922,16 @@ def api_review(qs):
     lost-disc tracks to check, copies waiting for approval. Cached for 10 s (the sidebar badge polls it)."""
     if _review_cache["v"] is not None and time.time() - _review_cache["t"] < 10 and not qs.get("fresh"):
         return _review_cache["v"]
+    if not _review_lock.acquire(blocking=_review_cache["v"] is None):     # someone is already working it out: the last list
+        return _review_cache["v"]
+    try: return _review(qs)
+    finally: _review_lock.release()
+
+
+_review_lock = threading.Lock()
+
+
+def _review(qs):
     items = []
     rows = []
     if os.path.exists(DISCS_DB):
@@ -2268,14 +2283,44 @@ GET.update({"/api/mcp": api_mcp})
 POST.update({"/api/mcp": api_mcp_post})
 
 
+_GZ = {}     # page ETag -> gzipped bytes
+
+
+def _gzip(data):
+    import gzip
+    return gzip.compress(data, 5)
+
+
 class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"          # keep the connection open between calls (every response says its length)
     def log_message(self, *a): pass
 
-    def _send(self, code, body, ctype="application/json"):
+    def _gz_ok(self):
+        return "gzip" in (self.headers.get("Accept-Encoding") or "")
+
+    def _send(self, code, body, ctype="application/json", tag=False):
         data = body if isinstance(body, bytes) else json.dumps(body, default=str).encode()
+        etag = None
+        if tag and code == 200:            # "nothing changed" costs a few bytes instead of the whole answer
+            import hashlib
+            etag = '"j%s"' % hashlib.blake2b(data, digest_size=10).hexdigest()
+            if self.headers.get("If-None-Match") == etag:
+                self.send_response(304); self.send_header("ETag", etag); self.send_header("Cache-Control", "no-cache")
+                self.send_header("Content-Length", "0"); self.end_headers(); return
+        gz = len(data) > 1400 and self._gz_ok()
+        if gz:
+            z = _GZ.get(etag) if etag else None       # many tabs asking for the same answer: compress it once
+            if z is None:
+                z = _gzip(data)
+                if etag:
+                    if len(_GZ) > 400: _GZ.clear()
+                    _GZ[etag] = z
+            data = z
         self.send_response(code)
         self.send_header("Content-Type", ctype)
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", "no-cache" if etag else "no-store")
+        if etag: self.send_header("ETag", etag)
+        if gz: self.send_header("Content-Encoding", "gzip"); self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers(); self.wfile.write(data)
 
@@ -2285,9 +2330,17 @@ class H(BaseHTTPRequestHandler):
         tag = '"%x-%x"' % (int(st.st_mtime), st.st_size)
         cc = "private, no-cache" if revalidate else "private, max-age=%d" % max_age
         if self.headers.get("If-None-Match") == tag:
-            self.send_response(304); self.send_header("ETag", tag); self.send_header("Cache-Control", cc); self.end_headers(); return
-        with open(path, "rb") as f: data = f.read()
+            self.send_response(304); self.send_header("ETag", tag); self.send_header("Cache-Control", cc); self.send_header("Content-Length", "0"); self.end_headers(); return
+        gz = ctype.startswith("text/") and self._gz_ok()
+        if gz and (path, tag) in _GZ: data = _GZ[(path, tag)]
+        else:
+            with open(path, "rb") as f: data = f.read()
+            if gz:
+                data = _gzip(data)
+                for k in [k for k in _GZ if k[0] == path]: _GZ.pop(k, None)
+                _GZ[(path, tag)] = data
         self.send_response(200); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(data)))
+        if gz: self.send_header("Content-Encoding", "gzip"); self.send_header("Vary", "Accept-Encoding")
         self.send_header("ETag", tag); self.send_header("Cache-Control", cc); self.end_headers(); self.wfile.write(data)
 
     def _send_missing(self, msg):
@@ -2298,10 +2351,15 @@ class H(BaseHTTPRequestHandler):
 
     def _stream(self, path):
         """Send a file with HTTP Range support so audio/video can seek. Read-only."""
-        size = os.path.getsize(path)
+        st = os.stat(path); size = st.st_size
         ctype = PLAY_TYPES.get(path.rsplit(".", 1)[-1].lower(), "application/octet-stream")
+        etag = '"m%x-%x"' % (int(st.st_mtime), size)
         start, end = 0, size - 1
-        m = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range") or "")
+        rng = self.headers.get("Range") or ""
+        if rng and self.headers.get("If-Range") not in (None, etag): rng = ""      # the file changed: send it whole
+        if not rng and self.headers.get("If-None-Match") == etag:
+            self.send_response(304); self.send_header("ETag", etag); self.send_header("Content-Length", "0"); self.end_headers(); return
+        m = re.match(r"bytes=(\d*)-(\d*)", rng)
         if m and (m.group(1) or m.group(2)):
             if m.group(1):
                 start = int(m.group(1)); end = int(m.group(2)) if m.group(2) else size - 1
@@ -2309,22 +2367,17 @@ class H(BaseHTTPRequestHandler):
                 start = max(0, size - int(m.group(2)))
             end = min(end, size - 1)
             if start > end: 
-                self.send_response(416); self.send_header("Content-Range", "bytes */%d" % size); self.end_headers(); return
+                self.send_response(416); self.send_header("Content-Range", "bytes */%d" % size); self.send_header("Content-Length", "0"); self.end_headers(); return
             self.send_response(206); self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
         else:
             self.send_response(200)
         self.send_header("Content-Type", ctype); self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Content-Length", str(end - start + 1)); self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(end - start + 1)); self.send_header("ETag", etag)
+        self.send_header("Cache-Control", "private, max-age=86400")     # seeking back or replaying doesn't fetch it again
         self.end_headers()
         with open(path, "rb") as f:
-            f.seek(start); left = end - start + 1
-            try:
-                while left > 0:
-                    chunk = f.read(min(1 << 20, left))
-                    if not chunk: break
-                    self.wfile.write(chunk); left -= len(chunk)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
+            try: self.connection.sendfile(f, start, end - start + 1)  # the kernel copies file to socket, no Python loop
+            except (BrokenPipeError, ConnectionResetError, TimeoutError): self.close_connection = True
 
     def _on_this_mac(self):
         """True when the request comes from this Mac itself (Finder and "open in…" only make sense here)."""
@@ -2361,7 +2414,7 @@ class H(BaseHTTPRequestHandler):
                 import gallery
                 qs = parse_qs(u.query)
                 full = gallery.thumb((qs.get("path") or [""])[0], (qs.get("s") or ["360"])[0], (qs.get("nsfw") or [""])[0] == "1")
-                return self._send_file_cached(full, "image/png", max_age=7 * 86400)
+                return self._send_file_cached(full, "image/png" if full.endswith(".png") else "image/jpeg", max_age=7 * 86400)
             except Exception as e:
                 return self._send_missing(str(e))
         if u.path == "/api/cassette-image":         # a cassette's cover (made on first ask)
@@ -2378,13 +2431,14 @@ class H(BaseHTTPRequestHandler):
         fn = GET.get(u.path)
         if not fn: return self._send(404, {"error": "not found"})
         try:
-            self._send(200, fn(parse_qs(u.query)))
+            self._send(200, fn(parse_qs(u.query)), tag=True)
         except Exception as e:
             self._send(500, {"error": str(e)})
 
     def do_POST(self):
         # custom header forces a CORS preflight, so other websites can't trigger jobs
         if not self._host_ok() or self.headers.get("X-Archive") != "1":
+            self.close_connection = True           # the body wasn't read, so don't reuse this connection
             return self._send(403, {"error": "forbidden"})
         if urlparse(self.path).path == "/api/import/upload":        # a dropped file: the body is the file itself
             try: return self._send(200, api_import_upload(parse_qs(urlparse(self.path).query), self.rfile, int(self.headers.get("Content-Length") or 0)))
@@ -2397,7 +2451,10 @@ class H(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(n) or b"{}")
             if not self._on_this_mac() and (urlparse(self.path).path in MAC_ONLY_PATHS or (isinstance(body, dict) and body.get("action") in MAC_ONLY_ACTIONS)):
                 return self._send(400, {"error": "That opens on the Mac that runs Arkstead, so it only works there."})
-            self._send(200, fn(body))
+            try: r = fn(body)
+            finally:
+                for k in ("library", "devices", "jobs"): _cache.pop(k, None)      # a change shows on the very next read
+            self._send(200, r)
         except ValueError as e:
             self._send(400, {"error": str(e)})
         except Exception as e:
