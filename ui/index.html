@@ -170,6 +170,12 @@ main>.card:nth-child(2){animation-delay:30ms}main>.card:nth-child(3){animation-d
 .inrow small{display:block;color:var(--muted);font-weight:500}
 .indetail{position:sticky;top:12px;border:1.5px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .indetail dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px}.indetail dt{color:var(--muted)}.indetail dd{margin:0}
+.insec{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.infield{display:flex;flex-direction:column;gap:4px}.infield input{width:100%}
+.intog{display:flex;gap:8px;align-items:flex-start}.intog input{margin-top:2px}
+.incalls{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:12px}
+.incalls li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.incall-p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.incalls .chip{font-size:11px;padding:1px 7px}
 .banner small{display:block;font-weight:400;font-size:13px;color:var(--muted);margin-top:3px}
 .banner.busy{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}.banner.busy b{color:var(--warn)}
 .banner.ready{border-color:var(--good);background:color-mix(in srgb,var(--good) 10%,transparent)}.banner.ready b{color:var(--good)}
@@ -5891,13 +5897,82 @@ function renderIntegrations() {
   $("#inList").innerHTML = inData.groups.map(g => { const rows = S.filter(s => s.group === g && (!inF || s.state === inF)); if (!rows.length) return "";
     return `<div class="ingroup"><h3>${esc(g)}</h3>${rows.map(s => `<button class="inrow ${inSel === s.id ? "on" : ""}" data-insel="${esc(s.id)}" aria-pressed="${inSel === s.id}"><span class="dt ${IN_STATE[s.state][0]}" aria-hidden="true"></span><span><b>${esc(s.name)}</b><small>${esc(s.purpose)}</small></span><span class="small muted">${IN_STATE[s.state][1]}${s.free ? "" : " · paid"}</span></button>`).join("")}</div>`; }).join("") || `<p class="muted">Nothing here.</p>`;
   const s = S.find(x => x.id === inSel);
-  $("#inDetail").innerHTML = s ? `<div class="row" style="gap:8px"><b style="font-size:16px">${esc(s.name)}</b><span class="chip ${s.state === "on" ? "ok" : s.state === "setup" ? "warn" : ""}">${IN_STATE[s.state][1]}</span></div>
+  $("#inDetail").innerHTML = s ? inDetailHtml(s) : `<p class="muted small">Pick a service to see what it's for and what's sent.</p>`;
+}
+const inTest = {};   // last Test result per service, kept while you stay on the page
+function inCallsHtml(s) {
+  if (!s.calls || !s.calls.length) return `<p class="small muted" style="margin:0">No calls recorded yet. Arkstead started keeping this list on 6 Dec 2026; the disc station adds its calls after its next restart.</p>`;
+  const rows = s.calls.map(c => { const ok = c.status != null && c.status < 400;
+    return `<li><span class="mono">${esc((c.ts || "").slice(5, 16).replace("T", " "))}</span><span class="incall-p" title="${esc(c.host + c.path)}">${esc(c.method)} ${esc(c.host)}${esc(c.path)}</span><span class="chip ${ok ? "ok" : "bad"}" title="${esc(c.error || "")}">${c.status ?? "no answer"}</span><span class="small muted">${c.ms != null ? c.ms + " ms" : ""}</span></li>`; }).join("");
+  return `<ul class="incalls">${rows}</ul><p class="small muted" style="margin:0">${num(s.calls_n)} call${s.calls_n === 1 ? "" : "s"} in the recent log${s.calls_bad ? `, ${num(s.calls_bad)} failed` : ""}. Only the address is kept, never what was asked or answered.</p>`;
+}
+function inDetailHtml(s) {
+  const u = s.setup || {}, sid = esc(s.id);
+  const fields = (u.fields || []).map(f => `<label class="infield"><span class="small">${esc(f.label)}</span>
+      <input data-infield="${esc(f.key)}" type="${f.type === "password" ? "password" : f.type === "email" ? "email" : "text"}" autocomplete="off" spellcheck="false"
+        value="${esc(f.value || "")}" placeholder="${f.set ? "Saved. Type a new one to replace it." : ""}"></label>`).join("");
+  const setup = u.fields ? `<div class="insec"><b>Connection</b>${fields}
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="primary" data-insave="${sid}">Save</button>${u.clear ? `<button data-inclear="${sid}">${esc(u.clear)}</button>` : ""}</div>
+      ${u.save && u.save.note ? `<p class="small muted" style="margin:0">${esc(u.save.note)}</p>` : ""}
+      <p class="small muted" style="margin:0">Kept only on this Mac, readable by you only.</p></div>` : "";
+  const toggles = (u.toggles || []).length ? `<div class="insec"><b>Behaviour</b>${u.toggles.map(t => `<label class="intog"><input type="checkbox" data-intog="${sid}|${esc(t.key)}" ${t.on ? "checked" : ""}><span class="small">${esc(t.label)}</span></label>`).join("")}</div>` : "";
+  const test = u.test ? `<div class="insec"><div class="row" style="gap:8px"><button data-intest="${sid}">Test</button><span class="small muted">${esc(u.test.what)}</span></div><div class="intestout">${inTest[s.id] || ""}</div></div>` : "";
+  return `<div class="row" style="gap:8px"><b style="font-size:16px">${esc(s.name)}</b><span class="chip ${s.state === "on" ? "ok" : s.state === "setup" ? "warn" : ""}">${IN_STATE[s.state][1]}</span></div>
     <p class="small" style="margin:0">${esc(s.purpose)}</p>
     <dl><dt>Sent to it</dt><dd>${esc(s.sent)}</dd><dt>Never sent</dt><dd>${esc(s.never)}</dd>${s.need ? `<dt>Needs</dt><dd>${esc(s.need)}</dd>` : ""}<dt>Cost</dt><dd>${s.free ? "free" : "paid"}</dd><dt>Last used</dt><dd>${s.last_used ? when(s.last_used) : `<span class="muted">not recorded</span>`}</dd></dl>
-    <a class="btnlink small" href="${esc(s.where)}" style="align-self:flex-start">${s.state === "setup" || s.state === "off" ? "Set it up →" : "Open its page →"}</a>` : `<p class="muted small">Pick a service to see what it's for and what's sent.</p>`;
+    ${setup}${toggles}${test}
+    <div class="insec"><b>Recent calls</b>${inCallsHtml(s)}</div>
+    <a class="btnlink small" href="${esc(s.where)}" style="align-self:flex-start">${(s.state === "setup" || s.state === "off") && !u.fields ? "Set it up →" : "Open its page →"}</a>`;
 }
-document.addEventListener("click", e => { const b = e.target.closest("[data-insel],[data-inf]"); if (!b || !inData) return;
-  if (b.dataset.insel) inSel = b.dataset.insel; else inF = b.dataset.inf; renderIntegrations(); });
+function inTestHtml(sid, r) {
+  const line = (tone, word, text) => `<span class="chip ${tone}">${esc(word)}</span> <span class="small">${esc(text)}</span>`;
+  if (sid === "gnudb") return { ok: line("ok", "works", `GnuDB answered for ${r.disc}: ${(r.found || []).map(f => `${f.artist} — ${f.title}${f.year ? " (" + f.year + ")" : ""}`).join("; ") || "no details"}.`),
+    "not-registered": line("warn", "not registered", `GnuDB knows ${r.disc} (${r.matches} entr${r.matches === 1 ? "y" : "ies"}) but won't share details until the app is registered. The registration e-mail is on the Disc station page.`),
+    "no-match": line("", "no match", `Connected, but GnuDB has no entry for ${r.disc}.`), error: line("bad", "error", `Couldn't reach GnuDB: ${r.error || "unknown error"}`) }[r.state] || line("", r.state, "");
+  if (sid === "acoustid") return { ok: line("ok", "works", `Song “${r.track}” of ${r.disc} was heard as ${r.heard ? `${r.heard.artist} — ${r.heard.title}` : "?"}.`),
+    "no-match": line("", "no match", `The key works, but AcoustID doesn't know “${r.track}” of ${r.disc}.`), "bad-key": line("bad", "key refused", r.error || ""), error: line("bad", "error", `Couldn't reach AcoustID: ${r.error}`) }[r.state] || line("", r.state, "");
+  if (r.steps) return line(r.ok ? "ok" : "bad", r.ok ? "works" : "failed", r.steps.map(x => `${x.ok ? "✓" : "✗"} ${x.step}: ${x.note}`).join(" · "));
+  if (r.servers) return r.servers.map(x => line(x.ok ? "ok" : "bad", x.ok ? "works" : "failed", `${x.name}: ${x.detail}`)).join("<br>");
+  return line(r.ok ? "ok" : (r.status === 429 || r.status === 503) ? "warn" : "bad", r.ok ? "works" : (r.status === 429 || r.status === 503) ? "busy" : "failed", r.detail || "");
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-insel],[data-inf],[data-insave],[data-inclear],[data-intest]"); if (!b || !inData) return;
+  if (b.dataset.insel || b.dataset.inf != null && !b.dataset.insave) { if (b.dataset.insel) inSel = b.dataset.insel; else inF = b.dataset.inf; renderIntegrations(); return; }
+  const sid = b.dataset.insave || b.dataset.inclear || b.dataset.intest, s = inData.services.find(x => x.id === sid), u = (s && s.setup) || {};
+  if (!s) return;
+  try {
+    if (b.dataset.intest) {
+      b.disabled = true; b.textContent = "Testing…"; $("#inDetail .intestout").innerHTML = "";
+      try { inTest[sid] = inTestHtml(sid, await post(u.test.url, u.test.body)); }
+      catch (err) { inTest[sid] = `<span class="small" style="color:var(--bad)">${esc(err.message)}</span>`; }
+    } else {
+      const body = Object.assign({}, u.save.body);
+      if (b.dataset.inclear) {
+        if (!confirm(`${u.clear} for ${s.name}? You can add ${u.fields.length > 1 ? "them" : "it"} again here any time.`)) return;
+        u.fields.forEach(f => body[f.key] = "");
+      } else {
+        let empty = 0;
+        document.querySelectorAll("#inDetail [data-infield]").forEach(i => { const f = u.fields.find(x => x.key === i.dataset.infield), v = i.value.trim();
+          if (!v && f.set) { empty++; return; } body[i.dataset.infield] = v; });
+        if (u.save.both && u.fields.some(f => !body[f.key])) throw new Error("Fill in both the client ID and the secret.");
+        if (u.fields.every(f => !(f.key in body)) || u.fields.every(f => f.set && !body[f.key])) throw new Error("Nothing new to save.");
+      }
+      b.disabled = true;
+      await post(u.save.url, body);
+      toast(b.dataset.inclear ? `${s.name}: removed` : `${s.name}: saved`);
+    }
+  } catch (err) { alert(err.message); b.disabled = false; return; }
+  await loadIntegrations();
+});
+document.addEventListener("change", async e => {
+  const t = e.target.closest("[data-intog]"); if (!t || !inData) return;
+  const [sid, key] = t.dataset.intog.split("|"), s = inData.services.find(x => x.id === sid), g = s && (s.setup.toggles || []).find(x => x.key === key);
+  if (!g) return;
+  if (t.checked && g.warn && !confirm(`Turn on “${g.label}”? NSFW names and paths will be visible to the assistant until you turn it off.`)) { t.checked = false; return; }
+  try { await post(g.url, Object.assign({}, g.body, { [key]: t.checked })); toast(`${s.name}: ${g.label.toLowerCase()} ${t.checked ? "on" : "off"}`); }
+  catch (err) { alert(err.message); t.checked = !t.checked; return; }
+  await loadIntegrations();
+});
 
 // ---------- Log sheet ----------
 let lg = null, lgShow = new Set(["step", "identity", "verified", "warning", "error"]), lgTimer = null;

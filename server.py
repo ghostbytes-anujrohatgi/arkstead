@@ -12,6 +12,7 @@ from urllib.parse import urlparse, parse_qs
 HERE = os.path.dirname(os.path.abspath(__file__))
 import sys as _sys; _h = os.path.dirname(os.path.abspath(__file__)); _sys.path.insert(0, _h) if _h not in _sys.path else None
 from paths import SYSTEM, ARCHIVE  # noqa: E402  (one setting for every module)
+import outcalls; outcalls.install()  # noqa: E402  (recent outside calls, for Integrations)
 DB = os.path.join(SYSTEM, "catalog.db")
 LOGS = os.path.join(SYSTEM, "logs")
 PORT = int(os.environ.get("PORT", 8787))
@@ -778,6 +779,10 @@ def api_disc(body):
         with open(tmp, "w") as f: json.dump(cur, f)
         os.replace(tmp, path)
         cur = dict(cur, acoustid_key_set=_acoustid_key_set())
+        changed = [k for k in ("gnudb_email", "acoustid_key", "acoustid_auto") if k in body]
+        if changed:   # which setting changed, never the e-mail or key itself
+            media.audit("lookup-settings", changed=changed, gnudb_email_set=bool(cur.get("gnudb_email")), acoustid_key_set=cur["acoustid_key_set"],
+                        acoustid_auto=cur.get("acoustid_auto") is not False, by="owner (web UI)")
         _cache.pop("discs", None)
         return {"ok": True, "settings": cur}
     if act == "acoustid-test":   # fingerprint one track of the most recent ripped CD and ask AcoustID about it
@@ -1640,6 +1645,15 @@ def api_cover_edit(body):
 
 POST.update({"/api/cover-edit": api_cover_edit})
 GET.update({"/api/integrations": lambda qs: __import__("integrations").status()})
+
+
+def api_integrations_post(body):
+    """Read-only: check that one outside service answers (sample search, or your media server's info)."""
+    if body.get("action") == "test": return __import__("integrations").test(str(body.get("id") or ""))
+    raise ValueError("unknown action")
+
+
+POST.update({"/api/integrations": api_integrations_post})
 def api_tags(qs):
     import tags
     return tags.review(qs.get("tag", ["instrumental"])[0])
@@ -1741,6 +1755,7 @@ def api_mcp_post(body):
         tmp = MCP_CONF + ".tmp"
         with open(tmp, "w") as f: json.dump(c, f, indent=2)
         os.replace(tmp, MCP_CONF)
+        media.audit("mcp-settings", allow_writes=bool(c.get("allow_writes")), allow_nsfw=bool(c.get("allow_nsfw")), by="owner (web UI)")
         return {"conf": c}
     if a == "selftest": return _mcp_selftest()
     raise ValueError("unknown action")
