@@ -1576,6 +1576,8 @@ header .sub{font-size:13px}
 .ftok button:hover{color:var(--ink)}
 .fmenu{position:absolute;z-index:40;top:calc(100% + 6px);left:0;min-width:240px;max-height:min(420px,70vh);overflow:auto;background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 16px 44px rgba(0,0,0,.45);padding:6px;display:flex;flex-direction:column;gap:1px;animation:mcin .14s var(--ease) both}
 .fmenu[hidden]{display:none}
+.fmenu .pn{padding:4px 10px 0;font-size:11.5px}
+.fmenu .pt+.pt,.fmenu .fitem+.pt{margin-top:6px;border-top:1px solid var(--line);padding-top:10px}
 .fmenu .pt{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:6px 10px 4px}
 .fmenu .fitem{display:flex;align-items:center;gap:10px;justify-content:flex-start;width:100%;min-height:32px;border:0;border-radius:var(--r-ctl);padding:0 10px;font-weight:500;text-align:left;color:var(--ink);background:transparent}
 .fmenu .fitem:hover{background:var(--sunk)}
@@ -1688,7 +1690,12 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
 .arcard b{font-size:13.5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.arcard small{font-size:12px;color:var(--muted)}
 .mvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px}
 .mvcard{display:flex;flex-direction:column;gap:4px}
-.mvcard .poster{position:relative;aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:var(--sunk)}
+.mvcard .poster{position:relative;display:block;width:100%;padding:0;border:0;cursor:pointer;aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:var(--sunk)}
+.mvcard .poster.frame img{object-position:center}
+.mvcard .poster .mvdisc{left:auto;right:6px}
+.mvcard .poster .mvplay{position:absolute;inset:auto auto 8px 8px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(5,12,24,.7);color:#fff;font-size:13px;opacity:0;transition:opacity .15s}
+.mvcard .poster:hover .mvplay,.mvcard .poster:focus-visible .mvplay{opacity:1}
+#mvShelves{margin:-4px 0 12px}
 .mvcard .poster img{width:100%;height:100%;object-fit:cover}
 .mvcard .poster em{position:absolute;left:6px;top:6px;font-style:normal;font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;background:rgba(5,12,24,.75);color:#fff}
 .mvcard b{font-size:13.5px}.mvcard small{font-size:12px;color:var(--muted)}.mvacts{display:flex;gap:6px;margin-top:4px}
@@ -2264,11 +2271,13 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
     <div class="argrid" id="arGrid"><p class="muted small">Loading…</p></div>
   </section>
   <section class="span12 lpage" data-page="movies">
-    <div class="ltool"><input type="search" id="mvQ" placeholder="Find a movie" aria-label="Find a movie"><span class="small muted" id="mvN"></span></div>
+    <div class="ltool"><input type="search" id="mvQ" placeholder="Find a movie or year" aria-label="Find a movie"><span class="small muted" id="mvN"></span><span style="flex:1"></span>
+      <select id="mvSort" class="small" aria-label="Sort movies"><option value="title">Title A–Z</option><option value="year-new">Year, newest first</option><option value="year-old">Year, oldest first</option><option value="added">Recently added</option><option value="length">Longest</option></select></div>
+    <div class="chips" id="mvShelves"></div>
     <div class="mvgrid" id="mvGrid"><p class="muted small">Loading…</p></div>
     <div class="mvways" id="mvWays">
       <div><b>A file you already have</b><span class="small muted">MP4, MKV, AVI, MOV, M4V… kept as it is and only renamed: <code>Videos/Movies/Title (Year)/Title (Year).mp4</code></span></div>
-      <div><b>A DVD or Blu-ray rip</b><span class="small muted">The disc station makes an MKV of the main film and keeps the extras in <code>Extras/</code> next to it.</span></div>
+      <div><b>A DVD or Blu-ray rip</b><span class="small muted">The disc station makes an MKV of the main film in <code>Movies/Title</code> and keeps the extras next to it.</span></div>
       <div><b>A whole disc, menus and all</b><span class="small muted">An ISO image, or the full VIDEO_TS / BDMV folder in <code>…/Disc/</code>, so the menus still work in a player that opens discs.</span></div>
     </div>
   </section>
@@ -3903,7 +3912,7 @@ const PAGE = {
   private: ["Private", "Your NSFW folder. Only shown when Hide NSFW names is off; never on players, phones or media servers."],
   artists: ["Artists", "Everyone in the music library, A to Z. Tap one to see their albums."],
   played: ["Listening", "What you've played in Arkstead's player: recently, most, and the albums you've never played. A song counts once 30 seconds of it have played. It stays on this Mac, and private songs are never counted."],
-  movies: ["Movies", "Every movie gets its own folder in Videos/Movies, whatever shape it came in: a file, a disc rip or a whole disc."],
+  movies: ["Movies", "Every movie gets its own folder, whatever shape it came in: a file (Videos/Movies), a disc rip (Movies) or a whole disc."],
   tags: ["Tags", "Every song tag in the archive and how many songs carry it. Find the songs, or review which albums have it."],
   recent: ["Recently added", "What came in lately, newest first."],
   album: ["Album", ""],
@@ -3932,7 +3941,7 @@ function route() {
   curPage = PAGE[p] ? p : "disc";
   if (curPage === "private" && !showNsfw()) curPage = "library";
   const la = LIB_ALIAS[curPage];
-  if (la) { libTab = la.tab; if (la.shelf !== undefined) libShelf = la.shelf;
+  if (la) { libTab = la.tab; if (la.shelf !== undefined) { libShelf = la.shelf; libNeed = ""; }
   }
   document.querySelectorAll("details.kmenu[open]").forEach(d => d.open = false);
   if ($("#logSheet").open) $("#logSheet").close();
@@ -4157,25 +4166,34 @@ document.addEventListener("click", e => {
   const l = e.target.closest("[data-arl]"); if (l) { const el = document.getElementById("ar-" + (l.dataset.arl === "#" ? "num" : l.dataset.arl)); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   const a = e.target.closest("[data-artist]"); if (a) { $("#libQ").value = a.dataset.artist; location.hash = "#/library"; }
 });
-let mvRows = null;
+let mvRows = null, mvShelf = "";
 async function loadMovies() {
-  try { mvRows = (await get("/api/gallery?type=video&q=" + encodeURIComponent("Videos/Movies/") + "&limit=500&sort=name")).rows.filter(r => /^Videos\/Movies\//.test(r.path)); }
+  try { mvRows = (await get("/api/movies")).movies; }
   catch (e) { $("#mvGrid").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  try { $("#mvSort").value = localStorage.getItem("mvSort") || "title"; } catch (e) {}
   renderMovies();
 }
+const MV_SHELVES = [["", "All", () => true], ["4K", "4K", m => m.res === "4K"], ["HD", "HD", m => m.res === "HD"], ["SD", "SD (DVD)", m => m.res === "SD"],
+  ["extras", "With extras", m => m.extras > 0], ["disc", "Whole disc kept", m => m.disc]];
 function renderMovies() {
-  const by = new Map();
-  (mvRows || []).forEach(r => { const t = r.path.split("/")[2] || r.name; if (!by.has(t)) by.set(t, { title: t, files: [] }); by.get(t).files.push(r); });
-  const q = $("#mvQ").value.trim().toLowerCase();
-  const list = [...by.values()].filter(m => !q || m.title.toLowerCase().includes(q)).sort((a, b) => a.title.localeCompare(b.title));
-  $("#mvN").textContent = by.size ? `${num(list.length)} movie${list.length === 1 ? "" : "s"}` : "";
-  $("#mvWays").classList.toggle("lead", !by.size);
-  if (!by.size) { $("#mvGrid").innerHTML = `<div class="mvempty"><b>No movies yet.</b><span class="small muted">They show here as soon as there's a folder in <code>Videos/Movies</code>. Each movie gets one, whatever shape it came in:</span></div>`; return; }
-  $("#mvGrid").innerHTML = list.map(m => { const main = m.files.slice().sort((a, b) => (b.size || 0) - (a.size || 0))[0], ext = (main.ext || "").toUpperCase();
-    const mins = main.duration ? Math.round(main.duration / 60) : 0;
-    return `<div class="mvcard"><span class="poster"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(main.path)}"><em>${esc(ext || "FILE")}</em></span><b>${esc(m.title)}</b><small>${mins ? `${Math.floor(mins / 60)} h ${mins % 60} min · ` : ""}${num(m.files.length)} file${m.files.length === 1 ? "" : "s"}</small>
-      <span class="mvacts"><button class="small" data-mvplay="${esc(main.path)}" title="Opens in your default video app">▶ Play</button><button class="small" data-mvreveal="${esc(main.path)}">Show in Finder</button></span></div>`; }).join("") || `<p class="muted small">No movie matches.</p>`;
+  const all = mvRows || [], q = $("#mvQ").value.trim().toLowerCase(), sort = $("#mvSort").value;
+  const hit = m => !q || (m.title + " " + m.year).toLowerCase().includes(q), sh = MV_SHELVES.find(x => x[0] === mvShelf) || MV_SHELVES[0];
+  $("#mvShelves").innerHTML = all.length ? MV_SHELVES.map(([k, t, f]) => [k, t, all.filter(hit).filter(f).length]).filter(([k, , c]) => !k || c || k === mvShelf)
+    .map(([k, t, c]) => `<button class="chip ${mvShelf === k ? "on" : ""}" data-mvshelf="${k}" aria-pressed="${mvShelf === k}">${t} · ${num(c)}</button>`).join("") : "";
+  const by = { title: (a, b) => a.title.localeCompare(b.title), "year-new": (a, b) => (b.year || "0").localeCompare(a.year || "0") || a.title.localeCompare(b.title),
+    "year-old": (a, b) => (a.year || "9999").localeCompare(b.year || "9999") || a.title.localeCompare(b.title), added: (a, b) => b.added - a.added, length: (a, b) => b.duration - a.duration };
+  const list = all.filter(hit).filter(sh[2]).sort(by[sort] || by.title);
+  $("#mvN").textContent = all.length ? `${num(list.length)} movie${list.length === 1 ? "" : "s"}` : "";
+  $("#mvSort").hidden = all.length < 2;
+  $("#mvWays").classList.toggle("lead", !all.length);
+  if (!all.length) { $("#mvGrid").innerHTML = `<div class="mvempty"><b>No movies yet.</b><span class="small muted">They show here as soon as there's a folder in <code>Movies</code> or <code>Videos/Movies</code>. Each movie gets one, whatever shape it came in:</span></div>`; return; }
+  $("#mvGrid").innerHTML = list.map(m => { const mins = m.duration ? Math.round(m.duration / 60) : 0;
+    const bits = [m.year, mins ? `${Math.floor(mins / 60)} h ${mins % 60} min` : "", m.extras ? `${num(m.extras)} extra${m.extras === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
+    return `<div class="mvcard"><button type="button" class="poster ${m.poster ? "" : "frame"}" data-mvplay="${esc(m.main)}" title="Play ${esc(m.title)} in your default video app" aria-label="Play ${esc(m.title)}"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(m.poster || m.main)}"><em>${esc(m.res || (m.ext || "file").toUpperCase())}</em>${m.disc ? `<em class="mvdisc" title="The whole disc is kept too, menus and all">Disc</em>` : ""}<span class="mvplay" aria-hidden="true">▶</span></button><b>${esc(m.title)}</b><small>${esc(bits) || "&nbsp;"}</small>
+      <span class="mvacts"><button class="small" data-mvplay="${esc(m.main)}" title="Opens in your default video app">▶ Play</button><button class="small" data-mvreveal="${esc(m.main)}">Show in Finder</button></span></div>`; }).join("") || `<p class="muted small">No movie matches.</p>`;
 }
+$("#mvSort").onchange = () => { try { localStorage.setItem("mvSort", $("#mvSort").value); } catch (e) {} renderMovies(); };
+document.addEventListener("click", e => { const b = e.target.closest("[data-mvshelf]"); if (b) { mvShelf = mvShelf === b.dataset.mvshelf ? "" : b.dataset.mvshelf; renderMovies(); } });
 $("#mvQ").oninput = () => renderMovies();
 document.addEventListener("click", e => {
   const p = e.target.closest("[data-mvplay]"); if (p) return post("/api/open", { path: p.dataset.mvplay }).then(() => toast("Opened in your default video app")).catch(err => alert(err.message));
@@ -4243,10 +4261,10 @@ async function loadHomeAdded() {
 document.addEventListener("click", e => {
   const k = e.target.closest("[data-ovk]"); if (k) { ovKind = k.dataset.ovk; $("#ovAddK").querySelectorAll("button").forEach(b => b.classList.toggle("on", b === k)); return loadHomeAdded(); }
   if (e.target.closest("[data-ovrecent],#ovAddAll")) { libTab = "recent"; }
-  if (e.target.closest("[data-ovfloat]")) { libTab = "music"; libShelf = "floating"; }
+  if (e.target.closest("[data-ovfloat]")) { libTab = "music"; libShelf = "floating"; libNeed = ""; }
 });
 // ---------- Library ----------
-let lib = null, libTab = "music", libShelf = "";
+let lib = null, libTab = "music", libShelf = "", libNeed = "";   // libShelf = where (All, My CDs, MP3…); libNeed = a "needs attention" filter on top of it
 async function libRebuild() {
   const b = $("#libRebuild"); b.disabled = true; b.textContent = "Rebuilding…";
   try {
@@ -4328,31 +4346,43 @@ function renderLibrary() {
     $("#libShelves").innerHTML = ""; $("#libGrid").innerHTML = `<div class="tile" style="grid-column:1/-1"><span>${libTab === "photos" ? "Photos" : "Videos"}</span><b>${num(x.files)} files · ${fmt(x.bytes)}</b><span>Filed by capture date in ${libTab === "photos" ? "Photos/Year/Year-Month-Day" : "Videos/Home/Year/Year-Month-Day"}. A photo browser comes later; open the folder in Finder for now.</span></div>`;
     return;
   }
-  const shelves = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["rebuy", "Low bitrate"], ["fav", "★ Favorites"], ["unid", "Unidentified"], ["floating", "Floating songs"], ["unknown", "Unknown songs"], ["nocover", "No cover"], ["twice", "On two shelves"], ["virtual", "Virtual CDs"], ["ghost", "Complete your albums"], ["burned", "Burned from MP3s"]];
+  // Two kinds of filter, one pick each, combined: Shelf (where it lives) × Needs attention (what's wrong with it).
+  // Floating songs, Virtual CDs and Unknown songs are places of their own, so they don't combine.
+  const SHELVES = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["fav", "★ Favorites"], ["ghost", "Complete your albums"], ["floating", "Floating songs"], ["virtual", "Virtual CDs"]];
+  const NEEDS = [["rebuy", "Low bitrate"], ["nocover", "No cover"], ["unid", "Unidentified"], ["unknown", "Unknown songs"], ["twice", "On two shelves"], ["burned", "Burned from MP3s"]];
+  const ALONE = { floating: 1, virtual: 1, unknown: 1 };
+  if (NEEDS.some(([k]) => k === libShelf) && !ALONE[libShelf]) { libNeed = libShelf; libShelf = ""; }   // older links set a need as the shelf
+  if (ALONE[libShelf]) libNeed = "";
   const twin = libTwins(lib.albums), special = { nocover: a => !a.cover && !unid(a) && !/^_/.test(a.artist || ""), twice: a => twin.has(a.path), fav: a => a.favs > 0, ghost: a => a.of && a.have < a.of, burned: a => a.burned };
   const unid = a => !a.artist || /^_/.test(a.artist) || /\/_unidentified(\/|$)/i.test(a.path) || /^(unknown|various unknown|untitled|audio cd|track \d)/i.test(a.artist) || /^(unknown|untitled|audio cd|cd-\d{3,})/i.test(a.album || "");
   // songs with no album live in <Artist>/Floating songs: one folder per artist, so they'd show as dozens of "Floating songs" albums.
   // They're kept off the album shelves and shown together under their own shelf (one card in All).
   const isFloat = a => /(^|\/)Floating songs(\/|$)/.test(a.path || ""), albs = lib.albums.filter(a => !isFloat(a)), flo = lib.albums.filter(isFloat);
-  special.floating = isFloat;
+  special.floating = isFloat; special.rebuy = a => a.rebuy; special.unid = unid; special.unknown = () => false;
   const vc = (lib.virtual || []).filter(d => !q || (d.artist + " " + d.title + " " + (d.year || "")).toLowerCase().includes(q));
   if (unk === null) { unk = false; loadUnknown().then(() => { if (libTab === "music") renderLibrary(); }); }
-  special.unknown = () => false;
-  const n = k => k === "unknown" ? (unk ? unk.count : 0) : k === "virtual" ? (lib.virtual || []).length : k === "floating" ? flo.reduce((t, a) => t + (a.tracks || 0), 0) : k === "" ? albs.length : k === "rebuy" ? albs.filter(a => a.rebuy).length : k === "unid" ? albs.filter(unid).length : special[k] ? albs.filter(special[k]).length : albs.filter(a => a.shelf === k).length;
-  $("#libShelves").innerHTML = shelves.filter(([k]) => !special[k] || n(k) || libShelf === k).map(([k, t]) => `<button class="chip ${libShelf === k ? "on" : ""}" data-shelf="${k}">${t} · ${n(k)}</button>`).join("");
-  $("#libShelfNote").hidden = !special[libShelf];
-  $("#libShelfNote").innerHTML = libShelf === "nocover" ? `<div class="banner busy" style="margin:0"><b>${n("nocover")} album${n("nocover") === 1 ? "" : "s"} without a cover.</b> <span class="small">“Find cover” searches Deezer and iTunes by artist and album name only, and you pick the picture. Or use Edit cover… in the album to photograph the sleeve.</span></div>`
-    : libShelf === "burned" ? `<div class="banner busy" style="margin:0"><b>CDs that were burned from MP3s</b> <span class="small">Their sound stops sharply around 16–20 kHz, the mark of an MP3. The rip is still a perfect copy of the disc, but it's only as good as the MP3s it was made from. When you have a better copy of a song, that copy plays instead.</span></div>`
-    : libShelf === "ghost" ? `<div class="banner busy" style="margin:0"><b>Albums with ghost songs</b> <span class="small">Each of these is a real album you have part of. The songs you don't have show greyed out in the album, with where you might already have them. Nothing is bought or downloaded.</span></div>`
-    : libShelf === "floating" ? `<div class="banner busy" style="margin:0"><b>Floating songs: songs that aren't on an album</b> <span class="small">One card per artist. Open one to see and play its songs. When a song turns out to be from an album, Identify or Sort into artists moves it into that album.</span></div>`
-    : libShelf === "twice" ? `<div class="banner busy" style="margin:0"><b>The same album in more than one place</b> <span class="small">(for example your CD rip and an old MP3). Nothing is deleted. A low-quality copy that has a lossless twin already counts as replaced in Re-buy.</span></div>` : "";
-  if ($("#libUnidBar")) $("#libUnidBar").hidden = libShelf !== "unid";
+  const inShelf = k => a => !k || (special[k] ? special[k](a) : a.shelf === k);
+  // counts follow the other pick, so "MP3 · 12" means 12 MP3 albums with low bitrate when Low bitrate is on
+  const n = k => k === "unknown" ? (unk ? unk.count : 0) : k === "virtual" ? (lib.virtual || []).length : k === "floating" ? flo.reduce((t, a) => t + (a.tracks || 0), 0)
+    : NEEDS.some(([x]) => x === k) ? albs.filter(inShelf(ALONE[libShelf] ? "" : libShelf)).filter(special[k]).length
+    : albs.filter(inShelf(libNeed)).filter(inShelf(k)).length;
+  const keep = ([k]) => !special[k] || n(k) || libShelf === k || libNeed === k || k === "floating" || k === "unknown" && unk && unk.count;
+  $("#libShelves").innerHTML = `<span class="fsec">Shelf</span>` + SHELVES.filter(keep).map(([k, t]) => `<button class="chip ${libShelf === k ? "on" : ""}" data-shelf="${k}" data-tog>${t} · ${num(n(k))}</button>`).join("")
+    + `<span class="fsec">Needs attention</span>` + NEEDS.filter(keep).map(([k, t]) => `<button class="chip ${(k === "unknown" ? libShelf : libNeed) === k ? "on" : ""}" data-need="${k}" data-tog>${t} · ${num(n(k))}</button>`).join("");
+  const note = libNeed || libShelf;
+  $("#libShelfNote").hidden = !special[note];
+  $("#libShelfNote").innerHTML = note === "nocover" ? `<div class="banner busy" style="margin:0"><b>${num(n("nocover"))} album${n("nocover") === 1 ? "" : "s"} without a cover.</b> <span class="small">“Find cover” searches Deezer and iTunes by artist and album name only, and you pick the picture. Or use Edit cover… in the album to photograph the sleeve.</span></div>`
+    : note === "burned" ? `<div class="banner busy" style="margin:0"><b>CDs that were burned from MP3s</b> <span class="small">Their sound stops sharply around 16–20 kHz, the mark of an MP3. The rip is still a perfect copy of the disc, but it's only as good as the MP3s it was made from. When you have a better copy of a song, that copy plays instead.</span></div>`
+    : note === "ghost" ? `<div class="banner busy" style="margin:0"><b>Albums with ghost songs</b> <span class="small">Each of these is a real album you have part of. The songs you don't have show greyed out in the album, with where you might already have them. Nothing is bought or downloaded.</span></div>`
+    : note === "floating" ? `<div class="banner busy" style="margin:0"><b>Floating songs: songs that aren't on an album</b> <span class="small">One card per artist. Open one to see and play its songs. When a song turns out to be from an album, Identify or Sort into artists moves it into that album.</span></div>`
+    : note === "twice" ? `<div class="banner busy" style="margin:0"><b>The same album in more than one place</b> <span class="small">(for example your CD rip and an old MP3). Nothing is deleted. A low-quality copy that has a lossless twin already counts as replaced in Re-buy.</span></div>` : "";
+  if ($("#libUnidBar")) $("#libUnidBar").hidden = libNeed !== "unid";
   $("#libMode").hidden = libShelf === "unknown";
   if (libShelf === "unknown") { $("#libFiltBar").hidden = $("#libFilt").hidden = true; $("#libGrid").classList.add("tableview"); return renderUnknown(); }
-  let al = libShelf === "virtual" ? [] : libShelf === "floating" ? flo : albs.filter(a => !libShelf || (libShelf === "rebuy" ? a.rebuy : libShelf === "unid" ? unid(a) : special[libShelf] ? special[libShelf](a) : a.shelf === libShelf));
-  if (libShelf === "twice") al.sort((a, b) => libKey(a).localeCompare(libKey(b)));
+  let al = libShelf === "virtual" ? [] : libShelf === "floating" ? flo : albs.filter(inShelf(libShelf)).filter(inShelf(libNeed));
+  if (libNeed === "twice") al.sort((a, b) => libKey(a).localeCompare(libKey(b)));
   if (q) al = al.filter(a => (a.artist + " " + a.album + " " + a.year).toLowerCase().includes(q));
-  if (libShelf !== "twice") al = libSorted(al);
+  if (libNeed !== "twice") al = libSorted(al);
   let mode = libLayout();
   $("#libMode").hidden = mode === "songs";
   document.querySelectorAll("#libMode button").forEach(b => { b.classList.toggle("on", b.dataset.mode === mode); b.setAttribute("aria-pressed", b.dataset.mode === mode); });
@@ -4360,13 +4390,13 @@ function renderLibrary() {
   $("#libFiltBar").hidden = mode !== "songs"; if (mode !== "songs") $("#libFilt").hidden = true;
   $("#libSortSel").hidden = mode === "songs" || libShelf === "virtual";
   if (mode === "songs") return renderLibSongs();
-  if (mode === "table") return renderLibTable(al, (libShelf === "" || libShelf === "virtual") ? vc : []);
+  if (mode === "table") return renderLibTable(al, ((libShelf === "" && !libNeed) || libShelf === "virtual") ? vc : []);
   const hue = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-  const vcs = (libShelf === "" || libShelf === "virtual") ? vc.map(d => ({ _vc: d, album: d.title, artist: d.artist, year: d.year, tracks: d.tracks.length, favs: 0, added: (Date.parse(d.added || "") || 0) / 1000 })) : [];
-  if (vcs.length && libShelf !== "twice") al = libSorted(al.concat(vcs));          // Virtual CDs sort like any album
+  const vcs = ((libShelf === "" && !libNeed) || libShelf === "virtual") ? vc.map(d => ({ _vc: d, album: d.title, artist: d.artist, year: d.year, tracks: d.tracks.length, favs: 0, added: (Date.parse(d.added || "") || 0) / 1000 })) : [];
+  if (vcs.length && libNeed !== "twice") al = libSorted(al.concat(vcs));          // Virtual CDs sort like any album
   else al = vcs.concat(al);
   const flq = q ? flo.filter(a => (a.artist + " " + a.album).toLowerCase().includes(q)) : flo;
-  if (libShelf === "" && flq.length) al.unshift({ _fl: true, artists: flq.length, tracks: flq.reduce((t, a) => t + (a.tracks || 0), 0) });
+  if (libShelf === "" && !libNeed && flq.length) al.unshift({ _fl: true, artists: flq.length, tracks: flq.reduce((t, a) => t + (a.tracks || 0), 0) });
   $("#libGrid").innerHTML = al.map(a => {
     if (a._fl) return `<div class="album flo" data-shelf="floating" tabindex="0" role="button" aria-label="Floating songs: ${num(a.tracks)} songs not on an album, by ${num(a.artists)} artists" style="cursor:pointer">
       <div class="art"><svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
@@ -4385,14 +4415,14 @@ function renderLibrary() {
     const ini = esc(nm.split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase());
     const art = a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : ini;
     return `<div class="album" title="${esc(a.path)}" data-album="${esc(a.path)}" tabindex="0" role="button" aria-label="${esc(a.album)} by ${esc(a.artist)} — show tracks"><div class="aact">${a.cover ? "" : `<button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}" title="Find a cover online" aria-label="Find a cover for ${esc(a.album)}">🖼</button>`}${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div><div class="art" style="${a.cover ? "" : `background:linear-gradient(135deg,hsl(${hue(nm)} 50% 36%),hsl(${hue(nm) + 25} 55% 18%))`}">${art}</div>
-      ${libShelf === "floating" ? `<b>${esc(a.artist)}</b><div class="small muted">${num(a.tracks)} floating song${a.tracks === 1 ? "" : "s"}` : `<b>${esc(a.album)}</b><div class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks`}${a.favs ? `<span class="albfav" title="${num(a.favs)} favorite song${a.favs === 1 ? "" : "s"}">★ ${num(a.favs)}</span>` : ""}</div><div style="margin-top:6px">${badge}${a.burned ? ` <span class="chip warn" title="This CD was most likely burned from MP3s: its sound is cut off like an MP3's">from MP3s</span>` : ""}${a.of && a.have < a.of ? ` <span class="chip albhave" title="${num(a.of - a.have)} ghost song${a.of - a.have === 1 ? "" : "s"}: on the album, not in your archive">${GHOST_SVG}${num(a.have)} of ${num(a.of)}</span>` : ""}${libShelf === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libShelf === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
+      ${libShelf === "floating" ? `<b>${esc(a.artist)}</b><div class="small muted">${num(a.tracks)} floating song${a.tracks === 1 ? "" : "s"}` : `<b>${esc(a.album)}</b><div class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks`}${a.favs ? `<span class="albfav" title="${num(a.favs)} favorite song${a.favs === 1 ? "" : "s"}">★ ${num(a.favs)}</span>` : ""}</div><div style="margin-top:6px">${badge}${a.burned ? ` <span class="chip warn" title="This CD was most likely burned from MP3s: its sound is cut off like an MP3's">from MP3s</span>` : ""}${a.of && a.have < a.of ? ` <span class="chip albhave" title="${num(a.of - a.have)} ghost song${a.of - a.have === 1 ? "" : "s"}: on the album, not in your archive">${GHOST_SVG}${num(a.have)} of ${num(a.of)}</span>` : ""}${libNeed === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libNeed === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
   }).join("");
   if (!al.length) $("#libGrid").innerHTML = `<p class="muted">No albums match.</p>`;
 }
 
 // the one "Floating songs" card in All opens the Floating songs shelf
 const _floOpen = e => { const c = e.target.closest(".album.flo"); if (!c || (e.type === "keydown" && e.key !== "Enter" && e.key !== " ")) return;
-  e.preventDefault(); libShelf = "floating"; renderLibrary(); window.scrollTo({ top: 0 }); };
+  e.preventDefault(); libShelf = "floating"; libNeed = ""; renderLibrary(); window.scrollTo({ top: 0 }); };
 document.addEventListener("click", _floOpen); document.addEventListener("keydown", _floOpen);
 
 let libSort = { k: "added", dir: -1 };
@@ -4614,7 +4644,7 @@ $("#libSelect").onclick = () => {
   let p;
   if (libTab === "music") {
     if (libShelf === "virtual") return toast("Virtual CDs are on the Lost & damaged page");
-    p = Object.assign({ type: ["music"], group: mode === "songs" ? "track" : "album", sort: "quality", q }, LS_SHELF[libShelf] || {}, mode === "songs" ? lfQuery() : {});
+    p = Object.assign({ type: ["music"], group: mode === "songs" ? "track" : "album", sort: "quality", q }, LS_SHELF[libShelf] || {}, LS_SHELF[libNeed] || {}, mode === "songs" ? lfQuery() : {});
   } else {
     const kind = libTab === "nsfw" ? (gal.nkind || "photo") : libTab === "photos" ? "photo" : "video";
     p = { type: [kind], group: "track", sort: gal.sort === "old" ? "added" : "added", q };
@@ -4795,7 +4825,7 @@ function lsAlbumCell(t) {
 async function renderLibSongs(more) {
   const seq = ++lsSeq;
   if (libShelf === "virtual") { $("#libGrid").innerHTML = `<p class="muted">Virtual CDs are listed on the Lost &amp; damaged page.</p>`; return; }
-  const p = Object.assign({ type: ["music"], group: "track", sort: lsSort, q: $("#libQ").value.trim() || undefined, stacks: !lsAllCopies }, LS_SHELF[libShelf] || {}, lfQuery());
+  const p = Object.assign({ type: ["music"], group: "track", sort: lsSort, q: $("#libQ").value.trim() || undefined, stacks: !lsAllCopies }, LS_SHELF[libShelf] || {}, LS_SHELF[libNeed] || {}, lfQuery());
   const off = more ? lsNext : 0;
   if (!more) $("#libGrid").innerHTML = `<p class="muted">Loading songs…</p>`;
   const r = await get(`/api/search?offset=${off}&limit=200&p=${encodeURIComponent(JSON.stringify(p))}`);
@@ -5415,7 +5445,7 @@ $("#alDlg").addEventListener("click", e => { if (e.target === $("#alDlg")) $("#a
 $("#alPlay").onclick = () => alCur && playPath(alCur.path);
 $("#alFinder").onclick = () => alCur && post("/api/reveal", { path: ARCHIVE_PATH + "/" + alCur.path }).catch(e => alert(e.message));
 $("#alIdent").onclick = async () => { if (!alCur) return; const p = alCur.path; $("#alDlg").close();
-  libTab = "music"; libShelf = "unknown"; $("#libQ").value = ""; if (curPage !== "library") location.hash = "#/library";
+  libTab = "music"; libShelf = "unknown"; libNeed = ""; $("#libQ").value = ""; if (curPage !== "library") location.hash = "#/library";
   unk = { groups: [], count: 0 }; renderLibrary(); await loadUnknown(p); renderLibrary();
   setTimeout(() => { const g = [...document.querySelectorAll("[data-unkhear]")].find(b => b.dataset.unkhear === p); if (g) g.closest(".unkg").scrollIntoView({ block: "start", behavior: "smooth" }); }, 50); };
 $("#alTrash").onclick = async () => { if (!alCur) return;
@@ -5923,7 +5953,11 @@ document.addEventListener("click", e => {
     return renderLog(); }
   if (b.dataset.aug !== undefined) { auGroup = b.dataset.aug; return loadAudit(); }
   if (b.dataset.lib) { libTab = b.dataset.lib; galPickOff(); return renderLibrary(); }
-  if (b.dataset.shelf !== undefined) { libShelf = b.dataset.shelf; return renderLibrary(); }
+  if (b.dataset.shelf !== undefined) { const k = b.dataset.shelf; libShelf = libShelf === k ? "" : k; if (libShelf === "unknown" || libShelf === "floating" || libShelf === "virtual") libNeed = ""; return renderLibrary(); }
+  if (b.dataset.need !== undefined) { const k = b.dataset.need;
+    if (k === "unknown") { libShelf = libShelf === "unknown" ? "" : "unknown"; libNeed = ""; }
+    else { libNeed = libNeed === k ? "" : k; if (libShelf === "unknown" || libShelf === "floating" || libShelf === "virtual") libShelf = ""; }
+    return renderLibrary(); }
   if (b.dataset.rb) { rbMode = b.dataset.rb; return renderRebuy(); }
 });
 // ---------------- filter menu (rule D): a long row of filter chips folds into one Filter button, a tap-only menu and removable tokens
@@ -5932,37 +5966,44 @@ function foldChips(host, label, max = 5) {
   let open = false, busy = false;
   const ico = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg>';
   const build = () => {
-    const chips = [...host.children].filter(c => c.matches("button.chip"));
-    if (!chips.length && host.querySelector(":scope > .fbtn")) return;   // our own rebuild, nothing new
+    const chips = [...host.children].filter(c => c.matches("button.chip")), secs = [...host.children].filter(c => c.matches(".fsec"));
+    if (!chips.length && host.querySelector(":scope > .fbtn")) { secs.forEach(x => x.remove()); return; }   // our own rebuild, nothing new
     host.classList.toggle("fold", chips.length > max);
-    if (chips.length <= max) return;
+    if (chips.length <= max) { secs.forEach(x => x.remove()); return; }
     busy = true;
     const def = chips[0], on = chips.filter(c => c !== def && c.classList.contains("on"));
     const btn = document.createElement("button"); btn.type = "button"; btn.className = "fbtn small";
     btn.setAttribute("aria-haspopup", "menu"); btn.setAttribute("aria-expanded", String(open));
     btn.innerHTML = `${ico}<span>${label}</span>${on.length ? `<b class="fn">${on.length}</b>` : ""}`;
     const pop = document.createElement("div"); pop.className = "fmenu"; pop.setAttribute("role", "menu"); pop.hidden = !open;
-    pop.innerHTML = `<div class="pt">${label}</div>`;
-    chips.forEach(c => { const m = c.textContent.match(/^(.*?)\s·\s([\d,.]+\s*\w*)$/);
+    // a menu with sections (<span class="fsec">) lets you pick one in each, and stays open so the counts can update
+    const multi = secs.length > 0;
+    pop.innerHTML = multi ? `<div class="pn small muted">Counts update as you pick</div>` : `<div class="pt">${label}</div>`;
+    [...host.children].filter(c => c.matches(".fsec")).length && [...host.children].forEach(c => { if (c.matches(".fsec")) { const h = document.createElement("div"); h.className = "pt"; h.textContent = c.textContent; c.replaceWith(h); } });
+    [...host.children].forEach(c => { if (c.matches(".pt")) { pop.appendChild(c); return; } if (!c.matches("button.chip")) return;
+      const m = c.textContent.match(/^(.*?)\s·\s([\d,.]+\s*\w*)$/);
       if (m) c.innerHTML = `<span>${esc(m[1])}</span><span class="fc">${esc(m[2])}</span>`;
       c.classList.replace("chip", "fitem"); c.setAttribute("role", "menuitemradio"); c.setAttribute("aria-checked", String(c.classList.contains("on"))); pop.appendChild(c); });
+    const tokText = c => c.querySelector("span")?.textContent || c.textContent;
     const toks = on.map(c => { const t = document.createElement("span"); t.className = "ftok";
-      t.innerHTML = `${esc(c.querySelector("span")?.textContent || c.textContent)}<button type="button" aria-label="Remove this filter">×</button>`;
-      t.querySelector("button").onclick = () => def.click(); return t; });
+      t.innerHTML = `${esc(tokText(c))}<button type="button" aria-label="Remove ${esc(tokText(c))}">×</button>`;
+      t.querySelector("button").onclick = () => c.hasAttribute("data-tog") ? c.click() : def.click(); return t; });
     const set = v => { open = v; pop.hidden = !v; btn.setAttribute("aria-expanded", String(v)); if (v) (pop.querySelector(".fitem.on") || pop.querySelector(".fitem")).focus(); };
     btn.onclick = () => set(!open);
-    pop.addEventListener("click", e => { if (e.target.closest(".fitem")) open = false; });
+    pop.addEventListener("click", e => { const it = e.target.closest(".fitem"); if (!it) return;
+      if (multi) host._refocus = (it.querySelector("span") || it).textContent; else open = false; });   // items can come and go: find it again by name
     pop.addEventListener("keydown", e => { const it = [...pop.querySelectorAll(".fitem")], i = it.indexOf(document.activeElement);
       if (e.key === "Escape") { set(false); btn.focus(); } else if (e.key === "ArrowDown") { e.preventDefault(); it[(i + 1) % it.length].focus(); } else if (e.key === "ArrowUp") { e.preventDefault(); it[(i - 1 + it.length) % it.length].focus(); } });
     host.replaceChildren(btn, ...toks, pop);
     host._foldClose = () => set(false);
+    if (open && host._refocus != null) { const want = host._refocus, it = [...pop.querySelectorAll(".fitem")].find(x => (x.querySelector("span") || x).textContent === want); host._refocus = null; (it || btn).focus(); }
     busy = false;
   };
   new MutationObserver(() => { if (!busy) build(); }).observe(host, { childList: true });
   document.addEventListener("pointerdown", e => { if (open && !host.contains(e.target)) host._foldClose(); });
   build();
 }
-foldChips($("#libShelves"), "Shelf");
+foldChips($("#libShelves"), "Filter");
 // ⋯ menus (step 3): <details class="kmenu">, tap to open, closes on a pick or a tap elsewhere
 document.addEventListener("click", e => {
   document.querySelectorAll("details.kmenu[open]").forEach(d => { if (!d.contains(e.target) || e.target.closest(".kpop button, .kpop a")) d.open = false; });

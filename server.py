@@ -1580,6 +1580,7 @@ def api_gallery(qs):
 
 
 GET.update({"/api/gallery": api_gallery})
+GET.update({"/api/movies": lambda qs: __import__("gallery").movies()})
 
 
 def api_appdata(qs):

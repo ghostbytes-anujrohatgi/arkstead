@@ -23,12 +23,12 @@ VIEWS_JSON = os.path.join(SYSTEM, "views.json")
 VIEWS_ROOT = os.path.join(os.path.dirname(ARCHIVE), "Views")          # e.g. <drive>/Views, beside the archive folder
 NSFW_VIEWS = os.path.join(ARCHIVE, "NSFW", "_Views")
 FFPROBE = shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe"
-TOPS = ("Music", "Photos", "Videos", "NSFW")
+TOPS = ("Music", "Photos", "Videos", "Movies", "NSFW")   # Movies/: video DVDs from the disc station
 AUDIO = {"mp3", "flac", "aiff", "aif", "wav", "m4a", "m4b", "aac", "alac", "ogg", "oga", "opus", "wma", "ape", "wv", "dsf", "dff", "mka", "mpc", "ac3", "dts", "caf", "amr"}
 LOSSLESS = {"flac", "alac", "ape", "wavpack", "tta", "mlp", "truehd", "wmalossless"}
 IMAGE = {"jpg", "jpeg", "png", "heic", "heif", "hif", "avif", "webp", "jxl", "bmp", "tif", "tiff", "gif", "psd", "orf", "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "dng", "raf", "rw2", "pef", "srw", "x3f", "3fr", "iiq", "erf", "kdc", "mos", "mrw"}
 VIDEO = {"mov", "mp4", "m4v", "mkv", "avi", "webm", "mts", "m2ts", "3gp", "3g2", "wmv", "asf", "mpg", "mpeg", "m2v", "vob", "flv", "f4v", "ogv", "divx", "xvid", "mxf", "dv", "hevc", "insv", "lrv"}
-SKIP_DIRS = {"_Views", ".Trashes", ".Spotlight-V100", ".fseventsd"}
+SKIP_DIRS = {"_Views", ".Trashes", ".Spotlight-V100", ".fseventsd", "VIDEO_TS", "AUDIO_TS", "BDMV"}   # whole-disc copies: their VOBs aren't separate videos
 QUALITY_ORDER = ["hires", "lossless", "good", "ok", "low"]
 _lock = threading.Lock()
 state = {"building": False, "last": None, "changed": 0, "error": None}
@@ -618,7 +618,7 @@ view_jobs = {}          # view id -> the managed copy running (or last run) for 
 
 def view_kind(r):
     """(media type, split label) for one indexed file: the type columns and the per-type folder layouts use it."""
-    t, sh, ext = r.get("type"), (r.get("shelf") or r.get("top") or "").lower(), (r.get("ext") or "").lower()
+    t, sh, ext = r.get("type"), ("%s %s" % (r.get("shelf") or "", r.get("top") or "")).lower(), (r.get("ext") or "").lower()
     if t == "music":
         if ext in ("m4b", "aax") or "audiobook" in sh: return "audiobooks", ext.upper() or "Audio"
         return "songs", QUAL_LABEL.get(r.get("quality"), "Other")
