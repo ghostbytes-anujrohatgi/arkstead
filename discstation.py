@@ -21,6 +21,7 @@ import sqlite3, subprocess, sys, threading, time, urllib.parse, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 import sys as _sys; _h = os.path.dirname(os.path.abspath(__file__)); _sys.path.insert(0, _h) if _h not in _sys.path else None
 from paths import SYSTEM, ARCHIVE  # noqa: E402
+import outcalls; outcalls.install()  # noqa: E402  (recent outside calls, for Integrations)
 DB_PATH = os.path.join(SYSTEM, "discs.db")   # separate from catalog.db so rips never wait on scans
 STAGING = os.path.join(SYSTEM, "staging")
 IMAGES = os.path.join(ARCHIVE, "_Disc Images")
