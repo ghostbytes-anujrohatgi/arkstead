@@ -12,6 +12,36 @@ import json, time, urllib.parse, urllib.request
 
 UA = "Arkstead/1.0 ( personal media archive )"
 
+# ---------- Look-up order (Identify music page; saved with the disc settings) ----------
+DISC_ORDER = ["musicbrainz", "gnudb"]          # by the disc's track layout, before any audio is read
+NAME_ORDER = ["deezer", "itunes", "musicbrainz"]  # by artist/album name: Name this disc, covers
+
+
+def lookup_prefs():
+    """{'disc': [...], 'name': [...], 'off': set()} from _disc_settings.json; unknown or missing ids fall back to the default."""
+    import os
+    from paths import SYSTEM
+    try:
+        with open(os.path.join(SYSTEM, "status", "_disc_settings.json")) as f: s = json.load(f)
+    except Exception: s = {}
+    o = s.get("lookup_order") or {}
+    def fix(saved, default):
+        saved = [x for x in (saved or []) if x in default]
+        return list(dict.fromkeys(saved + default))
+    return {"disc": fix(o.get("disc"), DISC_ORDER), "name": fix(o.get("name"), NAME_ORDER), "off": set(s.get("lookup_off") or [])}
+
+
+def _by_name(artist, album, n_tracks, with_mb):
+    p = lookup_prefs(); out = []
+    for sid in p["name"]:
+        if sid in p["off"] or (sid == "musicbrainz" and (not with_mb or "musicbrainz" in p["off"])): continue
+        try:
+            out += {"deezer": lambda: deezer(artist, album), "itunes": lambda: itunes(artist, album),
+                    "musicbrainz": lambda: mb_search(artist, album, n_tracks)}[sid]()
+        except Exception:
+            pass
+    return out
+
 
 def _get(url, raw=False, timeout=20):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
@@ -180,8 +210,7 @@ def mb_search(artist, album, n_tracks, limit=4):
 def search_text(artist, album, tocstr):
     """Owner-typed search: Deezer + iTunes + MusicBrainz by name, every hit scored against the disc's lengths."""
     lengths = toc_lengths(tocstr) if tocstr else []
-    a = artist or ""
-    cands = deezer(a, album) + itunes(a, album) + mb_search(artist, album, len(lengths))
+    cands = _by_name(artist or "", album, len(lengths), True)      # in your look-up order; equal scores keep it
     for c in cands:
         c["score"] = round(score(c, lengths), 1) if lengths else None
         c["via"] = "search"
@@ -192,7 +221,7 @@ def search_text(artist, album, tocstr):
 def search(artist, album, tocstr):
     """All text-search candidates, best match first, each with 'score' (mean seconds off; <5 = same release)."""
     lengths = toc_lengths(tocstr)
-    cands = deezer(artist, album) + itunes(artist, album)
+    cands = _by_name(artist, album, len(lengths), False)
     for c in cands:
         c["score"] = round(score(c, lengths), 1)
     cands.sort(key=lambda c: c["score"])
