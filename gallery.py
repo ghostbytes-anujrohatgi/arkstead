@@ -97,8 +97,10 @@ def thumb(rel, size=360, nsfw=False):
     if not os.path.isfile(full): raise ValueError("missing")
     st = os.stat(full)
     key = hashlib.sha1(("%s|%d|%d" % (rel, st.st_mtime, size)).encode()).hexdigest()
-    out = os.path.join(THUMBS, "nsfw" if in_nsfw else "", key[:2], key + ".png")     # NSFW previews kept apart
+    out = os.path.join(THUMBS, "nsfw" if in_nsfw else "", key[:2], key + ".jpg")     # NSFW previews kept apart
     if os.path.exists(out): return out
+    old = out[:-4] + ".png"            # previews made before JPEG: about 5x bigger to send, so convert once
+    if os.path.exists(old) and _to_jpeg(old, out): return out
     none = out[:-4] + ".none"          # remembered "macOS can't preview this" (until the file changes)
     ext = os.path.splitext(full)[1].lower().lstrip(".")
     if ext in QL_CANT or os.path.exists(none): raise ValueError("no preview for this file")
@@ -114,8 +116,21 @@ def thumb(rel, size=360, nsfw=False):
             if not made:
                 open(none, "w").close()
                 raise ValueError("no preview for this file")
-            os.replace(os.path.join(td, made[0]), out)
+            if not _to_jpeg(os.path.join(td, made[0]), out): os.replace(os.path.join(td, made[0]), old); return old
     return out
+
+
+def _to_jpeg(png, out):
+    """Quick Look makes PNGs; photos and video frames are far smaller as JPEG. The PNG was our own cache file."""
+    tmp = out + ".part"
+    try:
+        subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "82", png, "--out", tmp],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, check=True)
+        os.replace(tmp, out); os.remove(png); return True
+    except (subprocess.SubprocessError, OSError):
+        try: os.remove(tmp)
+        except OSError: pass
+        return os.path.exists(out)             # another request may have just made it
 
 
 # Quick Look has no reader for these, so don't make every request wait for it to fail

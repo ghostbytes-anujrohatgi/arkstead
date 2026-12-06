@@ -53,6 +53,8 @@ def db():
     CREATE INDEX IF NOT EXISTS audit_event ON audit(event, source);
     CREATE INDEX IF NOT EXISTS plan_source ON plan(source_id, status, action);
     CREATE INDEX IF NOT EXISTS files_source ON files(source_id, kind);
+    CREATE INDEX IF NOT EXISTS plan_dest ON plan(dest);
+    CREATE INDEX IF NOT EXISTS archive_dest ON archive(dest);
     CREATE TABLE IF NOT EXISTS plan_overrides(source_id INT, prefix TEXT, action TEXT, kind TEXT, dest TEXT,
         updated TEXT, PRIMARY KEY(source_id, prefix));
     CREATE TABLE IF NOT EXISTS albums(id INTEGER PRIMARY KEY, source_id INT, dest TEXT, artist TEXT, album TEXT,
