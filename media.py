@@ -374,12 +374,34 @@ def search(p, offset=0, limit=100):
         c.close()
 
 
-MIX_KEYS = ("also", "except", "best_only", "no_burned")
+MIX_KEYS = ("also", "except", "best_only", "no_burned", "parts")
+
+
+def _parts(p):
+    """A cassette made in the builder: several whole queries (rules, songs picked by hand) put together in order.
+    Each part keeps its own also / leave-out groups; a song in two parts is listed once; picked songs keep their order."""
+    rows, seen = [], set()
+    for part in p.get("parts") or []:
+        if not isinstance(part, dict) or part.get("parts"): continue
+        sub = dict(part)
+        for k in ("nsfw", "nsfw_only"):
+            if p.get(k): sub.setdefault(k, p[k])
+        got = files_for(sub)
+        if isinstance(sub.get("paths"), list) and sub["paths"]:
+            order = {x: i for i, x in enumerate(sub["paths"])}
+            got.sort(key=lambda r: order.get(r["path"], 1 << 30))
+        for r in got:
+            if r["path"] not in seen: seen.add(r["path"]); rows.append(r)
+    return rows
 
 
 def files_for(p, keys=None):
     """All files a query stands for. A view can mix several searches: "also" (more parts, added), "except" (parts left
     out), "best_only" (a song you have more than once is its best copy, once) and "no_burned" (skip CDs burned from MP3s)."""
+    if isinstance(p.get("parts"), list):
+        rows = _parts(p)
+        if keys is not None: ks = set(keys); rows = [r for r in rows if r["path"] in ks or r["folder"] in ks]
+        return rows
     base = {k: v for k, v in p.items() if k not in MIX_KEYS}
     rows = _files_one(base, keys)
     if keys is not None or not any(p.get(k) for k in MIX_KEYS): return rows

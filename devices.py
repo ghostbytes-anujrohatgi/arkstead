@@ -1181,7 +1181,8 @@ def fit_query(p):
                 shr += conv_size(r, s, cs)
         m = mount_of(d, vs)
         free = m.get("free") if m else None
-        out.append({"id": d["id"], "name": d.get("name") or d["id"], "formats": sorted(device_formats(d)),
+        out.append({"id": d["id"], "name": d.get("name") or d["id"], "formats": sorted(device_formats(d)), "kind": d.get("kind"),
+                    "total": (m.get("total") if m else None) or d.get("total"), "cassettes": [x.get("id") for x in d.get("cassettes") or []],
                     "max_rate": d.get("max_rate"), "max_bits": d.get("max_bits"), "convert": d.get("convert") or "lossless",
                     "size": size, "n_convert": n_conv, "to": to, "n_unplayable": n_unp,
                     "shrink_size": shr, "n_shrink": n_shr,
