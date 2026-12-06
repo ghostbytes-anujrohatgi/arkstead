@@ -960,6 +960,38 @@ td.ck,th.ck{width:30px}
 dialog.rulefull{position:fixed;inset:0;margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;padding:0;background:var(--bg);color:var(--ink);display:none;flex-direction:column}
 dialog.rulefull[open]{display:flex}
 .ruhd{display:flex;align-items:center;gap:10px;padding:14px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}.ruhd h2{margin:0;font-size:20px;text-transform:none;letter-spacing:0;color:var(--ink)}
+.tbbd{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 420px;min-height:0}
+.tbmain{overflow:auto;padding:18px 22px;min-width:0}
+.tbpane{display:flex;flex-direction:column;gap:12px}.tbpane[hidden]{display:none}
+.tbq{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.tbq input{flex:1;min-width:200px}
+.tbchips{display:flex;gap:8px;flex-wrap:wrap}
+.tbchips button{min-height:32px;border-radius:99px;padding:0 12px;font-size:13px}
+.tbchips button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--ink)}
+.tbres{display:flex;flex-direction:column;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:2px 12px}
+.tbres:empty{display:none}
+.tbrow{display:grid;grid-template-columns:minmax(0,1fr) auto 38px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.tbrow:last-child{border-bottom:0}
+.tbrow .t{min-width:0}.tbrow .t b,.tbrow .t .small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbadd{width:36px;height:36px;min-height:0;padding:0;border-radius:50%;border:1.5px solid var(--accent);background:none;color:var(--accent);font-size:20px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+.tbadd.in{background:var(--accent);color:var(--accent-ink)}
+.tbrulebtns{display:flex;gap:10px;flex-wrap:wrap}
+.tbtape{border-left:1px solid var(--line);background:color-mix(in srgb,var(--accent) 5%,var(--panel));padding:18px;display:flex;flex-direction:column;gap:12px;overflow:auto;min-height:0}
+.tbname{display:flex;gap:12px;align-items:flex-end}.tbcs{width:72px;flex:0 0 auto}.tbcs svg{width:72px;height:auto;display:block}
+.tbcols{display:flex;gap:6px;flex-wrap:wrap}.tbcols button{width:24px;height:24px;min-height:0;padding:0;border-radius:50%;border:2px solid transparent}.tbcols button.on{border-color:var(--ink)}
+.tbfit .sum{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:6px;flex-wrap:wrap}
+.tbbar{height:14px;border-radius:99px;background:var(--bg);border:1.5px solid var(--line);display:flex;overflow:hidden}
+.tbbar i{display:block;height:100%}
+.tbh{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.tblist{display:flex;flex-direction:column;gap:2px}
+.tbt{display:grid;grid-template-columns:24px minmax(0,1fr) auto 30px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.tbt .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbt.rule{background:color-mix(in srgb,var(--accent) 10%,var(--sunk));border-radius:10px;padding:8px;border:0;margin-bottom:4px;grid-template-columns:24px minmax(0,1fr) auto 30px}
+.tbt.rule .t{white-space:normal}
+.tbt .x{border:0;background:none;min-height:0;padding:0;color:var(--muted);font-size:17px}
+.tbacts{display:flex;gap:10px;flex-wrap:wrap}.tbacts .primary{flex:1}
+.tbput{display:flex;gap:8px;align-items:center}
+@media (max-width:900px){.tbbd{display:flex;flex-direction:column;overflow:auto}.tbmain,.tbtape{overflow:visible;flex:0 0 auto;min-height:auto}.tbtape{border-left:0;border-bottom:1px solid var(--line);order:-1}.tbtape .tblist{max-height:240px;overflow:auto}}
+@media (max-width:700px){.tbmain{padding:14px 16px}.tbtape{padding:14px 16px}#tbDlg .ruhd{padding:12px 16px}#tbMode{width:100%}#tbMode button{flex:1;justify-content:center}}
 .rubd{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
 .rumain{overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:14px}
 .ruside{overflow:auto;padding:18px 20px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;gap:14px}
@@ -1898,7 +1930,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
       <button id="sFiltBtn" aria-expanded="false" title="Show the filters">⚲ Filters</button><button id="sRules" title="Edit this search as rules: several groups, leave things out, plays, best copy only">Rules…</button>
       <select id="sSort" aria-label="Sort"><option value="quality">Best quality first</option><option value="added">Newest first</option><option value="year">Year</option><option value="name">Name</option><option value="length">Longest</option><option value="size">Largest</option></select>
       <button id="sSaveView">Save as view</button>
-      <button id="sCass" title="Make a cassette (a playlist you can put on devices) from this search">Make a cassette</button>
+      <button id="sCass" title="Open the cassette builder with the ticked songs (or, with nothing ticked, this search as a rule)">Add to a cassette…</button>
     </div>
     <div id="sEditBar" class="veditbar" hidden></div>
     <div id="sChips" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"></div>
@@ -2422,7 +2454,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
       <label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="csrc" value="search" id="cSrcSearch"> Its own rules or search</label></div>
     <div id="cViewBox" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="cView" style="flex:1 1 240px"></select><button type="button" class="small" id="cNewView">New view…</button><button type="button" class="small" id="cViewRules" title="Start this cassette's own rules from the view's; the view itself doesn't change">Copy into rules…</button></div>
     <div id="cSearchBox" hidden><div id="cSearchChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"></div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><button type="button" class="small primary" id="cRules">Edit rules</button><span class="small muted" id="cRulesHint">or build a search on <a href="#/search" id="cToSearch">Find &amp; select</a> and press “Make a cassette” there.</span></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><button type="button" class="small primary" id="cRules">Edit rules</button><button type="button" class="small" id="cBuild" title="Add songs by hand or by rule, with the fit on your player in sight">Open in the builder</button><span class="small muted" id="cRulesHint">or build a search on <a href="#/search" id="cToSearch">Find &amp; select</a> and press “Add to a cassette…” there.</span></div>
       <input id="cSearchName" placeholder="Name this song set (e.g. Joe Hisaishi piano)"></div></div>
   <p class="small muted">The cassette follows its view or search: when that changes, the cassette does too (every change is kept as a version). Folder layout and what to do when it doesn't fit are set per device.</p>
   <p class="small" id="cErr" style="color:var(--bad)"></p>
@@ -2818,6 +2850,42 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
       <div class="tree" id="vPrev" style="margin-top:6px">…</div></section>
   </div>
   <div class="ft"><div class="actions" style="justify-content:space-between;width:100%;margin:0"><button id="vDel" style="color:var(--bad);border-color:var(--bad)">Delete view</button><span style="display:flex;gap:10px"><button id="vCancel">Cancel</button><button class="primary" id="vSave">Save &amp; build</button></span></div></div>
+</dialog>
+<dialog class="rulefull" id="tbDlg" aria-labelledby="tbTitle">
+  <div class="ruhd"><button id="tbBack" class="small" aria-label="Back to Cassettes">‹ Cassettes</button><h2 id="tbTitle">New cassette</h2><span style="flex:1"></span>
+    <div class="seg" role="group" aria-label="Add songs" id="tbMode"><button data-tbm="hand" class="on" aria-pressed="true">By hand</button><button data-tbm="rule" aria-pressed="false">By rule</button><button data-tbm="view" aria-pressed="false">From a view</button></div></div>
+  <div class="tbbd">
+    <div class="tbmain">
+      <div id="tbHand" class="tbpane">
+        <div class="tbq"><input type="search" id="tbQ" placeholder="Search the archive: artist, album, title, #tag…" aria-label="Search the archive"><div class="seg" role="group" aria-label="Show" id="tbGrp"><button data-tbg="track" class="on">Songs</button><button data-tbg="album">Albums</button></div></div>
+        <div class="tbchips" id="tbChips"></div>
+        <div class="small muted" id="tbCount"></div>
+        <div class="tbres" id="tbRes"></div>
+        <div id="tbMoreRow" hidden><button class="small" id="tbMore">Show more</button></div>
+      </div>
+      <div id="tbRule" class="tbpane" hidden>
+        <p class="small muted" style="margin:0">A rule adds every song that matches it, now and later: new rips that match join the tape by themselves.</p>
+        <div class="tbrulebtns"><button class="primary" id="tbRuleNew">Write a rule…</button><button id="tbRuleSearch">Use my search as a rule</button></div>
+        <div id="tbRuleHint" class="small muted"></div>
+      </div>
+      <div id="tbView" class="tbpane" hidden>
+        <p class="small muted" style="margin:0">Adds what a view holds as a rule on this tape (a copy of its rules: changing the view later doesn't change the cassette).</p>
+        <div id="tbViews" class="tbres"></div>
+      </div>
+    </div>
+    <aside class="tbtape" id="tbTape" aria-label="The tape you're making">
+      <div class="tbname"><span class="tbcs" id="tbArt"></span><label class="f" style="flex:1;margin:0"><span>Name</span><input id="tbName" placeholder="e.g. Studio Ghibli drive" maxlength="60"></label></div>
+      <div class="tbcols" id="tbColors" role="group" aria-label="Colour"></div>
+      <label class="f" style="margin:0"><span>Will it fit on…</span><select id="tbDev"></select></label>
+      <div id="tbFit" class="tbfit"></div>
+      <div class="tbh">On the tape</div>
+      <div id="tbList" class="tblist"></div>
+      <label class="small tbput" id="tbPutRow"><input type="checkbox" id="tbPut"> <span id="tbPutTxt">Put it on the player when I make it</span></label>
+      <div class="tbacts"><button class="primary" id="tbMake">Make cassette</button><button id="tbAsView">Save as a view</button></div>
+      <div class="small muted">A view is a folder of links for Jellyfin, Plex or Navidrome. Same songs, nothing copied.</div>
+      <div class="small" id="tbErr" style="color:var(--bad)"></div>
+    </aside>
+  </div>
 </dialog>
 <dialog class="rulefull" id="ruleDlg" aria-labelledby="ruTitle">
   <div class="ruhd"><div><h2 id="ruTitle">What goes in</h2><div class="small muted" id="ruSub">Rules for this view. Numbers update as you change them.</div></div>
@@ -5955,6 +6023,8 @@ function qSummary(q) {
   if (q.except && q.except.length) out.push(`− ${q.except.length} left out`);
   if (q.best_only) out.push("best copy only");
   (q.any || []).forEach(b => out.push(`any of ${b.length}`));
+  if (Array.isArray(q.parts)) { const pk = q.parts.filter(x => Array.isArray(x.paths) && x.paths.length && Object.keys(x).every(k => ["paths", "group", "type", "sort"].includes(k)));
+    const nr = q.parts.length - pk.length; if (nr) out.push(`${nr} rule${nr === 1 ? "" : "s"}`); const np = pk.reduce((a, x) => a + x.paths.length, 0); if (np) out.push(`${np} picked song${np === 1 ? "" : "s"}`); }
   if (q.folder_q) out.push(`folder: ${q.folder_q}`);
   if (q.folders && q.folders.length) out.push(`${q.folders.length} picked album${q.folders.length === 1 ? "" : "s"}`);
   if (q.nsfw_only) out.push("NSFW only"); else if (q.nsfw) out.push("incl. NSFW");
@@ -6329,8 +6399,15 @@ $("#sPickShow").onclick = () => { const l = $("#sPickList"); l.hidden = !l.hidde
 $("#sPickClear").onclick = () => { if (!confirm(`Clear all ${sPick.length} picked songs? (Nothing in the archive changes.)`)) return; sPick = []; savePick(); renderPick(); };
 $("#sPickList").addEventListener("click", e => { const b = e.target.closest("[data-pkdel]"); if (!b) return; sPick.splice(+b.dataset.pkdel, 1); savePick(); renderPick(); });
 $("#sPickCass").onclick = () => { if (!sPick.length) return;
-  cPending = { query: { type: ["music"], group: "track", paths: sPick.map(s => s.path) }, source_name: "Picked songs" }; location.hash = "#/cassettes"; };
-$("#sCass").onclick = async () => { cPending = { query: { ...sq } }; location.hash = "#/cassettes"; };
+  openTape({ picked: sPick.map(s => ({ path: s.path, title: s.title, artist: s.artist, size: s.size, duration: s.duration })) }); };
+$("#sCass").onclick = async () => {     // ticked rows go on the tape as picked songs; nothing ticked: the search goes on as a rule
+  const rule = () => { const q = { ...sq, group: "track" }; delete q.sort; return q; };
+  if (sAll || !sSel.size) return openTape({ rules: [rule()], name: sq.q || "" });
+  const keys = [...sSel];
+  if (sq.group === "track") return openTape({ picked: keys.map(k => { const r = sRows.find(x => x.key === k || x.path === k) || {}; return { path: k, title: r.title || r.label, artist: r.artist, size: r.size, duration: r.duration }; }) });
+  try { const r = await get(`/api/search?limit=500&p=${encodeURIComponent(JSON.stringify({ type: ["music"], group: "track", folders: keys, sort: "name" }))}`);
+    openTape({ picked: (r.rows || []).sort((x, y) => (x.path > y.path ? 1 : -1)).map(x => ({ path: x.path, title: x.title || x.label, artist: x.artist, size: x.size, duration: x.duration })) }); } catch (e) { alert(e.message); }
+};
 let toastT;
 function toast(t) {
   $("#sub").textContent = t;
@@ -7851,7 +7928,7 @@ document.addEventListener("change", async e => {
 });
 document.addEventListener("click", e => { const m = $("#cxMenu"); if (m && !m.hidden && !e.target.closest(".cxacts")) m.hidden = true; });
 document.addEventListener("keydown", e => { const m = $("#cxMenu"); if (e.key === "Escape" && m && !m.hidden) { m.hidden = true; $("[data-cxmenu]").focus(); } });
-$("#cxNew").onclick = () => openCassette(null);
+$("#cxNew").onclick = () => openTape();
 document.addEventListener("click", e => { if (e.target.closest("[data-cxread]")) openRead(); });
 document.addEventListener("keydown", async e => {
   if (e.target.id !== "cxAddTag" || e.key !== "Enter" || !e.target.value.trim()) return;
@@ -8002,6 +8079,13 @@ function cRulesOpen(q) {
   });
 }
 $("#cRules").onclick = () => cRulesOpen(cQuery);
+$("#cBuild").onclick = async () => {
+  const base = cEdit ? { ...cEdit } : { id: null, name: $("#cLabel").value, color: cColor };
+  base.name = $("#cLabel").value || base.name; base.color = cColor;
+  let viewQuery = null;
+  if ($("#cSrcSearch").checked) base.query = cQuery; else { delete base.query; try { const v = ((await get("/api/views")).views || []).find(x => x.id === $("#cView").value); viewQuery = v && v.query; } catch (_) {} }
+  $("#cDlg").close(); openTape({ cassette: base.id ? base : null, viewQuery, rules: base.id ? [] : tbFromQuery(base.query || viewQuery).rules, picked: base.id ? [] : tbFromQuery(base.query || viewQuery).picked, name: base.name });
+};
 $("#cViewRules").onclick = async () => {
   let v = null; try { v = ((await get("/api/views")).views || []).find(x => x.id === $("#cView").value); } catch (_) {}
   if (!v || !v.query) { $("#cErr").textContent = "Pick a view first."; return; }
@@ -8029,7 +8113,7 @@ $("#cClose").onclick = $("#cCancel").onclick = () => $("#cDlg").close();
 $("#cToSearch").onclick = () => $("#cDlg").close();
 $("#cSave").onclick = async () => {
   const search = $("#cSrcSearch").checked;
-  if (search && !cQuery) { $("#cErr").textContent = "Set the rules first (Edit rules), or build a search on Find & select and press “Make a cassette”."; return; }
+  if (search && !cQuery) { $("#cErr").textContent = "Set the rules first (Edit rules), or build a search on Find & select and press “Add to a cassette…”."; return; }
   try {
     try { if ($("#cMadeBy").value.trim()) localStorage.setItem("madeBy", $("#cMadeBy").value.trim()); } catch (_) {}
     const r = await post("/api/devices", { action: "cassette-save", id: cEdit?.id, name: $("#cLabel").value, color: cColor, tags: $("#cTags").value, made_by: $("#cMadeBy").value, note: $("#cNote").value,
@@ -8046,6 +8130,195 @@ document.addEventListener("click", async e => {
   if (b.dataset.cedit) return openCassette((dev.cassettes || []).find(c => c.id === b.dataset.cedit));
   if (b.dataset.cmake) return openCassette(null, b.dataset.cmake);
   if (b.dataset.cadopt) { try { const r = await post("/api/devices", { action: "cassette-adopt", uuid: b.dataset.cadopt }); toast(`Cassette ${r.id} “${r.name}” is back on the shelf`); loadDevices(); } catch (err) { alert(err.message); } }
+});
+
+// ---------- Cassette builder: add songs by hand, by rule or from a view; the tape (with the fit) is always in sight
+let tb = null, tbSeq = 0, tbT = null, tbDevs = [], tbSearchRows = [], tbOff = 0;
+const TB_CHIPS = [["fav", "★ Favorites", { fav: true }], ["lossless", "Lossless", { quality: ["hires", "lossless"] }], ["instr", "Instrumental", { tags: ["instrumental"] }], ["short", "Under 5 min", { len_max: 5 }], ["never", "Never played", { plays_min: 0, plays_max: 0 }]];
+function tbFromQuery(q) {      // a cassette's query back into rules + picked songs
+  const out = { rules: [], picked: [] }; if (!q) return out;
+  const isPick = x => Array.isArray(x.paths) && x.paths.length && !Object.keys(x).some(k => !["paths", "group", "type", "sort"].includes(k));
+  const take = x => { if (isPick(x)) x.paths.forEach(p => out.picked.push({ path: p })); else out.rules.push(JSON.parse(JSON.stringify(x))); };
+  if (Array.isArray(q.parts)) q.parts.forEach(take); else take(q);
+  return out;
+}
+function tbQuery() {
+  const parts = tb.rules.map(r => { const x = { ...r }; delete x._n; delete x.sort; return x; });
+  if (tb.picked.length) parts.push({ type: ["music"], group: "track", paths: tb.picked.map(p => p.path) });
+  if (!parts.length) return null;
+  return parts.length === 1 ? parts[0] : { group: "track", parts };
+}
+async function openTape(opts) {
+  opts = opts || {};
+  const c = opts.cassette || null;
+  tb = { id: c ? c.id : null, color: (c && c.color) || C_COLORS[((dev && dev.cassettes) || []).length % C_COLORS.length], rules: [], picked: [], mode: "hand", grp: "track", chips: new Set() };
+  if (c) { const q = c.query || (opts.viewQuery ? JSON.parse(JSON.stringify(opts.viewQuery)) : null); const d = tbFromQuery(q); tb.rules = d.rules; tb.picked = d.picked; }
+  (opts.rules || []).forEach(r => tb.rules.push(r)); (opts.picked || []).forEach(p => { if (!tb.picked.some(x => x.path === p.path)) tb.picked.push(p); });
+  $("#tbTitle").textContent = c ? `Change ${c.name}` : "New cassette";
+  $("#tbName").value = c ? c.name : (opts.name || ""); $("#tbErr").textContent = ""; $("#tbQ").value = opts.q || "";
+  $("#tbMake").textContent = c ? "Save the cassette" : "Make cassette"; $("#tbPut").checked = !c;
+  tbMode("hand"); tbColors();
+  if (!$("#tbDlg").open) $("#tbDlg").showModal();
+  try { const d = await get("/api/devices"); tbDevs = d.devices || []; } catch (e) { tbDevs = []; }
+  await tbFillTitles(); tbRender(); tbSearch(); setTimeout(() => $("#tbQ").focus(), 50);
+}
+async function tbFillTitles() {   // picked songs that came in as bare paths: fetch their names, length and size
+  const bare = tb.picked.filter(p => p.title == null); if (!bare.length) return;
+  try { const r = await get(`/api/search?limit=500&p=${encodeURIComponent(JSON.stringify({ group: "track", paths: bare.map(p => p.path).slice(0, 500) }))}`);
+    const by = {}; (r.rows || []).forEach(x => by[x.path] = x);
+    bare.forEach(p => { const x = by[p.path]; if (x) Object.assign(p, { title: x.title || x.label || x.name, artist: x.artist || "", size: x.size || 0, duration: x.duration || 0 }); else p.title = p.path.split("/").pop(); });
+  } catch (e) { bare.forEach(p => p.title = p.path.split("/").pop()); }
+}
+function tbColors() {
+  $("#tbColors").innerHTML = C_COLORS.map(x => `<button type="button" data-tbcol="${x}" style="background:${x}" class="${x === tb.color ? "on" : ""}" aria-label="Colour ${x}"></button>`).join("");
+  $("#tbArt").innerHTML = cassetteSvg(tb.color, false);
+}
+function tbMode(m) {
+  tb.mode = m; document.querySelectorAll("#tbMode button").forEach(b => { const on = b.dataset.tbm === m; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  $("#tbHand").hidden = m !== "hand"; $("#tbRule").hidden = m !== "rule"; $("#tbView").hidden = m !== "view";
+  if (m === "view") tbViews();
+  if (m === "rule") $("#tbRuleHint").textContent = $("#tbQ").value.trim() || tb.chips.size ? `Your search now: ${qSummary(tbSearchQ()).join(" · ")}` : "";
+}
+function tbSearchQ() {
+  const q = { type: ["music"], group: tb.grp, sort: "name" }; const t = $("#tbQ").value.trim(); if (t) q.q = t;
+  TB_CHIPS.forEach(([k, , add]) => { if (tb.chips.has(k)) Object.assign(q, add); }); return q;
+}
+function tbSearch(more) {
+  clearTimeout(tbT);
+  $("#tbChips").innerHTML = TB_CHIPS.map(([k, l]) => `<button type="button" data-tbchip="${k}" class="${tb.chips.has(k) ? "on" : ""}" aria-pressed="${tb.chips.has(k)}">${esc(l)}</button>`).join("");
+  tbT = setTimeout(async () => {
+    const my = ++tbSeq, q = tbSearchQ(); if (!more) { tbOff = 0; tbSearchRows = []; }
+    let r; try { r = await get(`/api/search?offset=${tbOff}&limit=60&p=${encodeURIComponent(JSON.stringify(q))}`); } catch (e) { $("#tbCount").textContent = e.message; return; }
+    if (my !== tbSeq) return;
+    tbSearchRows = tbSearchRows.concat(r.rows || []); tbOff = r.next ?? tbSearchRows.length; tb.matched = r.matched;
+    tbResRender(); $("#tbMoreRow").hidden = tbSearchRows.length >= (r.matched || 0);
+  }, more ? 0 : 220);
+}
+function tbResRender() {
+  const on = new Set(tb.picked.map(p => p.path)), album = tb.grp === "album";
+  const others = album ? 0 : tbSearchRows.filter(r => !on.has(r.path)).length, inN = album ? 0 : tbSearchRows.length - others;
+  $("#tbCount").innerHTML = `${num(tb.matched || 0)} ${album ? "albums" : "songs"} match${inN ? ` · <b>${num(inN)} already on the tape</b>` : ""}${!album && others ? ` · <a href="#" data-tball>Add ${others === tbSearchRows.length ? "these" : "the"} ${num(others)}${tbSearchRows.length < (tb.matched || 0) ? " shown" : ""}</a>` : ""}`;
+  $("#tbRes").innerHTML = tbSearchRows.map(r => {
+    if (album) return `<div class="tbrow"><div class="t"><b>${esc(r.album || r.label || r.folder.split("/").pop())}</b><span class="small muted">${esc(r.artist || "")}${r.year ? " · " + esc(r.year) : ""} · ${num(r.files)} songs · ${fmtDur(r.duration || 0)}</span></div><span></span><button type="button" class="tbadd" data-tbalb="${esc(r.folder)}" aria-label="Put the songs of ${esc(r.album || "this album")} on the tape" title="Put its songs on the tape">+</button></div>`;
+    const inT = on.has(r.path);
+    return `<div class="tbrow"><div class="t"><b>${esc(r.title || r.label || r.name)}</b>${r.favs ? ` <span style="color:var(--warn)">★</span>` : ""}<span class="small muted">${esc(r.artist || "")}${r.album ? " · " + esc(r.album) : ""} · ${fmtDur(r.duration || 0)} · ${esc((r.ext || "").toUpperCase())}</span></div>${inT ? `<span class="small" style="color:var(--good)">on the tape</span>` : "<span></span>"}<button type="button" class="tbadd ${inT ? "in" : ""}" data-tbsong="${esc(r.path)}" aria-label="${inT ? "Take it off the tape" : "Put it on the tape"}" aria-pressed="${inT}">${inT ? "✓" : "+"}</button></div>`;
+  }).join("") || `<p class="small muted" style="padding:10px 0;margin:0">Nothing matches. Try other words, or fewer chips.</p>`;
+}
+async function tbViews() {
+  let vs = []; try { vs = (await get("/api/views")).views || []; } catch (e) {}
+  vs = vs.filter(v => !(v.query && v.query.nsfw));
+  $("#tbViews").innerHTML = vs.map(v => `<div class="tbrow"><div class="t"><b>${esc(v.name)}</b><span class="small muted">${esc(qSummary(v.query).filter(t => t !== "whole albums/folders" && t !== "per file").join(" · "))} · ${num(v.count || 0)} links</span></div><span></span><button type="button" class="tbadd" data-tbview="${esc(v.id)}" aria-label="Add what ${esc(v.name)} holds as a rule" title="Add as a rule">+</button></div>`).join("") || `<p class="small muted" style="padding:10px 0;margin:0">No views yet.</p>`;
+  tbViews.list = vs;
+}
+function tbRuleName(r) { return qSummary(r).filter(t => t !== "whole albums/folders" && t !== "per file" && t !== "Music").join(" · ") || "every song"; }
+async function tbRuleCount(r) {
+  try { const x = await get(`/api/search?limit=0&p=${encodeURIComponent(JSON.stringify({ ...r, group: "track" }))}`); r._n = x.matched; } catch (e) { r._n = null; }
+}
+function tbRender() {
+  const pk = tb.picked, show = pk.slice(0, 80);
+  $("#tbList").innerHTML = tb.rules.map((r, i) => `<div class="tbt rule"><span aria-hidden="true">⚙</span><span class="t"><b>Rule:</b> ${esc(tbRuleName(r))} <span class="muted">· ${r._n == null ? "…" : num(r._n) + " songs"} · grows by itself</span></span><button class="small" data-tbredit="${i}" style="min-height:28px">Edit</button><button class="x" data-tbrdel="${i}" aria-label="Take this rule off">×</button></div>`).join("")
+    + `<div data-tbz>${show.map((p, i) => `<div class="tbt" data-tbi="${i}"><button type="button" class="rugrip" data-tbh aria-label="Drag to set the order (or use the arrow keys)" title="Drag to set the order · arrow keys move it">${RU_GRIP.match(/<svg[\s\S]*<\/svg>/)[0]}</button><span class="t"><b>${esc(p.title || "…")}</b> <span class="muted">· ${esc(p.artist || "picked")}</span></span><span class="mono small muted">${p.duration ? fmtDur(p.duration) : ""}</span><button class="x" data-tbdel="${i}" aria-label="Take ${esc(p.title || "it")} off the tape">×</button></div>`).join("")}</div>`
+    + (pk.length > show.length ? `<div class="small muted">+ ${num(pk.length - show.length)} more picked</div>` : "")
+    + (!tb.rules.length && !pk.length ? `<p class="small muted" style="margin:0">Empty. Press + on songs, or add a rule.</p>` : pk.length > 1 ? `<div class="small muted">Drag to set the order of the picked songs.</div>` : "");
+  tb.rules.filter(r => r._n === undefined).forEach(r => { r._n = null; tbRuleCount(r).then(tbRender); });
+  tbFit(); if (tb.mode === "hand") tbResRender();
+}
+let tbFitT = null, tbFitSeq = 0;
+function tbFit() {
+  clearTimeout(tbFitT); const my = ++tbFitSeq;
+  tbFitT = setTimeout(async () => {
+    const q = tbQuery(), sel = $("#tbDev");
+    let tot = { matched: 0, size: 0, duration: 0 }, fit = { devices: [] };
+    if (q) { try { [tot, fit] = await Promise.all([get(`/api/search?limit=0&p=${encodeURIComponent(JSON.stringify({ ...q, group: "track" }))}`), get(`/api/search-fit?p=${encodeURIComponent(JSON.stringify(q))}`)]); } catch (e) { $("#tbFit").innerHTML = `<span class="small" style="color:var(--bad)">${esc(e.message)}</span>`; return; } }
+    if (my !== tbFitSeq) return;
+    const cur = sel.value || (() => { try { return localStorage.getItem("tbDev") || ""; } catch (e) { return ""; } })();
+    if (!fit.devices.length && tbDevs.length) fit.devices = tbDevs.map(d => ({ id: d.id, name: d.name, size: 0, free: d.free, total: d.total, cassettes: (d.cassettes || []).map(x => x.id) }));
+    tb.fitDevs = fit.devices;
+    sel.innerHTML = fit.devices.length ? fit.devices.map(d => `<option value="${esc(d.id)}" ${d.id === cur ? "selected" : ""}>${esc(d.name)}${d.total ? ` · ${fmt(d.total)}` : ""}${d.free != null ? `, ${fmt(d.free)} free` : ""}</option>`).join("") : `<option value="">No players set up yet</option>`;
+    const d = fit.devices.find(x => x.id === sel.value) || fit.devices[0];
+    const head = `<b>${num(tot.matched || 0)} songs · ${fmtDurL(tot.duration || 0)} · ${fmt(tot.size || 0)}</b>`;
+    if (!d) { $("#tbFit").innerHTML = `<div class="sum">${head}</div>`; $("#tbPutRow").hidden = true; return; }
+    const need = d.size || 0, free = d.free, total = d.total;
+    const fits = free == null ? null : need <= free;
+    const pct = free ? Math.max(need ? 1 : 0, Math.round(100 * need / free)) : 0;
+    const msg = fits == null ? `<span class="muted">free space not known yet</span>` : fits ? `<span style="color:var(--good)">fits · ${need && need < free / 100 ? "under 1" : pct}% of the space left</span>` : `<span style="color:var(--bad)">too big · ${fmt(need - free)} over</span>`;
+    const used = total && free != null ? total - free : null;
+    const bar = total ? `<div class="tbbar" role="img" aria-label="${esc(d.name)}: ${fmt(used || 0)} used, this cassette ${fmt(need)}, ${fmt(total)} in all"><i style="width:${(100 * (used || 0) / total).toFixed(1)}%;background:var(--line-strong)"></i><i style="width:${Math.min(100 - 100 * (used || 0) / total, 100 * need / total).toFixed(1)}%;background:${fits === false ? "var(--bad)" : "var(--accent)"}"></i></div><div class="small muted" style="margin-top:5px">Grey: already on it · ${fits === false ? "red" : "blue"}: this cassette${d.n_convert ? ` · ${num(d.n_convert)} songs get converted for it` : ""}</div>` : "";
+    $("#tbFit").innerHTML = `<div class="sum">${head}${msg}</div>${bar}`;
+    const has = tb.id && (d.cassettes || []).includes(tb.id);
+    $("#tbPutRow").hidden = has; $("#tbPutTxt").textContent = `Put it on ${d.name} when I ${tb.id ? "save" : "make"} it`;
+  }, 250);
+}
+function tbAddSongs(rows) { let n = 0; rows.forEach(r => { if (!tb.picked.some(p => p.path === r.path)) { tb.picked.push({ path: r.path, title: r.title || r.label || r.name, artist: r.artist || "", size: r.size || 0, duration: r.duration || 0 }); n++; } }); tbRender(); return n; }
+async function tbSave(asView) {
+  const q = tbQuery(), name = $("#tbName").value.trim(); $("#tbErr").textContent = "";
+  if (!q) { $("#tbErr").textContent = "Put some songs or a rule on the tape first."; return; }
+  if (asView) { $("#tbDlg").close(); openView({ name, query: JSON.parse(JSON.stringify(q)) }); return; }
+  if (!name) { $("#tbErr").textContent = "Give the cassette a name."; $("#tbName").focus(); return; }
+  const src = [tb.rules.length ? `${tb.rules.length} rule${tb.rules.length === 1 ? "" : "s"}` : "", tb.picked.length ? `${num(tb.picked.length)} picked` : ""].filter(Boolean).join(" + ");
+  try {
+    const old = tb.id && ((dev && dev.cassettes) || []).find(x => x.id === tb.id);
+    const r = await post("/api/devices", { action: "cassette-save", id: tb.id, name, color: tb.color, query: q, source_name: src, ...(old ? {} : {}) });
+    const did = $("#tbDev").value;
+    if ($("#tbPut").checked && !$("#tbPutRow").hidden && did) {
+      const d = tbDevs.find(x => x.id === did), slots = ((d && d.cassettes) || []).map(x => ({ ...x }));
+      if (!slots.some(x => x.id === r.id)) { slots.push({ id: r.id }); await post("/api/devices", { action: "device-cassettes", id: did, cassettes: slots }); }
+    }
+    $("#tbDlg").close(); toast(tb.id ? `${r.name} saved` : `Cassette “${r.name}” made${$("#tbPut").checked && did ? ", and it goes on the player at its next sync" : ""}.`);
+    if (typeof cxSongs !== "undefined") { delete cxSongs[r.id]; delete cxHist[r.id]; }
+    cxGo(r.id);
+  } catch (e) { $("#tbErr").textContent = e.message; }
+}
+$("#tbBack").onclick = () => $("#tbDlg").close();
+
+$("#tbQ").addEventListener("input", () => tbSearch());
+$("#tbDev").addEventListener("change", () => { try { localStorage.setItem("tbDev", $("#tbDev").value); } catch (e) {} tbFit(); });
+$("#tbMore").onclick = () => tbSearch(true);
+$("#tbMake").onclick = () => tbSave(false);
+$("#tbAsView").onclick = () => tbSave(true);
+$("#tbRuleNew").onclick = () => openRules({ type: ["music"], group: "track" }, $("#tbName").value.trim() || "this cassette", q => { tb.rules.push(q); tbRender(); }, "cassette");
+$("#tbRuleSearch").onclick = () => { const q = tbSearchQ(); q.group = "track"; delete q.sort; tb.rules.push(q); tbRender(); toast("Your search is on the tape as a rule"); };
+document.addEventListener("click", async e => {
+  if (!e.target.closest || !e.target.closest("#tbDlg")) return;
+  const b = e.target.closest("button,a"); if (!b) return;
+  if (b.dataset.tbm) return tbMode(b.dataset.tbm);
+  if (b.dataset.tbg) { tb.grp = b.dataset.tbg; document.querySelectorAll("#tbGrp button").forEach(x => x.classList.toggle("on", x === b)); return tbSearch(); }
+  if (b.dataset.tbchip) { const k = b.dataset.tbchip; tb.chips.has(k) ? tb.chips.delete(k) : tb.chips.add(k); return tbSearch(); }
+  if (b.dataset.tbcol) { tb.color = b.dataset.tbcol; return tbColors(); }
+  if (b.dataset.tbsong) { const i = tb.picked.findIndex(p => p.path === b.dataset.tbsong); if (i >= 0) { tb.picked.splice(i, 1); tbRender(); } else tbAddSongs(tbSearchRows.filter(r => r.path === b.dataset.tbsong)); return; }
+  if (b.dataset.tball !== undefined) { e.preventDefault(); const n = tbAddSongs(tbSearchRows); return toast(`${num(n)} songs put on the tape`); }
+  if (b.dataset.tbalb) { b.disabled = true; try { const r = await get(`/api/search?limit=500&p=${encodeURIComponent(JSON.stringify({ type: ["music"], group: "track", folders: [b.dataset.tbalb], sort: "name" }))}`);
+      const rows = (r.rows || []).sort((x, y) => (x.path > y.path ? 1 : -1)); const n = tbAddSongs(rows); toast(`${num(n)} songs put on the tape`); } catch (er) { toast(er.message); } b.disabled = false; return; }
+  if (b.dataset.tbview) { const v = (tbViews.list || []).find(x => x.id === b.dataset.tbview); if (!v) return; const q = JSON.parse(JSON.stringify(v.query)); delete q.nsfw; delete q.nsfw_only; delete q.sort; q.group = "track"; tb.rules.push(q); tbRender(); return toast(`${v.name} is on the tape as a rule`); }
+  if (b.dataset.tbredit) { const i = +b.dataset.tbredit, r = { ...tb.rules[i] }; delete r._n; return openRules(r, $("#tbName").value.trim() || "this cassette", q => { tb.rules[i] = q; tbRender(); }, "cassette"); }
+  if (b.dataset.tbrdel) { tb.rules.splice(+b.dataset.tbrdel, 1); return tbRender(); }
+  if (b.dataset.tbdel) { tb.picked.splice(+b.dataset.tbdel, 1); return tbRender(); }
+});
+// picked songs: drag the grip (mouse or touch) or arrow keys to set the order
+let tbDrag = null;
+document.addEventListener("pointerdown", e => {
+  const h = e.target.closest && e.target.closest("#tbDlg [data-tbh]"); if (!h) return;
+  const it = h.closest("[data-tbi]"); e.preventDefault(); h.setPointerCapture(e.pointerId);
+  tbDrag = { it, box: it.parentElement, from: +it.dataset.tbi }; it.classList.add("rudrag");
+});
+document.addEventListener("pointermove", e => {
+  if (!tbDrag) return; const { it, box } = tbDrag;
+  const sibs = [...box.children].filter(x => x !== it);
+  const before = sibs.find(x => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+  if (before) { if (it.nextElementSibling !== before) box.insertBefore(it, before); } else if (box.lastElementChild !== it) box.appendChild(it);
+});
+const tbDrop = () => {
+  if (!tbDrag) return; const { it, box, from } = tbDrag; tbDrag = null; it.classList.remove("rudrag");
+  const eat = ev => { ev.stopPropagation(); ev.preventDefault(); }; addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, { capture: true }), 300);
+  const to = [...box.children].indexOf(it); if (to < 0 || to === from) return;
+  tb.picked.splice(to, 0, tb.picked.splice(from, 1)[0]); tbRender(); document.querySelectorAll("#tbDlg [data-tbi]")[to]?.querySelector("[data-tbh]")?.focus();
+};
+document.addEventListener("pointerup", tbDrop); document.addEventListener("pointercancel", tbDrop);
+document.addEventListener("keydown", e => {
+  const h = e.target.closest && e.target.closest("#tbDlg [data-tbh]"); if (!h || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+  const from = +h.closest("[data-tbi]").dataset.tbi, to = from + (e.key === "ArrowUp" ? -1 : 1); e.preventDefault();
+  if (to < 0 || to >= tb.picked.length) return; tb.picked.splice(to, 0, tb.picked.splice(from, 1)[0]); tbRender();
+  document.querySelectorAll("#tbDlg [data-tbi]")[to]?.querySelector("[data-tbh]")?.focus();
 });
 function openDevice(d, uuid) {
   dEdit = d && d.id ? d : null;
