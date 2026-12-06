@@ -6283,6 +6283,8 @@ async function loadHistory() {
   const d = await get("/api/discs"); state.discs = d.discs || []; state.discSt = d.status || {};
   renderHistory();
 }
+const DH_NOCOVER = new Set();      // albums with no cover yet: don't ask again on every refresh (cleared on page load)
+let dhListHtml = "", dhDetailHtml = "";
 function renderHistory() {
   const all = state.discs || [], st = state.discSt || {};
   const cnt = k => all.filter(x => k === "all" || dhKind(x) === k || (k === "retry" && dhKind(x) === "live")).length;
@@ -6292,14 +6294,15 @@ function renderHistory() {
     const want = (location.hash.match(/history\/((?:CD|DVD)-\d{4})/) || [])[1];
     dhSel = want || (list[0] && list[0].id);
   }
-  $("#dhList").innerHTML = list.map(x => `<button class="dhrow ${x.id === dhSel ? "on" : ""}" data-dh="${esc(x.id)}">
-    <span class="dhdisc">${!x.nsfw && x.kind === "audio-cd" && x.dest ? `<img alt="" loading="lazy" src="/api/thumb?path=${encodeURIComponent(x.dest + "/cover.jpg")}" onerror="this.remove()">` : ""}</span>
+  const html = list.map(x => `<button class="dhrow ${x.id === dhSel ? "on" : ""}" data-dh="${esc(x.id)}">
+    <span class="dhdisc">${!x.nsfw && x.kind === "audio-cd" && x.dest && !DH_NOCOVER.has(x.dest) ? `<img alt="" loading="lazy" src="/api/thumb?path=${encodeURIComponent(x.dest + "/cover.jpg")}" data-dhnc="${esc(x.dest)}" onerror="DH_NOCOVER.add(this.dataset.dhnc);this.remove()">` : ""}</span>
     <span style="min-width:0"><b>${esc(dhTitle(x))}</b><span class="small muted">${esc(x.id)}${x.artist && !x.nsfw ? " · " + esc(x.artist) : x.kind ? " · " + esc(x.kind.replace("-", " ")) : ""}</span></span>${dhChip(x, st)}</button>`).join("") || `<p class="muted">No discs here.</p>`;
+  if (html !== dhListHtml) { dhListHtml = html; $("#dhList").innerHTML = html; }     // the station refreshes every 5 s: only redraw what changed
   if (dhSel) dhDetail(dhSel);
 }
 async function dhDetail(id) {
   let r = dhCache[id];
-  try { r = await get("/api/disc-history?id=" + encodeURIComponent(id)); dhCache[id] = r; } catch (e) { if (!r) { $("#dhDetail").innerHTML = `<div class="card muted">${esc(e.message)}</div>`; return; } }
+  try { r = await get("/api/disc-history?id=" + encodeURIComponent(id)); dhCache[id] = r; } catch (e) { if (!r) { dhDetailHtml = ""; $("#dhDetail").innerHTML = `<div class="card muted">${esc(e.message)}</div>`; return; } }
   if (id !== dhSel) return;
   const d = r.disc, x = (state.discs || []).find(y => y.id === id) || d, st = state.discSt || {};
   const when2 = t => t ? when(t) : "";
@@ -6350,7 +6353,7 @@ async function dhDetail(id) {
   }
   const ae = document.activeElement;
   if (document.querySelector("#dhDetail details.kmenu[open]") || (ae && ae.classList.contains("labelInput") && $("#dhDetail").contains(ae))) return;   // keep an open ⋯ menu
-  $("#dhDetail").innerHTML = body;
+  if (body !== dhDetailHtml || !$("#dhDetail").firstChild) { dhDetailHtml = body; $("#dhDetail").innerHTML = body; }
 }
 function dhSteps(steps, dec, finish) {
   if (dec) steps.push(["accent", `<b>You said done, stop asking</b> · ${when(dec.at)}. It's out of Needs you, so nothing will nag you.`]);

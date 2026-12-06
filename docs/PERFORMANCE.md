@@ -46,6 +46,6 @@ Slowest single calls under 100 tabs, before the fixes: Library had a median of 6
 - **1000 tabs opening at the same instant.** 0.7% of first Library loads time out because macOS accepts at most 128 waiting connections.
   - This only happens when hundreds of tabs connect in the same instant; tabs that open a few seconds apart are fine.
   - Raising the cap needs an administrator setting: `sudo sysctl -w kern.ipc.somaxconn=1024`. It is your choice; Arkstead doesn't change it.
-- **The History page re-asks for missing album covers every 3 s.** Albums without a cover return "not found" each time. It costs little, but the page shouldn't redraw unchanged rows.
+- ~~The History page re-asks for missing album covers on every refresh.~~ Fixed: it remembers covers that aren't there and only redraws rows that changed.
 - **Python handles one piece of work at a time.** At around 1000 busy tabs, the processor becomes the limit. Going further would need a different server design: several worker processes, or pushing updates to tabs instead of having them poll.
 - **Streaming speed is set by the drive.** Full-file reads ran at 35–73 MB/s.
