@@ -81,7 +81,7 @@ def upsert(body):
     mid = (old or {}).get("id") or re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "mirror"
     if not old and any(x["id"] == mid for x in ms): mid += "-%d" % len(ms)
     m = dict(old or {}, id=mid, name=name, folder=folder, auto=bool(body.get("auto", True)),
-             nsfw=bool(body.get("nsfw", True)), system=bool(body.get("system", True)))
+             nsfw=bool(body.get("nsfw", True)), system=bool(body.get("system", True)), skip_disliked=bool(body.get("skip_disliked")))
     if v: m.update(uuid=v["uuid"], volume=v["name"], fs=v["fs"], total=v["total"])
     save([x for x in ms if x["id"] != mid] + [m])
     return m
@@ -142,6 +142,8 @@ def wanted(m, archive=ARCHIVE):
                 elif e.is_file(follow_symlinks=False):
                     st = e.stat(follow_symlinks=False)
                     out[rel] = (e.path, st.st_size, st.st_mtime_ns)
+    if m.get("skip_disliked"):                       # only when you ask; tired songs are always mirrored
+        for p in media.marks()["dislike"]: out.pop(p.replace("/", os.sep), None)
     import paths
     if paths.MOVED and m.get("system", True) and os.path.normpath(archive) == os.path.normpath(ARCHIVE) and os.path.isdir(SYSTEM):
         # Arkstead's data lives outside the archive now: mirror it as _system/ (the code stays from the archive)

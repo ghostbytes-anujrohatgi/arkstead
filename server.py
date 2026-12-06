@@ -2855,6 +2855,23 @@ def api_copy_in(body):
 
 
 GET.update({"/api/archive-folders": api_archive_folders, "/api/not-yet": api_not_yet})
+
+
+# ---- Dislike / Tired: songs you never want to hear, or want a 30-day break from
+def api_marks(qs):
+    m = media.marks()
+    return {"dislike": sorted(m["dislike"]), "tired": m["tired"], "days": media.TIRED_DAYS}
+
+
+def api_marks_post(body):
+    paths = body.get("paths") or []
+    if not paths and body.get("query"):              # ticked rows in Find & select (albums mark every song in them)
+        paths = [r["path"] for r in media.files_for(body["query"], body.get("keys")) if (r.get("type") or "music") == "music"]
+    return media.set_mark(paths, body.get("mark"))
+
+
+GET.update({"/api/marks": api_marks})
+POST.update({"/api/marks": api_marks_post})
 POST.update({"/api/archive-move": api_archive_move, "/api/copy-in": api_copy_in})
 POST.update({"/api/tidy": api_tidy_post, "/api/trash": api_trash})
 

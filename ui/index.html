@@ -920,6 +920,7 @@ button,.btnlike{white-space:nowrap}
 .favb:hover{background:var(--sunk);color:var(--ink)}
 .favb svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .favb.on{color:var(--warn)}.favb.on svg{fill:currentColor}
+.markb.on{color:var(--bad)}.markb.on svg{fill:none}.markb.tired.on{color:#9fb3ff}.markb.tired.on svg{fill:color-mix(in srgb,#9fb3ff 25%,transparent)}
 .favb.devil.on{color:#c9a3ff}.favb.devil.on svg{fill:color-mix(in srgb,#c9a3ff 30%,transparent)}
 .devilemo{font-size:17px;line-height:1;display:inline-block;filter:grayscale(1);opacity:.5;transition:filter .15s,opacity .15s}
 .favb.on .devilemo,.on>.devilemo,[aria-pressed="true"] .devilemo{filter:none;opacity:1}
@@ -1982,7 +1983,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
       <div class="card selbar" id="sSel" hidden>
         <b id="sSelN"></b><span class="small muted" id="sSelInfo"></span><a href="#" id="sSelAll" class="small"></a><span style="flex:1"></span>
         <button class="primary" id="sPickAdd" title="Keep these songs in Picked, then change the search and add more">+ Add to picked</button>
-        <button id="sExport">Export / copy…</button><details class="kmenu" id="sActMore"><summary aria-label="More for the ticked items" title="More">⋯</summary><div class="kpop" role="menu"><button id="sFavOn">★ Favorite</button><button id="sFavOff">Unfavorite</button><button id="sNsfwOn" title="Move the ticked archive copies into the NSFW folder">Mark private</button><button id="sNsfwOff" title="Move the ticked archive copies out of the NSFW folder">Not private</button><hr><button id="sMoveBtn" title="Put the ticked albums or songs in another folder inside the archive (same shelf). Undo is in Decisions.">Move to another folder…</button><button id="sTrash" class="trashb" title="Move the ticked archive copies to the Trash">Move to Trash…</button></div></details>
+        <button id="sExport">Export / copy…</button><details class="kmenu" id="sActMore"><summary aria-label="More for the ticked items" title="More">⋯</summary><div class="kpop" role="menu"><button id="sFavOn">★ Favorite</button><button id="sFavOff">Unfavorite</button><button id="sNsfwOn" title="Move the ticked archive copies into the NSFW folder">Mark private</button><button id="sNsfwOff" title="Move the ticked archive copies out of the NSFW folder">Not private</button><hr><button id="sDisOn" title="Leave the ticked songs off players and cassettes for good (nothing is deleted)">Dislike</button><button id="sTiredOn" title="Leave the ticked songs off players and cassettes for 30 days">Tired of these (30 days)</button><button id="sMarkOff">Clear dislike / tired</button><hr><button id="sMoveBtn" title="Put the ticked albums or songs in another folder inside the archive (same shelf). Undo is in Decisions.">Move to another folder…</button><button id="sTrash" class="trashb" title="Move the ticked archive copies to the Trash">Move to Trash…</button></div></details>
         <button id="sClear">Clear</button>
       </div>
       <section class="card" style="padding:6px 8px;overflow-x:auto">
@@ -2838,6 +2839,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
   <label class="f"><span>Drive</span><select id="miDrive"></select></label>
   <label class="f"><span>Folder on the drive</span><input id="miFolder" value="Arkstead Mirror"></label>
   <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="miNsfw" checked> Include NSFW (special handling: the mirror is a backup and is never offered to media servers)</label>
+  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px" title="The mirror copies everything by default. Songs you're tired of are always copied."><input type="checkbox" id="miSkipDis"> Leave out songs you disliked</label>
   <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="miSys" checked> Include the catalog, disc database, audit log, rip logs and the app</label>
   <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="miAuto" checked> Mirror automatically when it's plugged in</label>
   <div class="actions" style="justify-content:space-between"><button id="miForget" style="color:var(--bad);border-color:var(--bad)">Forget mirror</button><span style="display:flex;gap:10px"><button id="miCancel">Cancel</button><button class="primary" id="miSave">Save</button></span></div>
@@ -2880,6 +2882,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
     </section>
     <section><h3>Keep it up to date</h3>
       <label class="small vchk"><input type="checkbox" id="vAuto" checked> Update by itself when matching files arrive or change<span class="muted" id="vAutoCopy"></span></label>
+      <label class="small vchk" title="Views copy everything by default. Songs you're tired of are always kept here."><input type="checkbox" id="vSkipDis"> Leave out songs you disliked</label>
     </section>
     <section><div class="row small"><h3 style="margin:0">Preview · <b id="vCount">…</b></h3><button type="button" class="small" id="vTreeCopy">Copy tree</button></div>
       <div class="vtypes" id="vTypes"></div>
@@ -4301,7 +4304,36 @@ async function libRebuild() {
 $("#libRebuild").onclick = libRebuild;
 // ---------- Favorites (a star; a devil for NSFW) and Move to Trash ----------
 let FAV = new Set();
-async function favLoad() { try { FAV = new Set((await get("/api/favorites")).paths); } catch (e) {} }
+async function favLoad() { try { FAV = new Set((await get("/api/favorites")).paths); } catch (e) {} marksLoad(); }
+// Dislike (for good) and Tired (a 30-day break): player and cassette syncs leave these songs off. Nothing is deleted.
+let MARKS = { dis: new Set(), tired: new Map(), days: 30 };
+async function marksLoad() { try { const r = await get("/api/marks"); MARKS = { dis: new Set(r.dislike), tired: new Map(Object.entries(r.tired)), days: r.days }; markPaint(); } catch (e) {} }
+const DIS_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 14V3H7.5a2 2 0 0 0-2 1.6L4 12a2 2 0 0 0 2 2.4h5l-1 4.6a1.9 1.9 0 0 0 3.5 1.3L17 14z"/><path d="M17 3h3v11h-3"/></svg>`;
+const TIRED_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><path d="M15 3h4l-4 5h4"/></svg>`;
+const markTitle = (k, p) => k === "dislike" ? (MARKS.dis.has(p) ? "Disliked: left off players and cassettes. Tap to undo." : "Dislike: leave it off players and cassettes")
+  : MARKS.tired.has(p) ? `Tired of it until ${new Date(MARKS.tired.get(p)).toLocaleDateString(undefined, { day: "numeric", month: "short" })}. Tap to bring it back now.` : `Tired of it: a ${MARKS.days}-day break from players and cassettes`;
+function markBtns(path, label) {
+  if (!path || isNsfwPath(path)) return "";
+  return ["dislike", "tired"].map(k => { const on = k === "dislike" ? MARKS.dis.has(path) : MARKS.tired.has(path);
+    return `<button class="favb markb ${k} ${on ? "on" : ""}" data-mark="${k}" data-mpath="${esc(path)}" aria-pressed="${on}" title="${esc(markTitle(k, path))}" aria-label="${k === "dislike" ? "Dislike" : "Tired of it"}${label ? " " + esc(label) : ""}">${k === "dislike" ? DIS_SVG : TIRED_SVG}</button>`; }).join("");
+}
+function markPaint() {
+  document.querySelectorAll("[data-mark]").forEach(b => { const p = b.dataset.mpath, k = b.dataset.mark, on = k === "dislike" ? MARKS.dis.has(p) : MARKS.tired.has(p);
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.title = markTitle(k, p); });
+}
+async function markSet(body, mark) {
+  const r = await post("/api/marks", { ...body, mark });
+  (body.paths || []).forEach(p => { if (mark === "clear") { MARKS.dis.delete(p); MARKS.tired.delete(p); }
+    else if (mark === "dislike") { MARKS.dis.add(p); MARKS.tired.delete(p); } else { MARKS.tired.set(p, r.until); MARKS.dis.delete(p); } });
+  if (!body.paths) await marksLoad(); else markPaint();
+  return r;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-mark]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const p = b.dataset.mpath, k = b.dataset.mark, on = k === "dislike" ? MARKS.dis.has(p) : MARKS.tired.has(p);
+  markSet({ paths: [p] }, on ? "clear" : k).then(r => toast(on ? "Back on players and cassettes" : k === "dislike" ? "Disliked: left off players and cassettes" : `On a ${MARKS.days}-day break from players and cassettes`)).catch(err => alert(err.message));
+}, true);
 const STAR_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>`;
 const DEVIL_SVG = `<span class="devilemo" aria-hidden="true">😈</span>`;
 const isNsfwPath = p => /^NSFW(\/|$)/.test(p || "");
@@ -4863,7 +4895,7 @@ async function renderLibSongs(more) {
     ${lsRows.map(t => `<tr><td><b>${esc(t.title || t.name)}</b>${t.copies ? ` <span class="stkb best" title="You have ${t.copies} copies; this is the best one">×${t.copies}</span>` : ""}</td><td>${esc(t.artist || "")}</td><td class="hide-sm">${lsAlbumCell(t)}</td>
       <td class="hide-sm mono">${esc(t.year || "")}</td><td><span class="chip ${QCLS[t.quality] || ""}">${esc(fq(t))}</span></td><td class="num mono">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="hide-sm small muted">${t.mtime ? new Date(t.mtime * 1000).toISOString().slice(0, 10) : ""}</td>
-      <td><div class="acts">${favBtn(t.path, t.nsfw, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title)}${playBtn(t.path, t.title || t.name)}${finderBtn(t.path)}</div></td></tr>`).join("")}</tbody></table></div>
+      <td><div class="acts">${favBtn(t.path, t.nsfw, t.title || t.name)}${markBtns(t.path, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title)}${playBtn(t.path, t.title || t.name)}${finderBtn(t.path)}</div></td></tr>`).join("")}</tbody></table></div>
     ${(r.more ?? r.matched > lsRows.length) ? `<div style="margin-top:10px"><button id="lsMore">Show more (${num(r.matched - lsRows.length)} left)</button></div>` : ""}`
     : `<p class="muted">No songs match.</p>`;
 }
@@ -5293,7 +5325,7 @@ async function alRender(path) {
       <td><b>${esc(t.title || t.name)}</b>${multiArtist && t.artist ? `<div class="small muted">${esc(t.artist)}</div>` : ""}</td>
       <td class="mono small muted" style="width:56px;text-align:right">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="small muted" style="width:120px">${esc(fmtq(t))}</td>
-      <td style="width:120px"><div class="rowact">${favBtn(t.path, t.nsfw, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title || t.name)}${playBtn(t.path, t.title || t.name)}</div></td></tr>`.replace("</b>", "</b>" + stkBadge(t))).join("") || `<tr><td class="muted">No tracks indexed for this folder yet.</td></tr>`;
+      <td style="width:120px"><div class="rowact">${favBtn(t.path, t.nsfw, t.title || t.name)}${markBtns(t.path, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title || t.name)}${playBtn(t.path, t.title || t.name)}</div></td></tr>`.replace("</b>", "</b>" + stkBadge(t))).join("") || `<tr><td class="muted">No tracks indexed for this folder yet.</td></tr>`;
     alComplete(r, a);
   } catch (e) { $("#alRows").innerHTML = `<tr><td style="color:var(--bad)">${esc(e.message)}</td></tr>`; }
 }
@@ -6407,6 +6439,10 @@ $("#sSort").onchange = () => { sq.sort = $("#sSort").value; loadSearch(); };
 [["#sLenMin", "len_min"], ["#sLenMax", "len_max"], ["#sSizeMin", "size_min"], ["#sSizeMax", "size_max"], ["#sYearMin", "year_min"], ["#sYearMax", "year_max"]]
   .forEach(([id, k]) => $(id).oninput = () => { const v = $(id).value; if (v === "") delete sq[k]; else sq[k] = +v; sRefresh(); });
 $("#sNsfwOn").onclick = () => sNsfw(true);
+[["#sDisOn", "dislike"], ["#sTiredOn", "tired"], ["#sMarkOff", "clear"]].forEach(([id, m]) => $(id).onclick = async () => {
+  try { const r = await markSet(selBody(), m);
+    toast(m === "clear" ? `${num(r.n)} song${r.n === 1 ? "" : "s"} back on players and cassettes` : m === "dislike" ? `${num(r.n)} disliked: left off players and cassettes` : `${num(r.n)} on a ${MARKS.days}-day break`); loadSearch(); }
+  catch (e) { alert(e.message); } });
 // ---- Move (inside the archive only): ticked albums move as whole folders, ticked songs on their own; always within one shelf
 let am = null;
 const AM_SHELF = p => { const x = (p || "").split("/"); return x[0] === "Music" && ["CD", "Hi-Res", "MP3"].includes(x[1]) ? x.slice(0, 2).join("/") : x[0]; };
@@ -6720,7 +6756,7 @@ function openView(v) {
   $("#vLayout").value = v.layout || ((v.query.group === "track") ? "{artist} - {title}" : "{artist}/{year} - {album}/{track} {title}");
   vLayoutsRender(v.layouts || {});
   $("#vDest").value = v.dest || ""; $("#vForceCopy").checked = !!v.force_copy;
-  $("#vAuto").checked = v.auto !== false;
+  $("#vAuto").checked = v.auto !== false; $("#vSkipDis").checked = !!v.skip_disliked;
   $("#vDel").hidden = !vEdit;
   $("#vDlg").dataset.q = JSON.stringify(v.query);
   vQueryRender(v.query);
@@ -6977,7 +7013,7 @@ const vBody = () => {
   const q = JSON.parse($("#vDlg").dataset.q || "{}"); ["also", "except", "best_only", "no_burned"].forEach(k => delete q[k]);
   if (vMix.also.length) q.also = vMix.also; if (vMix.except.length) q.except = vMix.except;
   if ($("#vBest").checked) q.best_only = true; if ($("#vNoBurn").checked) q.no_burned = true;
-  return { id: vEdit?.id, name: $("#vName").value.trim(), layout: $("#vLayout").value.trim(), layouts: vLayouts(), auto: $("#vAuto").checked,
+  return { id: vEdit?.id, name: $("#vName").value.trim(), layout: $("#vLayout").value.trim(), layouts: vLayouts(), auto: $("#vAuto").checked, skip_disliked: $("#vSkipDis").checked,
            dest: $("#vDest").value.trim(), force_copy: $("#vForceCopy").checked, query: q };
 };
 // ---- Mixed views: more parts added ("Also include"), parts left out, picked albums
@@ -8576,8 +8612,9 @@ async function previewDevice(id) {
         ${p.left_out.filter(g => !g.cassette).length ? `<span class="chip warn">${num(p.left_out.filter(g => !g.cassette).length)} albums from the view don't fit</span>` : ""}${p.too_big.length ? `<span class="chip bad">${p.too_big.length} files too big for FAT32</span>` : ""}</div>
       ${(p.cassettes || []).length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">${p.cassettes.map(c => `<div class="small" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><i style="width:10px;height:10px;border-radius:3px;background:${esc(c.color)};display:inline-block"></i><b>${esc(c.name)}</b>
           <span class="chip ${c.trimmed ? "warn" : "ok"}">${c.trimmed ? `trimmed to fit · ${num(c.kept)} of ${num(c.total)}` : `all ${num(c.total)} songs`}</span>
-          ${c.by_rule ? `<span class="muted">${num(c.by_rule)} left off by your rules</span>` : ""}${c.cant_play ? `<span class="muted">${num(c.cant_play)} it can't play</span>` : ""}${c.left_space ? `<span class="muted">${num(c.left_space)} for space</span>` : ""}</div>`).join("")}</div>` : ""}
+          ${c.by_rule ? `<span class="muted">${num(c.by_rule)} left off by your rules</span>` : ""}${c.marked ? `<span class="muted">${num(c.marked)} disliked or tired left off</span>` : ""}${c.cant_play ? `<span class="muted">${num(c.cant_play)} it can't play</span>` : ""}${c.left_space ? `<span class="muted">${num(c.left_space)} for space</span>` : ""}</div>`).join("")}</div>` : ""}
       ${p.n_convert ? `<p class="small">${num(p.n_convert)} file${p.n_convert > 1 ? "s" : ""} will be converted for this device (${({ none: "", lossless: "lossless to lossless", lossy: "lossless, or AAC 256 where a cassette shrinks to fit" })[p.device.convert || "lossless"]}).</p>` : ""}
+      ${p.marked_off ? `<p class="small muted">${num(p.marked_off)} song${p.marked_off === 1 ? "" : "s"} you disliked or are tired of left off.</p>` : ""}
       ${(p.unplayable || []).length ? `<details class="small" style="margin-bottom:10px"><summary>${num(p.n_unplayable)} file${p.n_unplayable > 1 ? "s" : ""} left off: this device can't play them${p.device.convert === "none" ? " and it's set to never convert" : ""}</summary><div class="path muted">${p.unplayable.slice(0, 40).map(esc).join("<br>")}</div></details>` : ""}
       ${devRiskHtml(p, id)}
       <div class="row small"><span>Copies ${fmt(p.bytes_add)} · frees ${fmt(p.bytes_remove)}</span><span class="muted">after sync: ${fmt(Math.max(0, after))} used of ${fmt(p.total)}</span></div>
@@ -8735,7 +8772,7 @@ function plStart() {
   $("#player").hidden = false;
   $("#player").classList.toggle("vid", it.kind === "video");
   $("#plTitle").textContent = it.name;
-  $("#plFavWrap").innerHTML = it.path ? favBtn(it.path, it.nsfw, it.name).replace('class="favb', 'class="ib favb') : "";
+  $("#plFavWrap").innerHTML = it.path ? favBtn(it.path, it.nsfw, it.name).replace('class="favb', 'class="ib favb') + markBtns(it.path, it.name).replaceAll('class="favb', 'class="ib favb') : "";
   $("#plShare").hidden = !canShareItem(it.kind === "video" ? "video" : "music", it.path);
   $("#plBig").hidden = $("#plUndock").hidden = it.kind !== "video"; $("#plEq").hidden = it.kind === "video";
   $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, it.album].filter(Boolean).join(" — ") || it.path.split("/").slice(-3, -1).filter(x => !/^(_Unidentified|Floating songs)$/.test(x)).join(" / ")} · ${it.better ? `best copy: ${it.better}` : (it.ext || "").toUpperCase()}`;
@@ -10226,14 +10263,14 @@ function openMirror(m, uuid) {
   $("#miName").value = miEdit ? miEdit.name : (drives.find(v => v.uuid === uuid) || {}).name || "Mirror";
   $("#miFolder").value = miEdit ? miEdit.folder : "Arkstead Mirror";
   $("#miNsfw").checked = miEdit ? miEdit.nsfw !== false : true;
-  $("#miSys").checked = miEdit ? miEdit.system !== false : true;
+  $("#miSys").checked = miEdit ? miEdit.system !== false : true; $("#miSkipDis").checked = !!(miEdit && miEdit.skip_disliked);
   $("#miAuto").checked = miEdit ? miEdit.auto !== false : true;
   $("#miForget").hidden = !miEdit;
   $("#miDlg").showModal();
 }
 $("#miClose").onclick = $("#miCancel").onclick = () => $("#miDlg").close();
 $("#miSave").onclick = async () => {
-  try { await post("/api/mirror", { action: "save", id: miEdit?.id, name: $("#miName").value, uuid: $("#miDrive").value || miEdit?.uuid, folder: $("#miFolder").value, nsfw: $("#miNsfw").checked, system: $("#miSys").checked, auto: $("#miAuto").checked }); $("#miDlg").close(); loadMirror(); }
+  try { await post("/api/mirror", { action: "save", id: miEdit?.id, name: $("#miName").value, uuid: $("#miDrive").value || miEdit?.uuid, folder: $("#miFolder").value, nsfw: $("#miNsfw").checked, skip_disliked: $("#miSkipDis").checked, system: $("#miSys").checked, auto: $("#miAuto").checked }); $("#miDlg").close(); loadMirror(); }
   catch (e) { alert(e.message); }
 };
 $("#miForget").onclick = async () => { if (!miEdit || !confirm(`Forget “${miEdit.name}”? The copies already on it stay there.`)) return; await post("/api/mirror", { action: "forget", id: miEdit.id }); $("#miDlg").close(); loadMirror(); };
