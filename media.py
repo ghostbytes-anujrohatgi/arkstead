@@ -233,6 +233,11 @@ def _num(v):
     except ValueError: return None
 
 
+def _has(v):
+    """A rule value that says something: 0 counts (played 0 times), empty text/lists and False don't."""
+    return (isinstance(v, (int, float)) and not isinstance(v, bool)) or v not in (None, "", [], False)
+
+
 def where(p, skip=None):
     """SQL filter for a query dict. `skip` leaves one facet out (for facet counts)."""
     w, a = [], []
@@ -294,6 +299,15 @@ def where(p, skip=None):
         if _num(p.get("len_max")) is not None: w.append("i.duration <= ?"); a.append(_num(p["len_max"]) * 60)
         if _num(p.get("size_min")) is not None: w.append("i.size >= ?"); a.append(_num(p["size_min"]) * 1e6)
         if _num(p.get("size_max")) is not None: w.append("i.size <= ?"); a.append(_num(p["size_max"]) * 1e6)
+    for block in p.get("any") or []:          # "any of these": one of the alternatives has to match
+        ors = []
+        for alt in (block if isinstance(block, list) else []):
+            if not isinstance(alt, dict): continue
+            alt = {k: v for k, v in alt.items() if k not in ("any", "nsfw", "nsfw_only", "type") or (k == "type" and v)}
+            if not [k for k in alt if k not in ("group", "sort") and _has(alt[k])]: continue
+            sw, sa = where(dict(alt, nsfw=True, group=p.get("group", "album")))
+            if sw: ors.append("(%s)" % sw[len(" WHERE "):]); a += sa
+        if ors: w.append("(%s)" % " OR ".join(ors))
     if not _list(p.get("type")) or skip == "type":
         w.append("i.type IN ('music','photo','video')")
     return (" WHERE " + " AND ".join(w)) if w else "", a
@@ -413,7 +427,7 @@ def rule_check(q, conds=None):
     sub = lambda g: dict(inherit, **{k: v for k, v in g.items() if k not in MIX_KEYS})
     def paths(g):
         g = sub(g)
-        if not [k for k in g if k not in _RULE_SKIP and g[k] not in (None, "", [], False)]: return set()   # an empty group adds nothing
+        if not [k for k in g if k not in _RULE_SKIP and _has(g[k])]: return set()   # an empty group adds nothing
         return {r["path"] for r in _files_one(g)}
     include = [("base", 0, base)] + [("also", i, g) for i, g in enumerate(q.get("also") or []) if isinstance(g, dict)]
     leave = [("except", i, g) for i, g in enumerate(q.get("except") or []) if isinstance(g, dict)]
