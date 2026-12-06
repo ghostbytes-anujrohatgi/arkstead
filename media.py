@@ -65,6 +65,7 @@ def init():
     CREATE INDEX IF NOT EXISTS items_folder ON items(folder);
     CREATE INDEX IF NOT EXISTS items_type ON items(type, quality);
     CREATE TABLE IF NOT EXISTS favorites(path TEXT PRIMARY KEY, ts TEXT);
+    CREATE TABLE IF NOT EXISTS song_marks(path TEXT PRIMARY KEY, mark TEXT, until TEXT, ts TEXT);
     """)
     c.commit(); c.close()
 
@@ -543,7 +544,7 @@ def repath(pairs):
     """Files we moved inside the archive: their favorites and song tags follow them (call before forget())."""
     c = db()
     for o, n in pairs:
-        for t in ("favorites", "song_tags"):
+        for t in ("favorites", "song_tags", "song_marks"):
             try: c.execute("UPDATE OR IGNORE %s SET path=? WHERE path=?" % t, (n, o))
             except sqlite3.OperationalError: pass
     c.commit(); c.close()
@@ -555,9 +556,43 @@ def forget(paths):
     c = db()
     for p in paths:
         p = p.strip("/")
-        for t in ("items", "favorites", "song_tags"):
+        for t in ("items", "favorites", "song_tags", "song_marks"):
             c.execute("DELETE FROM %s WHERE path=? OR path LIKE ? ESCAPE '\\'" % t, (p, p.replace("%", "\\%").replace("_", "\\_") + "/%"))
     c.commit(); c.close()
+
+
+TIRED_DAYS = 30
+
+
+def set_mark(paths, mark):
+    """Dislike (for good) or Tired (a 30-day break). Player and cassette syncs leave these songs off; full copies and
+    views keep them unless you choose to leave disliked songs out. The files themselves are never changed."""
+    if mark not in ("dislike", "tired", "clear"): raise ValueError("dislike, tired or clear")
+    paths = [str(p).strip("/") for p in paths if str(p).strip("/")][:20000]
+    if not paths: raise ValueError("nothing picked")
+    init(); c = db(); now = dt.datetime.now()
+    until = (now + dt.timedelta(days=TIRED_DAYS)).isoformat(timespec="seconds") if mark == "tired" else None
+    for p in paths:
+        if mark == "clear": c.execute("DELETE FROM song_marks WHERE path=?", (p,))
+        else: c.execute("INSERT OR REPLACE INTO song_marks VALUES(?,?,?,?)", (p, mark, until, now.isoformat(timespec="seconds")))
+    c.commit(); c.close()
+    audit("song-" + ("unmarked" if mark == "clear" else mark + "d" if mark == "dislike" else "tired"), paths=paths[:500], n=len(paths),
+          reason=("on a break until %s" % until[:10]) if until else "", by="owner (web UI)")
+    return {"n": len(paths), "until": until}
+
+
+def marks():
+    """{"dislike": {path}, "tired": {path: until}} — a tired mark that ran out counts as nothing."""
+    out = {"dislike": set(), "tired": {}}
+    now = dt.datetime.now().isoformat(timespec="seconds")
+    try:
+        c = db(ro=True)
+        for p, m, u in c.execute("SELECT path, mark, until FROM song_marks"):
+            if m == "dislike": out["dislike"].add(p)
+            elif m == "tired" and (u or "") > now: out["tired"][p] = u
+        c.close()
+    except sqlite3.OperationalError: pass
+    return out
 
 
 def favorites(prefix=""):
@@ -709,6 +744,8 @@ def plan_view(v, counts=None):
     """[(relative path, absolute target)] for a view, with name clashes numbered. Each media type can have its own layout.
     `counts`, when given, is filled with {type: {split: n}}."""
     rows = files_for(v["query"])
+    if v.get("skip_disliked"):                          # your choice for this view; tired songs always stay in views
+        dis = marks()["dislike"]; rows = [r for r in rows if r["path"] not in dis]
     out, used, cover_done = [], set(), set()
     layouts = v.get("layouts") or {}
     copy = view_mode(v) == "copy"
@@ -967,7 +1004,7 @@ def upsert_view(body):
     if any(x["name"].lower() == name.lower() and x["id"] != vid for x in vs):
         raise ValueError("there is already a view called %s" % name)
     v = dict(old or {}, id=vid, name=name, layout=layout, layouts=layouts, query=query, auto=bool(body.get("auto", True)),
-             force_copy=bool(body.get("force_copy")), created=(old or {}).get("created") or dt.datetime.now().isoformat(timespec="seconds"))
+             force_copy=bool(body.get("force_copy")), skip_disliked=bool(body.get("skip_disliked")), created=(old or {}).get("created") or dt.datetime.now().isoformat(timespec="seconds"))
     v["dest"] = check_dest(dict(v, dest=body.get("dest") or ""), vid)
     mode = view_mode(v)
     if mode == "copy" and not body.get("confirm_copy"):

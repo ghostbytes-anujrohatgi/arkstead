@@ -540,7 +540,7 @@ def _added(rel):
         return 0
 
 
-def _cassette_wants(d, layout, fat, favs):
+def _cassette_wants(d, layout, fat, favs, marked=frozenset()):
     """Songs each cassette on this device stands for, after its own rules (favorites only, leave-off list),
     in the order they should be kept when space runs out."""
     import cassettes
@@ -555,8 +555,9 @@ def _cassette_wants(d, layout, fat, favs):
             at = {p: i for i, p in enumerate(use.get("paths") or [])}
             rows = sorted((r for r in rows if r["path"] in at), key=lambda r: at[r["path"]])
         leave = set(slot.get("leave_off") or [])
-        picked, by_rule, cant = [], 0, 0
+        picked, by_rule, cant, by_mark = [], 0, 0, 0
         for i, r in enumerate(rows):
+            if r["path"] in marked: by_mark += 1; continue          # disliked, or tired for now
             if r["path"] in leave or (slot.get("favorites_only") and r["path"] not in favs): by_rule += 1; continue
             picked.append((i, r))
         order = slot.get("order") or "favorites"
@@ -576,7 +577,7 @@ def _cassette_wants(d, layout, fat, favs):
                           "group": "cs:%s:%05d" % (c["id"], rank), "fav": r["path"] in favs, "cassette": c["id"], "pos": i, "path": r["path"],
                           "conv": cv if isinstance(cv, dict) else None})
         summ.append({"id": c["id"], "name": c["name"], "color": c.get("color"), "total": len(rows), "subs": [] if use else (c.get("playlists") or []), "by_rule": by_rule,
-                     "use": use["id"] if use else None, "use_name": use["name"] if use else None, "cant_play": cant,
+                     "use": use["id"] if use else None, "use_name": use["name"] if use else None, "cant_play": cant, "marked": by_mark,
                      "leave_off": len(leave & {r["path"] for r in rows}), "order": order,
                      "favorites_only": bool(slot.get("favorites_only")), "smaller": bool(slot.get("smaller"))})
     return wants, summ
@@ -597,7 +598,9 @@ def plan(did, view_id=None, allow_risky=False):
     try:
         c = media.db(ro=True); favs = {r[0] for r in c.execute("SELECT path FROM favorites")}; c.close()
     except Exception: pass
-    cwant, csumm = _cassette_wants(d, layout, fat, favs)
+    mk = media.marks(); marked = mk["dislike"] | set(mk["tired"])
+    cwant, csumm = _cassette_wants(d, layout, fat, favs, marked)
+    marked_off = sum(s.get("marked", 0) for s in csumm)
     want, by_src, used_rel = [], {}, set()
     for w in cwant:                       # the same song on two cassettes goes on the device once
         if w["src"] in by_src: continue
@@ -612,8 +615,10 @@ def plan(did, view_id=None, allow_risky=False):
         try:
             for r in media.files_for(view["query"]): vrows[r["path"]] = r
         except Exception: pass
+        from_search = str(view.get("id", "")).startswith("search:")      # a device filled by a search skips them; a view keeps them
         for rel, src in media.plan_view(dict(view, layout=layout)):
             if src in by_src: continue
+            if from_search and os.path.relpath(src, ARCHIVE) in marked: marked_off += 1; continue
             try: st = os.stat(src)
             except OSError: continue
             relp = os.path.relpath(src, ARCHIVE)
@@ -706,7 +711,7 @@ def plan(did, view_id=None, allow_risky=False):
     return {"device": d, "connected": bool(vol), "mount": vol["mount"] if vol else None, "root": root, "view": view["name"] if view else None, "layout": layout,
             "add": add, "update": update, "same": len(same), "remove": remove, "allow_risky": allow_risky,
             "at_risk": [{"rel": r["rel"], "size": r["size"], "src": r.get("src")} for r in at_risk],
-            "foreign": foreign, "cassettes": csumm, "unplayable": unplayable[:300], "n_unplayable": len(unplayable) + sum(c.get("cant_play", 0) for c in csumm),
+            "foreign": foreign, "cassettes": csumm, "marked_off": marked_off, "unplayable": unplayable[:300], "n_unplayable": len(unplayable) + sum(c.get("cant_play", 0) for c in csumm),
             "n_convert": sum(1 for w in add + update if w.get("conv")), "playlists": playlists, "estimated": estimated, "budget": budget,
             "streaming_only": dict(so, view_id=view["id"] if view else None),
             "left_out": [{"group": g[0]["group"] if not g[0]["group"].startswith("cs:") else os.path.relpath(g[0]["src"], ARCHIVE),
