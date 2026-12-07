@@ -10817,13 +10817,15 @@ document.addEventListener("click", async e => {
 
 // ================= Lost & damaged discs =================
 let loData = null, loEdit = null, loPoll = null;
-const LO_ST = { "in-archive": ["ok", "In your archive"], subscription: ["act", "On Apple Music"], buy: ["warn", "Buy"], "not-found": ["bad", "Not found"],
+const LO_ST = { "in-archive": ["ok", "In your archive"], subscription: ["act", "On Apple Music"], buy: ["warn", "Buy"], abroad: ["warn", "Japan store only"], "not-found": ["bad", "Not found"],
   check: ["warn", "Possible match — check it"], unchecked: ["", "Checking…"], have: ["ok", "You have it"], bought: ["ok", "Bought"],
   streaming: ["ok", "Accepted · on Apple Music"], skip: ["", "Skipped"] };
+const STORE_NAME = { JP: "Japan", KR: "Korea", TW: "Taiwan", HK: "Hong Kong", GB: "UK", DE: "Germany", FR: "France", CN: "China" };
+const loPrice = ap => !ap || !ap.price ? "" : ap.currency === "USD" ? "$" + ap.price : ap.currency === "JPY" ? "¥" + Math.round(ap.price) : ap.price + " " + (ap.currency || "");
 const loQ = t => encodeURIComponent([t.artist, t.title].filter(Boolean).join(" "));
 function loVendors(t, ap) {
   const q = ap ? encodeURIComponent(`${ap.artist} ${ap.title}`) : loQ(t);
-  return `<span class="vend">${ap && ap.url ? `<a href="${esc(ap.url)}" target="_blank" rel="noopener">iTunes${ap.price ? " " + (ap.currency === "USD" ? "$" : "") + ap.price : ""}</a>` : ""}
+  return `<span class="vend">${ap && ap.url ? `<a href="${esc(ap.url)}" target="_blank" rel="noopener">iTunes${ap.store ? " " + esc(STORE_NAME[ap.store] || ap.store) : ""}${ap.price ? " " + loPrice(ap) : ""}</a>` : ""}
     <a href="https://www.qobuz.com/us-en/search?q=${q}" target="_blank" rel="noopener">Qobuz</a>
     <a href="https://bandcamp.com/search?q=${q}" target="_blank" rel="noopener">Bandcamp</a>
     <a href="https://us.7digital.com/search?q=${q}" target="_blank" rel="noopener">7digital</a>
@@ -10862,7 +10864,7 @@ async function loadLost() {
   if (loMode === "table" && !vf) {
     const thtml = discs.length ? `<div class="lost-card" style="padding:8px 10px"><div class="tablewrap"><table class="lotable"><thead><tr><th>Disc</th><th>Condition</th><th class="num">Tracks</th><th>Recovered</th><th>Still to sort out</th><th>Virtual CD</th><th></th></tr></thead><tbody>${discs.map(d => {
       const sm = d.summary || {}, pct = d.pct || 0;
-      const left = [["subscription", sm.subscription], ["buy", sm.buy], ["check", sm.check], ["not-found", sm["not-found"]], ["unchecked", sm.unchecked]].filter(([, n]) => n).map(([k, n]) => `<span class="chip ${LO_ST[k][0]}">${n} ${esc(LO_ST[k][1].toLowerCase())}</span>`).join(" ") || `<span class="small" style="color:var(--good)">✓ all sorted</span>`;
+      const left = [["subscription", sm.subscription], ["buy", sm.buy], ["abroad", sm.abroad], ["check", sm.check], ["not-found", sm["not-found"]], ["unchecked", sm.unchecked]].filter(([, n]) => n).map(([k, n]) => `<span class="chip ${LO_ST[k][0]}">${n} ${esc(LO_ST[k][1].toLowerCase())}</span>`).join(" ") || `<span class="small" style="color:var(--good)">✓ all sorted</span>`;
       return `<tr data-loopen="${esc(d.id)}" tabindex="0"><td><b>${esc(d.title)}</b><div class="small muted">${esc(d.artist || "")}${d.year ? " · " + esc(d.year) : ""} · <span class="mono">${esc(d.id)}</span></div></td>
         <td><span class="chip bad">${esc(d.condition)}</span></td><td class="num">${d.tracks.length}</td>
         <td><div style="display:flex;gap:8px;align-items:center"><div class="bar"><i style="width:${pct}%;${pct === 100 ? "background:var(--good)" : ""}"></i></div><b>${pct}%</b></div></td>
@@ -10877,7 +10879,7 @@ async function loadLost() {
   let html = discs.map(d => {
     const r = d.results || {}, sm = d.summary || {};
     const buyTotal = d.tracks.filter(t => t.status === "buy").reduce((a, t) => a + (+((r[t.n] || {}).apple || {}).price || 0), 0);
-    const chips = [["in-archive", sm["in-archive"]], ["subscription", sm.subscription], ["buy", sm.buy], ["check", sm.check], ["not-found", sm["not-found"]], ["unchecked", sm.unchecked]]
+    const chips = [["in-archive", sm["in-archive"]], ["subscription", sm.subscription], ["buy", sm.buy], ["abroad", sm.abroad], ["check", sm.check], ["not-found", sm["not-found"]], ["unchecked", sm.unchecked]]
       .filter(([, n]) => n).map(([k, n]) => `<span class="chip ${LO_ST[k][0]}">${n} ${esc(LO_ST[k][1].toLowerCase())}</span>`).join("");
     const have = d.recovered || 0, pct = d.pct || 0;
     const job = d.job && d.job.state === "running" ? `<span class="small muted">Looking up ${d.job.done} of ${d.job.total}…</span>` : "";
@@ -10885,7 +10887,7 @@ async function loadLost() {
       const x = r[t.n] || {}, st = LO_ST[t.status] || ["", t.status], ap = x.apple, arc = (x.archive || [])[0];
       let detail = "";
       if (arc) detail = `<div class="small"><span class="muted">Archive:</span> ${esc(arc.album || "")} <span class="muted">· ${esc(arc.quality || "")}</span> ${playBtn(arc.path, t.title)} ${finderBtn(arc.path)}</div>`;
-      if (ap) detail += `<div class="small"><span class="muted">Apple:</span> ${esc(ap.artist)} — ${esc(ap.title)} <span class="muted">(${esc(ap.album || "")})</span>${ap.streamable ? ` · <a href="${esc(ap.url)}" target="_blank" rel="noopener">Play in Apple Music</a>` : ""}${ap.match === "close" ? ` <span class="chip warn">close match</span>` : ""}</div>`;
+      if (ap) detail += `<div class="small"><span class="muted">Apple${ap.store ? ` (${esc(STORE_NAME[ap.store] || ap.store)} store)` : ""}:</span> ${esc(ap.artist)} — ${esc(ap.title)} <span class="muted">(${esc(ap.album || "")})</span>${ap.streamable && !ap.store ? ` · <a href="${esc(ap.url)}" target="_blank" rel="noopener">Play in Apple Music</a>` : ""}${ap.match === "close" ? ` <span class="chip warn">close match</span>` : ""}${ap.store ? `<div class="muted">Not in your country's store. Buying it needs an Apple ID from that country, or try the shops below.</div>` : ""}</div>`;
       if (!arc && t.status !== "have" && t.status !== "bought") detail += `<div style="margin-top:4px">${loVendors(t, ap)}</div>`;
       if (x.error) detail += `<div class="small" style="color:var(--bad)">${esc(x.error)}</div>`;
       const B = (v, l, cls) => `<button class="small${cls ? " " + cls : ""}" data-lomark="${esc(d.id)}|${t.n}|${v}">${l}</button>`;
