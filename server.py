@@ -2127,13 +2127,42 @@ def _review(qs):
     try:
         disc_dests = {x["dest"] for x in rows if x.get("dest")}
         unid = re.compile(r"^(unknown|various unknown|untitled|audio cd|track \d|_unidentified)", re.I)
+        try: ic = media.db(ro=True)
+        except sqlite3.Error: ic = None
+        tidy_n = {}
         for a in uiapi.api_library(None)["albums"]:
             if a.get("path") in disc_dests or not a.get("tracks"): continue
             if not (not a.get("artist") or unid.match(a.get("artist") or "") or re.match(r"^(unknown|untitled|audio cd)", a.get("album") or "", re.I)): continue
-            items.append({"id": a["path"], "group": "library", "kind": "lib-songs", "tone": "info", "action": "lib", "when": a.get("added"),
-                          "title": "%s · %d song%s with no name" % (a["path"].split("/")[-1], a["tracks"], "" if a["tracks"] == 1 else "s"),
-                          "why": "In the library under %s. Identify each song by its sound, then apply the names" % "/".join(a["path"].split("/")[:-1]),
-                          "key_set": _acoustid_key_set()})
+            # The folder's name says "unidentified", but the songs' own tags decide: names applied from Identify count.
+            songs = ic.execute("SELECT path, artist, title FROM items WHERE folder=? AND type='music'", (a["path"],)).fetchall() if ic else []
+            unnamed = [r for r in songs if not (r["artist"] or "").strip() or unid.match(r["artist"] or "") or not (r["title"] or "").strip()
+                       or re.match(r"^(track ?\d+|audio track ?\d*)$", r["title"] or "", re.I)]
+            total = len(songs) or a["tracks"]; left = len(unnamed) if songs else a["tracks"]
+            m = re.search(r"/_Unidentified/((?:CD|DVD|BD)-\d+)(/|$)", a["path"]); disc = m.group(1) if m else ""
+            base = {"id": a["path"], "group": "library", "tone": "info", "when": a.get("added"), "disc": disc}
+            name = a["path"].split("/")[-1]
+            if left:
+                items.append(dict(base, kind="lib-songs", action="lib", key_set=_acoustid_key_set(),
+                                  title="%s · %s with no name" % (name, ("%d of %d songs" % (left, total)) if left < total else "%d song%s" % (total, "" if total == 1 else "s")),
+                                  why="In the library under %s. Identify each song by its sound, then apply the names" % "/".join(a["path"].split("/")[:-1])))
+            named = [r for r in songs if r not in unnamed]
+            if named and disc:
+                if disc not in tidy_n:
+                    try: tidy_n[disc] = {r["dest"] for r in _tidy_rows(disc)[0]}
+                    except Exception: tidy_n[disc] = set()
+                ready = [r for r in named if r["path"] in tidy_n[disc]]
+                if not ready: continue
+                odd = []                     # the sound named a different song than the file name: the owner should look before filing
+                for r in ready:
+                    fn = set(re.findall(r"[a-z0-9]{3,}", re.sub(r"^\d+\s*[-.]?\s*", "", os.path.splitext(r["path"].split("/")[-1])[0]).lower()))
+                    tt = set(re.findall(r"[a-z0-9]{3,}", (r["title"] or "").lower()))
+                    if fn and tt and not (fn & tt): odd.append("“%s” was heard as %s — %s" % (r["path"].split("/")[-1], r["artist"], r["title"]))
+                items.append(dict(base, kind="lib-file", action="tidy", tone="warn" if odd else "info",
+                                  title="%s · %d song%s named, not filed yet" % (name, len(ready), "" if len(ready) == 1 else "s"),
+                                  why="They have their names, but they still sit in the _Unidentified folder of %s. Filing moves them, inside the archive, "
+                                      "into their artists' album folders. You see where each one goes first." % disc,
+                                  odd=odd[:5]))
+        if ic: ic.close()
     except Exception:
         pass
     try:
