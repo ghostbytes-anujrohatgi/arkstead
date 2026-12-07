@@ -1480,7 +1480,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 #player.docked{display:none!important}
 .abpl{flex:0 0 auto;position:relative;display:flex;align-items:center;gap:2px;padding:3px 8px 5px 4px;border-radius:14px;background:var(--sunk);border:1.5px solid var(--accent);min-height:42px;width:min(380px,30vw);min-width:0;overflow:hidden;animation:abplIn .42s cubic-bezier(.2,1.2,.4,1)}
 .abpl[hidden]{display:none}
-.abcov,.plbardock{display:none}
+.abcov,.plbardock,.abcass{display:none}
 @keyframes abplIn{from{transform:translateY(-130%);opacity:0}}
 .abpl .ib{width:30px;height:30px;min-height:30px;flex:0 0 30px;padding:0;border:0;background:none;color:var(--muted);transform:none!important}
 .abpl .ib:hover{color:var(--ink)}.abpl .ib:disabled{opacity:.35}
@@ -1861,7 +1861,11 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   .abpl .abcov svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6}
   .abpl .abplt{display:flex!important;padding:0;order:1}.abpl .abplt b{font-size:12.5px}.abpl .abplt small{display:none}
   .abpl .ib{display:none!important}
-  .abpl .abpp{order:2;width:34px;height:34px;flex-basis:34px}
+  .abpl .abpp{order:3;width:34px;height:34px;flex-basis:34px}
+  .abpl .abcass:not([hidden]){order:2;display:block;flex:0 0 44px;height:28px;padding:0;border:0;border-radius:4px;overflow:hidden;background:none;transform:none!important}
+  .abpl .abcass svg{width:100%;height:100%;display:block}
+  .abpl .abcass[aria-expanded="true"]{outline:2px solid var(--accent);outline-offset:2px}
+  .tbar:has(#abPl:not([hidden])) #deck{display:none!important}
   #player:not(.vid):not(.sheet){left:8px;right:8px;width:auto;padding:8px 8px 11px;gap:0;border-radius:14px;overflow:hidden}
   #player:not(.vid):not(.sheet) .plh{align-items:center;gap:8px;cursor:pointer}
   #player:not(.vid):not(.sheet) .plcov{flex-basis:42px;height:42px;border-radius:8px}
@@ -1960,7 +1964,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   <span class="absep" aria-hidden="true"></span>
   <div class="abpl" id="abPl" role="region" aria-label="Player, docked" hidden>
     <span class="abcov" id="abPlCov" aria-hidden="true"></span>
-    <button class="ib" id="abPlPrev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5.5v13L9 12z" fill="currentColor"/></svg></button><button class="abpp" id="abPlPP" aria-label="Play"></button><button class="ib" id="abPlNext" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button>
+    <button class="ib" id="abPlPrev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5.5v13L9 12z" fill="currentColor"/></svg></button><button class="abpp" id="abPlPP" aria-label="Play"></button><button type="button" class="abcass" id="abPlCass" aria-label="Cassette player" aria-expanded="false" aria-controls="deckPop" hidden></button><button class="ib" id="abPlNext" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button>
     <div class="abplt"><b id="abPlT"></b><small id="abPlS"></small></div>
     <button class="ib abplx" id="abPlLyr" aria-label="Lyrics" title="Lyrics" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><circle cx="17.5" cy="17" r="2.5"/><path d="M20 17V7l-3 1"/></svg></button><button class="ib abplx" id="abPlEq" aria-label="Ear adjustment" title="Ear adjustment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.6"/><path d="M10 9.5a2 2 0 0 1 4 0"/></svg></button><button class="ib" id="abPlUndock" aria-label="Undock: back to the floating player" title="Undock: back to the floating player (share, Finder, AirPlay, speed…)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/><path d="M12 9v11M7.5 15.5 12 20l4.5-4.5"/></svg></button>
     <span class="abplbar" id="abPlBar" title="Position in the song: click to jump"><i></i></span>
@@ -9350,6 +9354,8 @@ function deckRender() {
   $("#deckS").textContent = active ? `${playing ? "playing" : "paused"}${side ? " · " + side.name : ""}` : park ? "paused · tap to resume" : `${num(cs.length)} on the shelf`;
   $("#deckPP").hidden = !active && !park; $("#deckPP").innerHTML = playing ? DK_PAUSE : DK_PLAY; $("#deckPP").setAttribute("aria-label", playing ? "Pause" : "Play");
   $("#deckBtn").setAttribute("aria-label", active ? `Cassette player: ${it.name}${c ? ", from " + c.name : ""}` : "Cassette player: pick a cassette to play");
+  const ac = $("#abPlCass"); ac.hidden = !cs.length; ac.innerHTML = $("#deckArt").innerHTML; ac.classList.toggle("on", active);
+  ac.setAttribute("aria-label", $("#deckBtn").getAttribute("aria-label"));
   if (!$("#deckPop").hidden) dkPopRender();
 }
 const dkAgo = ms => { const m = Math.round((Date.now() - ms) / 6e4); return m < 2 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : m < 2880 ? "yesterday" : Math.round(m / 1440) + " days ago"; };
@@ -9421,7 +9427,7 @@ async function dkSwap(id, plId, row) {
   if (plFadeIn) { plFadeIn = false; plFade(1, 300); }       // the swap didn't happen (nothing to play): bring the sound back
   deckRender();
 }
-function dkPlace() { const r = $("#deckBtn").getBoundingClientRect(), p = $("#deckPop"); p.style.top = (r.bottom + 8) + "px"; p.style.left = Math.max(12, Math.min(r.left, innerWidth - p.offsetWidth - 12)) + "px"; }
+function dkPlace() { const r = ($("#deckBtn").getBoundingClientRect().width ? $("#deckBtn") : $("#abPlCass")).getBoundingClientRect(), p = $("#deckPop"); p.style.top = (r.bottom + 8) + "px"; p.style.left = Math.max(12, Math.min(r.left, innerWidth - p.offsetWidth - 12)) + "px"; }
 // Cassette lists change when their view or search does: fetch the shelf again and drop cached song lists that moved on
 async function dkRefresh() {
   try { const d = await get("/api/devices"), old = Object.fromEntries(((dev && dev.cassettes) || []).map(c => [c.id, c.last_v]));
@@ -9429,10 +9435,11 @@ async function dkRefresh() {
 }
 function dkToggle(open) {
   const p = $("#deckPop"); open = open == null ? p.hidden : open;
-  p.hidden = !open; $("#deckBtn").setAttribute("aria-expanded", open);
+  p.hidden = !open; $("#deckBtn").setAttribute("aria-expanded", open); $("#abPlCass").setAttribute("aria-expanded", open);
   if (open) { $("#actPop").hidden = true; $("#devPop").hidden = true; $("#dkSlot").dataset.k = "-"; dkPopRender(); dkPlace(); dkRefresh(); }
 }
 $("#deckBtn").onclick = () => dkToggle();
+$("#abPlCass").onclick = e => { e.stopPropagation(); dkToggle(); };
 $("#deckPP").onclick = () => { if (!plCx && dkParked()) return dkResumeGo(); const v = plEl(); if (!plQ.length || !plCx) return; v.paused ? v.play().catch(() => {}) : v.pause(); };
 $("#dkPlay").onclick = $("#dkSlot").onclick = $("#deckPP").onclick;
 // ================= Docked player: the floating player moves into the top bar (music only; video needs its screen)
@@ -9440,7 +9447,7 @@ let plDocked = false; try { plDocked = localStorage.getItem("plDocked") === "1";
 function plDockSet(on) { plDocked = on; try { localStorage.setItem("plDocked", on ? "1" : "0"); } catch (e) {} plDockApply(); if (!on) $("#plDock").focus(); }
 function plDockApply() {
   const it = plQ[plI], active = !!it && !$("#player").hidden, dock = plDocked && active && it.kind !== "video" && !$("#player").classList.contains("sheet");
-  $("#player").classList.toggle("docked", dock); $("#abPl").hidden = !dock; if (dock) abPlRender();
+  $("#player").classList.toggle("docked", dock); $("#abPl").hidden = !dock; if (dock) { abPlRender(); deckRender(); }
 }
 function abPlRender() {
   if ($("#abPl").hidden) return;
@@ -9476,7 +9483,7 @@ $("#dkSeek").addEventListener("change", e => { const v = plEl(); if (v.duration)
 document.addEventListener("click", e => {
   const s = e.target.closest("[data-dkswap]"); if (s) { e.preventDefault(); return dkSwap(s.dataset.dkswap, null, s); }
   const sd = e.target.closest("[data-dkside]"); if (sd) { e.preventDefault(); const c = dkCass() || dkParked(); if (c && !sd.classList.contains("on")) dkSwap(c.id, sd.dataset.dkside || null); return; }
-  const p = $("#deckPop"); if (!p.hidden && !e.target.closest("#deckPop,#deck")) dkToggle(false);
+  const p = $("#deckPop"); if (!p.hidden && !e.target.closest("#deckPop,#deck,#abPlCass")) dkToggle(false);
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#deckPop").hidden) { dkToggle(false); $("#deckBtn").focus(); } });
 addEventListener("resize", () => { if (!$("#deckPop").hidden) dkPlace(); });
