@@ -164,6 +164,7 @@ def status_of(res, subs):
     if res.get("archive"): return "in-archive"
     ap = res.get("apple")
     if ap and ap.get("match") == "close": return "check"
+    if ap and ap.get("store"): return "abroad"          # only in another country's store (e.g. Japan); your home subscription can't play it
     if ap and ap.get("streamable") and "apple-music" in subs: return "subscription"
     if ap: return "buy"
     return "not-found" if res.get("checked") else "unchecked"
@@ -301,13 +302,19 @@ def check(did, only_missing=False):
     cur = next((x for x in d["discs"] if x["id"] == did), None)
     if not cur: raise ValueError("unknown record")
     country = d.get("settings", {}).get("country", "US")
+    abroad = (d.get("settings", {}).get("fallback_country", "JP") or "").upper()
+    if abroad == country.upper(): abroad = ""
     todo = [t for t in cur["tracks"] if not (only_missing and cur.get("results", {}).get(str(t["n"]), {}).get("checked"))]
     jobs[did] = {"state": "running", "done": 0, "total": len(todo), "started": time.time()}
 
     def work():
         for t in todo:
             res = {"archive": in_archive(t), "checked": dt.datetime.now().isoformat(timespec="seconds")}
-            try: res["apple"] = apple(t, country)
+            try:
+                res["apple"] = apple(t, country)
+                if not res["apple"] and abroad:                 # not in your store: try the fallback store (J-pop is often Japan-only)
+                    res["apple"] = apple(t, abroad)
+                    if res["apple"]: res["apple"].update(store=abroad, match="close")   # always yours to confirm: other stores often carry only re-recordings or live takes
             except Exception as e: res["error"] = str(e)[:200]
             with _lock:
                 dd = _load()
