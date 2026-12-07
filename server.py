@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 import sys as _sys; _h = os.path.dirname(os.path.abspath(__file__)); _sys.path.insert(0, _h) if _h not in _sys.path else None
 from paths import SYSTEM, ARCHIVE  # noqa: E402  (one setting for every module)
 import outcalls; outcalls.install()  # noqa: E402  (recent outside calls, for Integrations)
+import ruleset  # noqa: E402  (your ruleset: album folder names, date folders, cut-offs)
 DB = os.path.join(SYSTEM, "catalog.db")
 LOGS = os.path.join(SYSTEM, "logs")
 PORT = int(os.environ.get("PORT", 8787))
@@ -1658,6 +1659,57 @@ POST.update({"/api/cover-edit": api_cover_edit})
 GET.update({"/api/integrations": lambda qs: __import__("integrations").status()})
 
 
+def api_rules_post(body):
+    """Rules page: preview a change, save it as a new ruleset version, go back to an earlier version, or rename what's
+    already in the archive to match. Only the rename touches files, and it's one decision you can undo."""
+    a = body.get("action")
+    if a == "preview": return ruleset.preview(body.get("rules") or {})
+    if a == "save":
+        old = ruleset.active()
+        v = ruleset.save(body.get("rules") or {}, body.get("note") or "")
+        _ruleset_changed(old)
+        media.audit("ruleset-saved", version=v, note=body.get("note") or "", by="owner (web UI)")
+        return {"version": v, "state": ruleset.state()}
+    if a == "use":
+        old = ruleset.active()
+        prev = ruleset.use(int(body.get("version") or 0))
+        _ruleset_changed(old)
+        media.audit("ruleset-version", version=int(body["version"]), was=prev, by="owner (web UI)")
+        return {"state": ruleset.state()}
+    if a == "rename":
+        import archmove, decisions as D
+        kind = body.get("kind")
+        if kind not in ("music", "photos", "videos"): raise ValueError("pick music, photos or home videos")
+        moves = ruleset.renames(kind)
+        if body.get("dry"): return {"n": len(moves), "samples": moves[:12]}
+        if not moves: raise ValueError("everything is already named the way your rules say")
+        files, done, failed = archmove.run(moves, media.audit, why="renamed to match your ruleset (v%s)" % ruleset.state()["active"], pin=False)
+        _after_archive_moves(files, done)
+        e = None
+        if done:
+            what = {"music": "%d album folder%s", "photos": "%d photo%s", "videos": "%d home video%s"}[kind] % (len(done), "" if len(done) == 1 else "s")
+            e = D.log("archive-move", "ruleset v%s" % ruleset.state()["active"], "Renamed %s to match your rules" % what,
+                      "ruleset v%s" % ruleset.state()["active"], {"moves": [{"old": n, "new": o, "folder": f} for o, n, f in done]})
+        return {"moved": len(done), "files": len(files), "failed": failed[:20], "n_failed": len(failed), "decision": e and e["id"]}
+    raise ValueError("unknown action")
+
+
+def _ruleset_changed(old):
+    """A new cut-off re-grades lossy songs in the search index right away (the rest applies to the next plan)."""
+    new = ruleset.active()
+    if new["low_kbps"] != old["low_kbps"]:
+        try:
+            c = media.db()
+            c.execute("UPDATE items SET quality = CASE WHEN kbps >= 256 THEN 'good' WHEN kbps >= ? THEN 'ok' ELSE 'low' END "
+                      "WHERE type='music' AND quality IN ('good','ok','low') AND kbps > 0", (new["low_kbps"],))
+            c.commit(); c.close()
+        except Exception: pass
+    uiapi.library_forget(); _cache.pop("library", None)
+
+
+POST.update({"/api/rules": api_rules_post})
+
+
 def api_integrations_post(body):
     """Read-only: check that one outside service answers (sample search, or your media server's info)."""
     if body.get("action") == "test": return __import__("integrations").test(str(body.get("id") or ""))
@@ -2617,7 +2669,7 @@ def _album_spelling(artist, album, shelf, spell):
     if k in spell: return spell[k]
     try:
         for n in os.listdir(os.path.join(ARCHIVE, "Music", shelf, artist)):        # "1999 - Affirmation" is the same album
-            if (artist.lower(), re.sub(r"[^a-z0-9]", "", re.sub(r"^\d{4} - ", "", n).lower())) == k: album = n; break
+            if (artist.lower(), re.sub(r"[^a-z0-9]", "", ruleset.parse_album_folder(n)[1].lower())) == k: album = n; break
     except OSError: pass
     spell[k] = album
     return album
@@ -2872,17 +2924,7 @@ def api_archive_move(body):
     if body.get("action") != "move": return pl
     if not pl["moves"]: raise ValueError(pl["problems"][0]["why"] if pl["problems"] else "nothing to move")
     files, done, failed = archmove.run(pl["moves"], media.audit)
-    if files:
-        media.repath(files); media.forget([o for o, _ in files]); _reindex([n for _, n in files])
-        try:
-            import albums
-            for o, n, fol in done:
-                if fol: albums.moved(o, n)
-        except Exception: pass
-        try:
-            import vcd; vcd.rebuild_all(lambda *a: None)
-        except Exception: pass
-        uiapi.library_forget()
+    _after_archive_moves(files, done)
     e = None
     if done:
         what = "%d album%s" % (len(done), "" if len(done) == 1 else "s") if done[0][2] else "%d song%s" % (len(done), "" if len(done) == 1 else "s")
@@ -2891,18 +2933,36 @@ def api_archive_move(body):
     return {"moved": len(done), "files": len(files), "failed": failed + pl["problems"], "decision": e and e["id"], "dest": pl["dest"]}
 
 
+def _after_archive_moves(files, done):
+    """Everything outside archmove that knows these paths: the search index, album track lists, virtual CDs and the
+    disc station's own records (a renamed CD folder is still that disc's folder)."""
+    if not files: return
+    media.repath(files); media.forget([o for o, _ in files]); _reindex([n for _, n in files])
+    try:
+        import albums
+        for o, n, fol in done:
+            if fol: albums.moved(o, n)
+    except Exception: pass
+    try:
+        import vcd; vcd.rebuild_all(lambda *a: None)
+    except Exception: pass
+    try:
+        dc = sqlite3.connect(os.path.join(SYSTEM, "discs.db"), timeout=30)
+        for o, n, fol in done:
+            if not fol: continue
+            dc.execute("UPDATE discs SET dest=? WHERE dest=?", (n, o))
+            dc.execute("UPDATE ripped SET dest=?||substr(dest,?) WHERE substr(dest,1,?)=?", (n, len(o) + 1, len(o) + 1, o + "/"))
+        dc.commit(); dc.close(); _cache.pop("discs", None)
+    except sqlite3.Error: pass
+    uiapi.library_forget()
+
+
 def _undo_archive_move(e):
     import archmove
     back = [m for m in e["undo"].get("moves") or [] if os.path.exists(os.path.join(ARCHIVE, m["old"])) and not os.path.exists(os.path.join(ARCHIVE, m["new"]))]
     if not back: raise ValueError("those have moved again or are gone, so there's nothing to put back")
     files, done, failed = archmove.run(back, media.audit, why="undo: put back where it was", pin=False)
-    if files:
-        media.repath(files); media.forget([o for o, _ in files]); _reindex([n for _, n in files]); uiapi.library_forget()
-        try:
-            import albums
-            for o, n, fol in done:
-                if fol: albums.moved(o, n)
-        except Exception: pass
+    _after_archive_moves(files, done)
     return "%d put back%s" % (len(done), " · %d couldn't" % len(failed) if failed else "")
 
 

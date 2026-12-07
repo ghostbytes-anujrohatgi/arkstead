@@ -342,6 +342,14 @@ LOSSY_CODEC = {"mp3": "MP3", "m4a": "AAC", "aac": "AAC", "ogg": "OGG", "opus": "
 CBR_RATES = {32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320}
 
 
+def _rules():
+    """Your ruleset (Rules page): album folder pattern, date folders, bitrate cut-off, what's on."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path: sys.path.insert(0, here)
+    import ruleset
+    return ruleset.active()
+
+
 def audio_quality(files):
     """files: list of (row, meta) for one album.  Returns quality dict with tier + folder tag."""
     lossless = [x for x in files if x[0]["ext"] in LOSSLESS]
@@ -368,10 +376,11 @@ def audio_quality(files):
     avg, lo, hi = sum(rates) / len(rates), min(rates), max(rates)
     if vbr:
         tag = "[%s VBR ~%d]" % (codec, int(round(avg / 5.0) * 5))
-        tier = "good" if avg >= 220 else "ok" if avg >= 170 else "low"
+        low = _rules()["low_kbps"]
+        tier = "good" if avg >= 220 else "ok" if avg >= low - 22 else "low"
     else:
         tag = "[%s %d]" % (codec, lo) if lo == hi else "[%s %d-%d]" % (codec, lo, hi)
-        tier = "good" if lo >= 256 else "ok" if lo >= 192 else "low"
+        tier = "good" if lo >= 256 else "ok" if lo >= _rules()["low_kbps"] else "low"
     return {"tier": tier, "top": "Music/MP3", "tag": tag, "codec": codec, "vbr": vbr,
             "kbps_avg": int(round(avg)), "kbps_min": int(round(lo)), "kbps_max": int(round(hi))}
 
@@ -537,8 +546,8 @@ def cmd_plan(a):
     for key, g in groups.items():
         q = audio_quality(g["files"]); info = g["info"]
         if info:
-            folder = "%s%s" % (("%s - " % info["year"]) if info["year"] else "", clean(info["album"]))
-            if q["tag"]: folder += " " + q["tag"]
+            import ruleset
+            folder = ruleset.album_folder(info["album"], info["year"], (q["tag"] or "").strip("[]"), g["artist"])
             dest = "%s/%s/%s" % (q["top"], g["artist"], folder)
         else:
             d = g["dirs"][0]
@@ -563,6 +572,7 @@ def cmd_plan(a):
 
     plan, used = [], {}
     seen_hash = {}
+    import ruleset; RS = ruleset.active()
     import tidy; _known = tidy.known_artists(); hh = None
     ovs = {r["prefix"]: dict(r) for r in c.execute("SELECT * FROM plan_overrides WHERE source_id=?", (sid,))}
     try: pinned = json.load(open(os.path.join(SYSTEM, "moved-by-you.json")))      # files you moved in Find & select
@@ -596,6 +606,8 @@ def cmd_plan(a):
                 conf = "high" if conf == "exif" else ("medium" if conf == "filename" else "low")
             else:
                 action, reason = "skip", "non-media inside NSFW (not part of a bundle)"
+        elif k == "audio" and not is_done and not RS["on"]["lossless" if album_for(rel)[0]["q"]["tier"] in ("hi-res", "lossless") else "lossy"]:
+            action, reason = "skip", "your ruleset leaves new %s music in the source" % ("lossless" if album_for(rel)[0]["q"]["tier"] in ("hi-res", "lossless") else "lossy")
         elif k == "audio":
             alb, _ = album_for(rel)
             cat = {"hi-res": "music-hires", "lossless": "music-flac"}.get(alb["q"]["tier"], "music-mp3")
@@ -618,21 +630,29 @@ def cmd_plan(a):
                     name, conf = clean(base, 150), "low"
                     reason = "no artist/album tags -> needs fingerprint ID"
             dest = ("%s/%s/%s/%s" % (alb["q"]["top"], clean(hh[0]), tidy.LOOSE, name)) if not alb["ok"] and hh else alb["dest"] + "/" + name
+        elif album_for(rel)[0] and r["ext"] in SIDECAR and not RS["sidecars"] and not is_done:
+            action, reason = "skip", "album extra (cover, log, cue): your ruleset leaves these in the source"
         elif album_for(rel)[0] and r["ext"] in SIDECAR:
             alb, sub = album_for(rel)
             cat = "music-sidecar"
             dest = "/".join(x for x in (alb["dest"], sub if sub != "." else "", clean(base, 150)) if x)
             reason = "album artwork/log/cue"
+        elif k in ("image", "video") and not is_done and not RS["on"]["photos" if k == "image" else "videos"]:
+            action, reason = "skip", "your ruleset leaves new %s in the source" % ("photos" if k == "image" else "home videos")
         elif k == "image":
             d, c0 = best_date(m, rel, r["mtime"])
             cat, conf = "photo", ("high" if c0 == "exif" else "medium" if c0 == "filename" else "low")
-            dest = "Photos/%04d/%04d-%02d-%02d/%s" % (d.year, d.year, d.month, d.day, clean(base, 150))
+            dest = "Photos/%s/%s" % (ruleset.date_folder("image", d), clean(base, 150))
             reason = "date from " + c0
         elif k == "video":
             d, c0 = best_date(m, rel, r["mtime"])
             cat, conf = "home-video", ("high" if c0 == "exif" else "medium" if c0 == "filename" else "low")
-            dest = "Videos/Home/%04d/%04d-%02d-%02d/%s" % (d.year, d.year, d.month, d.day, clean(base, 150))
+            dest = "Videos/Home/%s/%s" % (ruleset.date_folder("video", d), clean(base, 150))
             reason = "date from " + c0
+        elif RS["not_media"] == "copy" and k in ("doc", "other"):
+            cat, conf = "document", "high"
+            dest = "Documents/%s/%s" % (clean(a.name), "/".join(clean(x, 150) for x in rel.split("/")))
+            reason = "your ruleset copies other files to Documents"
         else:
             action, reason = "skip", "non-media (out of scope for this run)"
 
@@ -679,7 +699,8 @@ def cmd_plan(a):
     print("plan rows: %d" % len(plan))
     status(a.name, "planned", len(plan), len(plan))
     cnt = collections.Counter(p_[2] for p_ in plan)
-    audit_file("planned", source=a.name, rows=len(plan), copy=cnt.get("copy", 0), dup=cnt.get("dup", 0), skip=cnt.get("skip", 0))
+    audit_file("planned", source=a.name, rows=len(plan), copy=cnt.get("copy", 0), dup=cnt.get("dup", 0), skip=cnt.get("skip", 0),
+               ruleset="v%s" % ruleset.state()["active"])
     cmd_report(a)
 
 
