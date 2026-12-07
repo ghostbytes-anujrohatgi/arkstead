@@ -431,8 +431,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{box-shadow:0 0 0
 .player.vid video{height:auto;max-height:42vh;background:#000}
 .player.vid.big video{max-height:60vh}
 .player .plh{display:flex;gap:8px;align-items:center}
-.player .plh{flex-wrap:wrap;row-gap:8px}.player .plh>div:first-child{flex:1 0 100%;min-width:0}.player .plh>div:first-child b,.player .plh>div:first-child small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.player .plh>div{flex:1;min-width:0}
 .player .ib.eqon{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .eqbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 12px}
 .eqbar select{min-width:180px}
@@ -1755,15 +1753,6 @@ if (!["127.0.0.1", "localhost", "[::1]", "::1"].includes(location.hostname)) doc
 .plmob .pmpp svg{width:20px;height:20px;fill:currentColor}
 .plmob .pmseek{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.plmob .pmseek input{width:100%;margin:0}.plmob .pmseek span{font-size:11.5px}
 @media (max-width:640px){
-  .player:not(.vid){left:8px;right:8px;width:auto;padding:10px 12px;gap:8px;border-radius:14px}
-  .player:not(.vid) .plh{justify-content:space-between;row-gap:6px}
-  .player:not(.vid) .plh>div:first-child{flex:1 1 0!important;order:0}
-  .player:not(.vid) #plClose{order:1}
-  .player:not(.vid) .plh::after{content:"";order:2;flex:0 0 100%;height:0}
-  .player:not(.vid) .plh>*:not(:first-child):not(#plClose){order:3}
-  .player:not(.vid) #plPrev,.player:not(.vid) #plNext{display:none}
-  .player:not(.vid) #plMedia{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-  .player:not(.vid) .plmob{display:flex}
   body:has(#player:not([hidden]):not(.docked)) #deckPop{max-height:calc(100dvh - 54px - 250px - env(safe-area-inset-bottom));overflow:auto}
 }
 /* On a phone or another computer: hide what would open a window on the Mac that runs Arkstead */
@@ -1797,6 +1786,95 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
   .album .aact{gap:4px!important;flex-wrap:nowrap!important}
   .album .aact .ib{width:30px!important;height:30px!important;min-height:30px!important;flex:0 0 30px!important}
 }
+</style>
+<style id="player-v2">
+/* ===== Player: one card with grouped tools; Up next / Lyrics / Ear panels for albums and playlists; on phones a bar that opens a sheet ===== */
+#player{width:min(480px,calc(100vw - 32px));padding:14px 16px;gap:12px;background:var(--panel)}
+#player .plgrab,#player .plsheetx,#player .plmpp,#player .plline,#player .plbigcov{display:none}
+#player .plh{display:flex;align-items:flex-start;gap:10px;flex-wrap:nowrap}
+#player .plh>.plmeta{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#player .plmeta b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;font-size:15.5px;font-weight:650;line-height:1.3}
+#player .plmeta small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+#player.vid .plmeta b{font-size:13px;-webkit-line-clamp:1}
+.plcov,.plbigcov{flex:0 0 56px;height:56px;border-radius:10px;background:var(--sunk) center/cover no-repeat;display:grid;place-items:center;color:var(--muted)}
+.plcov svg,.plbigcov svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5}
+#player.vid .plcov{display:none}
+#player .ib{width:38px;height:38px;min-height:38px;flex:0 0 38px;border-radius:10px}
+#player .ib svg{width:18px;height:18px}
+#player .plh .ib{border-color:transparent;background:transparent;color:var(--muted)}
+#player .plh .ib:hover{color:var(--ink)}
+#player .ib[aria-pressed="true"]:not(.favb),#player .ib[aria-expanded="true"]{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+#player:not(.vid) #plMedia{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#player .pltr{display:flex;align-items:center;gap:6px;background:var(--sunk);border-radius:14px;padding:6px 10px 6px 6px}
+#player.vid .pltr{display:none}
+#player .pltr .ib{border:0;background:none;color:var(--ink)}
+#player .pltr .ib[hidden]{display:none}
+#player .pltr .plskip{width:32px;height:32px;min-height:32px;flex-basis:32px;color:var(--muted)}#player .pltr .plskip svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8}
+#player .pltr .pmseek{flex:1;min-width:0;display:flex;flex-direction:row;align-items:center;gap:8px}
+#player .pltr .pmseek input{flex:1;min-width:0;width:auto;accent-color:var(--accent)}
+#player .pmt{font-size:12px;color:var(--muted);min-width:36px}#pmTime{text-align:right;color:var(--ink)!important}
+.plspeed{height:30px;min-height:30px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--muted);font-size:12px;font-weight:650;transform:none!important;flex:0 0 auto}
+.plspeed.on{color:var(--accent);border-color:var(--accent)}
+.pltools{display:flex;justify-content:space-between;align-items:flex-end;gap:10px 8px;flex-wrap:wrap}
+.ptgrp{display:flex;flex-direction:column;gap:5px}
+.ptgrp>div{display:flex;gap:4px}
+.ptgrp:not(:has(>div>:not([hidden]))){display:none}
+.plgl{font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.plmarks{background:var(--sunk);border-radius:10px;padding:2px;gap:2px!important}
+#player .plmarks .ib{border:0;width:34px;height:34px;min-height:34px;flex-basis:34px}
+#player .plmarks .favb.on{background:var(--panel)}
+.plpanels{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.plpanels[hidden]{display:none}
+.pltabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--sunk);border-radius:10px;padding:3px}
+.pltabs button{height:32px;min-height:32px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:13px;font-weight:600;transform:none!important}
+.pltabs button[aria-selected="true"]{background:var(--panel);color:var(--ink)}
+.plpbody{max-height:min(300px,36vh);overflow:auto;display:flex;flex-direction:column}
+.plq{display:flex;flex-direction:column;gap:2px}
+.plq button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:6px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-size:13px;min-height:34px;transform:none!important}
+.plq button:hover{background:var(--sunk)}
+.plq button.cur{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-weight:650}
+.plq button.marked:not(.cur){opacity:.5}
+.plq .n{color:var(--muted);font-family:var(--mono);font-size:11.5px;min-width:22px}
+.plq .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plq .d{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+#plPanelBody .lyrsheet{position:static!important;inset:auto!important;width:auto!important;height:auto!important;min-height:200px;max-height:min(300px,36vh);flex:1;box-shadow:none;border:0;border-radius:0;background:none;z-index:auto;animation:none}
+#plPanelBody .lyrsheet #lyrClose{display:none}
+#plPanelBody .lyrh{padding:0 0 8px}#plPanelBody .lyrbody{padding:8px 4px 30%}
+.plear{display:flex;flex-direction:column;gap:10px;font-size:13.5px}
+.plear label{display:flex;gap:8px;align-items:center}
+.plear select{max-width:100%}
+body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
+@media (min-width:1100px),(max-width:640px){#plPin{display:none!important}}
+/* Phones: a bar at the bottom (cover, title, panels, play). Tap it for the full-screen sheet; swipe or tap ⌄ to go back */
+@media (max-width:640px){
+  #plPin,#plDock{display:none!important}
+  #player:not(.vid):not(.sheet){left:8px;right:8px;width:auto;padding:8px 8px 11px;gap:0;border-radius:14px;overflow:hidden}
+  #player:not(.vid):not(.sheet) .plh{align-items:center;gap:8px;cursor:pointer}
+  #player:not(.vid):not(.sheet) .plcov{flex-basis:42px;height:42px;border-radius:8px}
+  #player:not(.vid):not(.sheet) .plmeta b{font-size:13.5px;-webkit-line-clamp:1}
+  #player:not(.vid):not(.sheet) .plmeta a{pointer-events:none;text-decoration:none;color:inherit}
+  #player:not(.vid):not(.sheet) #plQual,#player:not(.vid):not(.sheet) #plClose,#player:not(.vid):not(.sheet) .pltr,#player:not(.vid):not(.sheet) .pltools,#player:not(.vid):not(.sheet) .plpanels{display:none}
+  #player:not(.vid):not(.sheet) .plmpp{display:grid;place-items:center;width:44px;height:44px;flex-basis:44px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink)}
+  #player .plmpp svg{width:18px;height:18px;fill:currentColor;stroke:none}
+  #player:not(.vid):not(.sheet) .plline{display:block;position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--line)}
+  #player .plline i{display:block;height:100%;width:0;background:var(--accent)}
+  #player.sheet{inset:0!important;width:auto;max-height:none;border-radius:0;border:0;z-index:200;overflow:auto;padding:10px 18px calc(18px + env(safe-area-inset-bottom));gap:14px;animation:plSheetIn .3s var(--ease);overscroll-behavior:contain}
+  #player.sheet .plgrab{display:block;align-self:center;width:40px;height:5px;border-radius:3px;background:var(--line-strong);flex:0 0 5px;touch-action:none}
+  #player.sheet .plh{align-items:center}
+  #player.sheet .plsheetx{display:inline-flex}
+  #player.sheet .plcov{display:none}
+  #player.sheet .plbigcov{display:grid;align-self:center;flex:0 0 auto;width:min(240px,60vw);height:auto;aspect-ratio:1;border-radius:16px}
+  #player.sheet .plbigcov svg{width:64px;height:64px}
+  #player.sheet .pltr{flex-wrap:wrap;background:none;padding:0;justify-content:center;gap:12px 18px}
+  #player.sheet .pmseek{order:-1;flex:1 1 100%}
+  #player.sheet .pmpp{width:60px;height:60px;min-height:60px;flex-basis:60px}
+  #player.sheet #plBack{order:1}#player.sheet #pmPrev{order:2}#player.sheet .pmpp{order:3}#player.sheet #pmNext{order:4}#player.sheet #plFwd{order:5}#player.sheet .plspeed{order:6}
+  #player.sheet .pltools{justify-content:space-around}
+  #player.sheet .plpbody,#player.sheet #plPanelBody .lyrsheet{max-height:none}
+  body.plsheet{overflow:hidden}
+}
+@keyframes plSheetIn{from{transform:translateY(40%);opacity:0}}
+@media (prefers-reduced-motion:reduce){#player.sheet{animation:none}}
 </style>
 </head>
 <body>
@@ -2635,28 +2713,53 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
 </dialog>
 
 <div class="player" id="player" hidden role="region" aria-label="Player">
+  <div class="plgrab" id="plGrab" aria-hidden="true"></div>
   <div class="plh">
-    <div><b id="plTitle"></b><small class="muted" id="plSub"></small><small class="plqual" id="plQual" hidden></small></div>
-    <button class="ib" id="plPrev" title="Previous" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5.5v13L9 12z" fill="currentColor"/></svg></button>
-    <button class="ib" id="plNext" title="Next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button>
-    <button class="ib" id="plEq" title="Ear adjustment — gain and EQ for each ear, general EQ, presets" aria-label="Ear adjustment"><svg viewBox="0 0 24 24"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.6"/><path d="M10 9.5a2 2 0 0 1 4 0c0 1.2-1 1.6-1.5 2.5"/></svg></button>
-    <button class="ib" id="plShare" title="Share this song — name and links, not the file" aria-label="Share this song"><svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12"/></svg></button>
-    <button class="ib" id="plLyr" title="Lyrics" aria-label="Lyrics" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><circle cx="17.5" cy="17" r="2.5"/><path d="M20 17V7l-3 1"/></svg></button>
-    <span id="plFavWrap"></span>
-    <button class="ib" id="plFinder" title="Show in Finder" aria-label="Show in Finder"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button>
-    <button class="ib" id="plOpen" title="Open in your default player (Music, QuickTime, VLC…)" aria-label="Open in default player"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button>
-    <button class="ib" id="plBig" title="Bigger / smaller" aria-label="Make the docked video bigger" hidden><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
-    <button class="ib" id="plUndock" title="Back to the large viewer" aria-label="Open in the large viewer" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M8 9h8v6H8z" fill="currentColor" stroke="none"/></svg></button>
-    <button class="ib" id="plAir" title="AirPlay" aria-label="Play on an AirPlay speaker or TV" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17H4.5A2.5 2.5 0 0 1 2 14.5v-8A2.5 2.5 0 0 1 4.5 4h15A2.5 2.5 0 0 1 22 6.5v8a2.5 2.5 0 0 1-2.5 2.5H18"/><path d="M12 14l5 6H7z" fill="currentColor"/></svg></button>
-    <button class="ib" id="plDock" title="Dock in the top bar" aria-label="Dock the player in the top bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/><path d="M12 20V9M7.5 13.5 12 9l4.5 4.5"/></svg></button>
+    <button class="ib plsheetx" id="plSheetX" aria-label="Back to the bar" title="Back to the bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <span class="plcov" id="plCov" aria-hidden="true"></span>
+    <div class="plmeta"><b id="plTitle"></b><small class="muted" id="plSub"></small><small class="plqual" id="plQual" hidden></small></div>
+    <button class="ib" id="plPin" aria-pressed="false" title="Pin: keep the player open when you go to another page" aria-label="Pin the player open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg></button>
+    <button class="ib" id="plPanelsBtn" aria-expanded="false" aria-controls="plPanels" title="Up next, lyrics and ear adjustment" aria-label="Show up next, lyrics and ear adjustment" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3.5" width="18" height="7" rx="2"/><path d="M3 15h18M3 19.5h12"/></svg></button>
+    <button class="ib plmpp" id="plMiniPP" aria-label="Play"></button>
     <button class="ib" id="plClose" title="Close player" aria-label="Close player"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
+  <span class="plline" id="plLine" aria-hidden="true"><i></i></span>
+  <span class="plbigcov" id="plBigCov" aria-hidden="true"></span>
   <video id="plMedia" controls playsinline preload="metadata"></video>
-  <div class="plmob" id="plMob" role="group" aria-label="Playback">
-    <button class="ib" id="pmPrev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5.5v13L9 12z" fill="currentColor"/></svg></button>
+  <div class="plmob pltr" id="plMob" role="group" aria-label="Playback">
+    <button class="ib" id="pmPrev" aria-label="Previous song" title="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5.5v13L9 12z" fill="currentColor"/></svg></button>
     <button class="pmpp" id="pmPP" aria-label="Play"></button>
-    <button class="ib" id="pmNext" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button>
-    <div class="pmseek"><input type="range" id="pmSeek" min="0" max="1" step="1" value="0" aria-label="Position in the song"><span class="small muted mono" id="pmTime">0:00</span></div>
+    <button class="ib" id="pmNext" aria-label="Next song" title="Next song"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button>
+    <button class="ib plskip" id="plBack" aria-label="Back 15 seconds" title="Back 15 seconds (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><text x="12" y="15.5" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">15</text></svg></button>
+    <button class="ib plskip" id="plFwd" aria-label="Forward 15 seconds" title="Forward 15 seconds (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/><text x="12" y="15.5" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">15</text></svg></button>
+    <div class="pmseek"><span class="mono pmt" id="pmTime">0:00</span><input type="range" id="pmSeek" min="0" max="1" step="1" value="0" aria-label="Position in the song"><span class="mono pmt" id="pmLeft" title="Time left">–</span></div>
+    <button class="plspeed" id="plSpeed" title="Playback speed" aria-label="Playback speed 1×">1×</button>
+  </div>
+  <div class="pltools" id="plTools">
+    <div class="ptgrp" id="plgListen"><span class="plgl">Listen</span><div>
+      <button class="ib" id="plEq" title="Ear adjustment — gain and EQ for each ear, general EQ, presets" aria-label="Ear adjustment"><svg viewBox="0 0 24 24"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.6"/><path d="M10 9.5a2 2 0 0 1 4 0c0 1.2-1 1.6-1.5 2.5"/></svg></button>
+      <button class="ib" id="plLyr" title="Lyrics" aria-label="Lyrics" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><circle cx="17.5" cy="17" r="2.5"/><path d="M20 17V7l-3 1"/></svg></button>
+    </div></div>
+    <div class="ptgrp" id="plgSend"><span class="plgl">Send to</span><div>
+      <button class="ib" id="plAir" title="AirPlay" aria-label="Play on an AirPlay speaker or TV" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17H4.5A2.5 2.5 0 0 1 2 14.5v-8A2.5 2.5 0 0 1 4.5 4h15A2.5 2.5 0 0 1 22 6.5v8a2.5 2.5 0 0 1-2.5 2.5H18"/><path d="M12 14l5 6H7z" fill="currentColor"/></svg></button>
+      <button class="ib" id="plShare" title="Share this song — name and links, not the file" aria-label="Share this song"><svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12"/></svg></button>
+      <button class="ib" id="plOpen" title="Open in your default player (Music, QuickTime, VLC…)" aria-label="Open in default player"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button>
+    </div></div>
+    <div class="ptgrp" id="plgWhere"><span class="plgl">Where</span><div>
+      <button class="ib" id="plFinder" title="Show in Finder" aria-label="Show in Finder"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button>
+      <button class="ib" id="plBig" title="Bigger / smaller" aria-label="Make the docked video bigger" hidden><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
+      <button class="ib" id="plUndock" title="Back to the large viewer" aria-label="Open in the large viewer" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M8 9h8v6H8z" fill="currentColor" stroke="none"/></svg></button>
+      <button class="ib" id="plDock" title="Dock in the top bar" aria-label="Dock the player in the top bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/><path d="M12 20V9M7.5 13.5 12 9l4.5 4.5"/></svg></button>
+    </div></div>
+    <div class="ptgrp" id="plgMarks"><span class="plgl">Your marks</span><div class="plmarks" role="group" aria-label="Your marks" id="plFavWrap"></div></div>
+  </div>
+  <div class="plpanels" id="plPanels" hidden>
+    <div class="pltabs" role="tablist" aria-label="Album panels">
+      <button role="tab" id="pltNext" data-pltab="next" aria-selected="true" aria-controls="plPanelBody">Up next</button>
+      <button role="tab" id="pltLyr" data-pltab="lyr" aria-selected="false" aria-controls="plPanelBody">Lyrics</button>
+      <button role="tab" id="pltEar" data-pltab="ear" aria-selected="false" aria-controls="plPanelBody">Ear</button>
+    </div>
+    <div class="plpbody" id="plPanelBody" role="tabpanel"></div>
   </div>
   <div id="plNo" class="small" hidden>This format doesn't play in the browser. <button id="plNoOpen" class="primary" style="margin-left:6px">Open in your player</button></div>
 </div>
@@ -9077,8 +9180,9 @@ function plStart(pick) {
   $("#plBig").hidden = $("#plUndock").hidden = it.kind !== "video"; $("#plEq").hidden = it.kind === "video";
   $("#plSub").innerHTML = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist && artistLink(it.artist), it.album && esc(it.album)].filter(Boolean).join(" — ") || esc(it.path.split("/").slice(-3, -1).filter(x => !/^(_Unidentified|Floating songs)$/.test(x)).join(" / "))} · ${esc(it.better ? `best copy: ${it.better}` : (it.ext || "").toUpperCase())}`;
   if (plCx && it.artist) $("#plSub").innerHTML = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, (dkCass() || {}).name].filter((v, i, a) => v && a.indexOf(v) === i).map((v, i) => i === 0 ? artistLink(v) : esc(v)).join(" · ")}`;
-  $("#plPrev").disabled = $("#pmPrev").disabled = plStep(plI, -1) < 0; $("#plNext").disabled = $("#pmNext").disabled = plStep(plI, 1) < 0;
-  plQualRender(it);
+  $("#pmPrev").disabled = plStep(plI, -1) < 0; $("#pmNext").disabled = plStep(plI, 1) < 0;
+  $("#pmPrev").hidden = $("#pmNext").hidden = plQ.length < 2;      // a single song: no previous / next taking room
+  plQualRender(it); plV2Render(it);
   setTimeout(() => { deckRender(); plDockApply(); lyrFollow(); });
   $("#plDock").hidden = it.kind === "video"; $("#plLyr").hidden = it.kind === "video";
   const ok = !!it.type;          // try it; formats the browser can't decode fall back to "Open in your player"
@@ -9093,8 +9197,7 @@ function plStart(pick) {
 }
 plOn("ended", () => { const j = plStep(plI, 1); if (j >= 0) { plI = j; plStart(); } });
 plOn("error", () => { if (plEl().getAttribute("src")) { $("#plNo").hidden = false; plEl().hidden = true; } });
-$("#plPrev").onclick = () => { const j = plStep(plI, -1); if (j >= 0) { plI = j; plStart(); } };
-$("#plNext").onclick = () => { const j = plStep(plI, 1); if (j >= 0) { plI = j; plStart(); } };
+const plGo = dir => { const j = plStep(plI, dir); if (j >= 0) { plI = j; plStart(); } };
 $("#plClose").onclick = () => { dkPark(); const v = plEl(); v.pause(); v.removeAttribute("src"); v.load(); $("#player").hidden = true; deckRender(); plDockApply(); };
 $("#plOpen").onclick = () => post("/api/open", { path: plQ[plI].path }).then(() => { plEl().pause(); toast("Opened in your default player"); }).catch(e => alert(e.message));
 $("#plShare").onclick = () => { const it = plQ[plI]; if (it) openShare(it.kind === "video" ? "movie" : "track", it.path); };
@@ -9108,6 +9211,8 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown", e => {
   if ($("#player").hidden || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
   if (e.code === "Space" && document.activeElement === document.body) { e.preventDefault(); const v = plEl(); v.paused ? v.play() : v.pause(); }
+  if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && document.activeElement === document.body && !e.metaKey && !e.altKey && !e.ctrlKey) { e.preventDefault(); plSkip(e.key === "ArrowLeft" ? -15 : 15); }
+  if (e.key === "Escape" && $("#player").classList.contains("sheet")) plSheet(false);
 });
 
 // ================= Deck: the mini player in the top bar. Play a cassette, see it turn, swap it for another
@@ -9275,7 +9380,7 @@ $("#dkPlay").onclick = $("#dkSlot").onclick = $("#deckPP").onclick;
 let plDocked = false; try { plDocked = localStorage.getItem("plDocked") === "1"; } catch (e) {}
 function plDockSet(on) { plDocked = on; try { localStorage.setItem("plDocked", on ? "1" : "0"); } catch (e) {} plDockApply(); if (!on) $("#plDock").focus(); }
 function plDockApply() {
-  const it = plQ[plI], active = !!it && !$("#player").hidden, dock = plDocked && active && it.kind !== "video";
+  const it = plQ[plI], active = !!it && !$("#player").hidden, dock = plDocked && active && it.kind !== "video" && !matchMedia("(max-width:640px)").matches;
   $("#player").classList.toggle("docked", dock); $("#abPl").hidden = !dock; if (dock) abPlRender();
 }
 function abPlRender() {
@@ -9297,14 +9402,14 @@ if (window.WebKitPlaybackTargetAvailabilityEvent) {
 }
 $("#abPlUndock").onclick = () => plDockSet(false);
 $("#abPlPP").onclick = () => { const v = plEl(); v.paused ? v.play().catch(() => {}) : v.pause(); };
-$("#abPlPrev").onclick = () => $("#plPrev").onclick();
-$("#abPlNext").onclick = () => $("#plNext").onclick();
+$("#abPlPrev").onclick = () => plGo(-1);
+$("#abPlNext").onclick = () => plGo(1);
 $("#abPlEq").onclick = () => $("#plEq").click();
 $("#abPlBar").onclick = e => { const v = plEl(), r = e.currentTarget.getBoundingClientRect(); if (v.duration) v.currentTime = v.duration * Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
 ["play", "pause", "loadedmetadata", "emptied"].forEach(ev => plOn(ev, abPlRender));
 plOn("timeupdate", abPlTick);
-$("#dkPrev").onclick = () => $("#plPrev").onclick();
-$("#dkNext").onclick = () => $("#plNext").onclick();
+$("#dkPrev").onclick = () => plGo(-1);
+$("#dkNext").onclick = () => plGo(1);
 $("#dkList").onchange = e => { const c = dkCass(); if (c) cxPlay(c.id, e.target.value || null); };
 $("#dkSeek").addEventListener("input", e => { dkSeeking = true; const v = plEl(); $("#dkTime").textContent = `${dkT(+e.target.value)} / ${v.duration ? dkT(v.duration) : "–"}`; });
 $("#dkSeek").addEventListener("change", e => { const v = plEl(); if (v.duration) v.currentTime = +e.target.value; dkSeeking = false; });
@@ -11102,15 +11207,130 @@ function pmSync() {
   const v = plEl(); $("#pmPP").innerHTML = v.paused ? PM_PLAY : PM_PAUSE; $("#pmPP").setAttribute("aria-label", v.paused ? "Play" : "Pause");
   const d = v.duration || 0; $("#pmSeek").max = Math.max(1, Math.floor(d));
   if (!pmSeeking) $("#pmSeek").value = Math.floor(v.currentTime || 0);
-  $("#pmTime").textContent = `${pmT(v.currentTime)} / ${d ? pmT(d) : "–"}`;
+  $("#pmTime").textContent = pmT(v.currentTime); $("#pmLeft").textContent = d ? "−" + pmT(d - (v.currentTime || 0)) : "–";
+  $("#plMiniPP").innerHTML = v.paused ? PM_PLAY : PM_PAUSE; $("#plMiniPP").setAttribute("aria-label", v.paused ? "Play" : "Pause");
+  $("#plLine i").style.width = ((v.currentTime || 0) / (d || 1) * 100).toFixed(2) + "%";
 }
 ["play", "pause", "timeupdate", "loadedmetadata", "durationchange", "ended"].forEach(ev => plOn(ev, pmSync));
 $("#pmPP").onclick = () => { const v = plEl(); if (v.paused) { eqAttach(); v.play().catch(() => {}); } else v.pause(); };
-$("#pmPrev").onclick = () => $("#plPrev").click();
-$("#pmNext").onclick = () => $("#plNext").click();
-$("#pmSeek").addEventListener("input", () => { pmSeeking = true; $("#pmTime").textContent = `${pmT(+$("#pmSeek").value)} / ${pmT(plEl().duration)}`; });
+$("#pmPrev").onclick = () => plGo(-1);
+$("#pmNext").onclick = () => plGo(1);
+$("#pmSeek").addEventListener("input", () => { pmSeeking = true; $("#pmTime").textContent = pmT(+$("#pmSeek").value); });
 $("#pmSeek").addEventListener("change", () => { const v = plEl(); if (v.duration) v.currentTime = +$("#pmSeek").value; pmSeeking = false; });
 pmSync();
+// ---- Player v2: cover, speed, ±15 s, album panels (Up next / Lyrics / Ear), pin + dock by screen size, phone bar → sheet
+const PL_NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="18" r="3"/><path d="M10 18V5l10-2v12"/><circle cx="17" cy="15" r="3"/></svg>';
+const plPhone = () => matchMedia("(max-width:640px)").matches, plWide = () => matchMedia("(min-width:1100px)").matches;
+const plHasPanels = () => { const it = plQ[plI]; return !!it && it.kind !== "video" && plQ.length > 1 && !$("#player").hidden; };
+let plPanOpen = false, plTab = "next", plPinned = false, plRate = 1;
+try { plPanOpen = localStorage.getItem("plPanels") === "1"; plTab = localStorage.getItem("plTab") || "next"; plPinned = localStorage.getItem("plPinned") === "1"; } catch (e) {}
+const plPanSave = () => { try { localStorage.setItem("plPanels", plPanOpen ? "1" : "0"); localStorage.setItem("plTab", plTab); } catch (e) {} };
+function plV2Render(it) {
+  const hide = !it || it.nsfw || isNsfwPath(it.path), cov = !hide && it.cover ? `url("/api/cover?path=${encodeURIComponent(it.cover)}")` : "";
+  ["#plCov", "#plBigCov"].forEach(q => { const n = $(q); n.style.backgroundImage = cov; n.innerHTML = cov ? "" : PL_NOTE; });
+  $("#plPanelsBtn").hidden = !plHasPanels();
+  $("#plPin").setAttribute("aria-pressed", plPinned ? "true" : "false");
+  if (it && it.kind === "video") plSheet(false);
+  plPanApply();
+}
+// Speed: 1× → 1.25× → 1.5× → 2× → 0.75× (kept for the session, every song)
+const PL_RATES = [1, 1.25, 1.5, 2, 0.75];
+function plRateApply() { const v = plEl(); v.defaultPlaybackRate = v.playbackRate = plRate; const t = `${plRate}×`; $("#plSpeed").textContent = t; $("#plSpeed").setAttribute("aria-label", "Playback speed " + t); $("#plSpeed").classList.toggle("on", plRate !== 1); }
+$("#plSpeed").onclick = () => { plRate = PL_RATES[(PL_RATES.indexOf(plRate) + 1) % PL_RATES.length]; plRateApply(); };
+plOn("loadedmetadata", () => { if (plEl().playbackRate !== plRate) plRateApply(); });
+function plSkip(sec) { const v = plEl(); if (!v.duration) return; v.currentTime = Math.max(0, Math.min(v.duration - 0.5, (v.currentTime || 0) + sec)); }
+$("#plBack").onclick = () => plSkip(-15); $("#plFwd").onclick = () => plSkip(15);
+$("#plMiniPP").onclick = e => { e.stopPropagation(); $("#pmPP").click(); };
+// Panels: only when the song plays from an album or a playlist. Open / closed and the tab are remembered
+function plPanApply() {
+  const show = plPanOpen && plHasPanels();
+  $("#plPanels").hidden = !show; $("#plPanelsBtn").setAttribute("aria-expanded", show ? "true" : "false");
+  if (!show) return plLyrHome();
+  document.querySelectorAll("[data-pltab]").forEach(b => { const on = b.dataset.pltab === plTab; b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on ? 0 : -1; });
+  plPanRender();
+}
+function plLyrHome() {      // the lyrics sheet goes back to floating on its own (and closes) when it leaves the panel
+  const sh = $("#lyrSheet"); if (sh.parentNode === document.body) return;
+  if (!sh.hidden) lyrClose();
+  document.body.insertBefore(sh, $("#lyrDlg"));
+}
+function plPanRender() {
+  const body = $("#plPanelBody");
+  if (plTab !== "lyr") plLyrHome();
+  if (plTab === "next") {
+    body.innerHTML = `<div class="plq">${plQ.map((x, i) => `<button type="button" data-plq="${i}" class="${i === plI ? "cur" : ""}${plMarked(x) ? " marked" : ""}"${i === plI ? ' aria-current="true"' : ""}${plMarked(x) ? ' title="Disliked or on a break: skipped unless you pick it"' : ""}><span class="n">${i + 1}</span><span class="t">${esc(x.name)}</span>${x.secs ? `<span class="d">${pmT(x.secs)}</span>` : ""}</button>`).join("")}</div>`;
+    const c = body.querySelector(".cur"); if (c) body.scrollTop = c.offsetTop - body.clientHeight / 3;
+  } else if (plTab === "lyr") {
+    const sh = $("#lyrSheet");
+    if (sh.parentNode !== body) { body.innerHTML = ""; body.appendChild(sh); }
+    if (sh.hidden) lyrOpen(); else lyrFollow();
+  } else {
+    try { eqRender(); } catch (e) {}
+    body.innerHTML = `<div class="plear"><label><input type="checkbox" id="pleOn"${$("#eqOn").checked ? " checked" : ""}> Ear adjustment on</label>
+      <label title="Both ears get the same mix"><input type="checkbox" id="pleMono"${$("#eqMono").checked ? " checked" : ""}> Mono audio</label>
+      <label>Preset <select id="plePreset" aria-label="Your presets">${$("#eqPreset").innerHTML}</select></label>
+      <div><button type="button" class="small" id="pleAll">All ear settings…</button></div></div>`;
+    $("#plePreset").value = $("#eqPreset").value;
+    const fwd = (src, dst, prop) => { $(src).onchange = e => { $(dst)[prop] = e.target[prop]; $(dst).dispatchEvent(new Event("change")); }; };
+    fwd("#pleOn", "#eqOn", "checked"); fwd("#pleMono", "#eqMono", "checked"); fwd("#plePreset", "#eqPreset", "value");
+    $("#pleAll").onclick = () => $("#plEq").click();
+  }
+}
+$("#plPanelsBtn").onclick = () => {
+  if (plPhone() && !$("#player").classList.contains("sheet")) { plPanOpen = true; plPanSave(); plPanApply(); return plSheet(true); }   // the bar's panels button opens the sheet with them
+  plPanOpen = !plPanOpen; plPanSave(); plPanApply();
+};
+$("#plPanels").addEventListener("click", e => {
+  const t = e.target.closest("[data-pltab]"); if (t) { plTab = t.dataset.pltab; plPanSave(); return plPanApply(); }
+  const q = e.target.closest("[data-plq]"); if (q) { plI = +q.dataset.plq; plStart(true); }
+});
+$("#plPanels").addEventListener("keydown", e => {        // arrow keys move between the tabs
+  if (!e.target.matches("[data-pltab]") || !/^Arrow(Left|Right)$/.test(e.key)) return;
+  const ks = ["next", "lyr", "ear"], i = (ks.indexOf(plTab) + (e.key === "ArrowRight" ? 1 : 2)) % 3;
+  plTab = ks[i]; plPanSave(); plPanApply(); $(`[data-pltab="${plTab}"]`).focus();
+});
+// The Lyrics button opens the Lyrics tab when there are panels; otherwise the floating lyrics sheet, as before
+$("#plLyr").onclick = () => {
+  if (plHasPanels()) { const off = plPanOpen && plTab === "lyr"; plPanOpen = !off; plTab = "lyr"; plPanSave(); return plPanApply(); }
+  $("#lyrSheet").hidden ? lyrOpen() : lyrClose();
+};
+// Where the player lives: wide screens keep it open in the corner; narrower ones dock it in the top bar when you go to another page, unless pinned
+$("#plPin").onclick = () => {
+  plPinned = !plPinned; try { localStorage.setItem("plPinned", plPinned ? "1" : "0"); } catch (e) {}
+  $("#plPin").setAttribute("aria-pressed", plPinned ? "true" : "false");
+  toast(plPinned ? "Pinned: the player stays open when you go to another page" : "Unpinned: the player moves to the top bar when you go to another page");
+};
+window.addEventListener("hashchange", () => {
+  const it = plQ[plI];
+  if ($("#player").hidden || !it || it.kind === "video" || plDocked || plPinned || plWide() || plPhone()) return;
+  plDockSet(true);
+});
+// Phones: tap the bar for the full-screen sheet; ⌄, Escape or a swipe down goes back to the bar
+function plSheet(on) {
+  const p = $("#player"); if (on && (!plPhone() || p.classList.contains("vid") || p.hidden)) return;
+  p.classList.toggle("sheet", !!on); document.body.classList.toggle("plsheet", !!on);
+  if (on) $("#plSheetX").focus();
+}
+$("#player .plh").addEventListener("click", e => {
+  const p = $("#player"); if (!plPhone() || p.classList.contains("sheet") || e.target.closest("button,a,input,select")) return;
+  plSheet(true);
+});
+$("#plSheetX").onclick = () => plSheet(false);
+let plTY = null;
+$("#player").addEventListener("touchstart", e => { const p = $("#player"); plTY = p.classList.contains("sheet") && p.scrollTop <= 0 && !e.target.closest("input,select,.plpbody") ? e.touches[0].clientY : null; }, { passive: true });
+$("#player").addEventListener("touchend", e => { if (plTY != null && e.changedTouches[0].clientY - plTY > 80) plSheet(false); plTY = null; }, { passive: true });
+$("#plClose").addEventListener("click", () => { plSheet(false); plLyrHome(); $("#plPanels").hidden = true; });
+matchMedia("(max-width:640px)").addEventListener("change", () => { if (!plPhone()) plSheet(false); plDockApply(); });
+// The page leaves room at the bottom for the floating player, so it never covers the last rows
+function plRoom() {
+  const p = $("#player"), on = !p.hidden && !p.classList.contains("docked") && !p.classList.contains("sheet") && p.offsetHeight > 0;
+  document.body.classList.toggle("plroom", on);
+  if (on) document.body.style.setProperty("--plroom", (p.offsetHeight + (plPhone() ? 80 : 16)) + "px");
+}
+try { new ResizeObserver(plRoom).observe($("#player")); } catch (e) {}
+new MutationObserver(plRoom).observe($("#player"), { attributes: true, attributeFilter: ["hidden", "class"] });
+document.addEventListener("click", e => { if (e.target.closest("[data-mark]") && !$("#plPanels").hidden && plTab === "next") setTimeout(plPanRender, 400); });
+plRateApply();
 // ---- What's being sent to this device: the archived file itself, never re-encoded
 function plQualRender(it) {
   const q = $("#plQual"); if (!q) return;

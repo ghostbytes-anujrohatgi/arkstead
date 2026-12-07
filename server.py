@@ -1328,6 +1328,16 @@ def api_playlist(qs):
               "type": PLAY_TYPES.get(ext), "ext": ext}
         if play != f: it.update(asked=f, better=next((c["label"] for c in s["copies"] if c["path"] == play), ""))
         out.append(it)
+    import uiapi as _u                                  # the album cover next to each song (Music/ only, as /api/cover allows)
+    covers, music = {}, os.path.realpath(_u.MUSIC) + os.sep
+    for it in out:
+        d = os.path.dirname(it["path"])
+        if d not in covers:
+            full = os.path.realpath(os.path.join(ARCHIVE, d))
+            c = next((n for n in _u.COVER_NAMES if n.lower().endswith((".jpg", ".jpeg", ".png")) and os.path.isfile(os.path.join(full, n))), "") \
+                if (full + os.sep).startswith(music) else ""
+            covers[d] = os.path.join(d, c) if c else ""
+        if covers[d]: it["cover"] = covers[d]
     try:                                              # the song's own names, so the player shows title · artist — album
         c = media.db(ro=True); c.row_factory = sqlite3.Row
         for it in out:
