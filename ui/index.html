@@ -1819,6 +1819,16 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
 #player .pltr .plskip{width:32px;height:32px;min-height:32px;flex-basis:32px;color:var(--muted)}#player .pltr .plskip svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8}
 #player .pltr .pmseek{flex:1;min-width:0;display:flex;flex-direction:row;align-items:center;gap:8px}
 #player .pltr .pmseek input{flex:1;min-width:0;width:auto;accent-color:var(--accent)}
+/* seek bar: a solid played part and a small solid knob (Safari's default knob is a big grey disc that hides where you are) */
+#player #pmSeek{-webkit-appearance:none;appearance:none;height:20px;min-height:0;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;cursor:pointer;--p:0%}
+#pmSeek::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(to right,var(--accent) 0 var(--p),var(--line-strong) var(--p) 100%)}
+#pmSeek::-moz-range-track{height:5px;border-radius:3px;background:linear-gradient(to right,var(--accent) 0 var(--p),var(--line-strong) var(--p) 100%)}
+#pmSeek::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-3.5px;border-radius:50%;background:#fff;border:2px solid var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.4)}
+#pmSeek::-moz-range-thumb{width:12px;height:12px;box-sizing:border-box;border-radius:50%;background:#fff;border:2px solid var(--accent)}
+#pmSeek:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.pmseek{position:relative}
+.pmtip{position:absolute;bottom:calc(100% + 2px);transform:translateX(-50%);padding:2px 6px;border-radius:6px;background:var(--accent);color:var(--accent-ink);font-size:11px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .12s;white-space:nowrap;z-index:2}
+.pmseek.dragging .pmtip{opacity:1}
 #player .pmt{font-size:12px;color:var(--muted);min-width:36px}#pmTime{text-align:right;color:var(--ink)!important}
 .plspeed{height:30px;min-height:30px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--muted);font-size:12px;font-weight:650;transform:none!important;flex:0 0 auto}
 .plspeed.on{color:var(--accent);border-color:var(--accent)}
@@ -2799,7 +2809,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
     <button class="ib" id="pmNext" aria-label="Next song" title="Next song"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button>
     <button class="ib plskip" id="plBack" aria-label="Back 15 seconds" title="Back 15 seconds (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><text x="12" y="15.5" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">15</text></svg></button>
     <button class="ib plskip" id="plFwd" aria-label="Forward 15 seconds" title="Forward 15 seconds (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/><text x="12" y="15.5" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">15</text></svg></button>
-    <div class="pmseek"><span class="mono pmt" id="pmTime">0:00</span><input type="range" id="pmSeek" min="0" max="1" step="1" value="0" aria-label="Position in the song"><span class="mono pmt" id="pmLeft" title="Time left">–</span></div>
+    <div class="pmseek"><span class="mono pmt" id="pmTime">0:00</span><input type="range" id="pmSeek" min="0" max="1" step="1" value="0" aria-label="Position in the song"><span class="pmtip mono" id="pmTip" aria-hidden="true"></span><span class="mono pmt" id="pmLeft" title="Time left">–</span></div>
     <button class="plspeed" id="plSpeed" title="Playback speed" aria-label="Playback speed 1×">1×</button>
   </div>
   <div class="pltools" id="plTools">
@@ -10030,9 +10040,9 @@ function rvStep(it, next) {
     acts = `<button data-planfor="${id}">Review</button><button class="${P}" data-run="apply" data-src="${id}">Copy into the archive</button>`; }
   else if (k === "disc-fix") { head = /partly read/.test(it.title) ? "Part of the disc couldn't be read" : "It didn't finish";
     acts = it.key ? `<button data-rvact="accept" data-rvid="${id}" data-rvkey="${esc(it.key)}" title="Accept that some files may be lost. Re-inserting the disc still retries the missing parts. Asks first; undo any time in Decisions.">Keep what was read…</button>` : ""; }
-  else if (k === "lib-file") { head = "File them into their albums"; txt = it.why;
-    if ((it.odd || []).length) txt += " Check first: " + it.odd.join("; ") + ". You can change the artist, title or album in the next window.";
-    acts = `<button class="${P}" data-tidy="${esc(it.disc)}">See where they go…</button>`; }
+  else if (k === "lib-file") { const nn = +(it.title.match(/· (\d+) song/) || [])[1] || 0; head = "File them into their albums"; txt = it.why;
+    if ((it.odd || []).length) txt += " Heard as a different song than its file name: " + it.odd.join("; ") + ". It's filed by what was heard; change it in “See where they go” if that's wrong.";
+    acts = `<button data-tidy="${esc(it.disc)}">See where they go…</button><button class="${P}" data-rvfilenamed="${esc(it.id)}">File ${nn ? num(nn) + " " : ""}song${nn === 1 ? "" : "s"}</button>`; }
   else if (k === "lib-songs") { head = "Identify the songs by their sound"; txt = it.why;
     acts = `<button class="${P}" data-rvopen="${id}">Identify</button>`; }
   else if (k === "disc-songs") { head = "Identify the songs by their sound";
@@ -10462,7 +10472,7 @@ async function rvLibSongs(sj) {
   let ans;
   if (busy) ans = rvBusyBox(busy, files.length);
   else if (!sj.its[0].key_set && !got.length) ans = rvKeyBox(path);
-  else if (got.length) ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>${num(got.length)} of ${num(files.length)} songs recognised</b><small>Apply writes the title, artist, album and year into each song's tags in the archive. The sound is checked unchanged, file names stay as they are, and every change is in the audit log.</small></div>
+  else if (got.length) ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>${num(got.length)} of ${num(files.length)} songs recognised</b><small>Apply writes the title, artist, album and year into each song's tags, then files each song into its own artist and album folder, like any other song (one disc can hold several albums). The sound is checked unchanged, and every change is in the audit log.</small></div>
       <div class="rvacts"><button data-rvlhear="${esc(path)}">Listen again</button><button class="primary" data-rvlapply="${esc(path)}" ${sure.length ? "" : "disabled"}>Apply ${num(sure.length)} that are 90%+ sure</button></div></div>`;
   else if ((res.tracks || []).length) ans = `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>None of the songs were recognised</b><small>AcoustID doesn't know these recordings. Open them in the Library to listen and tag them by hand.</small></div></div>`;
   else ans = `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>These songs have no names</b><small>Identify each one by its sound, or listen first. Nothing is written until you press Apply.</small></div></div>
@@ -10508,11 +10518,13 @@ document.addEventListener("click", async e => {
     const arts = {}; (dnInfo.heard || []).forEach(t => { const a = t.heard && t.heard.artist; if (a) arts[a] = (arts[a] || 0) + 1; });
     const n = Object.values(arts).reduce((a, b) => a + b, 0), best = Object.entries(arts).sort((a, b) => b[1] - a[1])[0], main = best && best[1] / n >= 0.6 ? best[0] : "Various Artists";
     if (!$("#dnArtist").value.trim()) $("#dnArtist").value = main; if (!$("#dnAlbum").value.trim()) $("#dnAlbum").value = main === "Various Artists" ? "Mix" : main + " mix"; dnPreview(); return; }
+  const fn = e.target.closest("[data-rvfilenamed]");
+  if (fn) { const path = fn.dataset.rvfilenamed; return tkStart("file-named", path, `${path.split("/").pop()}: file the named songs into their albums`, { action: "file", path }); }
   const ap = e.target.closest("[data-rvlapply],[data-rvlapply1]");
   if (ap) { const path = ap.dataset.rvlapply || ap.dataset.rvlapply1, heard = $("#rvBody")._heard || {};
     const files = ap.dataset.file ? [ap.dataset.file] : Object.keys(heard).filter(x => heard[x].heard && heard[x].heard.score >= 0.9);
     const its = files.map(x => Object.assign({ file: x }, heard[x].heard));
-    return tkStart("save-names", path, `${path.split("/").pop()}: save ${num(its.length)} name${its.length === 1 ? "" : "s"}`, { action: "apply", path, items: its }, !ap.dataset.file); }
+    return tkStart("save-names", path, `${path.split("/").pop()}: save ${num(its.length)} name${its.length === 1 ? "" : "s"} and file ${its.length === 1 ? "it" : "them"}`, { action: "apply", path, items: its }, !ap.dataset.file); }
 });
 function rvOpen(id) { rvSel = id; rvKind = "all"; rvSet("rvSel", id); rvSet("rvKind", "all"); if (curPage === "review") loadReview(); else location.hash = "#/review"; }
 $("#rvFind").addEventListener("input", () => rvRenderSide());
@@ -11306,8 +11318,7 @@ let pmSeeking = false;
 function pmSync() {
   const v = plEl(); $("#pmPP").innerHTML = v.paused ? PM_PLAY : PM_PAUSE; $("#pmPP").setAttribute("aria-label", v.paused ? "Play" : "Pause");
   const d = v.duration || 0; $("#pmSeek").max = Math.max(1, Math.floor(d));
-  if (!pmSeeking) $("#pmSeek").value = Math.floor(v.currentTime || 0);
-  $("#pmTime").textContent = pmT(v.currentTime); $("#pmLeft").textContent = d ? "−" + pmT(d - (v.currentTime || 0)) : "–";
+  if (!pmSeeking) { $("#pmSeek").value = Math.floor(v.currentTime || 0); pmShow(v.currentTime || 0, d); }
   $("#plMiniPP").innerHTML = v.paused ? PM_PLAY : PM_PAUSE; $("#plMiniPP").setAttribute("aria-label", v.paused ? "Play" : "Pause");
   $("#plLine i").style.width = ((v.currentTime || 0) / (d || 1) * 100).toFixed(2) + "%";
 }
@@ -11315,8 +11326,20 @@ function pmSync() {
 $("#pmPP").onclick = () => { const v = plEl(); if (v.paused) { eqAttach(); v.play().catch(() => {}); } else v.pause(); };
 $("#pmPrev").onclick = () => plGo(-1);
 $("#pmNext").onclick = () => plGo(1);
-$("#pmSeek").addEventListener("input", () => { pmSeeking = true; $("#pmTime").textContent = pmT(+$("#pmSeek").value); });
-$("#pmSeek").addEventListener("change", () => { const v = plEl(); if (v.duration) v.currentTime = +$("#pmSeek").value; pmSeeking = false; });
+// The bar's played part, both time labels and (while dragging) a bubble above the knob all show the same moment:
+// while you drag that's where you'd land, not where the song still is.
+function pmShow(t, d) {
+  const sk = $("#pmSeek"), p = d ? Math.min(100, Math.max(0, t / d * 100)) : 0;
+  sk.style.setProperty("--p", p.toFixed(2) + "%");
+  $("#pmTime").textContent = pmT(t); $("#pmLeft").textContent = d ? "−" + pmT(d - t) : "–";
+  const tip = $("#pmTip"); tip.textContent = pmT(t);
+  tip.style.left = `calc(${sk.offsetLeft}px + 6px + (${sk.offsetWidth}px - 12px) * ${(p / 100).toFixed(4)})`;
+}
+const pmDrag = on => { pmSeeking = on; $("#pmSeek").closest(".pmseek").classList.toggle("dragging", on); };
+$("#pmSeek").addEventListener("pointerdown", () => { pmDrag(true); pmShow(+$("#pmSeek").value, plEl().duration || 0); });
+$("#pmSeek").addEventListener("input", () => { pmDrag(true); pmShow(+$("#pmSeek").value, plEl().duration || 0); });
+$("#pmSeek").addEventListener("change", () => { const v = plEl(); if (v.duration) v.currentTime = +$("#pmSeek").value; pmDrag(false); pmSync(); });
+["pointerup", "pointercancel", "blur"].forEach(ev => $("#pmSeek").addEventListener(ev, () => { if (pmSeeking) setTimeout(() => { pmDrag(false); pmSync(); }, 50); }));
 pmSync();
 // ---- Player v2: cover, speed, ±15 s, album panels (Up next / Lyrics / Ear), pin + dock by screen size, phone bar → sheet
 const PL_NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="18" r="3"/><path d="M10 18V5l10-2v12"/><circle cx="17" cy="15" r="3"/></svg>';
