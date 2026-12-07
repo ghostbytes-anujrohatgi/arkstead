@@ -5000,6 +5000,7 @@ async function tdWatch(fromDialog) {
     if (j.state === "error" || j.error) alert("Filing stopped: " + (j.error || "unknown error"));
     if (tdFrom || j.state === "done") toast(`Filed ${num(j.moved)} songs under their artists${j.failed && j.failed.length ? ` · ${num(j.failed.length)} need a look: ${j.failed[0].file}: ${j.failed[0].error}` : ""}`);
     tdFrom = false; lib = null; await loadLibrary(); await loadUnknown(); if (!!LIB_ALIAS[curPage]) renderLibrary();
+    if (curPage === "review") loadReview(); else loadReviewBadge(true);       // filed songs leave Needs you right away
   };
   tdPoll = setInterval(step, 800); await step();
 }
@@ -10017,7 +10018,7 @@ function rvBtn(it) {
     : `<span style="display:inline-flex;gap:6px">${(state.overview?.sources || []).some(s => s.name === it.id && planCounts(s).pending) ? `<button data-planfor="${esc(it.id)}">Review plan</button>` : ""}<button onclick="location.hash='#/disc'">Disc station</button><button class="small" data-log="${esc(it.id)}">Log</button></span>`;
 }
 // Needs you: one card per disc or source, its to-dos as numbered steps, one main button on the step to do next
-const RV_ORDER = { "lib-songs": 2, "disc-songs": 1.5, plan: 1, "plan-copy": 1, "disc-name": 2, "disc-check": 2, "disc-titles": 3, "disc-fix": 4, "lost-check": 5, "lost-accept": 5, "lost-unchecked": 6 };
+const RV_ORDER = { "lib-songs": 2, "lib-file": 2.5, "disc-songs": 1.5, plan: 1, "plan-copy": 1, "disc-name": 2, "disc-check": 2, "disc-titles": 3, "disc-fix": 4, "lost-check": 5, "lost-accept": 5, "lost-unchecked": 6 };
 function rvStep(it, next) {
   const P = next ? "primary" : "";
   const k = it.kind, id = esc(it.id);
@@ -10029,6 +10030,9 @@ function rvStep(it, next) {
     acts = `<button data-planfor="${id}">Review</button><button class="${P}" data-run="apply" data-src="${id}">Copy into the archive</button>`; }
   else if (k === "disc-fix") { head = /partly read/.test(it.title) ? "Part of the disc couldn't be read" : "It didn't finish";
     acts = it.key ? `<button data-rvact="accept" data-rvid="${id}" data-rvkey="${esc(it.key)}" title="Accept that some files may be lost. Re-inserting the disc still retries the missing parts. Asks first; undo any time in Decisions.">Keep what was read…</button>` : ""; }
+  else if (k === "lib-file") { head = "File them into their albums"; txt = it.why;
+    if ((it.odd || []).length) txt += " Check first: " + it.odd.join("; ") + ". You can change the artist, title or album in the next window.";
+    acts = `<button class="${P}" data-tidy="${esc(it.disc)}">See where they go…</button>`; }
   else if (k === "lib-songs") { head = "Identify the songs by their sound"; txt = it.why;
     acts = `<button class="${P}" data-rvopen="${id}">Identify</button>`; }
   else if (k === "disc-songs") { head = "Identify the songs by their sound";
@@ -10328,16 +10332,16 @@ const RV_GROUP = { discs: "Discs", lost: "Lost & damaged", plan: "Copies to appr
 // ---- Needs you: a list on the left, the chosen one on the right; songs are identified in place
 let rvSel = null, rvKind = "all", rvSubj = [], rvClearedList = [];
 try { rvSel = sessionStorage.getItem("rvSel"); rvKind = sessionStorage.getItem("rvKind") || "all"; } catch (e) {}
-const RV_KN = [["all", "All"], ["songs", "Songs to identify"], ["name", "Name a disc"], ["data", "Data discs"], ["copy", "Copies to approve"], ["fix", "Didn't finish"], ["lost", "Lost discs"]];
-const RV_GRP = [["archive", "Archive check"], ["discs", "Discs"], ["library", "Songs in the library"], ["plan", "Copies"], ["lost", "Lost & damaged"], ["other", "Other"]];
-const RV_VERB = { "disc-songs": "Identify", "lib-songs": "Identify", "disc-name": "Name", "disc-check": "Check", "disc-titles": "Titles", "disc-fix": "Fix", plan: "Approve", "plan-copy": "Copy", "lost-check": "Check", "lost-accept": "Accept", "lost-unchecked": "Look up", "archive-damaged": "Look", "archive-missing": "Look" };
+const RV_KN = [["all", "All"], ["songs", "Songs to identify"], ["file", "Ready to file"], ["name", "Name a disc"], ["data", "Data discs"], ["copy", "Copies to approve"], ["fix", "Didn't finish"], ["lost", "Lost discs"]];
+const RV_GRP = [["archive", "Archive check"], ["discs", "Discs"], ["library", "Songs from data discs"], ["plan", "Copies"], ["lost", "Lost & damaged"], ["other", "Other"], ["reinsert", "Waiting for the disc to go back in"]];
+const RV_VERB = { "disc-songs": "Identify", "lib-songs": "Identify", "lib-file": "File", "disc-name": "Name", "disc-check": "Check", "disc-titles": "Titles", "disc-fix": "Fix", plan: "Approve", "plan-copy": "Copy", "lost-check": "Check", "lost-accept": "Accept", "lost-unchecked": "Look up", "archive-damaged": "Look", "archive-missing": "Look" };
 const RV_KNAME = { "audio-cd": "Audio CD", "data-cd": "Data CD", "data-dvd": "Data DVD", "video-dvd": "Video DVD", "video-bluray": "Blu-ray" };
 const rvDisc = id => (state.discs || window._discs || []).find(x => x.id === id);
 const rvSet = (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} };
 function rvKindsOf(sj) {
   const k = new Set(), d = rvDisc(sj.id), data = d && !/audio/.test(d.kind || "");
   sj.its.forEach(it => { const x = it.kind;
-    if (x === "disc-songs" || x === "lib-songs") k.add("songs"); else if (/^plan/.test(x)) k.add(data ? "data" : "copy");
+    if (x === "lib-file") k.add("file"); else if (x === "disc-songs" || x === "lib-songs") k.add("songs"); else if (/^plan/.test(x)) k.add(data ? "data" : "copy");
     else if (x === "disc-fix") k.add("fix"); else if (it.group === "lost") k.add("lost"); else if (/^disc-/.test(x)) k.add(data ? "data" : "name"); });
   return k;
 }
@@ -10355,6 +10359,7 @@ async function loadReview(retry) {
     its.sort((a, b) => (RV_ORDER[a.kind] || 9) - (RV_ORDER[b.kind] || 9));
     let g = its.find(x => x.group === "discs") || /^(CD|DVD|BD)-\d+$/.test(id) ? "discs" : its[0].group;
     if (!RV_GRP.some(x => x[0] === g)) g = "other";
+    if (its.every(x => x.kind === "disc-fix")) g = "reinsert";     // only a re-read can finish it: kept apart so it doesn't look like a job you can do here
     return { id, its, group: g, tone: its.some(x => x.tone === "bad") ? "bad" : its.some(x => x.tone === "warn") ? "warn" : "info" };
   });
   rvSubj.forEach(sj => sj.kinds = rvKindsOf(sj));
@@ -10369,13 +10374,13 @@ function rvRenderSide() {
   const cnt = k => rvSubj.filter(x => k === "all" || x.kinds.has(k)).length;
   $("#rvChips").innerHTML = rvSubj.length ? RV_KN.filter(([k]) => k === "all" || cnt(k)).map(([k, l]) => `<button class="rvchip ${rvKind === k ? "on" : ""}" data-rvkind="${k}" aria-pressed="${rvKind === k}">${l} <b>${num(cnt(k))}</b></button>`).join("") : "";
   const shown = rvSubj.filter(x => (rvKind === "all" || x.kinds.has(rvKind)) && (!q || (x.id + " " + x.its.map(i => i.title + " " + i.why).join(" ")).toLowerCase().includes(q)));
-  const urgent = rvSubj.filter(x => x.tone === "bad").length;
-  $("#rvSummary").textContent = rvSubj.length ? `${num(rvSubj.length)} waiting · ${urgent ? num(urgent) + " need attention" : "nothing urgent"} · the disc station keeps going meanwhile` : "";
+  const later = rvSubj.filter(x => x.group === "reinsert").length, now = rvSubj.length - later;
+  $("#rvSummary").textContent = rvSubj.length ? `${num(now)} to do here${later ? ` · ${num(later)} waiting for you to clean and re-insert the disc (or keep what was read)` : ""} · the disc station keeps going meanwhile` : "";
   let h = "";
   RV_GRP.forEach(([g, gl]) => { const xs = shown.filter(x => x.group === g); if (!xs.length) return;
     h += `<div class="rvgh">${gl}</div>` + xs.map(x => { const d = rvDisc(x.id), it = x.its[0];
       const name = x.group === "library" ? x.id.split("/").pop() : x.group === "archive" ? it.title : x.id;
-      const sub = d && d.artist && d.album ? `${d.artist} — ${d.album}` : it.why;
+      const sub = d && d.artist && d.album ? `${d.artist} — ${d.album}` : x.group === "library" ? `from ${it.disc || "a data disc"} · ${x.its.map(i => i.kind === "lib-file" ? "ready to file" : i.title.split(" · ").pop()).join(" · ")}` : x.group === "reinsert" ? it.title.replace(/^[A-Z]+-\d+\s*/, "") : it.why;
       return `<button type="button" class="rvqi ${x.id === rvSel ? "on" : ""}" data-rvsel="${esc(x.id)}" aria-current="${x.id === rvSel}"><span class="rvdot ${x.tone}" aria-hidden="true"></span><span class="rvqt"><b class="${x.group === "discs" ? "mono" : ""}">${esc(name)}</b><small>${esc(sub)}</small></span>${tkOf(x.id) ? `<span class="rvverb tk">${tkOf(x.id).state === "running" ? `<span class="rvai spin" aria-hidden="true"></span>${esc(tkOf(x.id).what)}…` : "Waiting its turn"}</span>` : `<span class="rvverb">${x.kinds.has("data") ? "Decide" : RV_VERB[it.kind] || "Open"}</span>`}</button>`; }).join(""); });
   if (!rvSubj.length) h = `<div class="rvdone">✓ Nothing is waiting on you.</div>`;
   else if (!shown.length) h = `<p class="small muted">Nothing matches.</p>`;
@@ -10401,7 +10406,7 @@ async function rvRenderDetail() {
   const head = `<div class="rvdh"><div style="min-width:0"><h3 class="rvdt"><span class="${isDisc ? "mono" : ""}">${esc(sj.group === "library" ? id.split("/").pop() : sj.group === "archive" ? sj.its[0].title : id)}</span>${chip}</h3><div class="small muted">${esc(what)}</div></div><span style="flex:1"></span>
     ${isDisc ? `<button class="small" data-log="${esc(id)}">Log</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Hide these notices. Nothing is copied or deleted; bring them back any time in Decisions.">Hide notice</button>` : ""}</div>`;
   if (sj.its.some(x => x.kind === "disc-songs") || unidAudio) { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvDiscSongs(sj); }
-  if (sj.group === "library") { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvLibSongs(sj); }
+  if (sj.group === "library" && sj.its.some(x => x.kind === "lib-songs")) { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvLibSongs(sj); }
   if (isDisc && d && !audio) {
     const src = (state.overview?.sources || []).find(s => s.name === id), pend = src ? planCounts(src).pending : 0;
     const canUse = ["error", "partial"].includes(d.state) && d.read_pct;      // a part-read data disc: catalogue what was read, from the saved copy
@@ -10467,7 +10472,7 @@ async function rvLibSongs(sj) {
       <td>${h ? `<b>${esc(h.title)}</b> <span class="muted">· ${esc(h.artist || "")}</span>` : `<span class="muted">${busy && /^hear/.test(busy.kind) ? "listening…" : heard[f] ? "not recognised" : ""}</span>`}</td><td class="muted">${h ? esc((h.album || "") + (h.year ? ` (${h.year})` : "")) : ""}</td>
       <td>${h ? `<span class="rvconf ${h.score >= 0.9 ? "hi" : "mid"}">${Math.round(h.score * 100)}%</span>` : ""}</td><td>${h ? `<button class="small" data-rvlapply1="${esc(path)}" data-file="${esc(f)}">Apply</button>` : ""}</td></tr>`; }).join("");
   body._heard = heard;
-  body.innerHTML = ans + `<div class="tablewrap rvtw"><table class="rvtt"><thead><tr><th></th><th>File</th><th>Heard as</th><th>From</th><th>Sure</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="muted small">No songs found in this folder.</td></tr>`}</tbody></table></div>`;
+  body.innerHTML = sj.its.filter(x => x.kind === "lib-file").map(it => `<div class="rvsteps2">${rvStep(it, true)}</div>`).join("") + ans + `<div class="tablewrap rvtw"><table class="rvtt"><thead><tr><th></th><th>File</th><th>Heard as</th><th>From</th><th>Sure</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="muted small">No songs found in this folder.</td></tr>`}</tbody></table></div>`;
   discMark();
 }
 function rvHear(id) {
