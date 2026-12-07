@@ -1767,6 +1767,7 @@ def main_loop(once=False):
 
 if __name__ == "__main__":
     import paths as _p
+    if not _p.CONFIGURED: sys.exit("Arkstead isn't set up yet: start server.py and open http://127.0.0.1:8787 to choose your archive folder.")
     if not _p.available(): sys.exit("Arkstead's data folder isn't available: %s (plug in that drive)" % _p.SYSTEM)
     cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
     if cmd == "run": main_loop()
