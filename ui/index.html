@@ -234,6 +234,7 @@ dialog input{width:100%}
 .songt td.alb{max-width:260px}.songt td.alb a,.songt td.art a{color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)}
 .songt td.alb a:hover,.songt td.art a:hover{color:var(--accent);border-bottom-color:var(--accent)}
 .songt .src{color:var(--muted);font-size:12px;white-space:nowrap}
+a.artl{color:inherit;text-decoration:none;border-bottom:1px dotted currentColor}a.artl:hover{color:var(--accent);border-bottom-color:var(--accent)}
 .songt td:first-child{min-width:160px}.songt td.art{min-width:110px}
 .lsmore>summary{width:30px;height:30px}.lsmore .kpop svg{width:16px;height:16px;margin-right:8px;flex:none;stroke:currentColor;fill:none}
 .lsmore .kpop .markb.on{color:var(--accent)}.lsmore .kpop .markb.on span::after{content:" ✓"}
@@ -4481,7 +4482,7 @@ function renderLibrary() {
     const ini = esc(nm.split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase());
     const art = a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : ini;
     return `<div class="album" title="${esc(a.path)}" data-album="${esc(a.path)}" tabindex="0" role="button" aria-label="${esc(a.album)} by ${esc(a.artist)} — show tracks"><div class="aact">${a.cover ? "" : `<button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}" title="Find a cover online" aria-label="Find a cover for ${esc(a.album)}">🖼</button>`}${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div><div class="art" style="${a.cover ? "" : `background:linear-gradient(135deg,hsl(${hue(nm)} 50% 36%),hsl(${hue(nm) + 25} 55% 18%))`}">${art}</div>
-      ${libShelf === "floating" ? `<b>${esc(a.artist)}</b><div class="small muted">${num(a.tracks)} floating song${a.tracks === 1 ? "" : "s"}` : `<b>${esc(a.album)}</b><div class="small muted">${esc(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks`}${a.favs ? `<span class="albfav" title="${num(a.favs)} favorite song${a.favs === 1 ? "" : "s"}">★ ${num(a.favs)}</span>` : ""}</div><div style="margin-top:6px">${badge}${a.burned ? ` <span class="chip warn" title="This CD was most likely burned from MP3s: its sound is cut off like an MP3's">from MP3s</span>` : ""}${a.of && a.have < a.of ? ` <span class="chip albhave" title="${num(a.of - a.have)} ghost song${a.of - a.have === 1 ? "" : "s"}: on the album, not in your archive">${GHOST_SVG}${num(a.have)} of ${num(a.of)}</span>` : ""}${libNeed === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libNeed === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
+      ${libShelf === "floating" ? `<b>${esc(a.artist)}</b><div class="small muted">${num(a.tracks)} floating song${a.tracks === 1 ? "" : "s"}` : `<b>${esc(a.album)}</b><div class="small muted">${artistLink(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks`}${a.favs ? `<span class="albfav" title="${num(a.favs)} favorite song${a.favs === 1 ? "" : "s"}">★ ${num(a.favs)}</span>` : ""}</div><div style="margin-top:6px">${badge}${a.burned ? ` <span class="chip warn" title="This CD was most likely burned from MP3s: its sound is cut off like an MP3's">from MP3s</span>` : ""}${a.of && a.have < a.of ? ` <span class="chip albhave" title="${num(a.of - a.have)} ghost song${a.of - a.have === 1 ? "" : "s"}: on the album, not in your archive">${GHOST_SVG}${num(a.have)} of ${num(a.of)}</span>` : ""}${libNeed === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libNeed === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
   }).join("");
   if (!al.length) $("#libGrid").innerHTML = `<p class="muted">No albums match.</p>`;
 }
@@ -4882,6 +4883,20 @@ document.addEventListener("click", async e => {
     await loadUnknown(); return renderLibrary(); }
 });
 let lsAllCopies = false; try { lsAllCopies = localStorage.getItem("lsAllCopies") === "1"; } catch (e) {}
+// An artist's name anywhere (album cards, album page, player): tap it to list every song by them on Songs
+const artBad = a => !a || /^_/.test(a) || /^(unknown|various unknown|various artists|untitled|audio cd)\b/i.test(a);
+function artistLink(a) { return artBad(a) ? esc(a || "") : `<a href="#/songs" class="artl" data-artsongs="${esc(a)}" title="Every song by ${esc(a)}">${esc(a)}</a>`; }
+function showArtistSongs(a) {
+  lsF.artist_q = a; delete lsF.album_q;
+  try { localStorage.setItem("lsF", JSON.stringify(lsF)); } catch (e) {}
+  $("#libQ").value = ""; lfSync();
+  if (curPage === "songs") { renderLibSongs(); window.scrollTo({ top: 0, behavior: "smooth" }); } else location.hash = "#/songs";
+  toast(`Songs by ${a}`);
+}
+document.addEventListener("click", e => { const l = e.target.closest("[data-artsongs]"); if (!l) return;
+  e.preventDefault(); e.stopPropagation(); showArtistSongs(l.dataset.artsongs); }, true);
+document.addEventListener("keydown", e => { if (e.target.closest && e.target.closest("[data-artsongs]") && (e.key === "Enter" || e.key === " ")) {
+  e.stopPropagation(); if (e.key === " ") { e.preventDefault(); e.target.click(); } } }, true);
 // The rest of a song's actions, in a tap menu so the song name keeps the room
 function lsMore(t) {
   const p = t.path, nm = t.title || t.name, nsfw = t.nsfw || isNsfwPath(p);
@@ -4896,7 +4911,7 @@ document.addEventListener("click", e => { const b = e.target.closest(".lsmore .k
 function lsAlbumCell(t) {
   const src = (t.folder.match(/\b((?:CD|DVD|BD)-\d{3,5})\b/i) || [])[1];
   const filed = !/\/(_Unidentified|Floating songs)(\/|$)/.test(t.folder);
-  if (t.album && filed) return `<a href="#" data-album="${esc(t.folder)}" title="Open the album">${esc(t.album)}</a>`;
+  if (t.album && filed) return `<a href="#/album/${encodeURIComponent(t.folder)}" title="Open the album">${esc(t.album)}</a>`;
   if (t.album) return `<a href="#" data-lsalbum="${esc(t.album)}" title="Show every song on ${esc(t.album)}">${esc(t.album)}</a> <span class="src">· not filed yet${src ? ", from " + esc(src) : ""}</span>`;
   return `<span class="src">${src ? `from <a href="#/history/${esc(src)}" data-dhgo="${esc(src)}">${esc(src)}</a>` : "floating song"}</span>`;
 }
@@ -4919,7 +4934,7 @@ async function renderLibSongs(more) {
     <span class="lsq" role="group" aria-label="Quick filters">${LS_QUICK.map(([k, v, t]) => { const on = k === "fav" ? !!lsF.fav : lsF[k] == v; return `<button class="chip ${on ? "on" : ""}" data-lsq="${k}|${v}" aria-pressed="${on}">${t}</button>`; }).join("")}</span>
     <label class="small" style="display:inline-flex;gap:6px;align-items:center" title="A song you have more than once is listed once, as its best copy (that's the one that plays)"><input type="checkbox" id="lsAll" ${lsAllCopies ? "checked" : ""}> Every copy${!lsAllCopies && lsRows.some(t => t.copies) ? " (×N = you have copies)" : ""}</label></div>
     <div class="tablewrap" style="max-height:none"><table class="libt songt"><thead><tr>${th("name", "Song")}${th("", "Artist")}${th("", "Album", "hide-sm")}${hasYear ? th("year", "Year", "hide-sm") : ""}${th("quality", "Quality")}${th("length", "Length", "num")}${th("added", "File date", "hide-sm")}<th></th></tr></thead><tbody>
-    ${lsRows.map(t => `<tr><td><b>${esc(t.title || t.name)}</b>${t.copies ? ` <span class="stkb best" title="You have ${t.copies} copies; this is the best one">×${t.copies}</span>` : ""}</td><td class="art">${t.artist && !/^_|^unknown/i.test(t.artist) ? `<a href="#" data-lsartist="${esc(t.artist)}" title="Show every song by ${esc(t.artist)}">${esc(t.artist)}</a>` : esc(t.artist || "")}</td><td class="hide-sm alb">${lsAlbumCell(t)}</td>
+    ${lsRows.map(t => `<tr><td><b>${esc(t.title || t.name)}</b>${t.copies ? ` <span class="stkb best" title="You have ${t.copies} copies; this is the best one">×${t.copies}</span>` : ""}</td><td class="art">${artistLink(t.artist)}</td><td class="hide-sm alb">${lsAlbumCell(t)}</td>
       ${hasYear ? `<td class="hide-sm mono">${esc(t.year || "")}</td>` : ""}<td><span class="chip ${QCLS[t.quality] || ""}">${esc(fq(t))}</span></td><td class="num mono">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="hide-sm small muted">${t.mtime ? new Date(t.mtime * 1000).toISOString().slice(0, 10) : ""}</td>
       <td><div class="acts">${playBtn(t.path, t.title || t.name)}${favBtn(t.path, t.nsfw, t.title || t.name)}${lsMore(t)}</div></td></tr>`).join("")}</tbody></table></div>
@@ -5342,7 +5357,7 @@ window.addEventListener("hashchange", e => { alCameFrom = /#\/album\//.test(loca
 async function alRender(path) {
   const a = (lib && lib.albums || []).find(x => x.path === path) || { album: path.split("/").pop().replace(/^\d{4} - /, ""), artist: "", path };
   alCur = a; const d = $("#alDlg");
-  $("#alTitle").textContent = a.album; $("#alSub").textContent = [a.artist, a.year].filter(Boolean).join(" · ");
+  $("#alTitle").textContent = a.album; $("#alSub").innerHTML = [a.artist && artistLink(a.artist), a.year && esc(a.year)].filter(Boolean).join(" · ");
   $("#alArt").innerHTML = a.cover ? `<img alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`;
   $("#alChips").innerHTML = ""; $("#alRows").innerHTML = `<tr><td class="muted">Loading tracks…</td></tr>`; alTracks = []; alFavPaint();
   $("#alIdent").hidden = !/^Music\//.test(path);
@@ -5350,7 +5365,7 @@ async function alRender(path) {
   try {
     const r = await get("/api/album?path=" + encodeURIComponent(path));
     if (alCur !== a) return;                                        // another album was opened meanwhile
-    if (!a.artist && r.tracks[0]) { const t = r.tracks[0]; $("#alSub").textContent = [t.artist, t.year].filter(Boolean).join(" · "); if (t.album) { $("#alTitle").textContent = t.album; if (curPage === "album") document.title = t.album + " · Arkstead"; } }
+    if (!a.artist && r.tracks[0]) { const t = r.tracks[0]; $("#alSub").innerHTML = [t.artist && artistLink(t.artist), t.year && esc(t.year)].filter(Boolean).join(" · "); if (t.album) { $("#alTitle").textContent = t.album; if (curPage === "album") document.title = t.album + " · Arkstead"; } }
     alTracks = r.tracks; r.tracks.forEach(t => t.fav ? FAV.add(t.path) : FAV.delete(t.path)); alFavPaint();
     const t0 = r.tracks[0] || {}, multiArtist = new Set(r.tracks.map(t => t.artist)).size > 1;
     const fmtq = t => t.codec === "flac" || t.codec === "alac" ? `${(t.codec || "").toUpperCase()} ${t.bits || 16}/${((t.rate || 44100) / 1000).toFixed(1).replace(/\.0$/, "")}` : `${(t.ext || t.codec || "").toUpperCase()} ${t.kbps ? t.kbps + " kbps" : ""}`;
@@ -5359,7 +5374,7 @@ async function alRender(path) {
     $("#alChips").innerHTML = [`${r.tracks.length} tracks`, fmtDur(r.total), fmt(r.bytes), t0.codec ? fmtq(t0) : "", a.shelf === "CD" ? "CD rip" : a.tag || ""].filter(Boolean).map((x, i) => `<span class="chip ${i === 4 ? "ok" : ""}">${esc(x)}</span>`).join("")
       + (a.burned ? `<span class="chip warn" title="Its sound stops sharply around 16–20 kHz, like an MP3. The rip is a perfect copy of the disc, but the disc was most likely burned from MP3s.">Burned from MP3s</span>` : "");
     $("#alRows").innerHTML = r.tracks.map((t, i) => `<tr style="--i:${i}"><td class="mono muted" style="width:34px">${t.track || i + 1}</td>
-      <td><b>${esc(t.title || t.name)}</b>${multiArtist && t.artist ? `<div class="small muted">${esc(t.artist)}</div>` : ""}</td>
+      <td><b>${esc(t.title || t.name)}</b>${multiArtist && t.artist ? `<div class="small muted">${artistLink(t.artist)}</div>` : ""}</td>
       <td class="mono small muted" style="width:56px;text-align:right">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="small muted" style="width:120px">${esc(fmtq(t))}</td>
       <td style="width:120px"><div class="rowact">${favBtn(t.path, t.nsfw, t.title || t.name)}${markBtns(t.path, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title || t.name)}${playBtn(t.path, t.title || t.name)}</div></td></tr>`.replace("</b>", "</b>" + stkBadge(t))).join("") || `<tr><td class="muted">No tracks indexed for this folder yet.</td></tr>`;
@@ -8893,8 +8908,8 @@ function plStart(pick) {
   $("#plFavWrap").innerHTML = it.path ? favBtn(it.path, it.nsfw, it.name).replace('class="favb', 'class="ib favb') + markBtns(it.path, it.name).replaceAll('class="favb', 'class="ib favb') : "";
   $("#plShare").hidden = !canShareItem(it.kind === "video" ? "video" : "music", it.path);
   $("#plBig").hidden = $("#plUndock").hidden = it.kind !== "video"; $("#plEq").hidden = it.kind === "video";
-  $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, it.album].filter(Boolean).join(" — ") || it.path.split("/").slice(-3, -1).filter(x => !/^(_Unidentified|Floating songs)$/.test(x)).join(" / ")} · ${it.better ? `best copy: ${it.better}` : (it.ext || "").toUpperCase()}`;
-  if (plCx && it.artist) $("#plSub").textContent = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, (dkCass() || {}).name].filter((v, i, a) => v && a.indexOf(v) === i).join(" · ")}`;
+  $("#plSub").innerHTML = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist && artistLink(it.artist), it.album && esc(it.album)].filter(Boolean).join(" — ") || esc(it.path.split("/").slice(-3, -1).filter(x => !/^(_Unidentified|Floating songs)$/.test(x)).join(" / "))} · ${esc(it.better ? `best copy: ${it.better}` : (it.ext || "").toUpperCase())}`;
+  if (plCx && it.artist) $("#plSub").innerHTML = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, (dkCass() || {}).name].filter((v, i, a) => v && a.indexOf(v) === i).map((v, i) => i === 0 ? artistLink(v) : esc(v)).join(" · ")}`;
   $("#plPrev").disabled = $("#pmPrev").disabled = plStep(plI, -1) < 0; $("#plNext").disabled = $("#pmNext").disabled = plStep(plI, 1) < 0;
   plQualRender(it);
   setTimeout(() => { deckRender(); plDockApply(); lyrFollow(); });
@@ -9099,7 +9114,7 @@ function plDockApply() {
 function abPlRender() {
   if ($("#abPl").hidden) return;
   const it = plQ[plI], v = plEl(); if (!it) return;
-  $("#abPlT").textContent = it.name; $("#abPlS").textContent = $("#plSub").textContent;
+  $("#abPlT").textContent = it.name; $("#abPlS").innerHTML = $("#plSub").innerHTML;
   $("#abPlPP").innerHTML = v.paused ? DK_PLAY : DK_PAUSE; $("#abPlPP").setAttribute("aria-label", v.paused ? "Play" : "Pause");
   $("#abPlPrev").disabled = plI === 0; $("#abPlNext").disabled = plI >= plQ.length - 1;
   $("#abPlEq").classList.toggle("eqon", $("#plEq").classList.contains("eqon"));
