@@ -2296,7 +2296,12 @@ def api_identify(body):
         try: return json.load(open(cache))
         except Exception: return {"path": folder_rel, "tracks": None}
     if act == "apply":
-        return _identify_apply(folder_rel, full, body.get("items") or [], bool(body.get("song_only")))
+        r = _identify_apply(folder_rel, full, body.get("items") or [], bool(body.get("song_only")))
+        if r.get("applied") and not body.get("song_only"):      # songs first: a named song is filed like any other song
+            r["filed"] = _file_named(folder_rel)
+        return r
+    if act == "file":                                            # songs named earlier, still in _Unidentified
+        return {"ok": True, "filed": _file_named(folder_rel)}
     if not key: return {"state": "no-key"}
     files = sorted(f for f in os.listdir(full) if f.lower().endswith(AUDIO_EXT) and not f.startswith(".")) if os.path.isdir(full) else []
     only = set(body.get("files") or [])
@@ -2329,6 +2334,26 @@ def api_identify(body):
     media.audit("identify-songs", source=folder_rel, reason="%d of %d songs recognised by sound" % (heard, len(out)))
     _review_cache["v"] = None
     return dict(res, state="ok", heard=heard, total=len(out))
+
+
+def _file_named(folder_rel):
+    """Songs first: the named songs of a data disc's _Unidentified folder go to their own artist/album folders (each
+    song by its own name and album; one folder may hold several albums). Uses the same filing as Library › Sort
+    (moves inside the archive, audit-logged, audio checked by the tag writer). Returns how many were filed."""
+    m = re.search(r"(?:^|/)_Unidentified/((?:CD|DVD|BD)-\d+)(/|$)", folder_rel)
+    if not m: return 0
+    disc, pre = m.group(1), folder_rel.rstrip("/") + "/"
+    for _ in range(600):                                         # another filing is running: wait its turn (up to 10 min)
+        if _tidy_job.get("state") != "running": break
+        time.sleep(1)
+    else:
+        return 0
+    rows = {r["id"]: r for r in _tidy_rows(disc)[0]}
+    keep = {i for i, r in rows.items() if r["dest"].startswith(pre) and "/" not in r["dest"][len(pre):]}
+    if not keep: return 0
+    _tidy_job.clear(); _tidy_job.update(state="running", source=disc, phase="moving", done=0, total=len(keep), moved=0, tagged=0, failed=[], started=time.time())
+    _tidy_run(disc, rows, keep, {})
+    return _tidy_job.get("moved", 0)
 
 
 def _identify_apply(folder_rel, full, items, song_only=False):
@@ -3690,7 +3715,8 @@ TASK_KINDS = {   # kind -> (POST path, what it's called on Running now)
     "file-disc": ("/api/disc-name", "Filing"),
     "hear-disc": ("/api/disc", "Identifying by sound"),
     "hear-folder": ("/api/identify", "Identifying by sound"),
-    "save-names": ("/api/identify", "Saving names"),
+    "save-names": ("/api/identify", "Saving names and filing"),
+    "file-named": ("/api/identify", "Filing songs"),
 }
 
 
