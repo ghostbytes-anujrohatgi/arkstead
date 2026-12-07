@@ -36,12 +36,14 @@ It never deletes or moves your originals. It only ever copies, and every action 
 ```bash
 git clone https://github.com/ghostbytes-anujrohatgi/arkstead.git
 cd arkstead
-ARKSTEAD_ARCHIVE="/Volumes/YourDrive/Media Archive" python3.12 -I server.py
+python3.12 -I server.py
 ```
 
-Open http://127.0.0.1:8787. Arkstead keeps its own records (catalog, disc records, settings, logs) in `_system` inside the archive folder. You can move them from the Settings page later.
+Open http://127.0.0.1:8787. The first time, Arkstead asks where your archive is. Pick an existing folder, or a new empty one to start an archive (the drives that are plugged in are suggested). It never guesses, and it never moves or changes what's already in that folder.
 
-You can also keep the code at `<archive>/_system/archiver`, and it finds the archive by itself.
+Your choice is saved in `data-location.json` next to the code. That file is personal and git ignores it. Arkstead keeps its own records (catalog, disc records, settings, logs) in `_system` inside the archive folder, and you can move them from the Settings page later. Nothing about you, your archive or your discs lives in the code folder.
+
+To skip the question, set `ARKSTEAD_ARCHIVE="/Volumes/YourDrive/Media Archive"` (and optionally `ARKSTEAD_DATA` for the records). You can also keep the code at `<archive>/_system/archiver`, and it finds the archive by itself.
 
 The cover-cleanup helper and the QR code reader are written in Swift. Build them with:
 

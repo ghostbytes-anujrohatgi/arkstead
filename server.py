@@ -2628,6 +2628,125 @@ def _data_missing_server():
     ThreadingHTTPServer(("127.0.0.1", PORT), M).serve_forever()
 
 
+SETUP_REFUSE = ("/", "/System", "/Library", "/Applications", "/usr", "/bin", "/sbin", "/etc", "/private", "/var", "/tmp", "/opt", "/Volumes")
+
+
+def setup_check(path, create=False):
+    """First run: is this a sensible archive folder? Never guesses, never writes anything but the folder itself
+    (when asked to create it) and Arkstead's own _system folder inside it."""
+    path = os.path.expanduser(str(path or "").strip())
+    if not path: return {"ok": False, "why": "Type or pick a folder."}
+    if not os.path.isabs(path): return {"ok": False, "why": "Use a full path, starting with / (for example /Volumes/MyDrive/Media Archive)."}
+    path = os.path.normpath(path); real = os.path.realpath(path)
+    if real in SETUP_REFUSE or path in SETUP_REFUSE or real == os.path.realpath(os.path.expanduser("~")):
+        return {"ok": False, "why": "Pick a folder of its own, not the top of a drive's system area or your whole home folder."}
+    if os.path.realpath(HERE).startswith(real + os.sep) and os.path.basename(os.path.dirname(HERE)) != "_system":
+        return {"ok": False, "why": "That folder holds Arkstead's own code. Pick the folder for your media instead."}
+    if not os.path.isdir(path):
+        parent = os.path.dirname(path)
+        if not os.path.isdir(parent): return {"ok": False, "why": "Neither the folder nor the folder it would go in exists. Is the drive plugged in?"}
+        if not create: return {"ok": False, "missing": True, "why": "That folder doesn't exist yet. Tick “Create it” to make it."}
+        if not os.access(parent, os.W_OK): return {"ok": False, "why": "Arkstead can't create a folder there (no permission)."}
+        return {"ok": True, "path": path, "new": True, "summary": "A new, empty archive will be made here."}
+    if not os.access(path, os.W_OK): return {"ok": False, "why": "Arkstead can't write to that folder (no permission, or the drive is read-only)."}
+    try: tops = sorted(x for x in os.listdir(path) if not x.startswith("."))
+    except OSError as e: return {"ok": False, "why": "Can't read that folder: %s" % e.strerror}
+    known = [x for x in tops if x in ("Music", "Photos", "Videos", "Movies", "TV", "NSFW", "_Disc Images")]
+    if os.path.isdir(os.path.join(path, "_system")):
+        summary = "An existing Arkstead archive: its records in _system will be used as they are."
+    elif known:
+        summary = "Has %s. Arkstead adds its own _system folder here and leaves everything else as it is." % ", ".join(known)
+    elif tops:
+        summary = "Not empty (%d item%s). Arkstead only adds its _system folder and new archive folders; nothing here is moved or deleted." % (len(tops), "" if len(tops) == 1 else "s")
+    else:
+        summary = "An empty folder: a new archive starts here."
+    return {"ok": True, "path": path, "summary": summary}
+
+
+def setup_suggestions():
+    """Folders worth offering on the first-run page: drives that are plugged in, plus a folder in your home."""
+    out = []
+    try:
+        for v in sorted(os.listdir("/Volumes")):
+            full = os.path.join("/Volumes", v)
+            if v.startswith(".") or v in ("Recovery", "Preboot", "VM", "Update", "xarts", "iSCPreboot", "Hardware") or os.path.realpath(full) == "/" \
+                    or not os.path.isdir(full) or not os.access(full, os.W_OK): continue
+            sub = os.path.join(full, "Media Archive")
+            out.append({"path": sub if os.path.isdir(sub) else full + "/Media Archive", "label": v, "exists": os.path.isdir(sub)})
+    except OSError: pass
+    out.append({"path": os.path.join(os.path.expanduser("~"), "Media Archive"), "label": "Your home folder", "exists": os.path.isdir(os.path.expanduser("~/Media Archive"))})
+    return out
+
+
+def _setup_server():
+    """No archive configured yet: a small page that asks where it is, writes data-location.json beside the code
+    (never committed), then restarts as the full app."""
+    import paths
+    from http.server import BaseHTTPRequestHandler
+    page = r"""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Set up Arkstead</title>
+<style>:root{color-scheme:dark}body{font:16px/1.5 -apple-system,system-ui,sans-serif;background:#0b1220;color:#eef3fa;max-width:640px;margin:48px auto;padding:0 16px}
+h1{font-size:26px;margin:0 0 6px}p{color:#b7c3d6}code{background:#16223a;padding:1px 6px;border-radius:6px}
+.sug{display:flex;flex-direction:column;gap:6px;margin:14px 0}.sug button{all:unset;cursor:pointer;padding:10px 12px;border:1px solid #2a3a55;border-radius:10px;background:#111a2e}
+.sug button:hover,.sug button:focus-visible{border-color:#63b8f2}.sug small{color:#94a3bd;display:block}
+input[type=text]{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #2a3a55;background:#0c1424;color:inherit}
+.go{margin-top:16px;font:inherit;font-weight:600;padding:10px 18px;border:0;border-radius:10px;background:#63b8f2;color:#0b1220;cursor:pointer}.go:disabled{opacity:.45;cursor:default}
+#msg{min-height:24px;margin-top:10px}.bad{color:#f59f9f}.good{color:#7fd8bd}label.c{display:flex;gap:8px;align-items:center;margin-top:10px;color:#b7c3d6}</style>
+<h1>Where is your archive?</h1>
+<p>Arkstead keeps your media in one folder, usually on an external drive. Pick an existing archive, or a new empty folder to start one. Arkstead keeps its own records in <code>_system</code> inside it. You can move those later in Settings.</p>
+<div class=sug id=sug></div>
+<label for=p>Archive folder</label><input type=text id=p autocomplete=off spellcheck=false placeholder="/Volumes/MyDrive/Media Archive">
+<label class=c><input type=checkbox id=mk> Create it if it doesn't exist</label>
+<div id=msg></div><button class=go id=go disabled>Use this folder</button>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));let t;
+async function chk(){const r=await (await fetch("/check?create="+($("#mk").checked?1:0)+"&path="+encodeURIComponent($("#p").value))).json();
+ $("#msg").className=r.ok?"good":"bad";$("#msg").textContent=r.ok?r.summary:r.why;$("#go").disabled=!r.ok;}
+$("#p").oninput=()=>{clearTimeout(t);t=setTimeout(chk,250)};$("#mk").onchange=chk;
+fetch("/suggest").then(r=>r.json()).then(l=>{$("#sug").innerHTML=l.map(x=>`<button data-p="${esc(x.path)}"><b>${esc(x.label)}</b><small>${esc(x.path)}${x.exists?" · already there":""}</small></button>`).join("");
+ $("#sug").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("#p").value=b.dataset.p;$("#mk").checked=true;chk()}});
+$("#go").onclick=async()=>{$("#go").disabled=true;$("#msg").className="";$("#msg").textContent="Starting Arkstead…";
+ const r=await fetch("/setup",{method:"POST",headers:{"Content-Type":"application/json","X-Archive":"1"},body:JSON.stringify({path:$("#p").value,create:$("#mk").checked})});
+ const j=await r.json().catch(()=>({}));if(!r.ok){$("#msg").className="bad";$("#msg").textContent=j.why||"That didn't work.";$("#go").disabled=false;return}
+ const wait=async()=>{try{const h=await fetch("/api/health");if(h.ok)return location.replace("/")}catch(e){}setTimeout(wait,700)};setTimeout(wait,900)};
+</script>"""
+
+    class M(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def _local(self):
+            return (self.headers.get("Host") or "").split(":")[0] in ("127.0.0.1", "localhost")
+        def _json(self, code, d):
+            b = json.dumps(d).encode(); self.send_response(code); self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b)
+        def do_GET(self):
+            if not self._local(): return self._json(403, {"why": "forbidden"})
+            u = urlparse(self.path); qs = parse_qs(u.query)
+            if u.path == "/check": return self._json(200, setup_check((qs.get("path") or [""])[0], (qs.get("create") or ["0"])[0] == "1"))
+            if u.path == "/suggest": return self._json(200, setup_suggestions())
+            if u.path.startswith("/api/"): return self._json(503, {"setup": True})
+            b = page.encode(); self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b)
+        def do_POST(self):
+            if self.path != "/setup" or not self._local() or self.headers.get("X-Archive") != "1":
+                self.close_connection = True; return self._json(403, {"why": "forbidden"})
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+            r = setup_check(body.get("path"), bool(body.get("create")))
+            if not r["ok"]: return self._json(400, r)
+            if r.get("new"): os.makedirs(r["path"])
+            tmp = paths.LOCATION_FILE + ".tmp"
+            with open(tmp, "w") as f: json.dump({"archive": r["path"]}, f, indent=1)
+            os.replace(tmp, paths.LOCATION_FILE)
+            print("archive set to %s; restarting" % r["path"], flush=True)
+            self._json(200, {"ok": True}); self.wfile.flush()
+            self.server.server_close()
+            os.execv(sys.executable, [sys.executable, "-I", os.path.join(HERE, "server.py")])
+    try: srv = ThreadingHTTPServer(("127.0.0.1", PORT), M)
+    except OSError as e:
+        if e.errno == 48: sys.exit("Something is already using port %d (use PORT=8788 to pick another)" % PORT)
+        raise
+    print("Arkstead isn't set up yet. Open http://127.0.0.1:%d to choose your archive folder." % PORT, flush=True)
+    srv.serve_forever()
+
+
 # ---------------------------------------------------------------- trash, favorites, data-disc tidy
 TOPS_LOCKED = {"Music", "Music/CD", "Music/Hi-Res", "Music/MP3", "Videos", "Photos", "NSFW", "Movies", "TV", "Books", "Software", "Documents"}
 
@@ -3687,11 +3806,12 @@ POST.update({"/api/virtualcds": api_virtualcds_post})     # Jobs page: one job's
 
 if __name__ == "__main__":
     import paths as _paths
-    if not _paths.CONFIGURED:
-        sys.exit("Arkstead doesn't know where your archive is yet.\n"
-                 "Start it with:  ARKSTEAD_ARCHIVE=\"/Volumes/YourDrive/Media Archive\" python3.12 -I server.py\n"
-                 "(or keep the code in <archive>/_system/archiver and it finds the archive by itself).")
+    if not _paths.CONFIGURED: _setup_server()      # first run: ask where the archive is (or set ARKSTEAD_ARCHIVE)
     if not _paths.available(): _data_missing_server()
+    import archiver as _ar
+    if not os.path.exists(_ar.DB_PATH): _ar.db().close()        # a new archive: empty catalog, so pages can read it before the first scan
+    if not os.path.exists(os.path.join(SYSTEM, "discs.db")):
+        import discstation as _ds; _ds.db().close()               # and an empty disc record (the station makes it too)
     try:
         srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
     except OSError as e:
