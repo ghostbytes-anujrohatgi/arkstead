@@ -627,7 +627,7 @@ def _rip_audio(c, disc_id, dev, disc_log):
     if rel:
         year = (rel["date"] or "")[:4]
         album = rel["title"] + (" (Disc %d)" % rel["disc"] if rel["discs"] > 1 else "")
-        folder = "%s%s" % ((year + " - ") if year else "", archiver.clean(album))
+        import ruleset; folder = ruleset.album_folder(album, year, "", rel["artist"])     # your ruleset's album folder name
         dest_rel = "Music/CD/%s/%s" % (archiver.clean(rel["artist"]), folder)   # bit-perfect rips of your own discs
     else:
         dest_rel = "Music/CD/_Unidentified/%s" % disc_id
@@ -1372,7 +1372,8 @@ def cmd_name(disc_id, artist, album, year=None, conductor=None):
     if row["state"] == "working": sys.exit("%s is still being ripped — try again when it finishes" % disc_id)
     if not row["dest"] or not os.path.isdir(os.path.join(ARCHIVE, row["dest"])): sys.exit("%s: no ripped folder" % disc_id)
     old_rel = row["dest"]; old = os.path.join(ARCHIVE, old_rel)
-    new_rel = "Music/CD/%s/%s%s" % (archiver.clean(artist), (year + " - ") if year else "", archiver.clean(album))
+    import ruleset
+    new_rel = "Music/CD/%s/%s" % (archiver.clean(artist), ruleset.album_folder(album, year, "", artist))
     new = os.path.join(ARCHIVE, new_rel)
     if os.path.normpath(new) != os.path.normpath(old) and os.path.exists(new):
         sys.exit("target already exists: %s" % new_rel)

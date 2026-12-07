@@ -227,6 +227,14 @@ dialog input{width:100%}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .tile{background:var(--sunk);border-radius:14px;padding:12px 14px;min-width:0}.tile b{display:block;font-size:22px;font-weight:700}.tile span{font-size:12px;color:var(--muted)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.rut tr.on td{background:var(--sunk)}.rut tr.ruedit td{background:var(--sunk);border-top:0}
+.rubox{display:flex;flex-direction:column;gap:12px;padding:6px 0 4px}
+.rufield{display:flex;flex-direction:column;gap:4px;font-size:13px}.rufield>span{font-weight:600}.rufield input:not([type=checkbox]),.rufield select{max-width:420px}
+.rucheck{flex-direction:row;align-items:center;gap:8px;font-weight:600}
+.ruex{display:flex;gap:6px;flex-wrap:wrap}.ruex .chip{font-family:var(--mono,ui-monospace,monospace);font-size:11.5px}
+.ruout{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:13px}.ruout ul{margin:4px 0 0;padding-left:18px}
+.ruvers{display:flex;flex-direction:column;gap:6px;margin-top:10px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
+.ruv{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto;gap:10px;align-items:center}.ruv.on b{color:var(--accent)}
 .libbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.libbar #libQ{flex:1 1 260px;max-width:420px;min-width:180px}
 .libbar #libShelves:empty{display:none}
 .lsq{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.lsq .chip{cursor:pointer}
@@ -2426,8 +2434,11 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
   <!-- ======== Rules ======== -->
   <section class="card span12 guard" data-page="rules"><h2 style="color:var(--warn)">Guardrails · built in for everyone, can't be turned off by a ruleset or an AI</h2><div class="chips" id="ruGuard"></div></section>
   <section class="card span8" data-page="rules">
-    <div class="row"><h2 style="margin:0">Current rules · first match wins</h2><span class="chip">read-only · editable ruleset coming next</span></div>
-    <div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>#</th><th>Rule</th><th>When</th><th>Then</th></tr></thead><tbody id="ruRows"></tbody></table></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><h2 style="margin:0">Your rules</h2><span id="ruVer" class="chip"></span><span style="flex:1"></span><button class="small" id="ruVersBtn" aria-expanded="false">Versions…</button></div>
+    <p class="small muted" style="margin:6px 0 0">Where new files go. Rules never match the same file twice, so their order doesn't matter. A change applies to the next plan you build; renaming what's already in the archive is a separate step you confirm, and it can be undone in Decisions.</p>
+    <div id="ruVers" hidden class="ruvers"></div>
+    <div id="ruRename" hidden></div>
+    <div class="tablewrap" style="margin-top:12px"><table class="rut"><thead><tr><th>#</th><th>Rule</th><th>When</th><th>Then</th><th></th></tr></thead><tbody id="ruRows"></tbody></table></div>
   </section>
   <section class="card span4" data-page="rules" style="border-color:var(--live)">
     <div class="row"><h2 style="margin:0">Special handling · NSFW / private</h2><span class="chip">your settings</span></div>
@@ -5813,10 +5824,101 @@ function rbCells(r) {
 }
 
 // ---------- Rules ----------
+// ---------- Rules: edit one rule, preview what it would change, save as a new version ----------
+let ruData = null, ruEdit = null, ruDraft = null, ruPrev = null;
+const RU_LABEL = { "on.lossless": "Copy new lossless music", "on.lossy": "Copy new lossy music (MP3, AAC…)", "on.photos": "Copy new photos", "on.videos": "Copy new home videos",
+  music_album: "Album folder name", low_kbps: "Low-bitrate cut-off (kbps)", photos: "Photo folders under Photos/", videos: "Video folders under Videos/Home/",
+  sidecars: "Keep covers, rip logs and cue sheets with their album", not_media: "Documents and other files" };
+const ruGet = (r, k) => k.startsWith("on.") ? r.on[k.slice(3)] : r[k];
+function ruSet(r, k, v) { if (k.startsWith("on.")) r.on[k.slice(3)] = v; else r[k] = v; }
+function ruSample(pat) {        // how a pattern names a few albums (the server does the real naming)
+  const fill = (a, y, q) => pat.replace(/\{(\w+)\}/g, (_, t) => ({ album: a, year: y, quality: q ? `[${q}]` : "", artist: "The Band" })[t] ?? "")
+    .replace(/\(\s*\)|\[\s*\]/g, "").replace(/\s*([-–_,.])(\s*[-–_,.])+\s*/g, " $1 ").replace(/^[\s\-–_,.]+|[\s\-–_,.]+$/g, "").replace(/\s{2,}/g, " ").trim();
+  return [fill("Abbey Road", "1969", "FLAC 24-96"), fill("Greatest Hits", "", "")];
+}
+function ruField(k) {
+  const v = ruGet(ruDraft, k), id = "ruf_" + k.replace(".", "_");
+  if (typeof v === "boolean") return `<label class="rufield rucheck"><input type="checkbox" id="${id}" data-ruf="${k}" ${v ? "checked" : ""}> ${RU_LABEL[k]}</label>`;
+  if (k === "not_media") return `<label class="rufield"><span>${RU_LABEL[k]}</span><select id="${id}" data-ruf="${k}"><option value="skip" ${v === "skip" ? "selected" : ""}>Leave them in the source</option><option value="copy" ${v === "copy" ? "selected" : ""}>Copy to Documents/&lt;source&gt;/…</option></select></label>`;
+  if (k === "low_kbps") return `<label class="rufield"><span>${RU_LABEL[k]}</span><input type="number" min="64" max="320" step="8" id="${id}" data-ruf="${k}" value="${esc(v)}" style="width:110px"><small class="muted">Lossy albums averaging under this are listed in Re-buy as low quality.</small></label>`;
+  const ex = k === "music_album" ? ruData.album_examples : ruData.date_examples;
+  const tokens = k === "music_album" ? "{album} {year} {quality} {artist}" : "{yyyy} {mm} {dd} · use / for a sub-folder";
+  return `<label class="rufield"><span>${RU_LABEL[k]}</span><input id="${id}" data-ruf="${k}" value="${esc(v)}" spellcheck="false" autocomplete="off" class="mono">
+    <small class="muted">Parts: ${esc(tokens)}</small><span class="ruex">${ex.map(x => `<button type="button" class="chip ${x === v ? "on" : ""}" data-ruex="${k}|${esc(x)}">${esc(x)}</button>`).join("")}</span>
+    ${k === "music_album" ? `<small class="muted" data-rusample>Makes: ${ruSample(v).map(x => `<span class="mono">${esc(x)}</span>`).join(" · ")}</small>` : ""}</label>`;
+}
+function ruPrevHtml(p) {
+  const block = (t, x, unit) => x.n ? `<div><b>${num(x.n)} ${unit} would be named differently</b> in the archive (only if you rename them after saving):<ul class="small">${x.samples.map(m => `<li><span class="mono muted">${esc(m.from)}</span> → <span class="mono">${esc(m.to)}</span></li>`).join("")}${x.n > x.samples.length ? `<li class="muted">and ${num(x.n - x.samples.length)} more</li>` : ""}</ul></div>` : "";
+  const parts = [block("albums", p.albums, "album folders"), block("photos", p.photos, "photos"), block("videos", p.videos, "home videos"),
+    p.low.to_low || p.low.from_low ? `<div><b>Re-buy:</b> ${p.low.to_low ? `${num(p.low.to_low)} album${p.low.to_low === 1 ? "" : "s"} would count as low quality` : ""}${p.low.to_low && p.low.from_low ? "; " : ""}${p.low.from_low ? `${num(p.low.from_low)} would no longer` : ""}.</div>` : "",
+    ...p.notes.map(n => `<div>${esc(n)}</div>`)].filter(Boolean);
+  return parts.length ? parts.join("") : `<div class="muted">This changes nothing in the archive today; it only affects new copies.</div>`;
+}
+function rlRender() {
+  const r = ruData, rs = r.ruleset, cur = rs.versions.find(v => v.v === rs.active) || {};
+  $("#ruVer").textContent = `Ruleset v${rs.active}${cur.note ? " · " + cur.note : ""}`;
+  $("#ruRows").innerHTML = r.rules.map(x => {
+    const row = `<tr${ruEdit === x.n ? ' class="on"' : ""}><td class="mono muted">${x.n}</td><td><b>${esc(x.name)}</b>${x.tag ? ` <span class="chip live">special handling</span>` : ""}${x.edit ? "" : ` <span class="chip" title="${x.n <= 3 ? "A guardrail: the same for everyone, and no ruleset or assistant can change it" : "Handled by the disc station"}">${x.n <= 3 ? "locked" : "built in"}</span>`}</td><td class="small muted">${esc(x.when)}</td><td class="small">${esc(x.then)}</td>
+      <td>${x.edit ? `<button class="small" data-ruedit="${x.n}" aria-expanded="${ruEdit === x.n}">${ruEdit === x.n ? "Close" : "Edit"}</button>` : ""}</td></tr>`;
+    if (ruEdit !== x.n) return row;
+    return row + `<tr class="ruedit"><td></td><td colspan="4"><div class="rubox">${x.edit.map(ruField).join("")}
+      ${x.edit.includes("music_album") && x.n !== 4 ? `<p class="small muted" style="margin:0">The album folder name is shared by CD rips, lossless and lossy music, so every shelf stays the same shape.</p>` : ""}
+      <label class="rufield"><span>Note for this version (optional)</span><input id="ruNote" maxlength="120" placeholder="e.g. year after the album"></label>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button id="ruPreview">Preview</button><button class="primary" id="ruSave" ${ruPrev ? "" : "disabled"} title="${ruPrev ? "" : "Preview first"}">Save as v${Math.max(...rs.versions.map(v => v.v)) + 1}</button><button id="ruCancel">Cancel</button></div>
+      <div id="ruOut" class="ruout"${ruPrev ? "" : " hidden"}>${ruPrev ? ruPrevHtml(ruPrev) : ""}</div></div></td></tr>`;
+  }).join("");
+  $("#ruVers").innerHTML = `<div class="small muted">Each saved change is a version. Switching back changes the rules for new copies; nothing is deleted.</div>` +
+    rs.versions.slice().reverse().map(v => `<div class="ruv${v.v === rs.active ? " on" : ""}"><b>v${v.v}</b><span class="small">${esc(v.note || (v.v === 1 ? "Default" : ""))}</span><span class="small muted">${v.at ? when(v.at) : "built in"}</span>
+      ${v.v === rs.active ? `<span class="chip ok">in use</span>` : `<button class="small" data-ruuse="${v.v}">Preview and use…</button>`}</div>`).join("") + `<div id="ruUseOut"></div>`;
+}
+async function ruRenameCheck() {
+  const out = [];
+  for (const [k, t] of [["music", "album folder"], ["photos", "photo"], ["videos", "home video"]]) {
+    try { const r = await post("/api/rules", { action: "rename", kind: k, dry: true }, { quiet: true }); if (r.n) out.push([k, t, r]); } catch (e) {}
+  }
+  const box = $("#ruRename"); box.hidden = !out.length;
+  box.innerHTML = out.map(([k, t, r]) => `<div class="banner busy" style="margin:10px 0 0"><b>${num(r.n)} ${t}${r.n === 1 ? "" : "s"} in the archive ${r.n === 1 ? "is" : "are"} still named the old way.</b>
+    <span class="small">For example <span class="mono">${esc(r.samples[0].old.split("/").slice(-2).join("/"))}</span> → <span class="mono">${esc(r.samples[0].new.split("/").slice(-2).join("/"))}</span>. Renaming is a move on the same drive: the files aren't changed, and plays, favorites, cassettes and views follow. You can undo it in Decisions.</span>
+    <button class="small primary" data-rurename="${k}" data-run="${r.n}">Rename ${num(r.n)} now…</button></div>`).join("");
+}
+document.addEventListener("click", async e => {
+  const ed = e.target.closest("[data-ruedit]");
+  if (ed) { const n = +ed.dataset.ruedit; ruEdit = ruEdit === n ? null : n; ruDraft = JSON.parse(JSON.stringify(ruData.ruleset.rules)); ruPrev = null; return rlRender(); }
+  const ex = e.target.closest("[data-ruex]");
+  if (ex) { const [k, v] = ex.dataset.ruex.split(/\|(.*)/s); ruSet(ruDraft, k, v); ruPrev = null; const keep = $("#ruNote") ? $("#ruNote").value : ""; rlRender(); if ($("#ruNote")) $("#ruNote").value = keep; return; }
+  if (e.target.id === "ruCancel") { ruEdit = null; ruPrev = null; return rlRender(); }
+  if (e.target.id === "ruPreview") {
+    try { ruPrev = await post("/api/rules", { action: "preview", rules: ruDraft }); const keep = $("#ruNote").value; rlRender(); $("#ruNote").value = keep; }
+    catch (err) { alert(err.message); } return; }
+  if (e.target.id === "ruSave") {
+    if (!ruPrev || !confirm("Save these rules as a new version? New copies will follow them from the next plan you build. Nothing in the archive moves now.")) return;
+    try { const r = await post("/api/rules", { action: "save", rules: ruDraft, note: $("#ruNote").value }); toast(`Saved as ruleset v${r.version}`); ruEdit = null; ruPrev = null; return loadRules(); }
+    catch (err) { alert(err.message); } return; }
+  if (e.target.id === "ruVersBtn") { const v = $("#ruVers"); v.hidden = !v.hidden; e.target.setAttribute("aria-expanded", String(!v.hidden)); return; }
+  const use = e.target.closest("[data-ruuse]");
+  if (use) { const v = +use.dataset.ruuse, ver = ruData.ruleset.versions.find(x => x.v === v);
+    try { const p = await post("/api/rules", { action: "preview", rules: ver.rules });
+      $("#ruUseOut").innerHTML = `<div class="ruout"><b>Switching to v${v}:</b>${ruPrevHtml(p)}<div class="row" style="gap:8px;margin-top:8px"><button class="primary small" data-ruusego="${v}">Use v${v}</button><button class="small" data-ruusex>Cancel</button></div></div>`; }
+    catch (err) { alert(err.message); } return; }
+  if (e.target.closest("[data-ruusex]")) { $("#ruUseOut").innerHTML = ""; return; }
+  const go = e.target.closest("[data-ruusego]");
+  if (go) { try { await post("/api/rules", { action: "use", version: +go.dataset.ruusego }); toast(`Ruleset v${go.dataset.ruusego} is in use`); return loadRules(); } catch (err) { alert(err.message); } return; }
+  const rn = e.target.closest("[data-rurename]");
+  if (rn) { const k = rn.dataset.rurename, n = +rn.dataset.run;
+    if (!confirm(`Rename ${num(n)} ${k === "music" ? "album folders" : k === "photos" ? "photos into new date folders" : "home videos into new date folders"} to match your rules? The files themselves aren't changed, and you can undo this in Decisions.`)) return;
+    try { const r = await post("/api/rules", { action: "rename", kind: k }, { label: "Renaming…" });
+      toast(`Renamed ${num(r.moved)}${r.n_failed ? ` · ${num(r.n_failed)} couldn't be (${r.failed[0].why})` : ""}`); loadRules(); }
+    catch (err) { alert(err.message); } return; }
+});
+document.addEventListener("input", e => { const f = e.target.closest("[data-ruf]"); if (!f || !ruDraft) return;
+  const k = f.dataset.ruf; ruSet(ruDraft, k, f.type === "checkbox" ? f.checked : k === "low_kbps" ? +f.value : f.value); ruPrev = null;
+  const sv = $("#ruSave"); if (sv) { sv.disabled = true; sv.title = "Preview first"; } const o = $("#ruOut"); if (o) o.hidden = true;
+  if (k === "music_album") { const s = document.querySelector("[data-rusample]"); if (s) s.innerHTML = "Makes: " + ruSample(f.value).map(x => `<span class="mono">${esc(x)}</span>`).join(" · "); } });
+document.addEventListener("change", e => { const f = e.target.closest("[data-ruf]"); if (f && (f.type === "checkbox" || f.tagName === "SELECT")) f.dispatchEvent(new Event("input", { bubbles: true })); });
 async function loadRules() {
   const r = await get("/api/rules");
   $("#ruGuard").innerHTML = r.guardrails.map(g => `<span class="chip warn">${esc(g)}</span>`).join("");
-  $("#ruRows").innerHTML = r.rules.map(x => `<tr><td class="mono muted">${x.n}</td><td><b>${esc(x.name)}</b>${x.tag ? ` <span class="chip live">special handling</span>` : ""}</td><td class="small muted">${esc(x.when)}</td><td class="small">${esc(x.then)}</td></tr>`).join("");
+  ruData = r; rlRender(); ruRenameCheck();
   const sp = r.special;
   const row = (label, on, opts = "") => `<label style="display:flex;justify-content:space-between;gap:10px;align-items:center">${label}<input type="checkbox" ${on ? "checked" : ""} ${opts}></label>`;
   $("#ruSpecial").innerHTML =

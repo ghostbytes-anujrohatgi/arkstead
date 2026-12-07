@@ -5,6 +5,7 @@ Nothing here writes anywhere. server.py registers these in its GET table.
 import csv, json, os, re, sqlite3, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+import ruleset  # noqa: E402  (album folder names, bitrate cut-off)
 from paths import SYSTEM, ARCHIVE  # noqa: E402
 AUDIT = os.path.join(SYSTEM, "logs", "audit.jsonl")
 DISCS_DB = os.path.join(SYSTEM, "discs.db")
@@ -283,11 +284,9 @@ def _album_list():
                 files = os.listdir(p)
                 tracks = sum(1 for f in files if f.lower().endswith(AUDIO_EXTS))
                 if not tracks and any(t[1].startswith(p + os.sep) for t in todo): continue    # only holds sub-albums
-                m = re.match(r"^(\d{4}) - (.*)$", alb)
-                year, title = (m.group(1), m.group(2)) if m else ("", alb)
-                tag = ""
-                t = re.search(r"\s\[([^\]]+)\]$", title)
-                if t: tag, title = t.group(1), title[:t.start()]
+                head, _, rest = alb.partition(" / ")            # a sub-album inside an album folder keeps its parent's year
+                year, title, tag = ruleset.parse_album_folder(head)
+                if rest: title, tag = title + " / " + rest, ""
                 cover = next((c for c in COVER_NAMES if os.path.exists(os.path.join(p, c))), "")
                 out.append({"shelf": shelf, "artist": artist, "album": title, "year": year, "tag": tag, "tracks": tracks,
                             "path": os.path.relpath(p, ARCHIVE), "cover": os.path.join(os.path.relpath(p, ARCHIVE), cover) if cover else "",
@@ -381,6 +380,12 @@ INDEX_DB = os.path.join(SYSTEM, "index.db")
 LOW_KBPS, GOOD_KBPS = 192, 256       # under 192 kbps average: re-buy · 192-255: worth upgrading · 256+: good
 
 
+def _low():
+    """The low-bitrate cut-off from your ruleset (Rules page); 192 kbps unless you changed it."""
+    try: return ruleset.active()["low_kbps"]
+    except Exception: return LOW_KBPS
+
+
 def _rebuy_rows():
     """Every music album in the archive with its quality, straight from the live search index
     (the old CSV report was written once at import time and missed albums and later imports)."""
@@ -410,7 +415,7 @@ def _rebuy_rows():
                 tier, cand = ("hi-res" if hires else "lossless"), "no"
             else:
                 a = round(avg or 0)
-                tier = "low" if a < LOW_KBPS or (mn or 999) < 128 else "ok" if a < GOOD_KBPS else "good"
+                tier = "low" if a < _low() or (mn or 999) < 128 else "ok" if a < GOOD_KBPS else "good"
                 cand = {"low": "yes", "ok": "upgrade"}.get(tier, "no")
             rows.append({"tier": tier, "rebuy_candidate": cand, "artist": artist or "", "album": album or os.path.basename(folder),
                          "year": year or "", "codec": exts.upper().replace(",", "/"), "kbps_avg": str(round(avg)) if avg and not lossless else "",
@@ -427,7 +432,7 @@ def api_rebuy(_):
     rows = _rebuy_rows()
     tiers = {}
     for r in rows: tiers[r["tier"]] = tiers.get(r["tier"], 0) + 1
-    return {"tiers": tiers, "rows": rows, "file": "live from the archive index", "low_kbps": LOW_KBPS, "good_kbps": GOOD_KBPS}
+    return {"tiers": tiers, "rows": rows, "file": "live from the archive index", "low_kbps": _low(), "good_kbps": GOOD_KBPS}
 
 
 # ------------------------------------------------------------------ rules (current behaviour, read-only)
@@ -451,10 +456,28 @@ RULES = [
 def api_rules(_):
     try: s = json.load(open(SETTINGS))
     except Exception: s = {}
-    return {"guardrails": GUARDRAILS,
-            "rules": [{"n": i + 1, "name": a, "when": b, "then": c, "tag": d} for i, (a, b, c, d) in enumerate(RULES)],
+    rs = ruleset.state(); r = rs["rules"]
+    alb = r["music_album"].replace("{", "").replace("}", "").replace("album", "Album").replace("year", "Year").replace("quality", "[quality]").replace("artist", "Artist")
+    ph, vi = (x.replace("{yyyy}", "YYYY").replace("{mm}", "MM").replace("{dd}", "DD") for x in (r["photos"], r["videos"]))
+    off = lambda k, t: t if r["on"][k] else "skip (turned off in your ruleset)"
+    rows = [
+        ("Already in archive", "same sha256 as a file already archived", "mark duplicate, don't copy", "", None),
+        ("System & torrent junk", ".DS_Store, Thumbs.db, desktop.ini, ._ files, padding files", "skip", "", None),
+        ("NSFW", "source's NSFW folders, or a disc flagged NSFW", "→ NSFW/ · special handling", "special", None),
+        ("Own CD rip", "ripped by the disc station", "→ Music/CD/Artist/" + alb, "", ["music_album"]),
+        ("Lossless audio", "FLAC / ALAC / WAV / AIFF, not an own rip", off("lossless", "→ Music/Hi-Res/Artist/" + alb), "", ["on.lossless", "music_album"]),
+        ("Lossy audio", "MP3 / AAC / OGG", off("lossy", "→ Music/MP3/Artist/" + alb + " · under %d kbps → re-buy report" % r["low_kbps"]), "", ["on.lossy", "music_album", "low_kbps"]),
+        ("Album extras", "cover art, rip logs, cue sheets next to an album", "→ with the album" if r["sidecars"] else "skip", "", ["sidecars"]),
+        ("Photos", "JPEG / HEIC / RAW / PNG photos", off("photos", "→ Photos/" + ph + " (capture date)"), "", ["on.photos", "photos"]),
+        ("Home videos", "MOV / MP4 / AVI from phones and cameras", off("videos", "→ Videos/Home/" + vi), "", ["on.videos", "videos"]),
+        ("Other files", "documents and anything else", "→ Documents/<source>/…" if r["not_media"] == "copy" else "skip (left in the source)", "", ["not_media"]),
+        ("Data disc", "CD-ROM / DVD-ROM", "→ disc image (ISO) + a plan to review", "", None),
+        ("Video DVD", "DVD-Video", "→ main feature MKV + extras · keep disc image", "", None),
+    ]
+    return {"guardrails": GUARDRAILS, "ruleset": rs, "album_examples": ruleset.ALBUM_EXAMPLES, "date_examples": ruleset.DATE_EXAMPLES,
+            "rules": [{"n": i + 1, "name": a, "when": b, "then": c, "tag": d, "edit": e} for i, (a, b, c, d, e) in enumerate(rows)],
             "special": {"keep_out_of_media_servers": True, "own_folder": True,
                         "drop_dvd_image_after_verify": s.get("delete_image_nsfw", True) is not False,
                         "hide_names_in_app": None, "leave_out_of_cloud": False},
             "harmless": [{"pattern": p, "why": w} for p, w in HARMLESS],
-            "editable": False}
+            "editable": True}

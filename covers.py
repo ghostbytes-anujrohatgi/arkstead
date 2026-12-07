@@ -154,7 +154,8 @@ def online(album, artist=None, title=None):
     _album_dir(album)
     if not title:
         parts = (album or "").strip("/").split("/")
-        title = re.sub(r"^\d{4} - ", "", parts[-1]); artist = artist or (parts[-2] if len(parts) > 1 else "")
+        import ruleset
+        title = ruleset.parse_album_folder(parts[-1])[1]; artist = artist or (parts[-2] if len(parts) > 1 else "")
     title = re.sub(r"\s*\[[^\]]*\]$", "", title or "")
     out = []
     for c in onlinelookup.deezer(artist or "", title, limit=3) + onlinelookup.itunes(artist or "", title, limit=3):

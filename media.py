@@ -82,7 +82,10 @@ def tier(codec, bits, rate, kbps, ext):
     if lossless:
         return "hires" if (bits or 16) >= 24 or (rate or 44100) > 48000 else "lossless"
     k = kbps or 0
-    return "good" if k >= 256 else "ok" if k >= 192 else "low" if k else None
+    try:
+        import ruleset; low = ruleset.active()["low_kbps"]
+    except Exception: low = 192
+    return "good" if k >= 256 else "ok" if k >= low else "low" if k else None
 
 
 def _tags(d):
@@ -156,9 +159,10 @@ def row_for(rel, st):
             fp = r["folder"].split("/")
             if len(fp) >= 4 and not fp[2].startswith("_") and fp[3] != "Floating songs" and not DISC_ID.match(fp[3]):
                 r["artist"] = r["artist"] or fp[2]
-                m = re.match(r"(\d{4}) - (.*)", fp[3])
-                r["album"] = r["album"] or (m.group(2) if m else fp[3])
-                r["year"] = r["year"] or (m.group(1) if m else None)
+                import ruleset
+                y, al, _t = ruleset.parse_album_folder(fp[3])
+                r["album"] = r["album"] or al
+                r["year"] = r["year"] or y or None
     return r
 
 

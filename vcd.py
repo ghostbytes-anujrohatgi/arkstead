@@ -185,7 +185,8 @@ def file_mix(did, name, artist, year, tracks, src_rel, log=print):
         if not f: recs.append(row); continue
         old_rel = os.path.join(src_rel, f); row["path"] = old_rel
         if album and art:
-            dest_dir = "Music/CD/%s/%s%s" % (_ar.clean(art), (ayear + " - ") if ayear else "", _ar.clean(album))
+            import ruleset
+            dest_dir = "Music/CD/%s/%s" % (_ar.clean(art), ruleset.album_folder(album, ayear, "", art))
             dest_rel = os.path.join(dest_dir, "%s.flac" % _ar.clean(title, 120))
             if os.path.exists(os.path.join(ARCHIVE, dest_rel)):
                 b = dest_rel[:-5]; k = 2
