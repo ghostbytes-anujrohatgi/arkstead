@@ -1275,8 +1275,17 @@ def api_reveal(body):
     p = str(body.get("path", ""))
     p = os.path.realpath(p if os.path.isabs(p) else os.path.join(ARCHIVE, p))     # a path inside the archive may be given relative to it
     ok = [os.path.realpath(x) for x in (ARCHIVE, media.VIEWS_ROOT)]
+    try:                                    # also a view's own destination folder, and a plugged-in player or card
+        ok += [os.path.realpath(media.view_root(v)) for v in media.load_views()]
+    except Exception:
+        pass
+    try:
+        import devices
+        ok += [os.path.realpath(d["mount"]) for d in devices.status().get("devices", []) if d.get("mount")]
+    except Exception:
+        pass
     if not any(p == r or p.startswith(r + os.sep) for r in ok) or not os.path.exists(p):
-        raise ValueError("can only show folders in the archive or Views")
+        raise ValueError("can only show folders in the archive, a view's folder or a plugged-in player")
     subprocess.Popen(["open", p] if os.path.isdir(p) else ["open", "-R", p])
     return {"ok": True}
 

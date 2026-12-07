@@ -1481,6 +1481,11 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .abpl{flex:0 0 auto;position:relative;display:flex;align-items:center;gap:2px;padding:3px 8px 5px 4px;border-radius:14px;background:var(--sunk);border:1.5px solid var(--accent);min-height:42px;width:min(380px,30vw);min-width:0;overflow:hidden;animation:abplIn .42s cubic-bezier(.2,1.2,.4,1)}
 .abpl[hidden]{display:none}
 .abcov,.plbardock,.abcass{display:none}
+.dtwrap{display:block;position:relative;width:150px}.dtwrap>.dtile{width:100%}
+.dtplay{position:absolute;z-index:1;top:6px;right:6px;width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;opacity:.92;transform:none!important}
+.dtplay svg{width:13px;height:13px;fill:currentColor;stroke:none}
+.dtplay:hover{opacity:1}
+.vplay{display:inline-flex;align-items:center;gap:3px;height:22px;min-height:22px;padding:0 8px 0 6px;margin:2px 4px 2px 0;border-radius:999px;border:0;background:var(--accent);color:var(--accent-ink);font-size:11.5px;font-weight:650;vertical-align:middle;transform:none!important}.vplay svg{width:11px;height:11px}
 @keyframes abplIn{from{transform:translateY(-130%);opacity:0}}
 .abpl .ib{width:30px;height:30px;min-height:30px;flex:0 0 30px;padding:0;border:0;background:none;color:var(--muted);transform:none!important}
 .abpl .ib:hover{color:var(--ink)}.abpl .ib:disabled{opacity:.35}
@@ -7118,6 +7123,20 @@ function vCell(t, split) {
   const tip = ent.map(([l, n]) => `${l} ${num(n)} (${Math.round(100 * n / tot)}%)`).join(", ");
   return `<td class="dc"><button type="button" class="dcb" data-vpop="${esc(JSON.stringify({ t: t.k, e: ent }))}" title="${esc(t.label)}: ${esc(tip)}" aria-label="${esc(t.label)}: ${esc(tip)}. Show the breakdown"><b style="color:${t.c}">${shortN(tot)}</b><span class="ul">${ent.map(([l, n], i) => `<i style="width:${(100 * n / tot).toFixed(1)}%;background:${vSplitColor(l, i)}"></i>`).join("")}</span></button></td>`;
 }
+// Play a view: its songs in folder order (the player holds up to 200)
+async function vPlay(id) {
+  const v = views.find(x => x.id === id); if (!v) return;
+  try {
+    const q = { ...v.query, type: ["music"], group: "track", sort: "name" };
+    const r = await get(`/api/search?limit=200&p=${encodeURIComponent(JSON.stringify(q))}`);
+    const rows = (r.rows || []).filter(x => x.path).sort((a, b) => a.path < b.path ? -1 : 1);
+    if (!rows.length) return toast(`No songs in ${v.name}`);
+    const pl = await get("/api/playlist?exact=1&" + rows.map(x => "p=" + encodeURIComponent(x.path)).join("&"));
+    if (!pl.items.length) return toast("Nothing here plays in the browser");
+    dkPark(); plQ = pl.items; plI = 0; plStart();
+    toast(r.matched > rows.length ? `Playing the first ${num(rows.length)} of ${num(r.matched)} songs in ${v.name}` : `Playing ${v.name} · ${num(rows.length)} songs`);
+  } catch (e) { toast(e.message); }
+}
 async function loadViews() {
   vInfo = await get("/api/views"); views = vInfo.views;
   $("#vRootInfo").innerHTML = `${num(views.length)} · default folder <span class="mono">${esc(vInfo.root)}</span>`;
@@ -7133,12 +7152,12 @@ async function loadViews() {
       v.pending || "", v.kept_old ? "old copy kept (it had real files)" : ""].filter(Boolean).join(" · ");
     const upd = j && j.state === "running" ? `<div class="vjob small"><span class="bar"><i style="width:${j.total ? Math.round(100 * j.done / j.total) : 0}%"></i></span>${num(j.done)}/${num(j.total)}</div>`
       : j && j.state === "failed" ? `<span class="small" style="color:var(--bad)" title="${esc(j.error || "")}">copy failed</span>` : `<span class="small muted">${when(v.built)}</span>${vChgBtn(v)}`;
-    return `<tr data-vid="${esc(v.id)}"><td class="vn"><b class="${mask ? "blur" : ""}">${esc(v.name)}</b><span class="small muted">${num(v.count || 0)} ${mode === "copy" ? "files" : "links"}${v.streaming_only ? ` · <a href="#/lost?view=${encodeURIComponent(v.id)}">${num(v.streaming_only)} streaming-only</a>` : ""}</span></td>
+    return `<tr data-vid="${esc(v.id)}"><td class="vn"><b class="${mask ? "blur" : ""}">${esc(v.name)}</b><span class="small muted">${(v.types || {}).songs && !mask ? `<button class="vplay" data-vplay="${esc(v.id)}" title="Play the songs in ${esc(v.name)}" aria-label="Play ${esc(v.name)}">${PLAY_SVG}Play</button> ` : ""}${num(v.count || 0)} ${mode === "copy" ? "files" : "links"}${v.streaming_only ? ` · <a href="#/lost?view=${encodeURIComponent(v.id)}">${num(v.streaming_only)} streaming-only</a>` : ""}</span></td>
       <td>${chip}</td><td class="wh">${vPath(v.where || v.root, mask)}${sub ? `<div class="small muted">${esc(sub)}</div>` : ""}</td>
       ${VT.map(t => vCell(t, (v.types || {})[t.k])).join("")}
       <td>${upd}</td>
       <td><div class="vacts"><button class="small" data-vedit="${esc(v.id)}">Edit</button><details class="vexp"><summary class="btnlike small" aria-label="More">⋯</summary><div class="vexpm">
-        <button data-vbuild="${esc(v.id)}">${mode === "copy" ? "Update the copy now" : "Rebuild"}</button><button data-vsearch="${esc(v.id)}">Open in Search</button>
+        <button data-vbuild="${esc(v.id)}">${mode === "copy" ? "Update the copy now" : "Rebuild"}</button><button data-vsearch="${esc(v.id)}">Open in Search</button>${mask ? "" : `<button data-reveal-abs="${esc(v.where || v.root)}">Show in Finder</button>`}
         <button data-vexp="${esc(v.id)}|json">Export JSON</button><button data-vexp="${esc(v.id)}|csv">Export CSV</button><button data-vexp="${esc(v.id)}|md">Markdown tree</button><button data-vexp="${esc(v.id)}|copy">Copy tree</button>
         <span class="small muted">Exports describe the view · copy no media</span><span class="small" data-vlinked="${esc(v.id)}"></span></div></details></div></td></tr>`;
   }).join("") || `<tr><td colspan="${VT.length + 5}" class="muted">No views yet. Start from one below, or build a search and press “Save as view”.</td></tr>`;
@@ -7640,6 +7659,7 @@ document.addEventListener("click", async e => {
   if (b.dataset.star) { const r = sRows.find(x => x.key === b.dataset.star); const on = !b.classList.contains("on");
     await post("/api/favorite", { query: sq, keys: [b.dataset.star], on }); r.favs = on ? (r.files || 1) : 0; return renderResults(); }
   if (b.dataset.reveal) { e.preventDefault(); return post("/api/reveal", { path: ARCHIVE_PATH + "/" + b.dataset.reveal }).catch(err => alert(err.message)); }
+  if (b.dataset.vplay) return vPlay(b.dataset.vplay);
   if (b.dataset.revealAbs) { e.preventDefault(); return post("/api/reveal", { path: b.dataset.revealAbs }).catch(err => alert(err.message)); }
   if (b.dataset.tok) { const i = vLastTok || $("#vLayout"), p = i.selectionStart ?? i.value.length; i.value = i.value.slice(0, p) + b.dataset.tok + i.value.slice(i.selectionEnd ?? p); i.focus(); return previewView(); }
   if (b.dataset.starter !== undefined) return openView({ ...STARTERS[+b.dataset.starter], query: { ...STARTERS[+b.dataset.starter].query } });
@@ -7679,8 +7699,8 @@ function dStore(d, label) {           // one place music is kept: the player's m
     const f = (d.cassette_fit || {})[c.id];
     const st = run ? "being copied now" : !f ? "goes on at the next sync" : d.connected ? (f.trimmed ? `on the player · ${num(f.kept)} of ${num(f.total)} fit` : `on the player · ${num(f.kept)} songs`) : (f.trimmed ? `${num(f.kept)} of ${num(f.total)} fit · not plugged in` : `${num(f.kept)} songs · not plugged in`);
     const spin = !!(d.connected && f) || run;
-    return `<button type="button" class="dtile ${f && f.trimmed ? "trim" : ""} ${!f ? "pending" : ""}" data-cxopen2="${esc(c.id)}" title="Open ${esc(c.name)}" aria-label="${esc(c.name)} cassette, ${esc(st)}">
-      <span class="dtart">${deckSvg(c.color, c.name, 0.35, spin)}</span><span class="dtx"><b>${esc(c.name)}</b><small>${spin && !run ? `<i class="dtlive" aria-hidden="true"></i>` : ""}${esc(st)}</small></span></button>`;
+    return `<span class="dtwrap"><button type="button" class="dtplay" data-cxplayc="${esc(c.id)}" title="Play ${esc(c.name)} here, in the deck at the top" aria-label="Play ${esc(c.name)}">${PLAY_SVG}</button><button type="button" class="dtile ${f && f.trimmed ? "trim" : ""} ${!f ? "pending" : ""}" data-cxopen2="${esc(c.id)}" title="Open ${esc(c.name)}" aria-label="${esc(c.name)} cassette, ${esc(st)}">
+      <span class="dtart">${deckSvg(c.color, c.name, 0.35, spin)}</span><span class="dtx"><b>${esc(c.name)}</b><small>${spin && !run ? `<i class="dtlive" aria-hidden="true"></i>` : ""}${esc(st)}</small></span></button></span>`;
   }).join("");
   return `<div class="dstore">
     <div class="dsinfo"><b class="small" style="display:flex;gap:6px;align-items:center">${esc(label)}${d.kind === "card" && d.connected ? `<button class="linkish xs" data-deject="${esc(d.id)}" ${d.job && d.job.running ? "disabled" : ""} title="Eject only this card: safe to take it out" style="text-decoration:none;display:inline-flex;gap:3px;align-items:center;font-weight:600"><svg viewBox="0 0 24 24" aria-hidden="true" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l7 8H5z"/><path d="M5 18h14"/></svg>Eject</button>` : ""}</b><div class="xs muted">${sizeTxt}</div>
@@ -7718,6 +7738,7 @@ function dPlayerCard(d, cards) {
       <div class="dmenu" role="menu" ${open ? "" : "hidden"}>
         <button role="menuitem" data-dplan="${esc(target.id)}" ${conn && !job ? "" : "disabled"}>See what a sync would change</button>
         <button role="menuitem" data-dcass="${esc(d.id)}">Choose cassettes…</button>
+        ${all.filter(x => x.connected && x.mount).map(x => `<button role="menuitem" data-reveal-abs="${esc(x.mount)}">Show ${x.kind === "card" ? "the card" : esc(d.name)} in Finder</button>`).join("")}
         <button role="menuitem" data-dedit="${esc(d.id)}">Settings…</button>
         ${cards.map(c => `<button role="menuitem" data-dedit="${esc(c.id)}">Card settings: ${esc(c.label || c.name)}…</button>`).join("")}
         <button role="menuitem" data-deject="${esc(syncIds)}" ${conn && !job ? "" : "disabled"}>Eject ${cards.some(c => c.connected) ? "everything (memory and card)" : "safely"}</button>
