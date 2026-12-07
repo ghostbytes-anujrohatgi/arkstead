@@ -1796,6 +1796,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
 #player .plmeta b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;font-size:15.5px;font-weight:650;line-height:1.3}
 #player .plmeta small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
 #player.vid .plmeta b{font-size:13px;-webkit-line-clamp:1}
+#player #plQual b{display:inline;white-space:nowrap;font-size:inherit;line-height:inherit;font-weight:650;-webkit-line-clamp:unset;color:var(--good,inherit)}
 .plcov,.plbigcov{flex:0 0 56px;height:56px;border-radius:10px;background:var(--sunk) center/cover no-repeat;display:grid;place-items:center;color:var(--muted)}
 .plcov svg,.plbigcov svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5}
 #player.vid .plcov{display:none}
@@ -1845,9 +1846,12 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
 .plear select{max-width:100%}
 body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
 @media (min-width:1100px),(max-width:640px){#plPin{display:none!important}}
+#player .plsrc{display:none}
+.pltabs button[hidden]{display:none}
+#player:has(#plQual:not([hidden])) .plext{display:none}
 /* Phones: a bar at the bottom (cover, title, panels, play). Tap it for the full-screen sheet; swipe or tap ⌄ to go back */
 @media (max-width:640px){
-  #plPin,#plDock{display:none!important}
+  #plPin,#plDock,#plgWhere{display:none!important}
   #player:not(.vid):not(.sheet){left:8px;right:8px;width:auto;padding:8px 8px 11px;gap:0;border-radius:14px;overflow:hidden}
   #player:not(.vid):not(.sheet) .plh{align-items:center;gap:8px;cursor:pointer}
   #player:not(.vid):not(.sheet) .plcov{flex-basis:42px;height:42px;border-radius:8px}
@@ -1858,18 +1862,42 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   #player .plmpp svg{width:18px;height:18px;fill:currentColor;stroke:none}
   #player:not(.vid):not(.sheet) .plline{display:block;position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--line)}
   #player .plline i{display:block;height:100%;width:0;background:var(--accent)}
-  #player.sheet{inset:0!important;width:auto;max-height:none;border-radius:0;border:0;z-index:200;overflow:auto;padding:10px 18px calc(18px + env(safe-area-inset-bottom));gap:14px;animation:plSheetIn .3s var(--ease);overscroll-behavior:contain}
-  #player.sheet .plgrab{display:block;align-self:center;width:40px;height:5px;border-radius:3px;background:var(--line-strong);flex:0 0 5px;touch-action:none}
-  #player.sheet .plh{align-items:center}
-  #player.sheet .plsheetx{display:inline-flex}
-  #player.sheet .plcov{display:none}
-  #player.sheet .plbigcov{display:grid;align-self:center;flex:0 0 auto;width:min(240px,60vw);height:auto;aspect-ratio:1;border-radius:16px}
+  #player.sheet{inset:0!important;width:auto;max-height:none;border-radius:0;border:0;z-index:200;overflow:auto;padding:8px 20px calc(20px + env(safe-area-inset-bottom));animation:plSheetIn .3s var(--ease);overscroll-behavior:contain;
+    display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-content:start;gap:0;row-gap:16px}
+  #player.sheet>*{grid-column:1/-1}
+  #player.sheet .plh>*{grid-column:1/-1}
+  #player.sheet .plgrab{display:block;justify-self:center;width:40px;height:5px;border-radius:3px;background:var(--line-strong);touch-action:none;margin-bottom:-8px}
+  #player.sheet .plh{display:contents}
+  #player.sheet .plsheetx{display:inline-flex;grid-column:1;grid-row:2;align-self:center}
+  #player.sheet .plsrc{display:block;grid-column:2;grid-row:2;align-self:center;background:none;border:0;padding:0;height:auto;width:auto;text-align:center;font-size:12.5px;font-weight:600;color:var(--muted);letter-spacing:.02em}
+  #player.sheet #plClose{grid-column:3;grid-row:2;align-self:center;justify-self:end}
+  #player.sheet #plPanelsBtn,#player.sheet #plMiniPP,#player.sheet .plcov{display:none}
+  #player.sheet .plbigcov{display:grid;grid-row:3;justify-self:center;width:min(240px,62vw,30vh);height:auto;aspect-ratio:1;border-radius:18px;box-shadow:0 12px 32px rgba(0,0,0,.28)}
   #player.sheet .plbigcov svg{width:64px;height:64px}
-  #player.sheet .pltr{flex-wrap:wrap;background:none;padding:0;justify-content:center;gap:12px 18px}
-  #player.sheet .pmseek{order:-1;flex:1 1 100%}
-  #player.sheet .pmpp{width:60px;height:60px;min-height:60px;flex-basis:60px}
-  #player.sheet #plBack{order:1}#player.sheet #pmPrev{order:2}#player.sheet .pmpp{order:3}#player.sheet #pmNext{order:4}#player.sheet #plFwd{order:5}#player.sheet .plspeed{order:6}
-  #player.sheet .pltools{justify-content:space-around}
+  #player.sheet .plmeta{grid-row:4;gap:4px;text-align:left}
+  #player.sheet .plmeta b{font-size:21px;line-height:1.25;-webkit-line-clamp:2}
+  #player.sheet .plmeta small{font-size:14px}
+  #player.sheet .plqt,#player.sheet .plcount{display:none}
+  #player.sheet #plQual{order:-1;margin-top:2px}
+  #player.sheet #plQual b{display:inline-block;font-size:11.5px;font-weight:650;letter-spacing:.02em;padding:2px 8px;border-radius:999px;border:1px solid currentColor}
+  #player.sheet .pltr{grid-row:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));justify-items:center;align-items:center;background:none;padding:0;gap:14px 0}
+  #player.sheet .pmseek{grid-column:1/-1;grid-row:1;justify-self:stretch;display:grid!important;grid-template-columns:auto 1fr auto;gap:10px}
+  #player.sheet .pmseek input{grid-column:1/-1;grid-row:1}
+  #player.sheet .pmt{grid-row:2;font-size:12px;min-width:0}#player.sheet #pmTime{grid-column:1;text-align:left}#player.sheet #pmLeft{grid-column:3;text-align:right}
+  #player.sheet #plBack{grid-column:1;grid-row:2}#player.sheet #pmPrev{grid-column:2;grid-row:2}#player.sheet .pmpp{grid-column:3;grid-row:2}#player.sheet #pmNext{grid-column:4;grid-row:2}#player.sheet #plFwd{grid-column:5;grid-row:2}
+  #player.sheet .pltr .ib{width:48px;height:48px;min-height:48px;flex-basis:48px}#player.sheet .pltr .ib svg{width:24px;height:24px}
+  #player.sheet .pltr .plskip svg{width:26px;height:26px}
+  #player.sheet .pmpp{width:68px;height:68px;min-height:68px;flex-basis:68px}
+  #player.sheet .plspeed{grid-column:3;grid-row:3;justify-self:center;margin-top:-6px}
+  #player.sheet .pltools{grid-row:6;display:flex;flex-wrap:nowrap;justify-content:space-around;align-items:center;gap:6px;padding:8px 6px;border-radius:14px;background:var(--sunk)}
+  #player.sheet .plgl,#player.sheet #plgListen,#player.sheet #plgWhere{display:none}
+  #player.sheet .ptgrp>div{gap:2px}
+  #player.sheet .pltools .ib{border:0;background:none;width:44px;height:44px;min-height:44px;flex-basis:44px}
+  #player.sheet .plmarks{background:none;padding:0}
+  #player.sheet .plpanels{grid-row:7;border-top:0;padding-top:0;min-height:auto}
+  #player.sheet .plpbody{overflow:visible}
+  #player.sheet .pltabs button{height:38px;min-height:38px;font-size:14px}
+  #player.sheet .pltabs button[hidden]{display:none}
   #player.sheet .plpbody,#player.sheet #plPanelBody .lyrsheet{max-height:none}
   body.plsheet{overflow:hidden}
 }
@@ -2717,6 +2745,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   <div class="plh">
     <button class="ib plsheetx" id="plSheetX" aria-label="Back to the bar" title="Back to the bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <span class="plcov" id="plCov" aria-hidden="true"></span>
+    <span class="plsrc" id="plSrc">Now playing</span>
     <div class="plmeta"><b id="plTitle"></b><small class="muted" id="plSub"></small><small class="plqual" id="plQual" hidden></small></div>
     <button class="ib" id="plPin" aria-pressed="false" title="Pin: keep the player open when you go to another page" aria-label="Pin the player open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg></button>
     <button class="ib" id="plPanelsBtn" aria-expanded="false" aria-controls="plPanels" title="Up next, lyrics and ear adjustment" aria-label="Show up next, lyrics and ear adjustment" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3.5" width="18" height="7" rx="2"/><path d="M3 15h18M3 19.5h12"/></svg></button>
@@ -9178,8 +9207,8 @@ function plStart(pick) {
   $("#plFavWrap").innerHTML = it.path ? favBtn(it.path, it.nsfw, it.name).replace('class="favb', 'class="ib favb') + markBtns(it.path, it.name).replaceAll('class="favb', 'class="ib favb') : "";
   $("#plShare").hidden = !canShareItem(it.kind === "video" ? "video" : "music", it.path);
   $("#plBig").hidden = $("#plUndock").hidden = it.kind !== "video"; $("#plEq").hidden = it.kind === "video";
-  $("#plSub").innerHTML = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist && artistLink(it.artist), it.album && esc(it.album)].filter(Boolean).join(" — ") || esc(it.path.split("/").slice(-3, -1).filter(x => !/^(_Unidentified|Floating songs)$/.test(x)).join(" / "))} · ${esc(it.better ? `best copy: ${it.better}` : (it.ext || "").toUpperCase())}`;
-  if (plCx && it.artist) $("#plSub").innerHTML = `${plQ.length > 1 ? `${plI + 1} of ${plQ.length} · ` : ""}${[it.artist, (dkCass() || {}).name].filter((v, i, a) => v && a.indexOf(v) === i).map((v, i) => i === 0 ? artistLink(v) : esc(v)).join(" · ")}`;
+  $("#plSub").innerHTML = `${plQ.length > 1 ? `<span class="plcount">${plI + 1} of ${plQ.length} · </span>` : ""}${[it.artist && artistLink(it.artist), it.album && esc(it.album)].filter(Boolean).join(" — ") || esc(it.path.split("/").slice(-3, -1).filter(x => !/^(_Unidentified|Floating songs)$/.test(x)).join(" / "))}${it.better ? ` · ${esc(`best copy: ${it.better}`)}` : `<span class="plext"> · ${esc((it.ext || "").toUpperCase())}</span>`}`;
+  if (plCx && it.artist) $("#plSub").innerHTML = `${plQ.length > 1 ? `<span class="plcount">${plI + 1} of ${plQ.length} · </span>` : ""}${[it.artist, (dkCass() || {}).name].filter((v, i, a) => v && a.indexOf(v) === i).map((v, i) => i === 0 ? artistLink(v) : esc(v)).join(" · ")}`;
   $("#pmPrev").disabled = plStep(plI, -1) < 0; $("#pmNext").disabled = plStep(plI, 1) < 0;
   $("#pmPrev").hidden = $("#pmNext").hidden = plQ.length < 2;      // a single song: no previous / next taking room
   plQualRender(it); plV2Render(it);
@@ -11221,7 +11250,8 @@ pmSync();
 // ---- Player v2: cover, speed, ±15 s, album panels (Up next / Lyrics / Ear), pin + dock by screen size, phone bar → sheet
 const PL_NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="18" r="3"/><path d="M10 18V5l10-2v12"/><circle cx="17" cy="15" r="3"/></svg>';
 const plPhone = () => matchMedia("(max-width:640px)").matches, plWide = () => matchMedia("(min-width:1100px)").matches;
-const plHasPanels = () => { const it = plQ[plI]; return !!it && it.kind !== "video" && plQ.length > 1 && !$("#player").hidden; };
+const plSheetOn = () => $("#player").classList.contains("sheet");
+const plHasPanels = () => { const it = plQ[plI]; return !!it && it.kind !== "video" && (plQ.length > 1 || plPhone()) && !$("#player").hidden; };
 let plPanOpen = false, plTab = "next", plPinned = false, plRate = 1;
 try { plPanOpen = localStorage.getItem("plPanels") === "1"; plTab = localStorage.getItem("plTab") || "next"; plPinned = localStorage.getItem("plPinned") === "1"; } catch (e) {}
 const plPanSave = () => { try { localStorage.setItem("plPanels", plPanOpen ? "1" : "0"); localStorage.setItem("plTab", plTab); } catch (e) {} };
@@ -11243,9 +11273,12 @@ $("#plBack").onclick = () => plSkip(-15); $("#plFwd").onclick = () => plSkip(15)
 $("#plMiniPP").onclick = e => { e.stopPropagation(); $("#pmPP").click(); };
 // Panels: only when the song plays from an album or a playlist. Open / closed and the tab are remembered
 function plPanApply() {
-  const show = plPanOpen && plHasPanels();
+  const show = (plPanOpen || plSheetOn()) && plHasPanels();      // the phone sheet always shows the tabs
   $("#plPanels").hidden = !show; $("#plPanelsBtn").setAttribute("aria-expanded", show ? "true" : "false");
   if (!show) return plLyrHome();
+  const multi = plQ.length > 1; $("#pltNext").hidden = !multi; if (!multi && plTab === "next") plTab = "lyr";
+  $("#plPanels .pltabs").style.gridTemplateColumns = `repeat(${multi ? 3 : 2},minmax(0,1fr))`;
+  $("#plSrc").textContent = multi ? `Now playing · ${plI + 1} of ${plQ.length}` : "Now playing";
   document.querySelectorAll("[data-pltab]").forEach(b => { const on = b.dataset.pltab === plTab; b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on ? 0 : -1; });
   plPanRender();
 }
@@ -11286,7 +11319,7 @@ $("#plPanels").addEventListener("click", e => {
 });
 $("#plPanels").addEventListener("keydown", e => {        // arrow keys move between the tabs
   if (!e.target.matches("[data-pltab]") || !/^Arrow(Left|Right)$/.test(e.key)) return;
-  const ks = ["next", "lyr", "ear"], i = (ks.indexOf(plTab) + (e.key === "ArrowRight" ? 1 : 2)) % 3;
+  const ks = plQ.length > 1 ? ["next", "lyr", "ear"] : ["lyr", "ear"], i = (ks.indexOf(plTab) + (e.key === "ArrowRight" ? 1 : ks.length - 1)) % ks.length;
   plTab = ks[i]; plPanSave(); plPanApply(); $(`[data-pltab="${plTab}"]`).focus();
 });
 // The Lyrics button opens the Lyrics tab when there are panels; otherwise the floating lyrics sheet, as before
@@ -11309,7 +11342,8 @@ window.addEventListener("hashchange", () => {
 function plSheet(on) {
   const p = $("#player"); if (on && (!plPhone() || p.classList.contains("vid") || p.hidden)) return;
   p.classList.toggle("sheet", !!on); document.body.classList.toggle("plsheet", !!on);
-  if (on) $("#plSheetX").focus();
+  plPanApply();
+  if (on) { $("#plSheetX").focus(); p.scrollTop = 0; }
 }
 $("#player .plh").addEventListener("click", e => {
   const p = $("#player"); if (!plPhone() || p.classList.contains("sheet") || e.target.closest("button,a,input,select")) return;
@@ -11338,7 +11372,7 @@ function plQualRender(it) {
   const ext = (it.ext || "").toUpperCase(), lossless = /^(FLAC|ALAC|WAV|AIFF?|APE|WV|DSF|DFF)$/.test(ext) || /alac|flac|pcm/i.test(it.codec || "");
   const fmt = lossless && it.bits && it.rate ? `${it.bits}-bit / ${+(it.rate / 1000).toFixed(1)} kHz` : it.kbps ? `${it.kbps} kbps` : "";
   const ear = typeof eqActive === "function" && eqActive();
-  q.innerHTML = `<b>${esc(/alac/i.test(it.codec || "") ? "ALAC" : ext)}${fmt ? " · " + esc(fmt) : ""}</b> · ${lossless ? "lossless, " : ""}the original file, not re-encoded${ear ? " · Ear adjustment on" : ""}`;
+  q.innerHTML = `<b>${esc(/alac/i.test(it.codec || "") ? "ALAC" : ext)}${fmt ? " · " + esc(fmt) : ""}</b><span class="plqt"> · ${lossless ? "lossless, " : ""}the original file, not re-encoded${ear ? " · Ear adjustment on" : ""}</span>`;
   q.title = "Arkstead sends this device the archived file byte for byte. What you hear after that depends on the device and headphones: Bluetooth headphones re-compress it, a wired DAC can play it as is."
     + (ear ? " Ear adjustment processes the sound in the browser (at the device's own rate) to apply your EQ." : "");
   q.hidden = false;

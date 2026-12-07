@@ -124,6 +124,54 @@ def _in(rel, gone):
     return rel in gone or any(rel.startswith(g.rstrip("/") + "/") for g in gone)
 
 
+MOVE_EVENTS = ("moved", "named", "track-tagged", "retagged", "set-aside")
+
+
+def _audit_moves():
+    """Where Arkstead itself moved or renamed files (old rel -> new rel), from logs/audit.jsonl. Naming a disc
+    renames a track and writes its tags in one step, so the bytes change and a content match can't find it."""
+    root = os.path.realpath(ARCHIVE) + os.sep
+    out = {}
+    try:
+        with open(os.path.join(SYSTEM, "logs", "audit.jsonl"), encoding="utf-8") as f:
+            for line in f:
+                if '"src_abs"' not in line or '"dest_abs"' not in line: continue
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if e.get("event") not in MOVE_EVENTS: continue
+                s, d = os.path.realpath(e.get("src_abs") or ""), os.path.realpath(e.get("dest_abs") or "")
+                if s != d and s.startswith(root) and d.startswith(root):
+                    out[s[len(root):]] = d[len(root):]
+    except OSError:
+        pass
+    return out
+
+
+def _follow(rel, moves, disk):
+    """Follow a chain of recorded moves from rel; the place it ends up, if that file is on disk now."""
+    seen = set()
+    while rel in moves and rel not in seen:
+        seen.add(rel); rel = moves[rel]
+    return rel if seen and rel in disk else None
+
+
+def _renamed(c, r, moves, disk, new, by_size, now):
+    """If Arkstead's own log says r was renamed to a file that's on disk, point the record there (its content
+    changed, so it's read again on the next check) and return True."""
+    dest = _follow(r["rel"], moves, disk)
+    if not dest: return False
+    if dest in new:
+        new.remove(dest)
+        if dest in by_size.get(disk[dest][0], []): by_size[disk[dest][0]].remove(dest)
+        c.execute("UPDATE files SET rel=?, size=?, mtime_ns=?, sha=NULL, state='new', since=NULL, note=? WHERE rel=?",
+                  (dest, disk[dest][0], disk[dest][1], "renamed from %s on %s" % (r["rel"], now[:10]), r["rel"]))
+    else:                                                          # the new name is already on the list
+        c.execute("DELETE FROM files WHERE rel=?", (r["rel"],))
+    return True
+
+
 def sync():
     """Bring the list up to date with what's on disk (stat only, no reading). Follows moves; files that left
     through Arkstead's Trash or that you removed are dropped quietly; anything else that vanished is missing."""
@@ -136,6 +184,7 @@ def sync():
     vanished = [r for r in known.values() if r["rel"] not in disk and r["state"] != "missing"]
     back = [r for r in known.values() if r["rel"] in disk and r["state"] == "missing"]
     moved = dropped = missing = 0
+    moves = None
     by_size = {}
     for rel in new: by_size.setdefault(disk[rel][0], []).append(rel)
     for r in vanished:
@@ -153,9 +202,16 @@ def sync():
             c.execute("UPDATE files SET rel=?, mtime_ns=?, note=? WHERE rel=?",
                       (twin, disk[twin][1], "moved from %s on %s" % (r["rel"], now[:10]), r["rel"]))
             moved += 1
+            continue
+        if moves is None: moves = _audit_moves()
+        if _renamed(c, r, moves, disk, new, by_size, now):          # renamed and re-tagged by Arkstead
+            moved += 1
         else:
             c.execute("UPDATE files SET state='missing', since=?, note=? WHERE rel=?", (now, "not found in the archive", r["rel"]))
             missing += 1
+    for r in [r for r in known.values() if r["state"] == "missing" and r["rel"] not in disk]:
+        if moves is None: moves = _audit_moves()                  # earlier false alarms: renames made before this fix
+        if _renamed(c, r, moves, disk, new, by_size, now): moved += 1
     for r in back:
         size, mt = disk[r["rel"]]
         c.execute("UPDATE files SET state='new', size=?, mtime_ns=?, since=NULL, note='back in its place' WHERE rel=?", (size, mt, r["rel"]))
