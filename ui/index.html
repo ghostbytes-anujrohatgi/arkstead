@@ -227,6 +227,16 @@ dialog input{width:100%}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .tile{background:var(--sunk);border-radius:14px;padding:12px 14px;min-width:0}.tile b{display:block;font-size:22px;font-weight:700}.tile span{font-size:12px;color:var(--muted)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.libbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.libbar #libQ{flex:1 1 260px;max-width:420px;min-width:180px}
+.libbar #libShelves:empty{display:none}
+.lsq{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.lsq .chip{cursor:pointer}
+.songt td{padding:5px 8px}.songt .acts button{width:30px;height:30px;min-height:0;padding:0}.songt .acts{gap:4px}
+.songt td.alb{max-width:260px}.songt td.alb a,.songt td.art a{color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)}
+.songt td.alb a:hover,.songt td.art a:hover{color:var(--accent);border-bottom-color:var(--accent)}
+.songt .src{color:var(--muted);font-size:12px;white-space:nowrap}
+.songt td:first-child{min-width:160px}.songt td.art{min-width:110px}
+.lsmore>summary{width:30px;height:30px}.lsmore .kpop svg{width:16px;height:16px;margin-right:8px;flex:none;stroke:currentColor;fill:none}
+.lsmore .kpop .markb.on{color:var(--accent)}.lsmore .kpop .markb.on span::after{content:" ✓"}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:3px 12px;border-radius:99px;font-size:12px;font-weight:600;border:1.5px solid var(--line-strong);color:var(--muted);background:transparent;min-height:0;white-space:nowrap}
 button.chip{cursor:pointer}button.chip.on{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .chip.ok{color:var(--good);border-color:var(--good)}.chip.warn{color:var(--warn);border-color:var(--warn)}.chip.bad{color:var(--bad);border-color:var(--bad)}.chip.act{color:var(--accent);border-color:var(--accent)}.chip.live{color:var(--live);border-color:var(--live)}.chip.ghost{border-style:dashed;opacity:.75}
@@ -1784,7 +1794,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
   <a href="#/overview" class="hub" data-hub="home" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg><span>Home</span><b class="nb" id="rvBadge" hidden></b></a>
   <div class="hsub" data-hubsub="home"><a href="#/overview" data-route="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg><span>Overview</span></a><a href="#/review" data-route="review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg><span>Needs you</span></a><a href="#/jobs" data-route="jobs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/></svg><span>Running now</span></a></div>
   <a href="#/library" class="hub" data-hub="library" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Library</span></a>
-  <div class="hsub" data-hubsub="library"><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find &amp; select</span></a><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Albums</span></a><a href="#/songs" data-route="songs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Songs</span></a><a href="#/artists" data-route="artists"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Artists</span></a><a href="#/played" data-route="played"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Listening</span></a><a href="#/floating" data-route="floating"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Floating songs</span></a><a href="#/photos" data-route="photos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Photos</span></a><a href="#/videos" data-route="videos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Videos</span></a><a href="#/movies" data-route="movies"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Movies</span></a><a id="navPrivate" href="#/private" data-route="private"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Private</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a><a href="#/tags" data-route="tags"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Tags</span></a></div>
+  <div class="hsub" data-hubsub="library"><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find &amp; select</span></a><a href="#/recent" data-route="recent"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Recently added</span></a><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Albums</span></a><a href="#/songs" data-route="songs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Songs</span></a><a href="#/artists" data-route="artists"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Artists</span></a><a href="#/played" data-route="played"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Listening</span></a><a href="#/floating" data-route="floating"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Floating songs</span></a><a href="#/photos" data-route="photos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Photos</span></a><a href="#/videos" data-route="videos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Videos</span></a><a href="#/movies" data-route="movies"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Movies</span></a><a id="navPrivate" href="#/private" data-route="private"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Private</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a><a href="#/tags" data-route="tags"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Tags</span></a></div>
   <a href="#/disc" class="hub" data-hub="bringin" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Bring in</span></a>
   <div class="hsub" data-hubsub="bringin"><a href="#/disc" data-route="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Disc station</span></a><a href="#/import" data-route="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/></svg><span>Import</span></a><a href="#/sources" data-route="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.9a1 1 0 0 1-.8-.4L9.9 4.4A1 1 0 0 0 9.1 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"/></svg><span>Sources</span></a><a href="#/plan" data-route="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"/></svg><span>Plan</span></a><a href="#/music" data-route="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4"/></svg><span>Identify</span></a><a href="#/history" data-route="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>History</span></a><a href="#/decisions" data-route="decisions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Decisions</span></a></div>
   <a href="#/cassettes" class="hub" data-hub="carry" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Carry</span></a>
@@ -2307,15 +2317,12 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
 
   <!-- ======== Library ======== -->
   <section class="card span12" data-page="library" style="display:flex;flex-direction:column;gap:14px">
-    <div class="row"><div class="tabs" id="libTabs" hidden><button data-lib="recent">Recently added</button><button data-lib="music" class="on">Music</button><button data-lib="photos">Photos</button><button data-lib="videos">Videos</button><button data-lib="nsfw" title="Your NSFW folder — only shown here when you open it">NSFW</button></div>
+    <div class="row libbar"><input type="search" id="libQ" placeholder="Search artist, album, year" aria-label="Search the library"><div class="chips" id="libShelves"></div><span id="libFiltBar" hidden style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="small" id="lfToggle" aria-expanded="false" aria-controls="libFilt">⚲ More filters</button><span id="lfChips" style="display:flex;gap:6px;flex-wrap:wrap"></span><button class="small" id="lfReset" hidden>Reset filters</button></span><span style="flex:1"></span><div class="tabs" id="libTabs" hidden><button data-lib="recent">Recently added</button><button data-lib="music" class="on">Music</button><button data-lib="photos">Photos</button><button data-lib="videos">Videos</button><button data-lib="nsfw" title="Your NSFW folder — only shown here when you open it">NSFW</button></div>
       <select id="libSortSel" class="small" aria-label="Sort albums"><option value="added">Recently added</option><option value="artist">Artist A–Z</option><option value="album">Album A–Z</option><option value="year-new">Year, newest first</option><option value="year-old">Year, oldest first</option><option value="tracks">Most songs</option><option value="favs">Favorites first</option></select>
       <div class="seg" id="libMode" role="group" aria-label="Library layout"><button data-mode="grid" aria-label="Grid of covers" title="Covers"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg></button><button data-mode="table" aria-label="List" title="List"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div>
-      <details class="kmenu" id="libMore"><summary aria-label="More for the Library" title="More">⋯</summary><div class="kpop" role="menu"><button id="libSelect" class="small" title="Open what's shown here in Find &amp; select, to tick items and export, favorite, put on a cassette or save as a view">Select these…</button><button id="libRebuild" class="small" title="Look through the archive again: album list, search index and views. Nothing is moved or changed.">↻ Rebuild</button><a href="#/settings" class="kitem">Settings › Arkstead’s data</a></div></details>
-      <input type="search" id="libQ" placeholder="Search artist, album, year" style="flex:1;max-width:420px"></div>
-    <div class="chips" id="libShelves"></div>
+      <details class="kmenu" id="libMore"><summary aria-label="More for the Library" title="More">⋯</summary><div class="kpop" role="menu"><button id="libSelect" class="small" title="Open what's shown here in Find &amp; select, to tick items and export, favorite, put on a cassette or save as a view">Select these…</button><button id="libRebuild" class="small" title="Look through the archive again: album list, search index and views. Nothing is moved or changed.">↻ Rebuild</button><a href="#/settings" class="kitem">Settings › Arkstead’s data</a></div></details></div>
     <div class="libunid" id="libUnidBar" hidden><span>These can be named by their sound: each song is fingerprinted (AcoustID) and you check the names before anything is saved.</span><button class="primary small" data-rvopenkind="songs">Identify in Needs you →</button></div>
     <div id="libShelfNote" hidden></div>
-    <div id="libFiltBar" hidden style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="small" id="lfToggle" aria-expanded="false" aria-controls="libFilt">⚲ Filters</button><span id="lfChips" style="display:flex;gap:6px;flex-wrap:wrap"></span><button class="small" id="lfReset" hidden>Reset filters</button></div>
     <div class="lfilt" id="libFilt" hidden>
       <label>Song title contains<input data-lf="title_q" type="search"></label>
       <label>Artist contains<input data-lf="artist_q" type="search"></label>
@@ -4718,13 +4725,15 @@ $("#libSelect").onclick = () => {
 
 // ---------- Library · Songs (every track, from the search index) ----------
 let lsSort = "added", lsRows = [], lsNext = 0, lsRes = null, lsSeq = 0, lsF = {};
+const LS_QUICK = [["recent", 30, "Added in the last 30 days"], ["fav", 1, "★ Favorites"], ["quality", "hires", "Hi-Res"], ["quality", "lossless", "CD quality"], ["quality", "low", "Low bitrate"]];
 try { lsF = JSON.parse(localStorage.getItem("lsF") || "{}"); } catch (e) {}
-const LF_LAB = { title_q: "Title", artist_q: "Artist", album_q: "Album", folder_q: "Folder", format: "Format", quality: "Quality", fav: "★ Favorites" };
+const LF_LAB = { recent: "Added", title_q: "Title", artist_q: "Artist", album_q: "Album", folder_q: "Folder", format: "Format", quality: "Quality", fav: "★ Favorites" };
 function lfQuery() {
   const q = {};
   for (const [k, v] of Object.entries(lsF)) {
     if (v === "" || v == null || v === false) continue;
-    if (k === "format" || k === "quality") q[k] = [v]; else q[k] = v;
+    if (k === "recent") q.added_min = new Date(Date.now() - v * 864e5).toISOString().slice(0, 10);
+    else if (k === "format" || k === "quality") q[k] = [v]; else q[k] = v;
   }
   return q;
 }
@@ -4733,10 +4742,10 @@ function lfSync() {
   const act = Object.entries(lsF).filter(([, v]) => v !== "" && v != null && v !== false);
   const pairs = [["year_min", "year_max", "Year"], ["len_min", "len_max", "Length", " min"], ["size_min", "size_max", "Size", " MB"], ["added_min", "added_max", "File date"]];
   const chips = [];
-  act.forEach(([k, v]) => { if (LF_LAB[k]) chips.push([k, k === "fav" ? LF_LAB[k] : `${LF_LAB[k]}: ${k === "quality" ? (QLAB[v] || v) : k === "format" ? String(v).toUpperCase() : v}`]); });
+  act.forEach(([k, v]) => { if (LF_LAB[k]) chips.push([k, k === "fav" ? LF_LAB[k] : k === "recent" ? `Added in the last ${v} days` : `${LF_LAB[k]}: ${k === "quality" ? (QLAB[v] || v) : k === "format" ? String(v).toUpperCase() : v}`]); });
   pairs.forEach(([a, b, l, u]) => { if (lsF[a] || lsF[b]) chips.push([a + "," + b, `${l}: ${lsF[a] || "…"}–${lsF[b] || "…"}${u || ""}`]); });
   $("#lfChips").innerHTML = chips.map(([k, t]) => `<span class="fchip"><b>${esc(t)}</b><button data-lfrm="${k}" aria-label="Remove ${esc(t)}">×</button></span>`).join("");
-  $("#lfToggle").textContent = chips.length ? `⚲ Filters · ${chips.length}` : "⚲ Filters";
+  $("#lfToggle").textContent = chips.length ? `⚲ More filters · ${chips.length}` : "⚲ More filters";
   $("#lfReset").hidden = !chips.length;
 }
 let lfT = null;
@@ -4873,13 +4882,23 @@ document.addEventListener("click", async e => {
     await loadUnknown(); return renderLibrary(); }
 });
 let lsAllCopies = false; try { lsAllCopies = localStorage.getItem("lsAllCopies") === "1"; } catch (e) {}
+// The rest of a song's actions, in a tap menu so the song name keeps the room
+function lsMore(t) {
+  const p = t.path, nm = t.title || t.name, nsfw = t.nsfw || isNsfwPath(p);
+  const marks = nsfw ? "" : [["dislike", "Dislike", DIS_SVG, MARKS.dis.has(p)], ["tired", "Tired of it (30-day break)", TIRED_SVG, MARKS.tired.has(p)]]
+    .map(([k, l, ic, on]) => `<button role="menuitemcheckbox" class="markb ${k} ${on ? "on" : ""}" data-mark="${k}" data-mpath="${esc(p)}" aria-checked="${on}" aria-pressed="${on}">${ic}<span>${l}</span></button>`).join("");
+  return `<details class="kmenu lsmore"><summary aria-label="More for ${esc(nm)}" title="More">⋯</summary><div class="kpop" role="menu">${marks}
+    ${nsfw ? "" : `<button role="menuitem" data-share="${esc("track\u0001" + p)}">${SHARE_SVG}<span>Share name and links</span></button>`}
+    <button role="menuitem" data-finder="${esc(p)}">${FINDER_SVG}<span>Show in Finder</span></button></div></details>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest(".lsmore .kpop button"); if (b) setTimeout(() => { const d = b.closest("details"); if (d) d.open = false; }); }, true);
 // The album a song is on; songs not filed yet show where they came from (the disc or folder) as a source, not as an album
 function lsAlbumCell(t) {
   const src = (t.folder.match(/\b((?:CD|DVD|BD)-\d{3,5})\b/i) || [])[1];
   const filed = !/\/(_Unidentified|Floating songs)(\/|$)/.test(t.folder);
-  if (t.album && filed) return `<a href="#" data-album="${esc(t.folder)}">${esc(t.album)}</a>`;
-  if (t.album) return `${esc(t.album)}<div class="small muted">not filed yet${src ? " · from " + esc(src) : ""}</div>`;
-  return `<span class="muted">—</span><div class="small muted">${src ? `from <a href="#/history/${esc(src)}" data-dhgo="${esc(src)}">${esc(src)}</a>` : "floating song"}</div>`;
+  if (t.album && filed) return `<a href="#" data-album="${esc(t.folder)}" title="Open the album">${esc(t.album)}</a>`;
+  if (t.album) return `<a href="#" data-lsalbum="${esc(t.album)}" title="Show every song on ${esc(t.album)}">${esc(t.album)}</a> <span class="src">· not filed yet${src ? ", from " + esc(src) : ""}</span>`;
+  return `<span class="src">${src ? `from <a href="#/history/${esc(src)}" data-dhgo="${esc(src)}">${esc(src)}</a>` : "floating song"}</span>`;
 }
 async function renderLibSongs(more) {
   const seq = ++lsSeq;
@@ -4894,19 +4913,31 @@ async function renderLibSongs(more) {
   fsel.innerHTML = `<option value="">Any</option>` + Object.entries((r.facets || {}).format || {}).map(([k, n]) => `<option value="${esc(k)}">${esc(k.toUpperCase())} · ${num(n)}</option>`).join("");
   fsel.value = fv;
   const th = (k, t, cls) => `<th class="${cls || ""}" ${k ? `data-lssort="${k}" style="cursor:pointer" ${lsSort === k ? `aria-sort="descending"` : ""}` : ""} scope="col">${t}${lsSort === k ? " ▼" : ""}</th>`;
+  const hasYear = lsRows.some(t => t.year);
   const fq = t => t.quality === "hires" || t.quality === "lossless" ? `${(t.ext || "").toUpperCase()} ${t.bits || 16}/${Math.round((t.rate || 44100) / 1000)}` : `${(t.ext || "").toUpperCase()}${t.kbps ? " " + t.kbps + " kbps" : ""}`;
   $("#libGrid").innerHTML = lsRows.length ? `<div class="small muted" style="margin-bottom:8px;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><span>${num(r.matched)} songs · ${fmtDur(r.duration)} · ${fmt(r.size)}</span>
-    <label class="small" style="display:inline-flex;gap:6px;align-items:center" title="A song you have more than once is listed once, as its best copy (that's the one that plays)"><input type="checkbox" id="lsAll" ${lsAllCopies ? "checked" : ""}> Show every copy${!lsAllCopies && lsRows.some(t => t.copies) ? " (songs with copies show ×N)" : ""}</label></div>
-    <div class="tablewrap" style="max-height:none"><table class="libt songt"><thead><tr>${th("name", "Song")}${th("", "Artist")}${th("", "Album", "hide-sm")}${th("year", "Year", "hide-sm")}${th("quality", "Quality")}${th("length", "Length", "num")}${th("added", "File date", "hide-sm")}<th></th></tr></thead><tbody>
-    ${lsRows.map(t => `<tr><td><b>${esc(t.title || t.name)}</b>${t.copies ? ` <span class="stkb best" title="You have ${t.copies} copies; this is the best one">×${t.copies}</span>` : ""}</td><td>${esc(t.artist || "")}</td><td class="hide-sm">${lsAlbumCell(t)}</td>
-      <td class="hide-sm mono">${esc(t.year || "")}</td><td><span class="chip ${QCLS[t.quality] || ""}">${esc(fq(t))}</span></td><td class="num mono">${t.duration ? fmtDur(t.duration) : ""}</td>
+    <span class="lsq" role="group" aria-label="Quick filters">${LS_QUICK.map(([k, v, t]) => { const on = k === "fav" ? !!lsF.fav : lsF[k] == v; return `<button class="chip ${on ? "on" : ""}" data-lsq="${k}|${v}" aria-pressed="${on}">${t}</button>`; }).join("")}</span>
+    <label class="small" style="display:inline-flex;gap:6px;align-items:center" title="A song you have more than once is listed once, as its best copy (that's the one that plays)"><input type="checkbox" id="lsAll" ${lsAllCopies ? "checked" : ""}> Every copy${!lsAllCopies && lsRows.some(t => t.copies) ? " (×N = you have copies)" : ""}</label></div>
+    <div class="tablewrap" style="max-height:none"><table class="libt songt"><thead><tr>${th("name", "Song")}${th("", "Artist")}${th("", "Album", "hide-sm")}${hasYear ? th("year", "Year", "hide-sm") : ""}${th("quality", "Quality")}${th("length", "Length", "num")}${th("added", "File date", "hide-sm")}<th></th></tr></thead><tbody>
+    ${lsRows.map(t => `<tr><td><b>${esc(t.title || t.name)}</b>${t.copies ? ` <span class="stkb best" title="You have ${t.copies} copies; this is the best one">×${t.copies}</span>` : ""}</td><td class="art">${t.artist && !/^_|^unknown/i.test(t.artist) ? `<a href="#" data-lsartist="${esc(t.artist)}" title="Show every song by ${esc(t.artist)}">${esc(t.artist)}</a>` : esc(t.artist || "")}</td><td class="hide-sm alb">${lsAlbumCell(t)}</td>
+      ${hasYear ? `<td class="hide-sm mono">${esc(t.year || "")}</td>` : ""}<td><span class="chip ${QCLS[t.quality] || ""}">${esc(fq(t))}</span></td><td class="num mono">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="hide-sm small muted">${t.mtime ? new Date(t.mtime * 1000).toISOString().slice(0, 10) : ""}</td>
-      <td><div class="acts">${favBtn(t.path, t.nsfw, t.title || t.name)}${markBtns(t.path, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title)}${playBtn(t.path, t.title || t.name)}${finderBtn(t.path)}</div></td></tr>`).join("")}</tbody></table></div>
+      <td><div class="acts">${playBtn(t.path, t.title || t.name)}${favBtn(t.path, t.nsfw, t.title || t.name)}${lsMore(t)}</div></td></tr>`).join("")}</tbody></table></div>
     ${(r.more ?? r.matched > lsRows.length) ? `<div style="margin-top:10px"><button id="lsMore">Show more (${num(r.matched - lsRows.length)} left)</button></div>` : ""}`
-    : `<p class="muted">No songs match.</p>`;
+    : `<div class="lsq" style="margin-bottom:8px">${LS_QUICK.map(([k, v, t]) => { const on = k === "fav" ? !!lsF.fav : lsF[k] == v; return `<button class="chip ${on ? "on" : ""}" data-lsq="${k}|${v}" aria-pressed="${on}">${t}</button>`; }).join("")}</div><p class="muted">No songs match.</p>`;
 }
 document.addEventListener("click", e => {
   const h = e.target.closest("[data-lssort]"); if (h) { lsSort = h.dataset.lssort; return renderLibSongs(); }
+  const qk = e.target.closest("[data-lsq]");
+  if (qk) { const [k, v] = qk.dataset.lsq.split("|"), on = k === "fav" ? !!lsF.fav : lsF[k] == v;
+    if (k === "fav") lsF.fav = !on; else if (on) delete lsF[k]; else lsF[k] = k === "recent" ? +v : v;
+    if (k === "recent" && !on) lsSort = "added";
+    return lfChanged(); }
+  const ar = e.target.closest("[data-lsartist],[data-lsalbum]");
+  if (ar) { e.preventDefault(); e.stopPropagation();
+    if (ar.dataset.lsartist) { lsF.artist_q = ar.dataset.lsartist; delete lsF.album_q; } else lsF.album_q = ar.dataset.lsalbum;
+    $("#libQ").value = ""; lfChanged(); toast(ar.dataset.lsartist ? `Songs by ${ar.dataset.lsartist}` : `Songs on ${ar.dataset.lsalbum}`);
+    return window.scrollTo({ top: 0, behavior: "smooth" }); }
   if (e.target.id === "lsMore") { e.target.disabled = true; return renderLibSongs(true); }
   if (e.target.id === "lsAll") { lsAllCopies = e.target.checked; try { localStorage.setItem("lsAllCopies", lsAllCopies ? "1" : "0"); } catch (err) {} return renderLibSongs(); }
 });
