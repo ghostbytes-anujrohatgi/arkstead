@@ -1602,6 +1602,49 @@ def api_gallery(qs):
 
 
 GET.update({"/api/gallery": api_gallery})
+
+
+# ---- Private · Folders: browse the NSFW folder as it is on the drive (read-only; the owner opened the Private tab)
+def _priv_kind(ext):
+    return "video" if ext in media.VIDEO else "photo" if ext in media.IMAGE else "audio" if ext in media.AUDIO else "pdf" if ext == "pdf" else "page" if ext in ("html", "htm", "webarchive") else "other"
+
+
+def api_private_folder(qs):
+    rel = ((qs.get("path") or ["NSFW"])[0] or "NSFW").strip("/")
+    if rel != "NSFW" and not rel.startswith("NSFW/"): raise ValueError("only the NSFW folder can be browsed here")
+    full, top = archive_file(rel, want_dir=True), os.path.realpath(os.path.join(ARCHIVE, "NSFW"))
+    if not (full == top or full.startswith(top + os.sep)): raise ValueError("only the NSFW folder can be browsed here")
+    rel = "NSFW" + full[len(top):].replace(os.sep, "/")
+    folders, files = [], []
+    for e in sorted(os.scandir(full), key=lambda e: e.name.lower()):
+        if e.name.startswith(".") or e.name == "_Views": continue
+        if e.is_dir(follow_symlinks=False):
+            n = {"video": 0, "photo": 0, "audio": 0, "pdf": 0, "page": 0, "other": 0}; size = 0; latest = 0; disc = e.name in ("VIDEO_TS", "BDMV"); index = False; seen = 0
+            for root, dirs, fs in os.walk(e.path):
+                dirs[:] = [d for d in dirs if not d.startswith(".")]
+                if any(d in ("VIDEO_TS", "BDMV") for d in dirs): disc = True
+                for f in fs:
+                    if f.startswith("."): continue
+                    seen += 1
+                    if seen > 20000: break
+                    try: st = os.stat(os.path.join(root, f))
+                    except OSError: continue
+                    size += st.st_size; latest = max(latest, st.st_mtime)
+                    n[_priv_kind(f.rsplit(".", 1)[-1].lower() if "." in f else "")] += 1
+                    if root == e.path and f.lower() in ("index.html", "index.htm"): index = True
+                if seen > 20000: break
+            kind = "disc" if disc else "page" if index else ""
+            folders.append({"name": e.name, "path": rel + "/" + e.name, "counts": {k: v for k, v in n.items() if v}, "files": sum(n.values()),
+                            "bytes": size, "mtime": int(latest), "kind": kind, "more": seen > 20000})
+        elif e.is_file():
+            ext = e.name.rsplit(".", 1)[-1].lower() if "." in e.name else ""
+            st = e.stat()
+            files.append({"name": e.name, "path": rel + "/" + e.name, "ext": ext, "kind": _priv_kind(ext), "size": st.st_size, "mtime": int(st.st_mtime),
+                          "play": ext in PLAY_TYPES})
+    return {"path": rel, "folders": folders, "files": files}
+
+
+GET.update({"/api/private-folder": api_private_folder})
 GET.update({"/api/movies": lambda qs: __import__("gallery").movies()})
 
 

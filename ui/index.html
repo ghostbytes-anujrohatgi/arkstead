@@ -1441,6 +1441,8 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 /* top bar: the deck (mini player), plugged-in players, what's running */
 .tbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
 .tbar .devpill{margin-right:0}
+.pfbar{flex-wrap:wrap;gap:8px 12px;align-items:center}.pfcrumbs{font-size:14px;overflow-wrap:anywhere}.pfcrumbs a{color:var(--accent)}
+.pft td.pfico{width:56px;color:var(--muted)}.pft .pfico .sthumb{display:block}.pft tr.pfrow{cursor:pointer}.pft tr.pfrow:hover{background:var(--sunk)}.pfname{font-weight:600;overflow-wrap:anywhere}
 .nsfwt{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--sunk);font-size:13px;font-weight:600;cursor:pointer;color:var(--muted)}
 .nsfwt:has(input:checked){color:var(--ink);border-color:var(--accent)}
 .deck{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:99px;background:var(--sunk);border:1.5px solid var(--line);min-height:36px;max-width:min(340px,100%)}
@@ -4724,7 +4726,7 @@ $("#libSelect").onclick = () => {
     if (libShelf === "virtual") return toast("Virtual CDs are on the Lost & damaged page");
     p = Object.assign({ type: ["music"], group: mode === "songs" ? "track" : "album", sort: "quality", q }, LS_SHELF[libShelf] || {}, LS_SHELF[libNeed] || {}, mode === "songs" ? lfQuery() : {});
   } else {
-    const kind = libTab === "nsfw" ? (gal.nkind || "photo") : libTab === "photos" ? "photo" : "video";
+    const kind = libTab === "nsfw" ? (gal.nkind === "video" ? "video" : "photo") : libTab === "photos" ? "photo" : "video";
     p = { type: [kind], group: "track", sort: gal.sort === "old" ? "added" : "added", q };
     if (gal.year) { p.year_min = gal.year; p.year_max = gal.year; }
     if (gal.ext) p.format = [gal.ext];
@@ -5017,6 +5019,7 @@ const niceDate = d => { if (!d) return "Undated"; const t = new Date(d.slice(0, 
 async function renderGallery(more) {
   const nsfwTab = libTab === "nsfw";
   if (nsfwTab && !gal.nkind) gal.nkind = "photo";
+  if (nsfwTab && gal.nkind === "folder") return renderPrivFolders();
   const kind = nsfwTab ? gal.nkind : libTab === "photos" ? "photo" : "video", seq = ++galSeq, gk = libTab + kind;
   if (galKind !== gk) { gal = { year: "", month: "", ext: "", sort: "new", nkind: gal.nkind, fav: gal.fav && libTab === "nsfw" && galKind.startsWith("nsfw") }; galKind = gk; }
   const nq = nsfwTab ? "&nsfw=1" : "", hideN = nsfwTab && !showNsfw();
@@ -5031,7 +5034,7 @@ async function renderGallery(more) {
   if (nsfwTab) r.rows.forEach(x => x.nsfw = true);
   galRes = r; galRows = more ? galRows.concat(r.rows) : r.rows; galNext = r.next ?? galRows.length;
   const chip = (attr, v, label, on) => `<button class="chip ${on ? "on" : ""}" data-${attr}="${esc(v)}">${label}</button>`;
-  $("#libShelves").innerHTML = (nsfwTab ? chip("gk", "photo", "Photos", kind === "photo") + chip("gk", "video", "Videos", kind === "video") : "")
+  $("#libShelves").innerHTML = (nsfwTab ? chip("gk", "photo", "Photos", kind === "photo") + chip("gk", "video", "Videos", kind === "video") + chip("gk", "folder", "Folders", false) : "")
     + `<button class="chip ${gal.fav ? "on" : ""}" data-gfav="1" aria-pressed="${!!gal.fav}" style="display:inline-flex;align-items:center;gap:5px"><span class="favb ${nsfwTab ? "devil" : ""} on" style="width:16px;height:16px;pointer-events:none">${nsfwTab ? DEVIL_SVG : STAR_SVG}</span>${nsfwTab ? "Devil favorites" : "Favorites"}</button><span style="width:100%"></span>` + chip("gy", "", "All years", !gal.year) + r.years.map(([y, n]) => chip("gy", y, `${esc(y)} · ${num(n)}`, gal.year === y)).join("")
     + (r.months.length > 1 ? `<span style="width:100%"></span>` + chip("gm", "", "Whole year", !gal.month) + r.months.map(([m, n]) => chip("gm", +m, `${MONTHS[+m] || m} · ${num(n)}`, +gal.month === +m)).join("") : "");
   const bar = (hideN ? `<div class="small" style="color:#c9a3ff;margin-bottom:8px">“Hide NSFW names” is on, so previews are blurred and names hidden. Untick it at the top of the page to see them.</div>` : "") + `<div class="gbar"><span class="small muted">${num(r.matched)} ${kind === "photo" ? "photos" : "videos"} · ${fmt(r.size)}${r.duration ? " · " + fmtDur(r.duration) : ""}</span><span style="flex:1"></span>
@@ -5062,6 +5065,68 @@ async function renderGallery(more) {
   $("#galSort").onchange = e => { gal.sort = e.target.value; renderGallery(); };
   if ($("#galExt")) $("#galExt").onchange = e => { gal.ext = e.target.value; renderGallery(); };
 }
+// ---------- Private · Folders: the NSFW folder as it is on the drive (disc rips, saved pages, clips) ----------
+let privPath = "NSFW", privRes = null, privSeq = 0;
+const PF_ICON = {
+  folder: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>',
+  disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
+  page: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  pdf: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><text x="12" y="17" font-size="5.5" text-anchor="middle" fill="currentColor" stroke="none" font-family="sans-serif" font-weight="700">PDF</text>',
+  audio: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  other: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>' };
+const pfIcon = k => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PF_ICON[k] || PF_ICON.other}</svg>`;
+const PF_WORD = { video: ["video", "videos"], photo: ["photo", "photos"], audio: ["song", "songs"], pdf: ["PDF", "PDFs"], page: ["web page", "web pages"], other: ["other file", "other files"] };
+const pfCounts = c => Object.entries(c || {}).sort((a, b) => Object.keys(PF_WORD).indexOf(a[0]) - Object.keys(PF_WORD).indexOf(b[0])).map(([k, n]) => `${num(n)} ${PF_WORD[k][n === 1 ? 0 : 1]}`).join(" · ") || "empty";
+async function renderPrivFolders() {
+  const seq = ++privSeq, hideN = !showNsfw();
+  const chip = (v, label, on) => `<button class="chip ${on ? "on" : ""}" data-gk="${v}">${label}</button>`;
+  $("#libShelves").innerHTML = chip("photo", "Photos", false) + chip("video", "Videos", false) + chip("folder", "Folders", true);
+  document.querySelectorAll("body>#galPickBar").forEach(x => x.remove());
+  $("#libGrid").classList.add("tableview");
+  if (!privRes || privRes.path !== privPath) $("#libGrid").innerHTML = `<p class="muted">Loading…</p>`;
+  let r;
+  try { r = await get("/api/private-folder?path=" + encodeURIComponent(privPath)); }
+  catch (err) { if (privPath !== "NSFW") { privPath = "NSFW"; return renderPrivFolders(); } $("#libGrid").innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+  if (seq !== privSeq) return;
+  privRes = r;
+  const q = $("#libQ").value.trim().toLowerCase(), hit = x => !q || x.name.toLowerCase().includes(q);
+  const folders = r.folders.filter(hit), files = r.files.filter(hit);
+  const nm = t => hideN ? `<span class="blur">${esc(t)}</span>` : esc(t);
+  const parts = r.path.split("/");
+  const crumbs = parts.map((x, i) => i === parts.length - 1 ? `<b>${i ? nm(x) : "NSFW"}</b>` : `<a href="#" data-pfgo="${esc(parts.slice(0, i + 1).join("/"))}">${i ? nm(x) : "NSFW"}</a>`).join(` <span class="muted">/</span> `);
+  const media = files.filter(x => x.play && (x.kind === "photo" || x.kind === "video"));
+  window._pfMedia = media.map(x => ({ ...x, nsfw: true }));
+  const tb = r.folders.reduce((a, x) => a + x.bytes, 0) + r.files.reduce((a, x) => a + x.size, 0);
+  const when = t => t ? new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+  const bar = (hideN ? `<div class="small" style="color:#c9a3ff;margin-bottom:8px">“Hide NSFW names” is on, so names are blurred and previews hidden. Untick it at the top of the page to see them.</div>` : "")
+    + `<div class="gbar pfbar"><span class="pfcrumbs">${crumbs}</span><span class="small muted">${num(r.folders.length)} ${r.folders.length === 1 ? "folder" : "folders"} · ${num(r.files.length)} ${r.files.length === 1 ? "file" : "files"} · ${fmt(tb)}</span><span style="flex:1"></span><button class="small" data-finder="${esc(r.path)}" title="Open this folder in Finder">Show in Finder</button></div>`;
+  const row = (icon, name, sub, size, t, acts, attr) => `<tr ${attr}><td class="pfico">${icon}</td><td><div class="pfname">${name}</div><div class="small muted">${sub}</div></td><td class="num mono hide-sm">${size}</td><td class="hide-sm small muted">${t}</td><td><div class="acts">${acts}</div></td></tr>`;
+  let body = "";
+  folders.forEach(x => {
+    const tag = x.kind === "disc" ? `<span class="pill">Disc rip</span> ` : x.kind === "page" ? `<span class="pill">Saved web page</span> ` : "";
+    body += row(pfIcon(x.kind || "folder"), nm(x.name), tag + pfCounts(x.counts) + (x.more ? " · more than 20,000 files, counted part" : ""), fmt(x.bytes), when(x.mtime),
+      `<button class="small" data-pfgo="${esc(x.path)}">Browse</button>${finderBtn(x.path)}`, `class="pfrow" data-pfgo="${esc(x.path)}" tabindex="0"`);
+  });
+  files.forEach(x => {
+    const mi = media.indexOf(x), vis = x.kind === "photo" || x.kind === "video";
+    const icon = vis && !hideN ? `<img class="sthumb" loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}&nsfw=1">` : pfIcon(vis ? "other" : x.kind);
+    const open = mi >= 0 ? `<button class="small" data-pflb="${mi}">${x.kind === "video" ? "Play" : "View"}</button>`
+      : `<button class="small" data-openfile="${esc(x.path)}" title="Open it in its Mac app">Open</button>`;
+    body += row(icon, nm(x.name), esc((x.ext || "file").toUpperCase()) + (x.kind === "page" ? " · web page" : ""), fmt(x.size), when(x.mtime),
+      open + favBtn(x.path, true) + finderBtn(x.path), mi >= 0 ? `class="pfrow" data-pflb="${mi}" tabindex="0"` : "");
+  });
+  if (!body) body = `<tr><td colspan="5" class="muted">${q ? "Nothing here matches." : "This folder is empty."}</td></tr>`;
+  $("#libGrid").innerHTML = bar + `<div class="tablewrap" style="max-height:none"><table class="libt pft"><thead><tr><th style="width:56px"></th><th>Name</th><th class="num hide-sm">Size</th><th class="hide-sm">Changed</th><th></th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-finder],[data-openfile],[data-fav],a[href]:not([data-pfgo])")) return;
+  const g = e.target.closest("[data-pfgo]"); if (g) { e.preventDefault(); privPath = g.dataset.pfgo; return renderPrivFolders(); }
+  const l = e.target.closest("[data-pflb]"); if (l) return openLightbox(window._pfMedia, +l.dataset.pflb);
+});
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || !e.target.matches?.("tr.pfrow")) return;
+  e.target.dataset.pfgo ? (privPath = e.target.dataset.pfgo, renderPrivFolders()) : openLightbox(window._pfMedia, +e.target.dataset.pflb);
+});
 document.addEventListener("click", e => {
   const gk = e.target.closest("[data-gk]"); if (gk) { gal.nkind = gk.dataset.gk; return renderGallery(); }
   if (e.target.closest("[data-gfav]")) { gal.fav = !gal.fav; return renderGallery(); }
