@@ -11337,7 +11337,7 @@ $("#luCopy").onclick = () => navigator.clipboard.writeText($("#luDraft").textCon
 let uiVer = null, uiStale = false;
 function uiBusy() {
   const v = plEl && plEl(); const a = document.activeElement;
-  return (v && !v.paused && !v.ended) || !$("#player").hidden || !!document.querySelector("dialog[open]")
+  return (v && !v.paused && !v.ended) || !!document.querySelector("dialog[open]")      // a paused player comes back after the reload (see Keep your place)
     || (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox" && a.type !== "range"));
 }
 function uiReloadSoon() {
@@ -11906,6 +11906,63 @@ $("#pyPlay").onclick = async () => {
     if (!r.items.length) return toast("Nothing playable here"); dkPark(); plQ = r.items; plI = 0; plStart(); } catch (err) { alert(err.message); }
 };
 $("#pyOn").onchange = async () => { try { await post("/api/plays", { action: "settings", on: $("#pyOn").checked }); toast($("#pyOn").checked ? "Keeping a listening history" : "Not keeping a listening history any more. What's here stays."); } catch (err) { alert(err.message); } };
+
+// ---- Keep your place across reloads (an update, the Reload button, ⌘R): just before the page unloads, this tab saves
+// where you were — page, scroll, Library search and filters, Find's query, and the player's queue, song, position and
+// lyrics — and puts it back when it loads again. Per tab (sessionStorage), forgotten after 30 minutes.
+const KEEP = "arkKeep";
+function keepSave() {
+  try {
+    const v = plEl(), it = plQ[plI];
+    sessionStorage.setItem(KEEP, JSON.stringify({ at: Date.now(), hash: location.hash, y: Math.round(scrollY),
+      lib: { q: $("#libQ").value, lsF, lsSort, libShelf, libNeed, libTab, recentDays, recentKind },
+      find: { sq, q: $("#sQ").value },
+      pl: it && !$("#player").hidden ? { q: plQ, i: plI, t: v.currentTime || 0, playing: !v.paused && !v.ended, lyr: !$("#lyrSheet").hidden } : null }));
+  } catch (e) {}
+}
+window.addEventListener("pagehide", keepSave);
+window.addEventListener("beforeunload", keepSave);
+(function keepRestore() {
+  let k = null; try { k = JSON.parse(sessionStorage.getItem(KEEP) || "null"); sessionStorage.removeItem(KEEP); } catch (e) {}
+  if (!k || Date.now() - k.at > 30 * 60e3) return;
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  const same = k.hash === location.hash;
+  if (same && k.lib) {
+    ({ lsF, lsSort, libShelf, libNeed, libTab } = Object.assign({ lsF, lsSort, libShelf, libNeed, libTab }, k.lib));
+    if (k.lib.recentDays) recentDays = k.lib.recentDays; if (k.lib.recentKind != null) recentKind = k.lib.recentKind;
+    $("#libQ").value = k.lib.q || "";
+  }
+  if (same && k.find && k.find.sq) { sq = k.find.sq; $("#sQ").value = k.find.q || ""; }
+  if (same && k.y > 0) {          // pages fill in as their data arrives: try for a few seconds, stop if you scroll yourself
+    let stop = false; const quit = () => { stop = true; };
+    ["wheel", "touchstart", "keydown"].forEach(ev => addEventListener(ev, quit, { once: true, passive: true }));
+    const t0 = Date.now(), go = () => {
+      if (stop) return;
+      const se = document.scrollingElement;
+      if (se.scrollHeight >= k.y + innerHeight - 4 || Date.now() - t0 > 6000) { scrollTo(0, k.y); if (Math.abs(scrollY - k.y) < 4 || Date.now() - t0 > 6000) return; }
+      setTimeout(go, 150);
+    };
+    setTimeout(go, 200);
+  }
+  if (k.pl && k.pl.q && k.pl.q.length) setTimeout(() => {
+    try {
+      plQ = k.pl.q; plI = Math.min(k.pl.i || 0, plQ.length - 1); plStart(true);
+      const v = plEl(), at = k.pl.t || 0;
+      const seek = () => {
+        v.removeEventListener("loadedmetadata", seek);
+        try { v.currentTime = Math.min(at, (v.duration || at + 1) - 0.5); } catch (e) {}
+        plCounted = true;                       // it was already counted before the reload
+        if (!k.pl.playing) v.pause();
+        else v.play().catch(() => { v.pause(); toast("Arkstead reloaded · press play to carry on where you were"); });
+      };
+      if (v.readyState >= 1) seek(); else v.addEventListener("loadedmetadata", seek);
+      if (!k.pl.playing) v.pause();
+      try { v.currentTime = at; } catch (e) {}          // before it loads, this becomes where it starts
+      if (v.readyState < 1) { v.preload = "metadata"; v.load(); }
+      if (k.pl.lyr && $("#lyrSheet").hidden && !(plPanOpen && plTab === "lyr")) lyrOpen();
+    } catch (e) {}
+  }, 400);
+})();
 </script>
 </body>
 </html>
