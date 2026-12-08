@@ -2899,6 +2899,7 @@ def _tidy_rows(source):
         c.close()
     except sqlite3.Error: pass
     known = tidy.known_artists(); out, stays, clashes = [], [], []; ident = _identified_albums(); spell = {}; taken = set()
+    shared = _shared_album_tags()
     leaving = {r["dest"].lower() for r in plan}
     for r in plan:
         t = tags.get(r["dest"])
@@ -2908,9 +2909,13 @@ def _tidy_rows(source):
         # the album the song is from, when Identify found it (its "From" column, approved by the owner); an MP3's old
         # tags are often a ripper's guess ("Class Of 1983 Dis"), so those don't count: the owner can still type one
         album, track = ident.get(r["dest"], ("", None))
-        if filed and not album: continue                  # already under its artist, nothing better to do
-        if filed: hh = (r["dest"].split("/")[2], t["title"] or os.path.splitext(f)[0], "filed")    # keep the names it has
+        if filed: hh = (r["dest"].split("/")[2], _clean_title(t["title"] or os.path.splitext(f)[0], r["dest"].split("/")[2]), "filed")    # keep the names it has
         else: hh = tidy.song_home(t["artist"], t["title"], f, known)
+        # songs first: an album named in the song's own tags counts when it's believable (see _tag_album_ok)
+        if not album and hh and _tag_album_ok(hh[0], t["album"], r["dest"].split("/")[1], shared):
+            album, track = t["album"].strip(), t["track"]
+            hh = (hh[0], hh[1], "album from its tags")
+        if filed and not album: continue                  # already under its artist, nothing better to do
         if not hh: stays.append(f); continue
         artist, title = _ar.clean(hh[0], 120), _ar.clean(hh[1], 120)
         album = _album_spelling(artist, _ar.clean(album, 120), r["dest"].split("/")[1], spell) if album else ""
@@ -2927,6 +2932,89 @@ def _tidy_rows(source):
 
 _ident_cache_v = {}
 _tidy_clashes = {}
+
+
+def _clean_title(t, artist):
+    """A tag title without the leftovers rippers put in it: "Usher-My Way.mp3", "Nine Days - So Far Away"."""
+    t = re.sub(r"(\.(mp3|flac|m4a|wav|ogg|wma|aac))+$", "", (t or "").strip(), flags=re.I)
+    a = re.escape((artist or "").strip())
+    if a: t = re.sub(r"^\s*(\d{1,2}\s*[-.]\s*)?%s\s*[-–:]\s*" % a, "", t, flags=re.I)
+    return t.strip(" ._-") or t
+
+# ---- Album tags on floating songs. An old MP3's album tag is often a ripper's guess, so it's only believed when the
+# album folder already exists for that artist, two or more floating songs share it, or Deezer/iTunes list that album.
+_ALB_JUNK = re.compile(r"^\s*(n/?a|none|null|unknown( album)?|untitled.*|album( \d+)?|title|track.*|new (cd|album).*|.*\b(direct rip|cd ?rip|ripped)\b.*"
+                       r"|various.*|singles?|misc.*|mp3s?.*|(cd|disc|disk|dvd) ?-?\d*|_.*|[\W_]*|my (music|album).*|downloads?|music|songs?|audio.*)\s*$", re.I)
+ALBUM_CHECKS = os.path.join(SYSTEM, "album-tag-checks.json")
+_alb_checks, _alb_queue, _alb_lock = None, set(), threading.Lock()
+
+
+def _alb_key(artist, album): return "%s|%s" % (re.sub(r"[^a-z0-9]", "", (artist or "").lower()), re.sub(r"[^a-z0-9]", "", (album or "").lower()))
+
+
+def _shared_album_tags():
+    """{key: number of floating songs whose tags name this artist + album}."""
+    n = {}
+    try:
+        c = media.db(ro=True)
+        for r in c.execute("SELECT artist, album, folder FROM items WHERE type='music' AND (folder LIKE '%/Floating songs' OR folder LIKE '%/_Unidentified/%') AND COALESCE(TRIM(album),'')<>''"):
+            a = r["folder"].split("/")[2] if r["folder"].endswith("/Floating songs") else (r["artist"] or "")
+            k = _alb_key(a, r["album"]); n[k] = n.get(k, 0) + 1
+        c.close()
+    except sqlite3.Error: pass
+    return n
+
+
+def _tag_album_ok(artist, album, shelf, shared):
+    global _alb_checks
+    album = (album or "").strip()
+    if not album or not artist or _ALB_JUNK.match(album) or re.search(r"www\.|\.(com|net|org)\b|kbps|@|\\|/", album, re.I): return False
+    if album.lower() == "untitled" or len(album) > 150: return False
+    k = _alb_key(artist, album)
+    if shared.get(k, 0) >= 2: return True
+    try:
+        for n in os.listdir(os.path.join(ARCHIVE, "Music", shelf, artist)):
+            if n != "Floating songs" and _alb_key(artist, ruleset.parse_album_folder(n)[1]) == k: return True
+    except OSError: pass
+    if _alb_checks is None:
+        try:
+            with open(ALBUM_CHECKS) as f: _alb_checks = json.load(f)
+        except (OSError, ValueError): _alb_checks = {}
+    v = _alb_checks.get(k)
+    if v is None:
+        with _alb_lock:
+            if (artist, album) not in _alb_queue:
+                _alb_queue.add((artist, album))
+                if len(_alb_queue) == 1: threading.Thread(target=_alb_check_run, daemon=True).start()
+    return v == "yes"
+
+
+def _alb_check_run():
+    """Ask Deezer, then iTunes, whether each artist + album exists (free, no key). Only the artist and album are sent."""
+    import coverage, onlinelookup
+    while True:
+        with _alb_lock:
+            if not _alb_queue: return
+            artist, album = next(iter(_alb_queue))
+        v = "no"
+        try:
+            if coverage._deezer(artist, album)[0] == "yes": v = "yes"
+            else:
+                for c in onlinelookup.itunes(artist, album, limit=5):
+                    if coverage._same(c.get("title"), album) and coverage._artist_ok(artist, c.get("artist")): v = "yes"; break
+        except Exception:
+            v = None                                    # offline: ask again next time
+        with _alb_lock:
+            _alb_queue.discard((artist, album))
+            if v:
+                _alb_checks[_alb_key(artist, album)] = v
+                try:
+                    tmp = ALBUM_CHECKS + ".tmp"
+                    with open(tmp, "w") as f: json.dump(_alb_checks, f)
+                    os.replace(tmp, ALBUM_CHECKS)
+                except OSError: pass
+            if v: _review_cache["v"] = None
+        time.sleep(0.4)
 
 
 def _identified_albums():
@@ -2987,8 +3075,8 @@ def api_tidy(qs):
     if not source:
         srcs = []
         for x in _tidy_sources():
-            n = len(_tidy_rows(x["source"])[0])
-            if n: srcs.append({"source": x["source"], "n": n})
+            rows = _tidy_rows(x["source"])[0]
+            if rows: srcs.append({"source": x["source"], "n": len(rows), "albums": sum(1 for r in rows if r.get("album"))})
         return {"sources": srcs, "job": dict(_tidy_job)}
     rows, stays = _tidy_rows(source)
     return {"source": source, "rows": rows, "stays": stays, "clashes": _tidy_clashes.get(source, [])}
