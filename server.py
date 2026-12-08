@@ -256,21 +256,22 @@ def api_recent(qs):
             pass
         albums = [{"path": d["dest"], "cover": cover_of(d["dest"]), "artist": d["artist"] or "", "album": d["album"] or "",
                    "year": d["year"] or "", "songs": n}] if n else []
-        if not n:           # a mix filed song by song: its songs now live in their own albums (the virtual CD knows where)
-            rec = vcd.load(d["id"]) if os.path.isfile(os.path.join(SYSTEM, "discs", d["id"], "virtual-cd.json")) else None
+        # a mix filed song by song: its songs now live in their own albums (the virtual CD knows where)
+        rec = vcd.load(d["id"]) if os.path.isfile(os.path.join(SYSTEM, "discs", d["id"], "virtual-cd.json")) else None
+        if rec:
             per = {}
-            for t in (vcd.resolve(rec) if rec else []):
-                if not t.get("path"): continue
+            for t in vcd.resolve(rec):
+                if not t.get("path") or os.path.dirname(t["path"]) == d["dest"]: continue
                 try: b += os.path.getsize(os.path.join(ARCHIVE, t["path"]))
                 except OSError: continue
                 n += 1; f = os.path.dirname(t["path"]); per[f] = per.get(f, 0) + 1
             for f, k in sorted(per.items(), key=lambda x: -x[1]):
                 parts = f.split("/")
-                albums.append({"path": f, "cover": cover_of(f), "artist": parts[-2] if len(parts) > 1 else "",
+                albums.insert(len(albums) - (1 if albums and albums[-1]["path"] == d["dest"] else 0), {"path": f, "cover": cover_of(f), "artist": parts[-2] if len(parts) > 1 else "",
                                "album": parts[-1], "year": "", "songs": k})
         if not n: continue  # folder gone or drive away: nothing to show
         groups.append({"when": d["finished"], "source": d["id"], "how": "ripped", "partial": d["state"] != "done",
-                       "title": " — ".join(x for x in (d["artist"], d["album"]) if x) or d["id"],
+                       "title": ("Mix CD · " + rec["name"]) if rec else " — ".join(x for x in (d["artist"], d["album"]) if x) or d["id"],
                        "counts": {"songs": n}, "bytes": b, "albums": albums, "items": []})
 
     rows = q("SELECT s.name AS source, p.done_at, p.dest, p.category, f.kind, f.size, f.relpath FROM plan p "
