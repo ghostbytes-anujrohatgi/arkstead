@@ -37,7 +37,7 @@ Endpoints are on `http://127.0.0.1:8787`. `POST x {action}` means a POST to `/ap
 | Album covers, thumbnails, cassette images | GET cover, thumb, cover-preview, cassette-image | missing: binary images, not useful over MCP |
 | Cover editor | POST cover-edit | missing on purpose: writes cover files into albums; done in the app |
 
-## Find & select
+## Find
 
 | Feature | Endpoint | MCP tool |
 |---|---|---|
