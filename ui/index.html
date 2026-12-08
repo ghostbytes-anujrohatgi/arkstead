@@ -1603,6 +1603,10 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .lyrbody.kar p.ln{transition:color .12s,background-color .12s}
 .lyrball{position:absolute;left:0;top:0;width:11px;height:11px;margin:-14px 0 0 -5.5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--sunk),0 2px 6px rgba(0,0,0,.35);pointer-events:none;opacity:0;transition:opacity .2s;will-change:transform;z-index:2}
 .lyrball.on{opacity:1}
+.lyrcd{position:absolute;left:0;top:0;display:flex;gap:5px;align-items:center;font-size:11.5px;font-weight:650;color:var(--accent);pointer-events:none;z-index:2;height:12px}
+.lyrcd[hidden]{display:none}.lyrcd i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:background .15s}.lyrcd i.lit{background:var(--accent)}
+.lyrcd .lyrnote2{display:inline-block;animation:lyrbob 1s ease-in-out infinite}@keyframes lyrbob{50%{transform:translateY(-3px)}}
+.lyrbody p.ln.soon{opacity:.95;color:var(--ink)}
 .lyrtime{display:flex;flex-direction:column;gap:4px;padding:6px 10px}.lyrtime #lyrOff{min-width:86px;text-align:center}
 .lyrtime .row button{min-height:30px;padding:0 8px;width:auto}
 @media (prefers-reduced-motion: reduce){.lyrball{display:none}}
@@ -11458,6 +11462,31 @@ function lyrTick() {
     if (p) { p.classList.add("on"); p.classList.toggle("kar", lyrPref("words")); if (Date.now() > lyrHold) lyrCenter(p); }
   }
   lyrKaraoke(i, t);
+  lyrCountdown(i, t);
+}
+// After an instrumental break (4 s or more with no words), the next line gets a warning: "♪ 12 s" while you wait,
+// then three dots that go out one per second, the line lights up as "next", and the ball bounces on its first word.
+plOn("seeked", () => { lyrOn = -2; lyrTick(); });        // also when frames are throttled (a background tab)
+plOn("timeupdate", () => { if (!lyrRaf) lyrTick(); });
+function lyrCountdown(i, t) {
+  const b = $("#lyrBody"), L = lyr.lines; let cd = $("#lyrCd");
+  let n = i + 1; while (n < L.length && (L[n][0] == null || !L[n][1])) n++;
+  const prevEnd = i < 0 ? 0 : lyrWT[i] ? lyrWT[i][lyrWT[i].length - 1][1] : L[i][0];
+  const start = n < L.length ? L[n][0] : null, on = start != null && start - prevEnd >= 4 && t >= prevEnd + 0.3 && t < start;
+  b.querySelectorAll("p.ln.soon").forEach(p => { if (!on || +p.dataset.i !== n) p.classList.remove("soon"); });
+  if (!on) { if (cd) cd.hidden = true; return; }
+  const p = b.querySelector(`p.ln[data-i="${n}"]`); if (!p) return;
+  if (!cd) { cd = document.createElement("div"); cd.id = "lyrCd"; cd.className = "lyrcd"; cd.setAttribute("aria-hidden", "true"); b.appendChild(cd); }
+  const left = start - t;
+  cd.hidden = false; cd.style.transform = `translate(${p.offsetLeft + 6}px,${p.offsetTop - 16}px)`;
+  const dots = Math.ceil(left);
+  cd.innerHTML = left > 3 ? `<span class="lyrnote2">♪</span> ${Math.ceil(left)} s` : [1, 2, 3].map(k => `<i class="${k <= dots ? "lit" : ""}"></i>`).join("");
+  if (left <= 3) {
+    p.classList.add("soon");
+    if (Date.now() > lyrHold && lyrOn !== n && !p.dataset.cdc) { p.dataset.cdc = 1; lyrCenter(p); setTimeout(() => delete p.dataset.cdc, 4000); }
+    const ball = $("#lyrBallDot"), w = p.querySelector(".w");
+    if (ball && w && lyrPref("ball")) { const h = Math.abs(Math.sin(Math.PI * (left % 1))) * 12; ball.style.transform = `translate(${w.offsetLeft + Math.min(w.offsetWidth / 2, 14)}px,${w.offsetTop - h}px)`; ball.classList.add("on"); }
+  }
 }
 function lyrKaraoke(i, t) {
   const ball = $("#lyrBallDot"), wt = lyrWT[i], p = i >= 0 && $("#lyrBody").querySelector(`p.ln[data-i="${i}"]`);
