@@ -2088,6 +2088,18 @@ def api_review(qs):
 _review_lock = threading.Lock()
 
 
+def _copied_n(did):
+    """How many of a disc's files are copied into the archive (0 if it was never planned)."""
+    try:
+        import archiver as ar
+        c = ar.db()
+        try:
+            r = c.execute("SELECT COUNT(*) FROM plan p JOIN sources s ON s.id = p.source_id WHERE s.name=? AND p.status='done' AND p.action='copy'", (did,)).fetchone()
+            return r[0] if r else 0
+        finally: c.close()
+    except Exception: return 0
+
+
 def _review(qs):
     items = []
     rows = []
@@ -2110,8 +2122,12 @@ def _review(qs):
                                   why="No release matched as a whole. Identify each song by its sound", action="songs", key_set=_acoustid_key_set()))
             items.append(dict(base, kind="disc-name", tone="warn", title="%s · %s tracks, unidentified" % (did, x["tracks"] or "?"),
                               why="Name it from what you hear, the sleeve, or the songs identified", action="name", matches=len(cands), close=len(close)))
+        if x["state"] == "partial" and x["kind"] != "audio-cd":
+            pv = _decision_preview(did)
+            # every file it lists was read whole: the unreadable spots held nothing, so nothing is missing and it's finished
+            if not pv["lost_n"] and not pv["waiting"] and "no files could be listed" not in (x["notes"] or "") and _copied_n(did): continue
         if x["state"] in ("error", "partial", "needs-makemkv"):
-            items.append(dict(base, kind="disc-fix", tone="bad", title=("%s partly read — re-insert to read the rest" % did) if x["state"] == "partial" and x["kind"] != "audio-cd" else "%s didn't finish" % did,
+            items.append(dict(base, kind="disc-fix", stable=x["state"], tone="bad", title=("%s partly read — re-insert to read the rest" % did) if x["state"] == "partial" and x["kind"] != "audio-cd" else "%s didn't finish" % did,
                               why=(x["notes"] or x["state"])[:200], detail=x["notes"] or "", action="disc")); continue
         if x["kind"] == "audio-cd" and x["dest"] and not x["artist"]:
             heard = None
@@ -2129,9 +2145,12 @@ def _review(qs):
             if x["kind"] == "audio-cd":
                 items.append(dict(base, kind="disc-check", tone="warn", title="%s · %s — %s" % (did, x["artist"] or "?", x["album"] or "?"),
                                   why="Identified by a fuzzy match or fingerprint — check the name", action="name"))
+            elif not x["notes"] and (_decision_preview(did)["waiting"] or _copied_n(did)):
+                pass    # a data disc read cleanly: its copy plan is the to-do (its own card), and once copied it's finished
             else:
                 items.append(dict(base, kind="disc-check", tone="warn", title="%s · %s" % (did, (x["kind"] or "disc").replace("-", " ")),
-                                  why=(x["notes"] or "Finished with something to check — see the log")[:200], detail=x["notes"] or "", action="disc"))
+                                  why=(x["notes"] or "Read cleanly, but nothing on it could be copied — set it aside, or look at the log")[:200],
+                                  detail=x["notes"] or "", action="disc"))
             continue
         if x["kind"] == "audio-cd" and x["dest"]:
             folder = os.path.join(ARCHIVE, x["dest"])
@@ -2230,8 +2249,11 @@ def _review(qs):
     dis = _review_dismissed()
     shown, cleared = [], []
     for it in items:
-        it["key"] = "%s:%s:%s" % (it["kind"], it["id"], hashlib.sha1((it.get("why") or "").encode()).hexdigest()[:8])   # a changed problem shows again
-        d = dis.get(it["key"])
+        # a changed problem shows again; a kept disc stays kept while its state is the same (a re-read changing the % doesn't bring it back)
+        old = "%s:%s:%s" % (it["kind"], it["id"], hashlib.sha1((it.get("why") or "").encode()).hexdigest()[:8])
+        st = it.pop("stable", None)
+        it["key"] = "%s:%s:%s" % (it["kind"], it["id"], hashlib.sha1(("state:" + st).encode()).hexdigest()[:8]) if st else old
+        d = dis.get(it["key"]) or dis.get(old)
         if d: cleared.append(dict(it, cleared=d)); continue
         shown.append(it)
     items = shown
@@ -3333,7 +3355,10 @@ def _decision_preview(did):
         m2 = re.search(r"UNREADABLE track\(s\) ([\d, ]+)", notes)
         if m2: out["lost"] = ["Track %s" % t.strip() for t in m2.group(1).split(",") if t.strip()]
     else:
-        try: out["lost"] = [os.path.basename(x) for x in json.load(open(os.path.join(SYSTEM, "discs", did, "incomplete.json")))]
+        try:
+            inc = json.load(open(os.path.join(SYSTEM, "discs", did, "incomplete.json")))
+            if isinstance(inc, dict): inc = inc.get("files") or []          # {"checked", "read_pct", "files": [...]}
+            out["lost"] = [os.path.basename(x if isinstance(x, str) else x.get("path") or x.get("name") or "") for x in inc]
         except Exception: pass
     out["lost_n"] = len(out["lost"])
     if out["nsfw"]: out["lost"] = []                 # counts only, no names
@@ -3342,7 +3367,7 @@ def _decision_preview(did):
         import archiver as ar
         c = ar.db()
         src = c.execute("SELECT id FROM sources WHERE name=?", (did,)).fetchone()
-        if src: out["waiting"] = c.execute("SELECT COUNT(*) FROM plan WHERE source_id=? AND action!='skip' AND status IN ('pending','approved')", (src[0],)).fetchone()[0]
+        if src: out["waiting"] = c.execute("SELECT COUNT(*) FROM plan WHERE source_id=? AND action='copy' AND status IN ('pending','approved')", (src[0],)).fetchone()[0]
         c.close()
     except Exception: pass
     if d.get("image"):
