@@ -572,10 +572,10 @@ header{padding-top:16px}
 .deckpop.idle .dkctl,.deckpop.idle .dkseek{display:none}
 .dkq{width:100%;min-height:38px;border-radius:12px}
 .deckpop .dklist{display:flex;flex-direction:column;gap:2px;max-height:300px;overflow:auto;grid-template-columns:none}
-.dkrow{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:5px 8px;border-radius:12px;border:0;background:none;text-align:left;transform:none!important;justify-content:flex-start;white-space:normal}
+.dkrow{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:6px 10px;border-radius:12px;border:0;background:none;text-align:left;transform:none!important;justify-content:flex-start;white-space:normal}
 .dkrow:hover{background:var(--sunk)}
 .dkrow.on{background:var(--sunk);box-shadow:inset 3px 0 0 var(--accent)}
-.dkrow .dkmini{width:46px;flex:0 0 46px;display:block}.dkrow .dkmini svg{width:46px;height:auto;display:block}
+.dkrow .dkmini{width:52px;height:auto;flex:0 0 52px;display:block;align-self:center}.dkrow .dkmini svg{width:52px;height:auto;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
 .dkrow .dkcn{display:flex;flex-direction:column;min-width:0;line-height:1.25}.dkrow .dkcn b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dkrow .dkcn small{font-size:12px;color:var(--muted)}
 /* ---- Needs you: list + detail */
 .rvpage{padding:0;overflow:hidden}
@@ -1547,6 +1547,8 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .abpl{flex:0 0 auto;position:relative;display:flex;align-items:center;gap:2px;padding:3px 8px 5px 4px;border-radius:14px;background:var(--sunk);border:1.5px solid var(--accent);min-height:42px;width:min(380px,30vw);min-width:0;overflow:hidden;animation:abplIn .42s cubic-bezier(.2,1.2,.4,1)}
 .abpl[hidden]{display:none}
 .abcov,.plbardock,.abcass{display:none}
+#player:not(.vid):not(.sheet):not(.docked) .plbardock{display:inline-flex}   /* dock to the top bar: in the card's header on every screen size */
+#player #plDock{display:none}
 .dtwrap{display:block;position:relative;width:150px}.dtwrap>.dtile{width:100%}
 .dtplay{position:absolute;z-index:1;top:6px;right:6px;width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;opacity:.92;transform:none!important}
 .dtplay svg{width:13px;height:13px;fill:currentColor;stroke:none}
@@ -2928,7 +2930,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
     <span class="plsrc" id="plSrc">Now playing</span>
     <div class="plmeta"><b id="plTitle"></b><small class="muted" id="plSub"></small><small class="plqual" id="plQual" hidden></small></div>
     <button class="ib" id="plPin" aria-pressed="false" title="Pin: keep the player open when you go to another page" aria-label="Pin the player open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg></button>
-    <button class="ib plbardock" id="plBarDock" aria-label="Move the player to the top bar" title="Move to the top bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/><path d="M12 20V9M7.5 13.5 12 9l4.5 4.5"/></svg></button>
+    <button class="ib plbardock" id="plBarDock" aria-label="Move the player to the top bar" title="Dock in the top bar (undock from there any time)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/><path d="M12 20V9M7.5 13.5 12 9l4.5 4.5"/></svg></button>
     <button class="ib" id="plPanelsBtn" aria-expanded="false" aria-controls="plPanels" title="Up next, lyrics and ear adjustment" aria-label="Show up next, lyrics and ear adjustment" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3.5" width="18" height="7" rx="2"/><path d="M3 15h18M3 19.5h12"/></svg></button>
     <button class="ib plmpp" id="plMiniPP" aria-label="Play"></button>
     <button class="ib" id="plClose" title="Close player" aria-label="Close player"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
