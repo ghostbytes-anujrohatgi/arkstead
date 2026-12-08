@@ -3929,6 +3929,8 @@ if __name__ == "__main__":
     import integrity as _ic; _ic.watcher()     # re-reads a slice of the archive each day; weekly mirror check
     import decisions as _dec; _dec.watcher()   # deletes Trash items whose 30 days are up
     lan_apply()              # the local network listener, if it's turned on in Settings
+    try: media.init()        # new index columns exist before the first search
+    except Exception as e: print("index init:", e)
     media.watcher()          # keeps the search index and auto-updating views current
     devices.watcher()        # syncs a device when it's plugged in (if set to)
     mirror.watcher()         # runs a mirror when its drive is plugged in (if set to)
