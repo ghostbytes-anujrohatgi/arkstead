@@ -1504,11 +1504,18 @@ def api_eq_post(body):
         if not name: raise ValueError("give the preset a name")
         d.setdefault("presets", {})[name] = _eq_clean(body.get("settings")); d["preset"] = name
         d["current"] = d["presets"][name]
+        tags = [t for t in (_clean_name(str(x))[:24] for x in (body.get("tags") or [])[:8]) if t]
+        d.setdefault("tags", {})[name] = tags
+        old = (body.get("rename") or "").strip()
+        if old and old != name and old in d["presets"]:
+            d.setdefault("removed_presets", []).append({"name": old, "settings": d["presets"].pop(old), "at": dt.datetime.now().isoformat(timespec="seconds"), "why": "renamed to " + name})
+            d["tags"].pop(old, None)
     elif a == "delete-preset":
         if name not in d.get("presets", {}): raise ValueError("no such preset")
         d.setdefault("removed_presets", []).append({"name": name, "settings": d["presets"].pop(name), "at": dt.datetime.now().isoformat(timespec="seconds")})
         d["removed_presets"] = d["removed_presets"][-20:]       # set aside, not lost
         if d.get("preset") == name: d["preset"] = None
+        d.get("tags", {}).pop(name, None)
     else:
         raise ValueError("unknown action")
     _eq_save(d)

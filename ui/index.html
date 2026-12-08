@@ -1917,6 +1917,19 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
 #plPanelBody .lyrsheet #lyrClose{display:none}
 #plPanelBody .lyrh{padding:0 0 8px}#plPanelBody .lyrbody{padding:8px 4px 30%}
 .plear{display:flex;flex-direction:column;gap:10px;font-size:13.5px}
+.plear2{display:flex;flex-direction:column;gap:8px;font-size:13.5px}
+.plear2 .pe-top{display:flex;align-items:center;gap:10px}.plear2 .pe-sw{display:flex;gap:8px;align-items:center;cursor:pointer}
+.plear2 .pe-name{margin-left:auto;font-weight:650;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+.plear2 .pe-sum{margin:0;color:var(--muted);font-size:12.5px;line-height:1.35}
+.plear2 .pecurve{width:100%;height:54px;display:block;background:var(--sunk);border-radius:10px}.plear2 .pecurve.off{opacity:.35}
+.plear2 .pe-h{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:4px}.plear2 .pe-h .muted{text-transform:none;letter-spacing:0;font-weight:500}
+.plear2 .pe-chips{display:flex;flex-wrap:wrap;gap:6px}
+.plear2 .pechip{min-height:30px;padding:3px 10px;border-radius:8px;border:1.5px solid var(--line);background:none;display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;line-height:1.15;font-size:12.5px;width:auto}
+.plear2 .pechip b{font-weight:600}.plear2 .pechip small{font-size:10.5px;color:var(--muted)}
+.plear2 .pechip.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}.plear2 .pechip.on b{color:var(--ink)}
+.plear2 .pe-row{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;margin-top:4px}.plear2 .pe-row input[type=range]{width:100%}
+.plear2 .pe-mono{display:flex;gap:6px;align-items:center}
+.plear2 .pe-act{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .plear label{display:flex;gap:8px;align-items:center}
 .plear select{max-width:100%}
 body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
@@ -2959,6 +2972,15 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
 <dialog class="panel" id="hcDlg" aria-labelledby="hcTitle" style="width:min(640px,96vw)">
   <div class="row"><h2 id="hcTitle" style="margin:0;color:var(--accent)">Hearing check</h2><button id="hcClose">Close</button></div>
   <div id="hcBody"></div>
+</dialog>
+
+<dialog class="panel" id="eqSaveDlg" aria-labelledby="eqsT" style="width:min(460px,96vw)">
+  <h2 id="eqsT" style="margin:0 0 4px">Save this sound</h2>
+  <p class="small muted" id="eqsWhat" style="margin:0 0 12px"></p>
+  <label class="small muted" for="eqsName">Name</label><input id="eqsName" maxlength="40" placeholder="e.g. AirPods, Car, Left ear boost" style="width:100%;margin:4px 0 10px">
+  <label class="small muted" for="eqsTags">Tags <span class="muted">(optional, comma between them)</span></label><input id="eqsTags" placeholder="e.g. headphones, night" style="width:100%;margin-top:4px">
+  <div class="small" id="eqsErr" style="color:var(--bad);margin-top:8px"></div>
+  <div class="actions"><button id="eqsCancel">Cancel</button><button id="eqsUpd" hidden></button><button class="primary" id="eqsGo">Save as new</button></div>
 </dialog>
 
 <dialog class="panel" id="rjDlg" aria-labelledby="rjTitle" style="width:min(560px,96vw)">
@@ -9702,7 +9724,7 @@ function eqRender() {
   $("#eqOn").checked = s.on; $("#eqMono").checked = s.mono;
   $("#eqBal").value = s.balance; $("#eqBalV").textContent = !s.balance ? "centre" : s.balance < 0 ? `${Math.round(-s.balance * 100)}% left` : `${Math.round(s.balance * 100)}% right`;
   const mine = Object.keys(eqData.presets || {});
-  $("#eqPreset").innerHTML = `<option value="">${eqData.preset && mine.includes(eqData.preset) ? "" : "Custom (unsaved)"}</option>` + mine.map(n => `<option ${n === eqData.preset ? "selected" : ""}>${esc(n)}</option>`).join("");
+  $("#eqPreset").innerHTML = `<option value="">${eqData.preset && mine.includes(eqData.preset) ? "" : "Unsaved changes"}</option>` + mine.map(n => `<option ${n === eqData.preset ? "selected" : ""}>${esc(n)}</option>`).join("");
   if (!(eqData.preset && mine.includes(eqData.preset))) $("#eqPreset").value = "";
   $("#eqDelete").disabled = !(eqData.preset && mine.includes(eqData.preset));
   const band = (ear, j, f, v) => `<div><span class="v">${v > 0 ? "+" : ""}${v}</span><input type="range" min="-12" max="12" step="0.5" value="${v}" data-eqb="${ear}|${j}" aria-label="${ear === "main" ? "Both ears" : ear === "L" ? "Left ear" : "Right ear"} ${fLab(f)} hertz"><span class="f">${fLab(f)}</span>${ear === "main" ? "" : `<button type="button" class="tone" data-eqtone="${ear}|${f}" title="Play a ${fLab(f)} Hz tone in the ${ear === "L" ? "left" : "right"} ear">▶</button>`}</div>`;
@@ -9720,11 +9742,11 @@ function eqMainSel() {
 }
 function eqChanged(rerender) {
   eqApply();
-  if (rerender) eqRender();
+  if (rerender) { eqRender(); pleRefresh(); }
   clearTimeout(eqT);
   eqT = setTimeout(() => post("/api/player-eq", { action: "current", settings: eqS, name: eqData.preset || "" }).then(d => { eqData = d; }).catch(() => {}), 700);
 }
-function eqDirty() { if (eqData.preset) { eqData.preset = null; $("#eqPreset").value = ""; $("#eqDelete").disabled = true; } }
+function eqDirty() { if (eqData.preset) { eqLast = eqData.preset; eqData.preset = null; $("#eqPreset").value = ""; $("#eqDelete").disabled = true; } }
 $("#eqDlg").addEventListener("input", e => {
   const t = e.target, v = +t.value;
   if (t.dataset.eqb) { const [k, j] = t.dataset.eqb.split("|"); (k === "main" ? eqS.main : eqS[k]).bands[+j] = v; t.previousElementSibling.textContent = (v > 0 ? "+" : "") + v; if (k === "main") eqMainSel(); }
@@ -9742,11 +9764,8 @@ $("#eqDlg").addEventListener("click", e => {
 $("#eqOn").onchange = () => { eqS.on = $("#eqOn").checked; eqChanged(true); };
 $("#eqMono").onchange = () => { eqS.mono = $("#eqMono").checked; eqDirty(); eqChanged(true); };
 $("#eqMainPreset").onchange = () => { const p = EQ_MAIN_PRESETS[$("#eqMainPreset").value]; if (p) { eqS.main.bands = p.slice(); eqDirty(); eqChanged(true); } };
-$("#eqPreset").onchange = () => { const n = $("#eqPreset").value, p = (eqData.presets || {})[n]; if (!p) return; eqS = JSON.parse(JSON.stringify(p)); eqData.preset = n; eqChanged(true); toast(`Preset “${n}”`); };
-$("#eqSaveAs").onclick = async () => {
-  const n = prompt("Name this preset (e.g. “Left ear boost”, “AirPods”, “Speakers”)", eqData.preset || ""); if (!n || !n.trim()) return;
-  try { eqData = await post("/api/player-eq", { action: "save-preset", name: n.trim(), settings: eqS }); eqS = JSON.parse(JSON.stringify(eqData.current)); eqRender(); toast(`Saved preset “${eqData.preset}”`); } catch (err) { alert(err.message); }
-};
+$("#eqPreset").onchange = () => { const n = $("#eqPreset").value, p = (eqData.presets || {})[n]; if (!p) return; eqS = JSON.parse(JSON.stringify(p)); eqData.preset = eqLast = n; eqChanged(true); toast(`Preset “${n}”`); };
+$("#eqSaveAs").onclick = () => eqSaveOpen();
 $("#eqDelete").onclick = async () => {
   const n = eqData.preset; if (!n || !confirm(`Delete the preset “${n}”? It's kept aside in player-eq.json, not lost.`)) return;
   try { eqData = await post("/api/player-eq", { action: "delete-preset", name: n }); eqRender(); toast(`Deleted “${n}” — your current sound is unchanged`); } catch (err) { alert(err.message); }
@@ -9756,6 +9775,92 @@ $("#eqClose").onclick = () => $("#eqDlg").close();
 $("#plEq").onclick = () => { eqGraph(); eqRender(); $("#eqDlg").showModal(); };
 get("/api/player-eq").then(d => { eqData = d; if (d.current && d.current.L) { eqS = d.current; eqApply(); } }).catch(() => {});
 eqApply();
+
+// ================= Player: Ear tab (quick switch, what's on in words, save with a name and tags) =================
+const eqSame = (a, b) => JSON.stringify(eqNorm(a)) === JSON.stringify(eqNorm(b));
+const eqNorm = x => ({ mono: !!x.mono, balance: +x.balance || 0, L: x.L, R: x.R, main: x.main });
+let eqLast = null;          // the preset you started from, so "Save" can offer to update it
+function eqSummary() {
+  const s = eqS;
+  if (!s.on) return "Off · songs play exactly as recorded";
+  const mp = Object.keys(EQ_MAIN_PRESETS).find(n => EQ_MAIN_PRESETS[n].every((v, i) => v === s.main.bands[i]));
+  const bits = [];
+  if (mp && mp !== "Flat") bits.push(mp); else if (!mp) bits.push("your own EQ curve");
+  if (s.main.pre) bits.push(`pre-amp ${dbTxt(s.main.pre)}`);
+  ["L", "R"].forEach(k => { const e = s[k], nm = k === "L" ? "left ear" : "right ear";
+    if (e.gain) bits.push(`${nm} ${dbTxt(e.gain)}`);
+    if (e.bands.some(Boolean)) bits.push(`${nm} tuned`); });
+  if (s.balance) bits.push(`balance ${Math.round(Math.abs(s.balance) * 100)}% ${s.balance < 0 ? "left" : "right"}`);
+  if (s.mono) bits.push("mono");
+  return bits.length ? bits.join(" · ") : "Flat · nothing changed";
+}
+function eqCurveSvg() {
+  const W = 300, H = 54, s = eqS, xs = EQ_MAIN_F.map((f, i) => 8 + i * (W - 16) / (EQ_MAIN_F.length - 1));
+  const y = v => H / 2 - v / 12 * (H / 2 - 6);
+  const pts = s.main.bands.map((v, i) => `${xs[i].toFixed(1)},${y(v + s.main.pre).toFixed(1)}`).join(" ");
+  const ear = (k, c) => s[k].gain || s[k].bands.some(Boolean) ? `<polyline points="${EQ_EAR_F.map((f, j) => { const i = EQ_MAIN_F.findIndex(m => m >= f); return `${xs[i].toFixed(1)},${y(s[k].bands[j] + s[k].gain).toFixed(1)}`; }).join(" ")}" fill="none" stroke="${c}" stroke-width="1.5" stroke-dasharray="3 3"/>` : "";
+  return `<svg class="pecurve${s.on ? "" : " off"}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Equalizer curve: ${esc(eqSummary())}">
+    <line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="var(--line)" stroke-width="1"/>${ear("L", "var(--good)")}${ear("R", "var(--warn)")}
+    <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+function pleRender(body) {
+  body = body || $("#plPanelBody"); if (!body) return;
+  const s = eqS, mine = Object.keys(eqData.presets || {}), tags = eqData.tags || {};
+  const curMine = mine.find(n => eqSame(eqData.presets[n], s));
+  const mp = Object.keys(EQ_MAIN_PRESETS).find(n => EQ_MAIN_PRESETS[n].every((v, i) => v === s.main.bands[i]));
+  const chip = (attr, label, sub, on) => `<button type="button" class="pechip${on ? " on" : ""}" ${attr} role="radio" aria-checked="${on}"><b>${esc(label)}</b>${sub ? `<small>${sub}</small>` : ""}</button>`;
+  const name = curMine || (eqData.preset && mine.includes(eqData.preset) ? eqData.preset : null);
+  body.innerHTML = `<div class="plear2">
+    <div class="pe-top"><label class="pe-sw"><input type="checkbox" id="pleOn"${s.on ? " checked" : ""}> <b>Sound adjustment</b></label>
+      <span class="pe-name">${s.on ? (name ? esc(name) : mp && !curMine && eqSame(Object.assign(EQ_FLAT(), { main: s.main }), s) ? esc(mp) : "Unsaved changes") : "Off"}</span></div>
+    <p class="pe-sum">${esc(eqSummary())}</p>
+    ${eqCurveSvg()}
+    ${mine.length ? `<div class="pe-h">Your presets</div><div class="pe-chips" role="radiogroup" aria-label="Your presets">${mine.map(n => chip(`data-pemine="${esc(n)}"`, n, (tags[n] || []).map(t => "#" + esc(t)).join(" "), s.on && n === curMine)).join("")}</div>` : ""}
+    <div class="pe-h">Quick EQ <span class="muted">· changes the curve for both ears, keeps your ear settings</span></div>
+    <div class="pe-chips" role="radiogroup" aria-label="Quick EQ">${Object.keys(EQ_MAIN_PRESETS).map(n => chip(`data-pequick="${esc(n)}"`, n, "", s.on && n === mp)).join("")}</div>
+    <div class="pe-row"><span class="small muted">Balance</span><input type="range" id="pleBal" min="-1" max="1" step="0.05" value="${s.balance}" aria-label="Balance left to right"><span class="small" id="pleBalV">${!s.balance ? "centre" : `${Math.round(Math.abs(s.balance) * 100)}% ${s.balance < 0 ? "left" : "right"}`}</span>
+      <label class="small pe-mono" title="Both ears get the same mix"><input type="checkbox" id="pleMono"${s.mono ? " checked" : ""}> Mono</label></div>
+    <div class="pe-act">${curMine ? "" : `<button type="button" class="small primary" id="pleSave">${eqLast && mine.includes(eqLast) ? `Save…` : "Save as preset…"}</button>`}
+      <button type="button" class="small" id="pleAll">Ears &amp; full EQ…</button><button type="button" class="small" id="pleHc">Hearing check…</button></div></div>`;
+}
+function pleRefresh() { const b = $("#plPanelBody"); if (b && b.querySelector(".plear2")) pleRender(b); }
+document.addEventListener("click", e => {
+  const b = e.target.closest(".plear2 [data-pemine],.plear2 [data-pequick],#pleSave,#pleAll,#pleHc"); if (!b) return;
+  if (b.dataset.pemine) { const n = b.dataset.pemine, p = (eqData.presets || {})[n]; if (!p) return; eqS = JSON.parse(JSON.stringify(p)); eqS.on = true; eqData.preset = eqLast = n; eqChanged(true); }
+  else if (b.dataset.pequick) { const p = EQ_MAIN_PRESETS[b.dataset.pequick]; eqS.main.bands = p.slice(); eqS.on = true; eqDirty(); eqChanged(true); }
+  else if (b.id === "pleSave") eqSaveOpen();
+  else if (b.id === "pleAll") $("#plEq").click();
+  else if (b.id === "pleHc") { $("#plEq").click(); $("#eqHc").click(); }
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "pleOn") { eqS.on = t.checked; eqChanged(true); }
+  else if (t.id === "pleMono") { eqS.mono = t.checked; eqDirty(); eqChanged(true); }
+  else if (t.id === "pleBal") { eqDirty(); eqChanged(true); }
+});
+document.addEventListener("input", e => {
+  if (e.target.id !== "pleBal") return;
+  const v = +e.target.value; eqS.balance = v; $("#pleBalV").textContent = !v ? "centre" : `${Math.round(Math.abs(v) * 100)}% ${v < 0 ? "left" : "right"}`; eqApply();
+});
+function eqSaveOpen() {
+  const mine = Object.keys(eqData.presets || {}), base = eqLast && mine.includes(eqLast) ? eqLast : "";
+  $("#eqsName").value = base; $("#eqsTags").value = ((eqData.tags || {})[base] || []).join(", ");
+  $("#eqsWhat").textContent = eqSummary();
+  $("#eqsUpd").hidden = !base; $("#eqsUpd").textContent = `Update “${base}”`; $("#eqsUpd").dataset.n = base;
+  $("#eqsErr").textContent = ""; $("#eqSaveDlg").showModal(); setTimeout(() => $("#eqsName").select(), 30);
+}
+async function eqSaveDo(name, rename) {
+  name = (name || "").trim(); if (!name) { $("#eqsErr").textContent = "Give it a name, for example “AirPods”, “Car” or “Left ear boost”."; return; }
+  const tags = $("#eqsTags").value.split(/[,#]/).map(x => x.trim()).filter(Boolean);
+  try {
+    eqData = await post("/api/player-eq", { action: "save-preset", name, tags, settings: eqS, rename: rename || "" });
+    eqS = JSON.parse(JSON.stringify(eqData.current)); eqLast = eqData.preset; $("#eqSaveDlg").close(); eqRender(); pleRefresh(); toast(`Saved “${eqData.preset}”`);
+  } catch (err) { $("#eqsErr").textContent = err.message; }
+}
+$("#eqsGo").onclick = () => { const n = $("#eqsName").value.trim(), base = $("#eqsUpd").dataset.n; eqSaveDo(n, base && n !== base && !(eqData.presets || {})[n] && confirm(`Rename “${base}” to “${n}”?\n\nOK renames it. Cancel keeps “${base}” and saves a new preset.`) ? base : ""); };
+$("#eqsUpd").onclick = () => eqSaveDo($("#eqsUpd").dataset.n, "");
+$("#eqsCancel").onclick = () => $("#eqSaveDlg").close();
+$("#eqSaveDlg").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); $("#eqsGo").click(); } });
 
 // ================= Player: guided hearing check =================
 // For each ear and band, a beeping tone fades in from very quiet; you press "I hear it" as soon as you do.
@@ -11572,14 +11677,7 @@ function plPanRender() {
     if (sh.hidden) lyrOpen(); else lyrFollow();
   } else {
     try { eqRender(); } catch (e) {}
-    body.innerHTML = `<div class="plear"><label><input type="checkbox" id="pleOn"${$("#eqOn").checked ? " checked" : ""}> Ear adjustment on</label>
-      <label title="Both ears get the same mix"><input type="checkbox" id="pleMono"${$("#eqMono").checked ? " checked" : ""}> Mono audio</label>
-      <label>Preset <select id="plePreset" aria-label="Your presets">${$("#eqPreset").innerHTML}</select></label>
-      <div><button type="button" class="small" id="pleAll">All ear settings…</button></div></div>`;
-    $("#plePreset").value = $("#eqPreset").value;
-    const fwd = (src, dst, prop) => { $(src).onchange = e => { $(dst)[prop] = e.target[prop]; $(dst).dispatchEvent(new Event("change")); }; };
-    fwd("#pleOn", "#eqOn", "checked"); fwd("#pleMono", "#eqMono", "checked"); fwd("#plePreset", "#eqPreset", "value");
-    $("#pleAll").onclick = () => $("#plEq").click();
+    pleRender(body);
   }
 }
 $("#plPanelsBtn").onclick = () => {
