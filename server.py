@@ -2435,6 +2435,8 @@ def _reindex(rels):
         c = media.db()
         for rel in rels:
             r = media.row_for(rel, os.stat(os.path.join(ARCHIVE, rel)))
+            old = c.execute("SELECT added FROM items WHERE path=?", (rel,)).fetchone()
+            if old and old[0]: r["added"] = old[0]            # a tag write isn't an arrival
             c.execute("INSERT OR REPLACE INTO items(%s) VALUES(%s)" % (",".join(media.COLS), ",".join("?" * len(media.COLS))), [r[k] for k in media.COLS])
         c.commit(); c.close()
     except Exception:

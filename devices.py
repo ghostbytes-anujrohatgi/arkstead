@@ -532,10 +532,18 @@ def _playlist_name(name, ext="m3u8"):
 
 
 def _added(rel):
-    """When a file arrived in the archive: its creation time there (copies keep the source's modified time)."""
+    """When a file arrived in the archive. Copies keep the source's dates (even its creation time), so the search
+    index's "added" date is used; a file not indexed yet falls back to its inode change time."""
+    import media
     try:
-        st = os.stat(os.path.join(ARCHIVE, rel))
-        return getattr(st, "st_birthtime", 0) or st.st_mtime
+        c = media.db(ro=True)
+        try: r = c.execute("SELECT added FROM items WHERE path=?", (rel,)).fetchone()
+        finally: c.close()
+        if r and r[0]: return r[0]
+    except Exception:
+        pass
+    try:
+        return media._arrived(os.stat(os.path.join(ARCHIVE, rel)))
     except OSError:
         return 0
 
