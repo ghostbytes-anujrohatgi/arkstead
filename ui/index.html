@@ -4760,9 +4760,10 @@ function renderLibrary() {
   $("#libShelfNote").innerHTML = note === "nocover" ? `<div class="banner busy" style="margin:0"><b>${num(n("nocover"))} album${n("nocover") === 1 ? "" : "s"} without a cover.</b> <span class="small">“Find cover” searches Deezer and iTunes by artist and album name only, and you pick the picture. Or use Edit cover… in the album to photograph the sleeve.</span></div>`
     : note === "burned" ? `<div class="banner busy" style="margin:0"><b>CDs that were burned from MP3s</b> <span class="small">Their sound stops sharply around 16–20 kHz, the mark of an MP3. The rip is still a perfect copy of the disc, but it's only as good as the MP3s it was made from. When you have a better copy of a song, that copy plays instead.</span></div>`
     : note === "ghost" ? `<div class="banner busy" style="margin:0"><b>Albums with ghost songs</b> <span class="small">Each of these is a real album you have part of. The songs you don't have show greyed out in the album, with where you might already have them. Nothing is bought or downloaded.</span></div>`
-    : note === "floating" ? `<div class="banner busy" style="margin:0"><b>Floating songs: songs that aren't on an album</b> <span class="small">One card per artist. Open one to see and play its songs. When a song turns out to be from an album, Identify or Sort into artists moves it into that album.</span></div>`
+    : note === "floating" ? `<div class="banner busy" style="margin:0"><b>Floating songs: songs whose album isn't known</b> <span class="small">One card per artist. Open one to see and play its songs. A song whose album is found (by Identify, by naming it, or from its own tags) moves into that album.</span></div><div id="floTidy"></div>`
     : note === "twice" ? `<div class="banner busy" style="margin:0"><b>The same album in more than one place</b> <span class="small">(for example your CD rip and an old MP3). Nothing is deleted. A low-quality copy that has a lossless twin already counts as replaced in Re-buy.</span></div>` : "";
   if ($("#libUnidBar")) $("#libUnidBar").hidden = libNeed !== "unid";
+  if (note === "floating") floTidyLoad();
   $("#libMode").hidden = libShelf === "unknown";
   if (libShelf === "unknown") { $("#libFiltBar").hidden = $("#libFilt").hidden = true; $("#libGrid").classList.add("tableview"); return renderUnknown(); }
   let al = libShelf === "virtual" ? [] : libShelf === "floating" ? flo : albs.filter(inShelf(libShelf)).filter(inShelf(libNeed));
@@ -5094,7 +5095,7 @@ async function openTidy(source) {
     <td><input type="text" data-tda="${r.id}" value="${esc(r.artist)}" aria-label="Artist for ${esc(r.file)}"></td>
     <td><input type="text" data-tdt="${r.id}" value="${esc(r.title)}" aria-label="Title for ${esc(r.file)}"></td>
     <td><input type="text" data-tdb="${r.id}" value="${esc(r.album || "")}" placeholder="Floating songs" aria-label="Album for ${esc(r.file)}"></td>
-    <td class="hide-sm small muted">${esc(r.how === "filed" ? "now in" : r.how === "tags" ? "tags" : "file name")} · ${esc(r.from_folder || "")}</td></tr>`).join("");
+    <td class="hide-sm small muted">${esc(r.how === "filed" ? "now in" : r.how === "tags" ? "tags" : r.how === "album from its tags" ? "album in its tags" : "file name")} · ${esc(r.from_folder || "")}</td></tr>`).join("");
   const cl = td.clashes || [];
   $("#tdStays").textContent = (cl.length ? `${num(cl.length)} song${cl.length === 1 ? "" : "s"} already ha${cl.length === 1 ? "s" : "ve"} a copy where ${cl.length === 1 ? "it" : "they"} would go, so ${cl.length === 1 ? "it stays" : "they stay"} put for now: ${cl.slice(0, 6).map(c => c.file).join(", ")}. ` : "") + (td.stays.length ? `${num(td.stays.length)} song${td.stays.length === 1 ? " has" : "s have"} no artist in tags or file name and stay${td.stays.length === 1 ? "s" : ""} put, to be named by sound in Unknown songs: ${td.stays.slice(0, 8).join(", ")}${td.stays.length > 8 ? "…" : ""}` : "");
   $("#tdAll").checked = true; tdCount(); $("#tdProg").hidden = true;
@@ -5140,6 +5141,16 @@ async function tdWatch(fromDialog) {
   };
   tdPoll = setInterval(step, 800); await step();
 }
+// Songs that can leave Floating songs: an album confirmed for them (Identify, their own tags) or an artist found
+const tidyWhat = t => t.albums ? `${num(t.albums)} of them go into their albums (the album is in their tags and checked)${t.n > t.albums ? `, ${num(t.n - t.albums)} under their artist` : ""}. Nothing moves until you say so.`
+  : `have an artist in their tags or file name. File them under <b>Music › Artist › Floating songs</b> so you can find them by artist.`;
+async function floTidyLoad() {
+  let t; try { t = await get("/api/tidy"); } catch (e) { return; }
+  const box = $("#floTidy"); if (!box) return;
+  const xs = t.job && t.job.state === "running" ? [] : t.sources || [], al = xs.reduce((a, x) => a + (x.albums || 0), 0);
+  box.innerHTML = xs.length ? `<div class="libunid" style="margin:10px 0 0;border-style:solid;flex-direction:column;align-items:stretch;gap:8px"><span><b>${num(al)} floating song${al === 1 ? "" : "s"} can go into ${al === 1 ? "its album" : "their albums"}.</b> Their own tags name an album that already exists in your archive, that several songs share, or that Deezer or iTunes list. Check where each goes first.</span>
+    <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-start">${xs.map(x => `<button class="small${x.albums ? " primary" : ""}" data-tidy="${esc(x.source)}">${esc(x.source)} · ${num(x.albums || 0)} into albums${x.n > (x.albums || 0) ? ` · ${num(x.n - (x.albums || 0))} by artist` : ""}…</button>`).join("")}</div></div>` : "";
+}
 document.addEventListener("click", e => { const t = e.target.closest("[data-tidy]"); if (t) openTidy(t.dataset.tidy).catch(err => alert(err.message)); });
 function renderUnknown() {
   const g = $("#libGrid"), q = $("#libQ").value.trim().toLowerCase();
@@ -5147,7 +5158,7 @@ function renderUnknown() {
   const mmss = s => s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "";
   const groups = unk.groups.map(x => Object.assign({}, x, { songs: x.songs.filter(t => !q || (x.folder + " " + t.title + " " + t.file).toLowerCase().includes(q)) })).filter(x => x.songs.length);
   const tj = unk.tjob && unk.tjob.state === "running" ? `<div class="libunid" id="tdBanner" style="margin-top:0;border-style:solid"><span><b>Filing ${esc(unk.tjob.source)}'s floating songs…</b></span><div class="pbar indet" style="max-width:260px"><i></i></div></div>` : "";
-  const tidyB = tj + (unk.tjob && unk.tjob.state === "running" ? [] : unk.tidy || []).map(t => `<div class="libunid" style="margin-top:0;border-style:solid"><span><b>${num(t.n)} floating song${t.n === 1 ? "" : "s"} from ${esc(t.source)}</b> have an artist in their tags or file name. File them under <b>Music › Artist › Floating songs</b> so you can find them by artist.</span><button class="primary small" data-tidy="${esc(t.source)}">Sort into artists…</button></div>`).join("");
+  const tidyB = tj + (unk.tjob && unk.tjob.state === "running" ? [] : unk.tidy || []).map(t => `<div class="libunid" style="margin-top:0;border-style:solid"><span><b>${num(t.n)} floating song${t.n === 1 ? "" : "s"} from ${esc(t.source)}</b> ${tidyWhat(t)}</span><button class="primary small" data-tidy="${esc(t.source)}">See where they go…</button></div>`).join("");
   const intro = tidyB + `<div class="libunid" style="margin-top:0"><span><b>${num(unk.count)} song${unk.count === 1 ? "" : "s"} nobody has named yet.</b> They're tagged artist <b>Unknown</b> (or have a “Track 7” title). Listen identifies them by sound with AcoustID; you pick which names to keep. ${unk.key_set ? "" : "Identifying needs a free AcoustID key: add it in Needs you."}</span></div>`;
   if (!groups.length) { g.innerHTML = intro + `<p class="muted">${unk.count ? "Nothing matches." : "✓ Every song has a name."}</p>`; return; }
   g.innerHTML = intro + groups.map(x => {
