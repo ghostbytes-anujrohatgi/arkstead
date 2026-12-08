@@ -1507,7 +1507,15 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .deckpp{width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;background:var(--accent);border-color:var(--accent);color:#04202e;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;transform:none!important}
 .deckpp svg,.dkbig svg{width:15px;height:15px}
 .dkc .hub{transform-box:fill-box;transform-origin:center}
-.dkc.dkspin .hub{animation:reel 1.8s linear infinite}
+.dkc.dkspin .reel{animation:reel 1.8s linear infinite}
+.dkc{transform-origin:50% 50%}
+.deckpop{z-index:65}
+.deckpop .dknow{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.deckpop #dkSub{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;line-height:1.35;text-wrap:balance}
+.deckpop #dkTitle{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.deckpop .dkslot svg{filter:drop-shadow(0 8px 14px rgba(0,0,0,.35));transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+.deckpop .dkslot:not(:disabled):hover svg{transform:translateY(-3px)}
+.deckpop .dkslot:not(:disabled):active svg{transform:translateY(1px) scale(.98)}
 .dkc circle.dkl,.dkc circle.dkr,.dkc circle.dkli,.dkc circle.dkri,.dkc line.dkt{transition:r .6s linear,y1 .6s linear,y2 .6s linear}
 .deckpop{width:min(400px,calc(100vw - 24px))}
 .deckpp{display:none!important}
@@ -1576,7 +1584,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .dkcn{display:flex;flex-direction:column;min-width:0;width:100%;line-height:1.2}
 .dkcn b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dkcn small{font-size:11px;color:var(--muted)}
-@media (prefers-reduced-motion:reduce){.dkc.dkspin .hub,.dkc.dkin,.dkc.dkout{animation:none}.dkcas:hover{transform:none!important}}
+@media (prefers-reduced-motion:reduce){.dkc.dkspin .hub,.dkc.dkspin .reel,.dkc.dkin,.dkc.dkout{animation:none}.deckpop .dkslot svg{transition:none}.dkcas:hover{transform:none!important}}
 @media (max-width:640px){.deckpill .dt{display:none}.tbar{width:100%;justify-content:flex-start}}
 .netgrid{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:20px;align-items:start}
 @media (max-width:640px){.netgrid{grid-template-columns:1fr}.netqr{justify-self:start}}
@@ -8914,8 +8922,10 @@ function cassetteSvg(color, writing, opts) {   // a real-looking cassette: tooth
   const p = Math.max(0, Math.min(1, (opts && opts.wound) ?? 0.32)), lr = 9.5 + 5.5 * (1 - p), rr = 9.5 + 5.5 * p, id = "cxw" + (++cxClipN);
   const teeth = [0, 60, 120, 180, 240, 300].map(a => `<path d="M-1.3 -4.6 L1.3 -4.6 L0.9 -2.6 L-0.9 -2.6 Z" fill="#e9e4d6" transform="rotate(${a})"/>`).join("");
   const hub = cx => `<g transform="translate(${cx} 61)"><g class="reel"><circle r="7.6" fill="#e9e4d6"/><circle r="5.3" fill="#141c2b"/>${teeth}<circle r="7.6" fill="none" stroke="#b9b2a2" stroke-width=".8"/></g></g>`;
-  const spool = (cx, r) => `<circle cx="${cx}" cy="61" r="${r.toFixed(1)}" fill="#6a4630"/><circle cx="${cx}" cy="61" r="${(r - 1.6).toFixed(1)}" fill="none" stroke="#8a6044" stroke-width=".8" stroke-dasharray="2 2.5"/><circle cx="${cx}" cy="61" r="${r.toFixed(1)}" fill="none" stroke="#2a1b13" stroke-width=".8"/>`;
-  return `<svg viewBox="0 0 200 128" aria-hidden="true">
+  // each spool: the wound tape (its radius follows the play position on a live cassette: data-d is how far in from the edge)
+  const spool = (cx, r, k) => `<g class="cxsp cxsp${k}" transform="translate(${cx} 61)"><circle data-d="0" r="${r.toFixed(1)}" fill="#6a4630"/><g class="reel"><circle data-d="1.6" r="${(r - 1.6).toFixed(1)}" fill="none" stroke="#8a6044" stroke-width=".8" stroke-dasharray="2 2.5"/></g><circle data-d="0" r="${r.toFixed(1)}" fill="none" stroke="#2a1b13" stroke-width=".8"/></g>`;
+  const o = opts || {}, lab = o.label ? String(o.label) : "";
+  return `<svg class="cxsvg ${o.cls || ""}" viewBox="0 0 200 128" aria-hidden="true">
     <defs><clipPath id="${id}"><rect x="48" y="45" width="104" height="32" rx="16"/></clipPath></defs>
     <rect x="3" y="3" width="194" height="122" rx="12" fill="#1c2740" stroke="${color}" stroke-width="3"/>
     <rect x="7.5" y="7.5" width="185" height="113" rx="9" fill="none" stroke="#ffffff" stroke-opacity=".05" stroke-width="1.5"/>
@@ -8924,9 +8934,10 @@ function cassetteSvg(color, writing, opts) {   // a real-looking cassette: tooth
     <rect x="18" y="14" width="164" height="10" rx="5" fill="${color}"/><rect x="18" y="19" width="164" height="5" fill="${color}"/>
     <path d="M24 34 H176" stroke="#d9d2c0" stroke-width="1"/>
     <text x="171" y="33" font-family="Lexend, system-ui, sans-serif" font-size="8" font-weight="700" fill="#b4ab96" text-anchor="end">A</text>
+    ${lab ? `<text x="26" y="32.5" font-family="Lexend, system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#2a2f3a">${esc(lab.length > 24 ? lab.slice(0, 23) + "…" : lab)}</text>` : ""}
     <rect x="46" y="43" width="108" height="36" rx="18" fill="#d9d2c0"/>
-    <g clip-path="url(#${id})"><rect x="48" y="45" width="104" height="32" fill="#121a2b"/>${spool(72, lr)}${spool(128, rr)}
-      <path d="M72 ${(61 + lr).toFixed(1)} L128 ${(61 + rr).toFixed(1)}" stroke="#6a4630" stroke-width="1.3"/>
+    <g clip-path="url(#${id})"><rect x="48" y="45" width="104" height="32" fill="#121a2b"/>${spool(72, lr, "l")}${spool(128, rr, "r")}
+      <line class="cxtape" x1="72" y1="${(61 + lr).toFixed(1)}" x2="128" y2="${(61 + rr).toFixed(1)}" stroke="#6a4630" stroke-width="1.3"/>
       <path d="M58 47 L74 75 M66 47 L82 75" stroke="#ffffff" stroke-opacity=".07" stroke-width="5"/></g>
     ${hub(72)}${hub(128)}
     <path d="M42 125 L54 96 H146 L158 125 Z" fill="#141d31" stroke="#2a3850" stroke-width="1.5"/>
@@ -9598,17 +9609,11 @@ document.addEventListener("keydown", e => {
 let plCx = null, dkSwapIn = false, dkSeeking = false, dkPillIn = "";
 const DK_PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>`, DK_PAUSE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>`;
 const dkReduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-function deckSvg(color, label, prog, spin, cls) {   // the cassette as on the canvas: tape moves from the left reel to the right as the cassette plays
-  const p = Math.max(0, Math.min(1, prog || 0)), lr = 13 + 6 * (1 - p), rr = 13 + 6 * p;
-  const teeth = [0, 60, 120, 180, 240, 300].map(a => `<rect x="-1" y="-5.6" width="2" height="2.6" rx=".6" fill="#eef3fa" transform="rotate(${a})"/>`).join("");
-  const spool = (cx, r, k) => `<g transform="translate(${cx} 79)"><circle class="dk${k}" r="${r.toFixed(1)}" fill="#3b2b24"/><g class="hub"><circle class="dk${k}i" r="${(r - 3).toFixed(1)}" fill="none" stroke="#56402f" stroke-width="1.2" stroke-dasharray="3 5"/></g></g>`;
-  const hub = cx => `<g transform="translate(${cx} 79)"><g class="hub"><circle r="8.5" fill="#eef3fa"/><circle r="5.4" fill="#16202f"/>${teeth}</g></g>`;
-  return `<svg class="dkc ${spin ? "dkspin" : ""} ${cls || ""}" viewBox="0 0 200 128" aria-hidden="true"><rect x="2" y="2" width="196" height="124" rx="12" fill="${esc(color || "#5cc8ff")}"/>
-    <rect x="14" y="12" width="172" height="34" rx="5" fill="#f4f1e8"/><text x="24" y="35" font-family="Lexend, system-ui, sans-serif" font-size="16" font-weight="700" fill="#16202f">${esc(String(label || "").slice(0, 17))}</text>
-    <rect x="40" y="54" width="120" height="50" rx="25" fill="#0b1220"/>${spool(72, lr, "l")}${spool(128, rr, "r")}
-    <line class="dkt" x1="72" y1="${(79 + lr).toFixed(1)}" x2="128" y2="${(79 + rr).toFixed(1)}" stroke="#3b2b24" stroke-width="1.6"/>${hub(72)}${hub(128)}
-    <path d="M58 126 L66 110 L134 110 L142 126" fill="#0b1220" opacity=".18"/></svg>`;
+function deckSvg(color, label, prog, spin, cls) {   // the deck shows the same cassette as the shelf: tape moves from the left spool to the right as it plays
+  return cassetteSvg(color || "#5cc8ff", "", { wound: prog || 0, label, cls: "dkc " + (spin ? "dkspin " : "") + (cls || "") });
 }
+// Spool sizes for a play position p (0 = start): same numbers as cassetteSvg
+const dkSpools = p => [9.5 + 5.5 * (1 - p), 9.5 + 5.5 * p];
 const dkCass = () => plCx && ((dev && dev.cassettes) || []).find(x => x.id === plCx.id);
 // One sound at a time: other music (Library, a disc, a video) takes the player, the cassette pauses and keeps its place
 let dkResume = null;
@@ -9629,10 +9634,10 @@ function cxPlayMark() {   // the cassette that is playing turns its reels wherev
 }
 function dkTick() {
   cxPlayMark();
-  const v = plEl(), p = Math.max(0, Math.min(1, dkProg())), lr = 13 + 6 * (1 - p), rr = 13 + 6 * p, on = !!plCx && !!plQ.length && !v.paused;
+  const v = plEl(), p = Math.max(0, Math.min(1, dkProg())), [lr, rr] = dkSpools(p), on = !!plCx && !!plQ.length && !v.paused;
   document.querySelectorAll(".dkc.live").forEach(s => {
-    const set = (q, a, val) => { const n = s.querySelector(q); if (n) n.setAttribute(a, val.toFixed(1)); };
-    set(".dkl", "r", lr); set(".dkr", "r", rr); set(".dkli", "r", lr - 3); set(".dkri", "r", rr - 3); set(".dkt", "y1", 79 + lr); set(".dkt", "y2", 79 + rr);
+    [["l", lr], ["r", rr]].forEach(([k, r]) => s.querySelectorAll(`.cxsp${k} [data-d]`).forEach(n => n.setAttribute("r", (r - +n.dataset.d).toFixed(1))));
+    const t = s.querySelector(".cxtape"); if (t) { t.setAttribute("y1", (61 + lr).toFixed(1)); t.setAttribute("y2", (61 + rr).toFixed(1)); }
     s.classList.toggle("dkspin", on);
   });
   if (!$("#deckPop").hidden && !plCx) { $("#dkSeek").value = 0; $("#dkTime").textContent = dkResume ? dkT(dkResume.t) : "0:00"; }
@@ -9663,16 +9668,18 @@ function deckRender() {
   const deck = $("#deck"); if (!deck) return;
   deck.hidden = !cs.length;
   $("#deckBtn").classList.toggle("on", active);
-  $("#deckArt").innerHTML = c ? deckSvg(c.color, "", active ? dkProg() : (dkResume || {}).prog || 0, playing, (active ? "live" : "") + (dkPillIn && !dkReduce() ? " " + dkPillIn : "")) : deckSvg("#2a3850", "", 0, false);
+  const artK = (c ? c.id : "") + "|" + (active ? 1 : 0) + "|" + (dkPillIn || "");
+  if ($("#deckArt").dataset.k !== artK || !$("#deckArt").firstChild) { $("#deckArt").dataset.k = artK; $("#deckArt").innerHTML = c ? deckSvg(c.color, "", active ? dkProg() : (dkResume || {}).prog || 0, playing, (active ? "live" : "") + (dkPillIn && !dkReduce() ? " " + dkPillIn : "")) : deckSvg("#2a3850", "", 0, false);
+    $("#abPlCass").innerHTML = $("#deckArt").innerHTML; }
   if (dkPillIn) { dkPillIn = ""; if (!dkReduce()) { deck.classList.remove("clunk"); void deck.offsetWidth; deck.classList.add("clunk"); } }
   const side = c && (c.playlists || []).find(x => x.id === (plCx || dkResume || {}).pl);
   $("#deckT").textContent = c ? c.name : "Pick a cassette";
   $("#deckS").textContent = active ? `${playing ? "playing" : "paused"}${side ? " · " + side.name : ""}` : park ? "paused · tap to resume" : `${num(cs.length)} on the shelf`;
   $("#deckPP").hidden = !active && !park; $("#deckPP").innerHTML = playing ? DK_PAUSE : DK_PLAY; $("#deckPP").setAttribute("aria-label", playing ? "Pause" : "Play");
   $("#deckBtn").setAttribute("aria-label", active ? `Cassette player: ${it.name}${c ? ", from " + c.name : ""}` : "Cassette player: pick a cassette to play");
-  const ac = $("#abPlCass"); ac.hidden = !cs.length; ac.innerHTML = $("#deckArt").innerHTML; ac.classList.toggle("on", active);
+  const ac = $("#abPlCass"); ac.hidden = !cs.length; ac.classList.toggle("on", active);
   ac.setAttribute("aria-label", $("#deckBtn").getAttribute("aria-label"));
-  if (!$("#deckPop").hidden) dkPopRender();
+  if (!$("#deckPop").hidden) dkPopRender(); else dkTick();
 }
 const dkAgo = ms => { const m = Math.round((Date.now() - ms) / 6e4); return m < 2 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : m < 2880 ? "yesterday" : Math.round(m / 1440) + " days ago"; };
 const dkLately = () => { try { return JSON.parse(localStorage.getItem("dkLately") || "{}"); } catch (e) { return {}; } };
@@ -9690,7 +9697,7 @@ $("#dkQ").addEventListener("keydown", e => {
 });
 function dkPopRender() {
   const cs = (dev && dev.cassettes) || [], park = dkParked(), c = dkCass() || park, it = plQ[plI], v = plEl(), active = !!plCx && !!it && !$("#player").hidden, playing = active && !v.paused;
-  const slot = $("#dkSlot"), want = c ? c.id + "|" + (playing ? 1 : 0) : "";
+  const slot = $("#dkSlot"), want = c ? c.id + "|" + (active ? 1 : 0) : "";
   if (slot.dataset.k !== want || dkSwapIn) {
     slot.innerHTML = c ? deckSvg(c.color, c.name, dkProg(), playing, "live" + (dkSwapIn && !dkReduce() ? " " + (dkSwapIn === "flip" ? "dkflip" : "dkin") : "")) : deckSvg("#2a3850", "", 0, false);
     slot.dataset.k = want; dkSwapIn = false;
