@@ -1820,6 +1820,18 @@ def api_tags_post(body):
             c.close()
         return tags.set_state(paths, body.get("tag") or "", bool(body.get("on")))
     if a == "counts": return {"tags": tags.counts()}
+    if a and a.startswith("genres-"):              # rebuild genres song by song: look up, preview, apply (undo in Decisions)
+        import genres
+        if a == "genres-run": return genres.run(bool(body.get("redo")))
+        if a == "genres-stop": return genres.stop()
+        if a == "genres-status": return genres.status()
+        if a == "genres-preview": return genres.preview()
+        if a == "genres-apply":
+            import decisions as D
+            paths = [str(x) for x in body.get("paths") or []][:20000] or None
+            r = genres.apply(paths)
+            e = D.log("genres", "genres", "Rebuilt genres", "%d song%s got their genres from a song-by-song look-up" % (r["n"], "" if r["n"] == 1 else "s"), {"file": r["undo_file"]})
+            return {"n": r["n"], "decisions": [e["id"]]}
     raise ValueError("unknown action")
 
 
@@ -3518,6 +3530,7 @@ def api_decisions(qs):
         elif e["kind"] == "archive-accept": r["way"] = "undo"
         elif e["kind"] == "replaygain": r["way"] = "undo"
         elif e["kind"] == "archive-move": r["way"] = "undo"
+        elif e["kind"] == "genres": r["way"] = "undo"
         elif e["kind"] == "lyrics-remove":
             tid = e["undo"].get("trash_id")
             if D.trash_has(tid): r["way"] = "undo"
@@ -3596,6 +3609,10 @@ def api_decisions_post(b):
         import replaygain as _RG
         n = _RG.undo_async(e["undo"].get("folders") or [], e["undo"].get("started"))
         msg = "Taking the ReplayGain tags back out of %d song%s in the background" % (n, "" if n == 1 else "s")
+    elif e["kind"] == "genres":
+        import genres
+        n = genres.undo(e["undo"].get("file") or "")
+        msg = "%d song%s back to their earlier genres" % (n, "" if n == 1 else "s")
     elif e["kind"] == "lyrics-remove":
         import lyrics as _L
         D.trash_restore(e["undo"]["trash_id"]); _L.restored(e["undo"]["path"])

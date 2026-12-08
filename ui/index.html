@@ -1842,6 +1842,22 @@ details.fold>ul,details.fold>p{margin:10px 0 2px}
 .mvways>div{display:flex;flex-direction:column;gap:4px}.mvways code{font-size:11.5px}
 @media (max-width:900px){.mvways{grid-template-columns:1fr}}
 .tglist{display:flex;flex-direction:column}
+.grspin{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:rvspin 1s linear infinite;vertical-align:-1px;margin-right:4px}
+@media (prefers-reduced-motion:reduce){.grspin{animation:none}}
+.grcard{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px;background:var(--panel)}
+.grsum{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:10px;font-size:13px}
+.grlist{max-height:60vh;overflow:auto;border-top:1px solid var(--line)}
+.gralb{border-bottom:1px solid var(--line)}.gralb>summary{display:flex;align-items:center;gap:10px;padding:7px 2px;cursor:pointer;list-style:none;flex-wrap:wrap}.gralb>summary::-webkit-details-marker{display:none}
+.gralb>summary b{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46%}
+.grsumtags{margin-left:auto;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.grtick{display:inline-flex}.grtick input{margin:0}
+.grrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1fr);gap:10px;align-items:center;padding:5px 2px 5px 26px;font-size:13px}
+.grrow .grt{display:flex;flex-direction:column;min-width:0}.grrow .grt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grwhy{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grchip{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);margin:1px 3px 1px 0;color:var(--muted)}
+.grchip.out{text-decoration:line-through;color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,transparent)}
+.grchip.in{color:var(--good,#5bd69b);border-color:color-mix(in srgb,var(--good,#5bd69b) 45%,transparent);font-weight:600}
+@media (max-width:700px){.grrow{grid-template-columns:1fr;gap:2px}.grwhy{display:none}}
 .tgrow{display:grid;grid-template-columns:minmax(140px,1.2fr) minmax(80px,2fr) 90px auto auto;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
 .tgbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.tgbar i{display:block;height:100%;background:var(--accent)}
 </style>
@@ -2610,6 +2626,13 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
     </div>
   </section>
   <section class="span12 lpage" data-page="tags">
+    <div class="grcard" id="grCard">
+      <div class="row" style="gap:10px;align-items:flex-start"><div style="flex:1;min-width:0"><b>Rebuild genres, song by song</b>
+        <p class="small muted" style="margin:3px 0 0">The first genres came from each album and went on every song in its folder, so whole compilations and soundtracks got #pop. This looks up each song on iTunes and Deezer, lets them vote with the artist's genre and MusicBrainz, and keeps a genre only when two agree. Nothing changes until you apply it; your own tags and #instrumental stay, and Decisions can undo it.</p></div>
+        <button class="small" id="grRun">Look up songs</button><button class="small" id="grStop" hidden>Pause</button></div>
+      <div class="small" id="grStat" role="status" style="margin-top:8px"></div>
+      <div id="grPrev" hidden></div>
+    </div>
     <div class="ltool"><input type="search" id="tgsQ" placeholder="Find a tag" aria-label="Find a tag"><span class="small muted" id="tgsN"></span></div>
     <div class="tglist" id="tgsList"><p class="muted small">Loading…</p></div>
   </section>
@@ -2790,7 +2813,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   <p class="small muted" style="margin:6px 0 10px">Genres come from free look-ups (MusicBrainz, Deezer, iTunes); “instrumental” was decided song by song from those, the titles and what the album is. Tick or untick anything — your choice always wins and look-ups never undo it.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="tgQ" type="search" placeholder="Filter albums" style="flex:1 1 220px">
     <div class="tabs" id="tgShow" role="group" aria-label="Show"><button data-tgs="all" class="on">All</button><button data-tgs="some">Tagged</button><button data-tgs="none">Not tagged</button></div>
-    <button class="small" id="tgLookup">Look up genres again</button></div>
+    <button class="small" id="tgLookup">Rebuild genres…</button></div>
   <div class="small muted" id="tgJob" style="margin-top:6px"></div>
   <div id="tgList" style="display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:60vh;overflow:auto"></div>
   <div class="actions" style="justify-content:space-between"><span class="small muted" id="tgN"></span><button class="primary" id="tgFind">Find instrumental music</button></div>
@@ -4623,7 +4646,47 @@ document.addEventListener("click", e => {
   const r = e.target.closest("[data-mvreveal]"); if (r) return post("/api/reveal", { path: ARCHIVE_PATH + "/" + r.dataset.mvreveal }).catch(err => alert(err.message));
 });
 let tgsCounts = null;
+// ---- Rebuild genres: look up (background, resumable) → preview what changes → apply (undo in Decisions)
+let grData = null, grT = null, grSkip = new Set();
+async function grLoad() {
+  let st; try { st = await post("/api/tags", { action: "genres-status" }); } catch (e) { $("#grStat").textContent = e.message; return; }
+  const j = st.job || {}, run = !!j.running;
+  $("#grRun").hidden = run; $("#grStop").hidden = !run;
+  $("#grRun").textContent = st.looked_up ? (st.looked_up < st.total ? "Look up the rest" : "Look up again") : "Look up songs";
+  $("#grStat").innerHTML = run ? `<span class="grspin" aria-hidden="true"></span> Looking up ${num(st.looked_up)} of ${num(st.total)} songs${j.current ? ` · <span class="muted">${esc(j.current)}</span>` : ""} <span class="muted">· about ${Math.max(1, Math.round((st.total - st.looked_up) * 3.5 / 60))} min left. You can leave this page.</span>`
+    : st.looked_up ? `${num(st.looked_up)} of ${num(st.total)} named songs looked up${j.error ? ` · <span style="color:var(--bad)">stopped: ${esc(j.error)}</span>` : ""}. Songs with no artist or title (Unknown songs) are skipped until they're named.`
+    : `${num(st.total)} named songs to look up. It takes about ${Math.round(st.total * 3.5 / 60)} min (Apple allows about 20 look-ups a minute) and runs in the background.`;
+  clearTimeout(grT); if (run && curPage === "tags") grT = setTimeout(grLoad, 4000);
+  if (st.looked_up && (!grData || run || grData._n !== st.looked_up)) grPreview(st.looked_up);
+}
+async function grPreview(n) {
+  try { grData = await post("/api/tags", { action: "genres-preview" }); grData._n = n; } catch (e) { return; }
+  grRender();
+}
+function grRender() {
+  const d = grData, box = $("#grPrev"); if (!d) return; box.hidden = false;
+  const albums = {}; d.rows.forEach(x => (albums[x.folder] = albums[x.folder] || []).push(x));
+  const chip = (t, cls) => `<span class="grchip ${cls}">#${esc(t)}</span>`;
+  const picked = d.rows.filter(x => !grSkip.has(x.folder)).length;
+  box.innerHTML = `<div class="grsum"><span><b>${num(d.changed)}</b> songs would change</span><span><b>${num(d.songs - d.changed - d.unsure)}</b> already right</span><span><b>${num(d.unsure)}</b> not sure: left as they are</span>
+      <span style="flex:1"></span><button class="primary small" id="grApply" ${picked ? "" : "disabled"}>Apply ${num(picked)} change${picked === 1 ? "" : "s"}</button></div>
+    <p class="small muted" style="margin:6px 0">After: ${Object.entries(d.genres_after).slice(0, 14).map(([g, n]) => `#${esc(g)} ${num(n)}`).join(" · ")}</p>
+    <div class="grlist">${Object.entries(albums).map(([f, xs]) => { const on = !grSkip.has(f);
+      return `<details class="gralb"><summary><label class="grtick" title="Include this folder when applying"><input type="checkbox" data-grf="${esc(f)}" ${on ? "checked" : ""}></label><b>${esc(f.split("/").slice(-2).join(" / "))}</b><span class="muted small">${num(xs.length)} song${xs.length === 1 ? "" : "s"}</span><span class="grsumtags">${(d => d.length ? d.slice(0, 4).map(t => chip(t, "out")).join("") + `<span aria-hidden="true">→</span>` : "")([...new Set(xs.flatMap(x => x.drop))])}${[...new Set(xs.flatMap(x => x.new))].slice(0, 4).map(t => chip(t, "in")).join("")}</span></summary>
+        ${xs.map(x => `<div class="grrow"><span class="grt"><b>${esc(x.title)}</b><small class="muted">${esc(x.artist)}</small></span><span>${x.drop.map(t => chip(t, "out")).join("")}${x.old.filter(t => !x.drop.includes(t)).map(t => chip(t, "")).join("")}${x.add.map(t => chip(t, "in")).join("")}${x.new.length ? "" : `<span class="small muted">no genre</span>`}</span>
+          <small class="muted grwhy" title="${esc(Object.entries(x.said).map(([g, w]) => `#${g}: ${w.join(", ")}`).join("\n"))}">${esc(Object.values(x.said).flat().slice(0, 3).join(" · "))}</small></div>`).join("")}</details>`; }).join("") || `<p class="small muted">Nothing to change in what's been looked up so far.</p>`}</div>`;
+}
+$("#grRun").onclick = async () => { try { await post("/api/tags", { action: "genres-run" }); grLoad(); } catch (e) { alert(e.message); } };
+$("#grStop").onclick = async () => { try { await post("/api/tags", { action: "genres-stop" }); toast("Pausing after this song. Look up the rest carries on where it stopped."); setTimeout(grLoad, 1500); } catch (e) { alert(e.message); } };
+document.addEventListener("change", e => { const f = e.target.closest && e.target.closest("[data-grf]"); if (!f) return; f.checked ? grSkip.delete(f.dataset.grf) : grSkip.add(f.dataset.grf); grRender(); });
+document.addEventListener("click", async e => {
+  if (!e.target.closest("#grApply")) return;
+  const paths = grData.rows.filter(x => !grSkip.has(x.folder)).map(x => x.path); if (!paths.length) return;
+  if (!confirm(`Change the genres on ${num(paths.length)} song${paths.length === 1 ? "" : "s"}?\n\nOnly genres from the earlier album look-up are replaced. Tags you set yourself, tags you switched off and #instrumental stay. Files aren't touched. Undo any time in Decisions.`)) return;
+  try { const r = await post("/api/tags", { action: "genres-apply", paths }); toastUndo(`Genres rebuilt on ${num(r.n)} songs`, r.decisions || []); grData = null; loadTagsPage(); } catch (err) { alert(err.message); }
+});
 async function loadTagsPage() {
+  grLoad();
   try { tgsCounts = (await post("/api/tags", { action: "counts" })).tags || {}; } catch (e) { $("#tgsList").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
   renderTagsPage();
 }
@@ -4650,7 +4713,7 @@ const PAGE_ACTS = {
   devices: () => `<button class="primary" onclick="$('#dNew').click()">+ Set up a player</button>`,
   servers: () => `<details class="kmenu kmtext"><summary>+ Connect a server ▾</summary><div class="kpop" role="menu"><button onclick="$('#msAddJ').click()">Jellyfin</button><button onclick="$('#msAddP').click()">Plex</button><button onclick="$('#msAddN').click()">Navidrome</button></div></details>`,
   lost: () => `<button class="primary" onclick="$('#loAdd').click()">+ Add a disc</button>`,
-  tags: () => `<button onclick="$('#tgLookup').click()">Look up genres again</button>`,
+  tags: () => `<button onclick="$('#grCard').scrollIntoView({behavior:'smooth',block:'start'})">Rebuild genres</button>`,
   movies: () => `<button onclick="location.hash='#/import'">Import a movie file</button>`,
   overview: () => `<button onclick="location.hash='#/import'">Import files</button>${ovNeed ? `<button class="primary" onclick="location.hash='#/review'">Review next</button>` : ""}`,
 };
@@ -6967,7 +7030,7 @@ function renderTags() {
 $("#tgClose").onclick = () => $("#tgDlg").close();
 $("#tgQ").oninput = () => renderTags();
 $("#tgShow").onclick = e => { const b = e.target.closest("[data-tgs]"); if (!b) return; tgShow = b.dataset.tgs; $("#tgShow").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); renderTags(); };
-$("#tgLookup").onclick = async () => { await post("/api/tags", { action: "lookup", redo: true }); toast("Looking up genres again — your own choices stay."); openTags(tg.tag); };
+$("#tgLookup").onclick = () => { $("#tgDlg").close(); location.hash = "#/tags"; setTimeout(() => $("#grCard").scrollIntoView({ behavior: "smooth", block: "start" }), 300); };   // genres are now rebuilt song by song
 $("#tgFind").onclick = () => { $("#tgDlg").close(); sq = { type: ["music"], group: "track", sort: "name", tags: [tg.tag] }; sEditView = null; location.hash = "#/search"; if (curPage === "search") loadSearch(); };
 $("#tgList").addEventListener("click", async e => {
   const x = e.target.closest("[data-tgx]"); if (x) { const f = x.dataset.tgx; tgOpen.has(f) ? tgOpen.delete(f) : tgOpen.add(f); return renderTags(); }
