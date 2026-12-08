@@ -925,9 +925,10 @@ button,.btnlike{white-space:nowrap}
 .rgrp .rhead{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
 .rtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
 .ralbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.ralb{display:flex;flex-direction:column;gap:4px;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer;font:inherit}
+.ralb{display:flex;flex-direction:column;gap:4px;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer;font:inherit}
 .ralb .art{aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--sunk);display:grid;place-items:center}
 .ralb .art img{width:100%;height:100%;object-fit:cover}
+.ralb>b,.ralb>span.small{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.sgrid.nofilt>aside,.gtile img{transition:none}}
 @media (max-width:900px){.sgrid{grid-template-columns:1fr}.sgrid>aside{order:2}}
 .facet h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px}
@@ -5153,6 +5154,7 @@ document.addEventListener("click", e => {
 
 // ---------- Library · Recently added (each disc rip and copy run, newest first) ----------
 let recent = null, recentDays = 30, recentSeq = 0, recentAt = 0, recentKind = "";
+const RALB_N = 18, recentOpen = new Set();     // discs whose full album list is shown
 const RK = [["", "Everything"], ["songs", "Music"], ["photos", "Photos"], ["videos", "Videos"], ["other", "Other"]];
 async function renderRecent() {
   const seq = ++recentSeq;
@@ -5178,7 +5180,8 @@ async function renderRecent() {
   const hideN = !showNsfw();
   window._recent = gs;
   const body = gs.map((g, gi) => {
-    const albs = g.albums.length ? `<div class="ralbs">${g.albums.map(a => `<button class="ralb" data-ralb="${esc(a.path)}" title="Open album: play it, or show it in Finder"><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`}</span><b class="small">${esc(a.album || a.path.split("/").pop())}</b><span class="small muted">${esc(/^_/.test(a.artist || "") ? "not named yet" : a.artist || "")}${a.year ? " · " + esc(a.year) : ""}</span></button>`).join("")}</div>` : "";
+    const open = recentOpen.has(g.source + g.when), more = g.albums.length - RALB_N;
+    const albs = g.albums.length ? `<div class="ralbs">${(open ? g.albums : g.albums.slice(0, RALB_N)).map(a => `<button class="ralb" data-ralb="${esc(a.path)}" title="Open album: play it, or show it in Finder"><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`}</span><b class="small">${esc(a.album === "Floating songs" ? "Floating songs" : a.album || a.path.split("/").pop())}</b><span class="small muted">${esc(/^_/.test(a.artist || "") || /\/_Unidentified\//.test(a.path) ? "not named yet" : a.artist || "")}${a.year ? " · " + esc(a.year) : ""}${a.songs ? ` · ${num(a.songs)} song${a.songs === 1 ? "" : "s"}` : ""}</span></button>`).join("")}</div>${more > 0 ? `<button class="small" data-rmore="${esc(g.source + g.when)}" aria-expanded="${open}">${open ? "Show fewer" : `Show all ${num(g.albums.length)} albums`}</button>` : ""}` : "";
     const tiles = g.items.length ? `<div class="rtiles">${g.items.map((x, i) => `<button class="gtile" data-rlb="${gi}:${i}" aria-label="${esc(x.name)}"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}">${x.kind === "video" ? `<span class="gdur">▶</span>` : ""}</button>`).join("")}</div>` : "";
     const total = Object.values(g.counts).reduce((a, b) => a + b, 0), shown = g.items.length + g.albums.length;
     return `<div class="rgrp"><div class="rhead"><b>${esc(g.title)}</b><span class="chip">${g.how === "ripped" ? "ripped from CD" : "copied in"}</span>${g.partial ? `<a class="chip warn" href="#/history/${esc(g.source)}" data-dhgo="${esc(g.source)}" title="Some tracks couldn't be read yet">partly read</a>` : ""}<span class="small muted">${esc(ago(g.when))} · ${cnt(g.counts)}${recentKind ? "" : " · " + fmt(g.bytes)}</span></div>${albs}${tiles}
@@ -5190,6 +5193,7 @@ async function renderRecent() {
 document.addEventListener("click", e => {
   const d = e.target.closest("[data-rdays]"); if (d) { recentDays = +d.dataset.rdays; return renderRecent(); }
   const rk = e.target.closest("[data-rkind]"); if (rk) { recentKind = rk.dataset.rkind; return renderRecent(); }
+  const rm = e.target.closest("[data-rmore]"); if (rm) { const k = rm.dataset.rmore; recentOpen.has(k) ? recentOpen.delete(k) : recentOpen.add(k); return renderRecent(); }
   const t = e.target.closest("[data-rlb]"); if (t) { const [gi, i] = t.dataset.rlb.split(":").map(Number); return openLightbox(window._recent[gi].items, i); }
   const a = e.target.closest("[data-ralb]"); if (a) return openAlbum(a.dataset.ralb);
 });

@@ -232,7 +232,7 @@ def api_plan_edit(body):
 def api_recent(qs):
     """What came into the archive lately, newest first: each finished disc rip and each copy run
     (one group per source per day). NSFW items are only counted, never named or previewed."""
-    import uiapi as _u
+    import uiapi as _u, vcd
     days = max(1, min(int((qs.get("days") or ["30"])[0] or 30), 3650))
     since = (dt.datetime.now() - dt.timedelta(days=days)).isoformat()
     groups, nsfw = [], {"files": 0, "bytes": 0}
@@ -253,12 +253,25 @@ def api_recent(qs):
                 if e.is_file() and e.name.lower().endswith((".flac", ".mp3", ".m4a", ".wav", ".aiff", ".ogg", ".opus")):
                     n += 1; b += e.stat().st_size
         except OSError:
-            continue        # folder gone or drive away: nothing to show
-        if not n: continue
+            pass
+        albums = [{"path": d["dest"], "cover": cover_of(d["dest"]), "artist": d["artist"] or "", "album": d["album"] or "",
+                   "year": d["year"] or "", "songs": n}] if n else []
+        if not n:           # a mix filed song by song: its songs now live in their own albums (the virtual CD knows where)
+            rec = vcd.load(d["id"]) if os.path.isfile(os.path.join(SYSTEM, "discs", d["id"], "virtual-cd.json")) else None
+            per = {}
+            for t in (vcd.resolve(rec) if rec else []):
+                if not t.get("path"): continue
+                try: b += os.path.getsize(os.path.join(ARCHIVE, t["path"]))
+                except OSError: continue
+                n += 1; f = os.path.dirname(t["path"]); per[f] = per.get(f, 0) + 1
+            for f, k in sorted(per.items(), key=lambda x: -x[1]):
+                parts = f.split("/")
+                albums.append({"path": f, "cover": cover_of(f), "artist": parts[-2] if len(parts) > 1 else "",
+                               "album": parts[-1], "year": "", "songs": k})
+        if not n: continue  # folder gone or drive away: nothing to show
         groups.append({"when": d["finished"], "source": d["id"], "how": "ripped", "partial": d["state"] != "done",
                        "title": " — ".join(x for x in (d["artist"], d["album"]) if x) or d["id"],
-                       "counts": {"songs": n}, "bytes": b, "albums": [{"path": d["dest"], "cover": cover_of(d["dest"]),
-                       "artist": d["artist"] or "", "album": d["album"] or "", "year": d["year"] or ""}], "items": []})
+                       "counts": {"songs": n}, "bytes": b, "albums": albums, "items": []})
 
     rows = q("SELECT s.name AS source, p.done_at, p.dest, p.category, f.kind, f.size, f.relpath FROM plan p "
              "JOIN files f ON f.id = p.file_id JOIN sources s ON s.id = p.source_id "
@@ -276,17 +289,19 @@ def api_recent(qs):
             title = r["source"]
             if dsc: title = "%s · %s" % (r["source"], dsc["label"] or dsc["volume"] or dsc["kind"])
             g = by[key] = {"when": r["done_at"], "source": r["source"], "how": "copied", "title": title,
-                           "counts": {}, "bytes": 0, "albums": [], "items": [], "_alb": set(), "_n": 0}
+                           "counts": {}, "bytes": 0, "albums": [], "items": [], "_alb": {}, "_n": 0}
         g["bytes"] += r["size"] or 0
         k = {"image": "photos", "video": "videos", "audio": "songs", "doc": "documents"}.get(r["kind"], "other files")
         g["counts"][k] = g["counts"].get(k, 0) + 1
         if r["kind"] == "audio":
             folder = os.path.dirname(dest)
-            if folder not in g["_alb"] and len(g["albums"]) < 12:
-                g["_alb"].add(folder)
+            a = g["_alb"].get(folder)
+            if not a:       # every album the run brought in, not just the first few
                 parts = folder.split("/")
-                g["albums"].append({"path": folder, "cover": cover_of(folder), "artist": parts[-2] if len(parts) > 1 else "",
-                                    "album": parts[-1], "year": ""})
+                a = g["_alb"][folder] = {"path": folder, "cover": cover_of(folder), "artist": parts[-2] if len(parts) > 1 else "",
+                                         "album": parts[-1], "year": "", "songs": 0}
+                g["albums"].append(a)
+            a["songs"] += 1
         elif r["kind"] in ("image", "video") and len(g["items"]) < 48:
             name = os.path.basename(dest); ext = os.path.splitext(name)[1].lstrip(".").lower()
             m = re.search(r"/(\d{4}-\d{2}-\d{2})/", dest)
@@ -294,6 +309,7 @@ def api_recent(qs):
                                "size": r["size"], "date": m.group(1) if m else "", "folder": os.path.dirname(dest)})
     for g in by.values():
         g.pop("_alb"); g.pop("_n")
+        g["albums"].sort(key=lambda a: (a["path"].split("/")[-1] == "Floating songs" or "/_Unidentified/" in a["path"], -a["songs"]))
         groups.append(g)
     groups.sort(key=lambda g: g["when"] or "", reverse=True)
     return {"days": days, "groups": groups, "nsfw": nsfw}
