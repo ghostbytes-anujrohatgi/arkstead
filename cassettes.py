@@ -142,12 +142,27 @@ def quick_options():
 DISC_ID = re.compile(r"^(CD|DVD|BD)-\d{3,5}$", re.I)
 
 
-def quick_query(kind, value):
+def _tag_list(value):
+    vs = value if isinstance(value, list) else [value]
+    return list(dict.fromkeys(str(v or "").strip().lower() for v in vs if str(v or "").strip()))[:12]
+
+
+def _title(t): return t[:1].upper() + t[1:]
+
+
+def quick_query(kind, value, mode="any"):
     """(search, name) for "everything by an artist", "this album" or "every song tagged instrumental".
+    Several tags: songs with any of them (mode "any") or with all of them ("all").
     The cassette follows the search, so new songs that match later join it at its next refresh."""
+    q = {"type": ["music"], "group": "track", "best_only": True}         # a song you have twice goes on once, best copy
+    if kind == "tags" or isinstance(value, list):
+        ts = _tag_list(value)
+        if not ts: raise ValueError("pick at least one genre or mood")
+        if len(ts) == 1 or mode == "all": q["tags"] = ts
+        else: q["tags_any"] = ts
+        return q, (" & " if mode == "all" else " + ").join(_title(t) for t in ts)[:60]
     value = str(value or "").strip()
     if not value: raise ValueError("pick an artist, album or genre")
-    q = {"type": ["music"], "group": "track", "best_only": True}         # a song you have twice goes on once, best copy
     if kind == "artist": q["artist_is"] = value; name = value
     elif kind == "album":
         q["folders"] = [value]
@@ -158,19 +173,24 @@ def quick_query(kind, value):
     return q, name
 
 
-def quick_preview(kind, value):
-    q, name = quick_query(kind, value)
+def quick_preview(kind, value, mode="any"):
+    q, name = quick_query(kind, value, mode)
     rows = [r for r in media.files_for(q) if not r.get("nsfw")]
     return {"name": name, "songs": len(rows), "bytes": sum(r.get("size") or 0 for r in rows),
             "duration": sum(r.get("duration") or 0 for r in rows), "artists": len({(r.get("artist") or "").lower() for r in rows}),
             "query": q}
 
 
-def quick_make(kind, value, name=None, color=None):
-    q, dflt = quick_query(kind, value)
-    how = {"artist": "Everything by %s", "album": "The album %s", "tag": "Every song tagged %s"}[kind] % dflt
-    return save_cassette({"name": (name or "").strip() or dflt, "query": q, "source_name": how[:60], "color": color,
-                          "tags": [value.lower()] if kind == "tag" else []})
+def quick_make(kind, value, name=None, color=None, mode="any"):
+    q, dflt = quick_query(kind, value, mode)
+    if kind == "tags" or isinstance(value, list):
+        ts = _tag_list(value)
+        how = ("Every song tagged %s" % ts[0]) if len(ts) == 1 else ("Songs tagged all of: " if mode == "all" else "Songs tagged any of: ") + ", ".join(ts)
+        tags = ts
+    else:
+        how = {"artist": "Everything by %s", "album": "The album %s", "tag": "Every song tagged %s"}[kind] % dflt
+        tags = [str(value).lower()] if kind == "tag" else []
+    return save_cassette({"name": (name or "").strip() or dflt, "query": q, "source_name": how[:60], "color": color, "tags": tags})
 
 
 def _clean_name(v):

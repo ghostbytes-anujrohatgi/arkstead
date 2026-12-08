@@ -743,6 +743,13 @@ details.buy>summary::-webkit-details-marker{display:none}
 .qcres button{display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:32px;padding:0 10px;border:0;border-radius:8px;text-align:left;font-weight:500;width:100%}
 .qcres button:hover{background:var(--sunk);transform:none}
 .qcres button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--ink)}
+.qcres .qctag{justify-content:flex-start}.qcres .qctag>span{flex:1}
+.qcck{width:16px;height:16px;flex:0 0 16px;border-radius:5px;border:1.5px solid var(--line-strong);display:grid;place-items:center;transition:background .15s,border-color .15s}
+.qctag[aria-pressed="true"] .qcck{background:var(--accent);border-color:var(--accent)}
+.qctag[aria-pressed="true"] .qcck::after{content:"";width:8px;height:4.5px;border:2px solid #06121f;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.qcres h4.qch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.qcres h4.qch>small{text-transform:none;letter-spacing:0;font-weight:500}
+.qcres .qcmode{flex-basis:100%;display:flex;text-transform:none;letter-spacing:0}.qcres .qcmode button{min-height:24px;height:24px;width:auto;padding:0 9px;font-size:11.5px;justify-content:center;border-radius:7px}
+.qcres .qcmore{color:var(--accent);font-size:12.5px;min-height:28px;justify-content:flex-start}
 .qcres button span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qcres button small{color:var(--muted);flex:0 0 auto}
 .qcpick{display:grid;gap:10px;margin-top:12px;animation:rise .25s var(--ease) both}
@@ -8531,9 +8538,9 @@ async function cxShareGo(id, kind) {
   } catch (e) { alert(e.message); }
 }
 // ---- quick cassette: everything by an artist, one album, or a genre / mood tag
-let qcOpts = null, qcSel = null, qcColor = null, qcTimer = null;
+let qcOpts = null, qcSel = null, qcColor = null, qcTimer = null, qcTags = [], qcMode = "any", qcAllTags = false, qcNamed = false;
 async function openQuickCassette(pre) {
-  qcSel = null; qcColor = C_COLORS[(dev && dev.cassettes || []).length % C_COLORS.length];
+  qcSel = null; qcTags = []; qcMode = "any"; qcAllTags = false; qcNamed = false; qcColor = C_COLORS[(dev && dev.cassettes || []).length % C_COLORS.length];
   $("#qcQ").value = ""; $("#qcPick").hidden = true; $("#qcErr").textContent = ""; $("#qcStat").textContent = "";
   qcPaintArt(""); $("#qcRes").innerHTML = `<p class="small muted">Loading…</p>`;
   if (!$("#qcDlg").open) $("#qcDlg").showModal();
@@ -8546,45 +8553,70 @@ function qcList(fixed) {
   const q = $("#qcQ").value.trim().toLowerCase(), o = qcOpts || { artists: [], albums: [], tags: [] };
   const hit = s => !q || String(s || "").toLowerCase().includes(q);
   const groups = fixed ? [["Make it from", fixed]] : [
-    ["Genres & moods", o.tags.filter(t => hit(t.tag)).slice(0, q ? 8 : 6).map(t => ({ kind: "tag", value: t.tag, label: t.tag[0].toUpperCase() + t.tag.slice(1), songs: t.songs }))],
+    ["Genres & moods", (() => {       // tap several: songs with any (or all) of them. Picked ones stay at the top while you search
+      const all = o.tags.map(t => ({ kind: "tag", value: t.tag, label: t.tag[0].toUpperCase() + t.tag.slice(1), songs: t.songs }));
+      const picked = all.filter(t => qcTags.includes(t.value)), rest = all.filter(t => !qcTags.includes(t.value) && hit(t.value));
+      return picked.concat(rest.slice(0, q || qcAllTags ? 60 : Math.max(0, 10 - picked.length)));
+    })()],
     ["Artists", o.artists.filter(a => hit(a.name) && !/^(various artists|va)$/i.test(a.name)).slice(0, q ? 8 : 6).map(a => ({ kind: "artist", value: a.name, label: a.name, songs: a.songs }))],
     ["Albums", o.albums.filter(a => hit(a.album) || hit(a.artist)).slice(0, q ? 8 : 4).map(a => ({ kind: "album", value: a.folder, label: a.album, sub: a.artist, songs: a.songs }))]];
   qcList.items = groups.flatMap(g => g[1]);
-  $("#qcRes").innerHTML = groups.filter(g => g[1].length).map(([h, xs]) => `<h4>${h}</h4>` + xs.map(x => { const i = qcList.items.indexOf(x);
-    return `<button type="button" data-qci="${i}" aria-pressed="${!!qcSel && qcSel.kind === x.kind && qcSel.value === x.value}"><span>${x.kind === "tag" ? "# " : ""}${esc(x.label)}${x.sub ? ` <small>· ${esc(x.sub)}</small>` : ""}</span><small>${num(x.songs)} songs</small></button>`; }).join("")).join("")
+  const nTags = o.tags.length, shownTags = (groups[0] && groups[0][0] === "Genres & moods") ? groups[0][1].length : 0;
+  $("#qcRes").innerHTML = groups.filter(g => g[1].length).map(([h, xs]) => {
+    const isTags = h === "Genres & moods";
+    const head = isTags ? `<h4 class="qch">${h}<small>${qcTags.length ? `${qcTags.length} picked` : "tap one or several"}</small>${qcTags.length > 1 ? `<span class="seg qcmode" role="group" aria-label="Songs with"><button type="button" data-qcmode="any" aria-pressed="${qcMode === "any"}" title="Songs with any of the picked tags">Any of these</button><button type="button" data-qcmode="all" aria-pressed="${qcMode === "all"}" title="Only songs that have every picked tag">All of these</button></span>` : ""}</h4>` : `<h4>${h}</h4>`;
+    return head + xs.map(x => { const i = qcList.items.indexOf(x);
+      const on = x.kind === "tag" ? qcTags.includes(x.value) : !!qcSel && qcSel.kind === x.kind && qcSel.value === x.value;
+      return `<button type="button" data-qci="${i}" class="${x.kind === "tag" ? "qctag" : ""}" aria-pressed="${on}">${x.kind === "tag" ? `<i class="qcck" aria-hidden="true"></i>` : ""}<span>${x.kind === "tag" ? "#" : ""}${esc(x.label)}${x.sub ? ` <small>· ${esc(x.sub)}</small>` : ""}</span><small>${num(x.songs)} songs</small></button>`; }).join("")
+      + (isTags && !q && !qcAllTags && nTags > shownTags ? `<button type="button" class="qcmore" data-qcmore="1">All ${num(nTags)} genres & moods…</button>` : "");
+  }).join("")
     || `<p class="small muted">Nothing called that. Try part of a name, or a genre like rock or instrumental.</p>`;
 }
+function qcTagSel() {
+  if (!qcTags.length) return null;
+  const lab = qcTags.map(t => t[0].toUpperCase() + t.slice(1)).join(qcMode === "all" ? " & " : " + ");
+  return { kind: "tags", value: qcTags.slice(), mode: qcMode, label: lab.slice(0, 60) };
+}
+function qcToggleTag(x) {
+  qcTags = qcTags.includes(x.value) ? qcTags.filter(t => t !== x.value) : qcTags.concat(x.value);
+  if (qcTags.length < 2) qcMode = "any";
+  const sel = qcTagSel(); qcList();
+  if (sel) qcPick(sel); else { qcSel = null; $("#qcPick").hidden = true; $("#qcStat").textContent = ""; qcPaintArt(""); }
+}
 async function qcPick(x) {
-  qcSel = x; $("#qcName").value = x.label; $("#qcPick").hidden = false; $("#qcErr").textContent = "";
+  if (x.kind !== "tags" && x.kind !== "tag" && qcTags.length) { qcTags = []; qcMode = "any"; qcList(); }
+  qcSel = x; if (!qcNamed) $("#qcName").value = x.label; $("#qcPick").hidden = false; $("#qcErr").textContent = "";
   $("#qcColors").innerHTML = C_COLORS.map(c => `<button type="button" data-qccolor="${c}" style="background:${c}" class="${c === qcColor ? "on" : ""}" aria-label="Colour ${c}"></button>`).join("");
-  $("#qcRes").querySelectorAll("[data-qci]").forEach(b => b.setAttribute("aria-pressed", qcList.items[+b.dataset.qci] === x));
-  qcPaintArt(x.label, "busy picked"); $("#qcStat").textContent = "Counting songs…";
+  if (x.kind !== "tags") $("#qcRes").querySelectorAll("[data-qci]").forEach(b => b.setAttribute("aria-pressed", qcList.items[+b.dataset.qci] === x));
+  qcPaintArt($("#qcName").value || x.label, "busy picked"); $("#qcStat").textContent = "Counting songs…";
   try {
-    const p = await post("/api/devices", { action: "cassette-quick-preview", kind: x.kind, value: x.value });
+    const p = await post("/api/devices", { action: "cassette-quick-preview", kind: x.kind, value: x.value, mode: x.mode || "any" });
     if (qcSel !== x) return;
     $("#qcArt").classList.remove("busy");
-    $("#qcStat").textContent = p.songs ? `${num(p.songs)} songs · ${p.duration >= 3600 ? `${Math.floor(p.duration / 3600)} h ${Math.round(p.duration % 3600 / 60)} min` : `${Math.round(p.duration / 60)} min`} · ${fmt(p.bytes)}${x.kind === "tag" && p.artists > 1 ? ` · ${num(p.artists)} artists` : ""}` : "No songs match yet";
+    $("#qcStat").textContent = p.songs ? `${num(p.songs)} songs · ${(m => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`)(Math.round(p.duration / 60))} · ${fmt(p.bytes)}${(x.kind === "tag" || x.kind === "tags") && p.artists > 1 ? ` · ${num(p.artists)} artists` : ""}` : "No songs match yet";
     $("#qcMake").disabled = !p.songs;
   } catch (e) { $("#qcArt").classList.remove("busy"); $("#qcStat").textContent = e.message; }
 }
 $("#qcQ").addEventListener("input", () => { clearTimeout(qcTimer); qcTimer = setTimeout(() => qcList(), 80); });
-$("#qcName").addEventListener("input", () => { const l = $("#qcArt .clabel b"); if (l) l.textContent = $("#qcName").value || "?"; });
+$("#qcName").addEventListener("input", () => { qcNamed = !!$("#qcName").value.trim(); const l = $("#qcArt .clabel b"); if (l) l.textContent = $("#qcName").value || "?"; });
 $("#qcClose").onclick = () => $("#qcDlg").close();
 document.addEventListener("click", e => {
-  const b = e.target.closest && e.target.closest("[data-qci],[data-qccolor],[data-qcopen],[data-alqc]"); if (!b) return;
+  const b = e.target.closest && e.target.closest("[data-qci],[data-qccolor],[data-qcopen],[data-alqc],[data-qcmode],[data-qcmore]"); if (!b) return;
+  if (b.dataset.qcmore) { qcAllTags = true; return qcList(); }
+  if (b.dataset.qcmode) { qcMode = b.dataset.qcmode; qcList(); const sel = qcTagSel(); if (sel) qcPick(sel); return; }
   if (b.dataset.qcopen) return openQuickCassette();
   if (b.dataset.alqc !== undefined) { const a = alCur || {}, ar = ($("#alSub").textContent.split(" · ")[0] || a.artist || "").trim();
     const ch = [{ kind: "album", value: a.path, label: $("#alTitle").textContent || a.album, songs: alTracks.length }];
     if (ar && !/^(various artists|va)$/i.test(ar)) ch.push({ kind: "artist", value: ar, label: ar, sub: "everything by them", songs: 0 });
     return openQuickCassette({ choices: ch }); }
-  if (b.dataset.qci) return qcPick(qcList.items[+b.dataset.qci]);
+  if (b.dataset.qci) { const x = qcList.items[+b.dataset.qci]; return x.kind === "tag" ? qcToggleTag(x) : qcPick(x); }
   if (b.dataset.qccolor) { qcColor = b.dataset.qccolor; $("#qcColors").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); const lab = $("#qcName").value; qcPaintArt(lab); }
 });
 $("#qcMake").onclick = async () => {
   if (!qcSel) return;
   $("#qcMake").disabled = true; $("#qcErr").textContent = "";
   try {
-    const c = await post("/api/devices", { action: "cassette-quick", kind: qcSel.kind, value: qcSel.value, name: $("#qcName").value, color: qcColor });
+    const c = await post("/api/devices", { action: "cassette-quick", kind: qcSel.kind, value: qcSel.value, mode: qcSel.mode || "any", name: $("#qcName").value, color: qcColor });
     qcPaintArt($("#qcName").value, "busy");
     await new Promise(r => setTimeout(r, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 700));
     $("#qcDlg").close(); toast(`${c.name} is on your shelf`);
