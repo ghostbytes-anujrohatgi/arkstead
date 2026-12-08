@@ -293,6 +293,9 @@ def where(p, skip=None):
     if tg and skip != "tags":
         for t in tg:                                              # every picked tag must be on the song
             w.append("i.path IN (SELECT path FROM song_tags WHERE tag=? AND state='on')"); a.append(t)
+    anyt = [str(x).strip().lower() for x in _list(p.get("tags_any")) if str(x).strip()][:50]
+    if anyt and skip != "tags":                                  # at least one of these tags (a quick cassette of several genres)
+        w.append("i.path IN (SELECT path FROM song_tags WHERE tag IN (%s) AND state='on')" % ",".join("?" * len(anyt))); a += anyt
     for t in [str(x).strip().lower() for x in _list(p.get("not_tags")) if str(x).strip()] + not_tg:
         w.append("i.path NOT IN (SELECT path FROM song_tags WHERE tag=? AND state='on')"); a.append(t)
     if isinstance(p.get("folders"), list) and p["folders"]:      # albums picked by hand

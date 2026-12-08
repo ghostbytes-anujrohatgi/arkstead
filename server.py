@@ -1423,9 +1423,9 @@ def api_devices_post(body):
     if a == "cassette-quick-options":
         import cassettes; return cassettes.quick_options()
     if a == "cassette-quick-preview":
-        import cassettes; return cassettes.quick_preview(body.get("kind"), body.get("value"))
+        import cassettes; return cassettes.quick_preview(body.get("kind"), body.get("value"), body.get("mode") or "any")
     if a == "cassette-quick":
-        import cassettes; return cassettes.quick_make(body.get("kind"), body.get("value"), body.get("name"), body.get("color"))
+        import cassettes; return cassettes.quick_make(body.get("kind"), body.get("value"), body.get("name"), body.get("color"), body.get("mode") or "any")
     if a == "cassette-delete":
         import cassettes; return cassettes.delete(body.get("id", ""))
     if a == "cassette-reveal-share":
