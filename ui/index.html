@@ -7,6 +7,35 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%230b1220'/%3E%3Cpath d='M32 10 L32 36 L13 36 Z' fill='%235cc8ff'/%3E%3Cpath d='M32 10 L32 36 L51 36 Z' fill='%235cc8ff' fill-opacity='0.6'/%3E%3Cpath d='M6 36 H58 L48 52 H16 Z' fill='%23eef3fa'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>/* Appearance: theme + accent, saved per device (Settings › Appearance) */
+(function () {
+  const PANEL = { dark: [22, 32, 51], light: [255, 255, 255], "hc-dark": [10, 10, 10], "hc-light": [255, 255, 255] };
+  const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const hex2 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const toHex = c => "#" + c.map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+  const mix = (c, t, k) => c.map((v, i) => v + (t[i] - v) * k);
+  function apply() {
+    let t = "system", a = "", more = false;
+    try { t = localStorage.getItem("ark.theme") || "system"; a = localStorage.getItem("ark.accent") || ""; more = localStorage.getItem("ark.contrast") === "more"; } catch (e) {}
+    const mq = q => window.matchMedia && matchMedia(q).matches;
+    const base = t === "light" || t === "dark" ? t : (mq("(prefers-color-scheme: light)") ? "light" : "dark");
+    if (mq("(prefers-contrast: more)")) more = true;
+    const eff = more ? "hc-" + base : base, el = document.documentElement;
+    if (eff === base && t === "system") el.removeAttribute("data-theme"); else el.setAttribute("data-theme", eff);
+    if (/^#[0-9a-f]{6}$/i.test(a)) {
+      const bg = PANEL[eff], need = more ? 7 : 4.5, toward = base === "light" ? [0, 0, 0] : [255, 255, 255];
+      let c = hex2(a);
+      for (let k = 0; k < 20 && ratio(c, bg) < need; k++) c = mix(c, toward, .12);
+      el.style.setProperty("--accent", toHex(c));
+      el.style.setProperty("--accent-ink", ratio(c, [255, 255, 255]) >= ratio(c, [0, 0, 0]) ? "#ffffff" : "#04121c");
+    } else { el.style.removeProperty("--accent"); el.style.removeProperty("--accent-ink"); }
+  }
+  window.arkApplyTheme = apply;
+  apply();
+  if (window.matchMedia) ["(prefers-color-scheme: light)", "(prefers-contrast: more)"].forEach(q => { const m = matchMedia(q); m.addEventListener && m.addEventListener("change", apply); });
+  window.addEventListener("storage", e => { if (e.key && e.key.startsWith("ark.")) apply(); });
+})();</script>
 <style>
 /* Night run — dark first (Go4 palette), light mode mirrors it */
 :root{
@@ -16,7 +45,7 @@
   --ease:cubic-bezier(.2,.8,.2,1); color-scheme:dark;
 }
 @media (prefers-color-scheme: light){
-  :root:not([data-theme="dark"]){
+  :root:not([data-theme]){
     --bg:#edf1f6; --panel:#ffffff; --sunk:#e7ecf3; --ink:#0c1626; --muted:#44546a; --line:#cfd8e3; --line-strong:#6a7a90;
     --accent:#0a5c9e; --accent-ink:#ffffff; --good:#12704a; --warn:#7a4b00; --bad:#b3261e; --live:#5a1ee6;
     --bar:#e7ecf3; --nsfw:#7a3b69; color-scheme:light;
@@ -27,6 +56,27 @@
   --accent:#0a5c9e; --accent-ink:#ffffff; --good:#12704a; --warn:#7a4b00; --bad:#b3261e; --live:#5a1ee6;
   --bar:#e7ecf3; --nsfw:#7a3b69; color-scheme:light;
 }
+:root[data-theme="hc-dark"]{
+  --bg:#000000; --panel:#0a0a0a; --sunk:#000000; --ink:#ffffff; --muted:#e2e2e2; --line:#8c8c8c; --line-strong:#ffffff;
+  --accent:#7fd8ff; --accent-ink:#00141f; --good:#6ff0a8; --warn:#ffd75e; --bad:#ffa08f; --live:#c9a2ff;
+  --bar:#000000; --nsfw:#e8c2ff; color-scheme:dark;
+}
+:root[data-theme="hc-light"]{
+  --bg:#ffffff; --panel:#ffffff; --sunk:#efefef; --ink:#000000; --muted:#1c1c1c; --line:#6b6b6b; --line-strong:#000000;
+  --accent:#003c6e; --accent-ink:#ffffff; --good:#00562f; --warn:#573600; --bad:#8a0e07; --live:#3a0ca8;
+  --bar:#efefef; --nsfw:#5e2350; color-scheme:light;
+}
+:root[data-theme^="hc"] :focus-visible{outline-width:3px}
+#apTheme button.on{background:var(--accent);color:var(--accent-ink)}
+.apgrid{display:grid;grid-template-columns:auto 1fr;gap:14px 18px;align-items:center}
+.apsw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.apsw button{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:2px solid var(--line);background:var(--c);position:relative}
+.apsw button.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--panel) inset}
+.apsw button.def{background:conic-gradient(#5cc8ff 0 50%,#0a5c9e 0)}
+.apsw label.apcus{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer}
+.apsw input[type=color]{width:34px;height:34px;padding:0;border:2px solid var(--line);border-radius:50%;background:none;cursor:pointer}
+.apprev{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (max-width:640px){.apgrid{grid-template-columns:1fr;gap:6px 0}.apgrid>.small.muted{margin-top:8px}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Lexend,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;display:flex;min-height:100vh}
 a{color:var(--accent)}
@@ -2214,6 +2264,20 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
     <div class="tablewrap" style="max-height:none;margin-top:10px"><table class="trtbl"><thead><tr><th>Item</th><th>Came from</th><th class="num">Size</th><th>Moved</th><th>Deleted for good</th><th></th></tr></thead><tbody id="trRows"></tbody></table></div>
     <p class="small muted" style="margin:10px 0 0">What goes in: the disc images of discs you set aside and anything you remove from the library. Nothing on a source drive or disc ever goes in: those are only read. Restore puts it back exactly where it was. Three days before anything is deleted for good, it shows in Needs you.</p>
   </section>
+  <section class="card span12" data-page="settings" id="apCard">
+    <div class="row"><h2 style="margin:0">Appearance</h2><span class="small muted" style="margin-left:auto">Saved on this device only</span></div>
+    <div class="apgrid" style="margin-top:12px">
+      <span class="small muted">Theme</span>
+      <div class="seg" id="apTheme" role="radiogroup" aria-label="Theme"><button data-v="system" role="radio">Same as the system</button><button data-v="dark" role="radio">Dark</button><button data-v="light" role="radio">Light</button></div>
+      <span class="small muted">Contrast</span>
+      <label class="row" style="gap:8px;justify-content:flex-start;cursor:pointer"><input type="checkbox" id="apMore"> <span>More contrast <span class="small muted" id="apMoreNote">· stronger lines and text</span></span></label>
+      <span class="small muted">Accent colour</span>
+      <div class="apsw" id="apAccent" role="radiogroup" aria-label="Accent colour"></div>
+      <span class="small muted">Preview</span>
+      <div class="apprev"><button class="primary small" type="button" tabindex="-1">Main button</button><button class="small" type="button" tabindex="-1">Button</button><a href="#/settings" tabindex="-1" onclick="return false">A link</a><span class="small" style="color:var(--good)">● Done</span><span class="small" style="color:var(--warn)">● Needs you</span><span class="small" style="color:var(--bad)">● Failed</span></div>
+    </div>
+    <p class="small muted" style="margin:12px 0 0">Your phone and each computer can have their own look. The accent is adjusted, if needed, so text in it stays easy to read on the chosen theme.</p>
+  </section>
   <section class="card span12" data-page="settings" id="netCard">
     <div class="row"><h2 style="margin:0">Local network access</h2><span id="netBadge"></span></div>
     <p class="small muted" style="margin:6px 0 12px">Open Arkstead from your phone or another computer on the same Wi-Fi — play music, browse the library and watch videos. It stays off the internet: only devices on your own network can reach it.</p>
@@ -4027,6 +4091,31 @@ $("#discToggle").onclick = async e => {
   try { await post("/api/disc", { action: on ? "stop" : "start" }); } catch (err) { alert(err.message); }
   setTimeout(refresh, 800);
 };
+/* Settings › Appearance */
+(function () {
+  const ACC = [["", "Default"], ["#2ec4b6", "Teal"], ["#3fbf6f", "Green"], ["#f5a524", "Amber"], ["#ff6b57", "Coral"], ["#ff5fa2", "Pink"], ["#9a7bff", "Violet"]];
+  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } };
+  const th = $("#apTheme"), more = $("#apMore"), acc = $("#apAccent");
+  if (!th) return;
+  acc.innerHTML = ACC.map(([c, n]) => `<button type="button" role="radio" data-c="${c}" title="${n}" aria-label="${n}"${c ? ` style="--c:${c}"` : ' class="def"'}></button>`).join("")
+    + `<label class="apcus" title="Pick any colour"><input type="color" id="apCustom" aria-label="Your own colour"> Your own</label>`;
+  function paint() {
+    const t = ls("ark.theme") || "system", a = (ls("ark.accent") || "").toLowerCase(), sysMore = window.matchMedia && matchMedia("(prefers-contrast: more)").matches;
+    th.querySelectorAll("button").forEach(b => { const on = b.dataset.v === t; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+    more.checked = sysMore || ls("ark.contrast") === "more"; more.disabled = sysMore;
+    $("#apMoreNote").textContent = sysMore ? "· on, because Increase contrast is on in the system settings" : "· stronger lines and text";
+    let hit = false;
+    acc.querySelectorAll("button").forEach(b => { const on = b.dataset.c === a; hit = hit || on; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+    const cu = $("#apCustom"); cu.value = a || "#5cc8ff"; cu.parentElement.style.color = !hit && a ? "var(--ink)" : "";
+  }
+  const set = (k, v) => { ls(k, v); window.arkApplyTheme && arkApplyTheme(); paint(); };
+  th.onclick = e => { const b = e.target.closest("button"); if (b) set("ark.theme", b.dataset.v === "system" ? null : b.dataset.v); };
+  more.onchange = () => set("ark.contrast", more.checked ? "more" : null);
+  acc.onclick = e => { const b = e.target.closest("button"); if (b) set("ark.accent", b.dataset.c || null); };
+  $("#apCustom").oninput = e => set("ark.accent", e.target.value);
+  window.addEventListener("storage", e => { if (e.key && e.key.startsWith("ark.")) paint(); });
+  paint();
+})();
 $("#stuckGiveup").onchange = e => post("/api/disc", { action: "settings", stuck_giveup_min: +e.target.value }).catch(err => alert(err.message));
 $("#notifyDone").onchange = e => post("/api/disc", { action: "settings", notify: e.target.checked }).catch(err => alert(err.message));
 document.addEventListener("click", async e => {
