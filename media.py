@@ -67,7 +67,24 @@ def init():
     CREATE TABLE IF NOT EXISTS favorites(path TEXT PRIMARY KEY, ts TEXT);
     CREATE TABLE IF NOT EXISTS song_marks(path TEXT PRIMARY KEY, mark TEXT, until TEXT, ts TEXT);
     """)
+    # "added": when the file arrived in the archive. Copies keep the source's own dates (a 2000 MP3 copied today
+    # still says 2000), so the inode change time at first sight is used and then kept when tags are rewritten.
+    if "added" not in [r[1] for r in c.execute("PRAGMA table_info(items)")]:
+        c.execute("ALTER TABLE items ADD COLUMN added REAL")
+    miss = [r[0] for r in c.execute("SELECT path FROM items WHERE added IS NULL")]
+    for i in range(0, len(miss), 500):
+        rows = []
+        for rel in miss[i:i + 500]:
+            try: rows.append((_arrived(os.stat(os.path.join(ARCHIVE, rel))), rel))
+            except OSError: pass
+        c.executemany("UPDATE items SET added=? WHERE path=?", rows)
+    c.execute("CREATE INDEX IF NOT EXISTS items_added ON items(added)")
     c.commit(); c.close()
+
+
+def _arrived(st):
+    """Best guess at when a file came into the archive: its inode change time (set by the copy), never in the future."""
+    return min(max(st.st_ctime, st.st_mtime), time.time())
 
 
 def kind_of(top, ext):
@@ -121,7 +138,7 @@ def row_for(rel, st):
     r = dict(path=rel, top=top, type=typ, shelf=parts[1] if len(parts) > 2 else "", folder=os.path.dirname(rel),
              name=os.path.splitext(parts[-1])[0], ext=ext, size=st.st_size, mtime=st.st_mtime, duration=None, codec=None,
              bits=None, rate=None, kbps=None, width=None, height=None, quality=None, artist=None, album=None, title=None,
-             track=None, year=None, date=date_from(rel, st.st_mtime), nsfw=1 if top == "NSFW" else 0)
+             track=None, year=None, date=date_from(rel, st.st_mtime), nsfw=1 if top == "NSFW" else 0, added=_arrived(st))
     if typ in ("music", "video"):
         d = probe(os.path.join(ARCHIVE, rel))
         f = d.get("format", {})
@@ -167,7 +184,7 @@ def row_for(rel, st):
 
 
 COLS = ["path", "top", "type", "shelf", "folder", "name", "ext", "size", "mtime", "duration", "codec", "bits", "rate", "kbps",
-        "width", "height", "quality", "artist", "album", "title", "track", "year", "date", "nsfw"]
+        "width", "height", "quality", "artist", "album", "title", "track", "year", "date", "nsfw", "added"]
 
 
 def build(log=print):
@@ -178,7 +195,9 @@ def build(log=print):
     try:
         init()
         c = db()
-        have = {r["path"]: (r["size"], r["mtime"]) for r in c.execute("SELECT path,size,mtime FROM items")}
+        have, came = {}, {}
+        for r in c.execute("SELECT path,size,mtime,added FROM items"):
+            have[r["path"]] = (r["size"], r["mtime"]); came[r["path"]] = r["added"]
         seen, todo = set(), []
         for top in TOPS:
             base = os.path.join(ARCHIVE, top)
@@ -197,7 +216,8 @@ def build(log=print):
         log("index: %d files, %d new or changed, %d gone" % (len(seen), len(todo), len(gone)))
         done = 0
         with cf.ThreadPoolExecutor(8) as ex:
-            for r in ex.map(lambda a: row_for(*a), todo):
+            for (rel, st), r in zip(todo, ex.map(lambda a: row_for(*a), todo)):
+                r["added"] = came.get(rel) or _arrived(st)
                 c.execute("INSERT OR REPLACE INTO items(%s) VALUES(%s)" % (",".join(COLS), ",".join("?" * len(COLS))), [r[k] for k in COLS])
                 done += 1
                 if done % 200 == 0:
@@ -294,7 +314,7 @@ def where(p, skip=None):
             try:
                 t = dt.datetime.strptime(str(p[key])[:10], "%Y-%m-%d")
                 if op == "<": t += dt.timedelta(days=1)            # "to" date includes that whole day
-                w.append("i.mtime %s ?" % op); a.append(t.timestamp())
+                w.append("COALESCE(i.added, i.mtime) %s ?" % op); a.append(t.timestamp())
             except ValueError: pass
     for t in words:     # a plain word also finds songs carrying a tag of that name
         w.append("(i.path LIKE ? OR i.artist LIKE ? OR i.album LIKE ? OR i.title LIKE ? OR "
@@ -327,7 +347,7 @@ def having(p):
     return (" HAVING " + " AND ".join(h)) if h else "", a
 
 
-SORTS = {"quality": "qrank, year DESC", "year": "year DESC", "added": "mtime DESC", "size": "size DESC",
+SORTS = {"quality": "qrank, year DESC", "year": "year DESC", "added": "added DESC", "size": "size DESC",
          "length": "duration DESC", "name": "label COLLATE NOCASE"}
 QRANK = "CASE i.quality WHEN 'hires' THEN 0 WHEN 'lossless' THEN 1 WHEN 'good' THEN 2 WHEN 'ok' THEN 3 WHEN 'low' THEN 4 ELSE 5 END"
 
@@ -348,7 +368,7 @@ def search(p, offset=0, limit=100):
             h, ha = ("", []) if mixed else having(p)
             sql = ("SELECT i.folder AS key, i.folder AS folder, MAX(i.artist) AS artist, MAX(i.album) AS album, MAX(i.year) AS year, "
                    "MIN(i.type) AS type, MAX(i.top) AS top, MAX(i.shelf) AS shelf, COUNT(*) AS files, SUM(i.duration) AS duration, "
-                   "SUM(i.size) AS size, MAX(%s) AS qrank, GROUP_CONCAT(DISTINCT i.ext) AS formats, MAX(i.mtime) AS mtime, "
+                   "SUM(i.size) AS size, MAX(%s) AS qrank, GROUP_CONCAT(DISTINCT i.ext) AS formats, MAX(i.mtime) AS mtime, MAX(COALESCE(i.added, i.mtime)) AS added, "
                    "MAX(i.bits) AS bits, MAX(i.rate) AS rate, MIN(i.kbps) AS kbps_min, "
                    "COALESCE(MAX(i.album), i.folder) AS label, "
                    "SUM(CASE WHEN f.path IS NULL THEN 0 ELSE 1 END) AS favs "

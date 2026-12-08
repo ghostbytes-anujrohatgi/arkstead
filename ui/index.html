@@ -5128,10 +5128,10 @@ async function renderLibSongs(more) {
   $("#libGrid").innerHTML = lsRows.length ? `<div class="small muted" style="margin-bottom:8px;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><span>${num(r.matched)} songs · ${fmtDur(r.duration)} · ${fmt(r.size)}</span>
     <span class="lsq" role="group" aria-label="Quick filters">${LS_QUICK.map(([k, v, t]) => { const on = k === "fav" ? !!lsF.fav : lsF[k] == v; return `<button class="chip ${on ? "on" : ""}" data-lsq="${k}|${v}" aria-pressed="${on}">${t}</button>`; }).join("")}</span>
     <label class="small" style="display:inline-flex;gap:6px;align-items:center" title="A song you have more than once is listed once, as its best copy (that's the one that plays)"><input type="checkbox" id="lsAll" ${lsAllCopies ? "checked" : ""}> Every copy${!lsAllCopies && lsRows.some(t => t.copies) ? " (×N = you have copies)" : ""}</label></div>
-    <div class="tablewrap" style="max-height:none"><table class="libt songt"><thead><tr>${th("name", "Song")}${th("", "Artist")}${th("", "Album", "hide-sm")}${hasYear ? th("year", "Year", "hide-sm") : ""}${th("quality", "Quality")}${th("length", "Length", "num")}${th("added", "File date", "hide-sm")}<th></th></tr></thead><tbody>
+    <div class="tablewrap" style="max-height:none"><table class="libt songt"><thead><tr>${th("name", "Song")}${th("", "Artist")}${th("", "Album", "hide-sm")}${hasYear ? th("year", "Year", "hide-sm") : ""}${th("quality", "Quality")}${th("length", "Length", "num")}${th("added", "Added", "hide-sm")}<th></th></tr></thead><tbody>
     ${lsRows.map(t => `<tr><td><b>${esc(t.title || t.name)}</b>${t.copies ? ` <span class="stkb best" title="You have ${t.copies} copies; this is the best one">×${t.copies}</span>` : ""}</td><td class="art">${artistLink(t.artist)}</td><td class="hide-sm alb">${lsAlbumCell(t)}</td>
       ${hasYear ? `<td class="hide-sm mono">${esc(t.year || "")}</td>` : ""}<td><span class="chip ${QCLS[t.quality] || ""}">${esc(fq(t))}</span></td><td class="num mono">${t.duration ? fmtDur(t.duration) : ""}</td>
-      <td class="hide-sm small muted">${t.mtime ? new Date(t.mtime * 1000).toISOString().slice(0, 10) : ""}</td>
+      <td class="hide-sm small muted">${(t.added || t.mtime) ? new Date((t.added || t.mtime) * 1000).toISOString().slice(0, 10) : ""}</td>
       <td><div class="acts">${playBtn(t.path, t.title || t.name)}${favBtn(t.path, t.nsfw, t.title || t.name)}${lsMore(t)}</div></td></tr>`).join("")}</tbody></table></div>
     ${(r.more ?? r.matched > lsRows.length) ? `<div style="margin-top:10px"><button id="lsMore">Show more (${num(r.matched - lsRows.length)} left)</button></div>` : ""}`
     : `<div class="lsq" style="margin-bottom:8px">${LS_QUICK.map(([k, v, t]) => { const on = k === "fav" ? !!lsF.fav : lsF[k] == v; return `<button class="chip ${on ? "on" : ""}" data-lsq="${k}|${v}" aria-pressed="${on}">${t}</button>`; }).join("")}</div><p class="muted">No songs match.</p>`;
@@ -6626,7 +6626,7 @@ function renderChips() {
   if (sq.size_min || sq.size_max) ch.push(["Size", `${sq.size_min || 0}–${sq.size_max || "∞"} MB`, "size"]);
   if (sq.year_min || sq.year_max) ch.push(["Year", `${sq.year_min || "…"}–${sq.year_max || "…"}`, "year"]);
   [["title_q", "Title has"], ["artist_q", "Artist has"], ["album_q", "Album has"], ["folder_q", "Folder has"]].forEach(([k, l]) => { if (sq[k]) ch.push([l, sq[k], k]); });
-  if (sq.added_min || sq.added_max) ch.push(["File date", `${sq.added_min || "…"} – ${sq.added_max || "…"}`, "added"]);
+  if (sq.added_min || sq.added_max) ch.push(["Added", `${sq.added_min || "…"} – ${sq.added_max || "…"}`, "added"]);
   if (sq.fav) ch.push(["", "★ Favorites", "fav"]);
   if (sq.plays_min != null || sq.plays_max != null) ch.push(["Played", !+sq.plays_min && +sq.plays_max === 0 ? "never" : `${sq.plays_min || 0}–${sq.plays_max ?? "∞"} times`, "plays"]);
   if (sq.played_days) ch.push(["Played in the last", `${sq.played_days} days`, "played_days"]);
