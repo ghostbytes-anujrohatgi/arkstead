@@ -2351,7 +2351,8 @@ def api_identify(body):
     if act == "apply":
         r = _identify_apply(folder_rel, full, body.get("items") or [], bool(body.get("song_only")))
         if r.get("applied") and not body.get("song_only"):      # songs first: a named song is filed like any other song
-            r["filed"] = _file_named(folder_rel)
+            r["filed"] = _file_floating(folder_rel, [str(it.get("file") or "") for it in body.get("items") or []]) \
+                if folder_rel.endswith("/" + LOOSE_FOLDER) else _file_named(folder_rel)
         return r
     if act == "file":                                            # songs named earlier, still in _Unidentified
         return {"ok": True, "filed": _file_named(folder_rel)}
@@ -2387,6 +2388,29 @@ def api_identify(body):
     media.audit("identify-songs", source=folder_rel, reason="%d of %d songs recognised by sound" % (heard, len(out)))
     _review_cache["v"] = None
     return dict(res, state="ok", heard=heard, total=len(out))
+
+
+def _file_floating(folder_rel, files):
+    """A floating song (Music/<shelf>/<Artist>/Floating songs) that was just given an album goes into that album now,
+    through the same filing as the Floating songs check. Songs left without an album stay floating with their new names."""
+    want = {"%s/%s" % (folder_rel.rstrip("/"), os.path.basename(f)) for f in files if f}
+    if not want: return 0
+    srcs = {r["name"] for r in q("SELECT DISTINCT s.name FROM plan p JOIN sources s ON s.id=p.source_id WHERE p.status='done' AND p.dest IN (%s)"
+                                  % ",".join("?" * len(want)), *sorted(want))}
+    moved = 0
+    for src in sorted(srcs):
+        for _ in range(600):
+            if _tidy_job.get("state") != "running": break
+            time.sleep(1)
+        else:
+            break
+        rows = {r["id"]: r for r in _tidy_rows(src)[0]}
+        keep = {i for i, r in rows.items() if r["dest"] in want and r.get("album")}
+        if not keep: continue
+        _tidy_job.clear(); _tidy_job.update(state="running", source=src, phase="moving", done=0, total=len(keep), moved=0, tagged=0, failed=[], started=time.time())
+        _tidy_run(src, rows, keep, {})
+        moved += _tidy_job.get("moved", 0)
+    return moved
 
 
 def _file_named(folder_rel):

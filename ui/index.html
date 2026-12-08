@@ -1921,6 +1921,9 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
 #plPanelBody .lyrsheet #lyrClose{display:none}
 #plPanelBody .lyrh{padding:0 0 8px}#plPanelBody .lyrbody{padding:8px 4px 30%}
 .plear{display:flex;flex-direction:column;gap:10px;font-size:13.5px}
+.sggrid{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}.sggrid>label{font-size:13px;color:var(--muted)}.sggrid input{width:100%}
+.sgheard{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px}
+#sgListen svg,.rowact .ib svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .plear2{display:flex;flex-direction:column;gap:8px;font-size:13.5px}
 .plear2 .pe-top{display:flex;align-items:center;gap:10px}.plear2 .pe-sw{display:flex;gap:8px;align-items:center;cursor:pointer}
 .plear2 .pe-name{margin-left:auto;font-weight:650;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
@@ -2976,6 +2979,22 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
 <dialog class="panel" id="hcDlg" aria-labelledby="hcTitle" style="width:min(640px,96vw)">
   <div class="row"><h2 id="hcTitle" style="margin:0;color:var(--accent)">Hearing check</h2><button id="hcClose">Close</button></div>
   <div id="hcBody"></div>
+</dialog>
+
+<dialog class="panel" id="sgDlg" aria-labelledby="sgT" style="width:min(520px,96vw)">
+  <h2 id="sgT" style="margin:0 0 2px">Name this song</h2>
+  <p class="small muted mono" id="sgFile" style="margin:0 0 10px;word-break:break-all"></p>
+  <div class="row" style="gap:8px;justify-content:flex-start;margin-bottom:8px"><button class="small" id="sgListen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4"/></svg> Identify by sound</button></div>
+  <div id="sgHeard" class="small" style="margin-bottom:10px"></div>
+  <div class="sggrid">
+    <label for="sgTitle">Title</label><input id="sgTitle" maxlength="200">
+    <label for="sgArtist">Artist</label><input id="sgArtist" maxlength="200">
+    <label for="sgAlbum">Album</label><input id="sgAlbum" maxlength="200" placeholder="Leave empty to keep it floating">
+    <label for="sgTrack">Track</label><div class="row" style="gap:8px;justify-content:flex-start"><input id="sgTrack" maxlength="7" style="width:80px"><label for="sgYear" class="small muted">Year</label><input id="sgYear" maxlength="10" style="width:90px"></div>
+  </div>
+  <p class="small muted" style="margin:10px 0 0">Saving writes these into the file as tags (the sound isn't touched). With an album, the song moves into Music › Artist › Album, like any album. It's in the audit log.</p>
+  <div class="small" id="sgErr" style="color:var(--bad);margin-top:6px"></div>
+  <div class="actions"><button id="sgCancel">Cancel</button><button class="primary" id="sgSave">Save</button></div>
 </dialog>
 
 <dialog class="panel" id="eqSaveDlg" aria-labelledby="eqsT" style="width:min(460px,96vw)">
@@ -5235,8 +5254,59 @@ function lsMore(t) {
     .map(([k, l, ic, on]) => `<button role="menuitemcheckbox" class="markb ${k} ${on ? "on" : ""}" data-mark="${k}" data-mpath="${esc(p)}" aria-checked="${on}" aria-pressed="${on}">${ic}<span>${l}</span></button>`).join("");
   return `<details class="kmenu lsmore"><summary aria-label="More for ${esc(nm)}" title="More">⋯</summary><div class="kpop" role="menu">${marks}
     ${nsfw ? "" : `<button role="menuitem" data-share="${esc("track\u0001" + p)}">${SHARE_SVG}<span>Share name and links</span></button>`}
+    ${sgFixable(p) && !nsfw ? `<button role="menuitem" data-sgid="${esc(p)}">${SGID_SVG}<span>Identify by sound…</span></button><button role="menuitem" data-sgedit="${esc(p)}">${SGEDIT_SVG}<span>Edit details…</span></button>` : ""}
     <button role="menuitem" data-finder="${esc(p)}">${FINDER_SVG}<span>Show in Finder</span></button></div></details>`;
 }
+// ---- One floating (or unnamed) song: identify it by sound or type its details. Saving writes the tags and, when it
+// now has an album, files it into Music › Artist › Album straight away (songs first).
+const SGID_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4M21 12h0"/></svg>`;
+const SGEDIT_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>`;
+const sgFixable = p => /\/(Floating songs|_Unidentified)(\/|$)/.test(p);
+let sgRow = null;
+async function sgOpen(path, listen) {
+  let t = (lsRows || []).find(x => x.path === path) || (alTracks || []).find(x => x.path === path);
+  t = t || { path, name: path.split("/").pop() };
+  sgRow = t;
+  const folderArtist = (path.match(/^Music\/[^/]+\/([^/]+)\/Floating songs\//) || [])[1] || "";
+  $("#sgFile").textContent = path.split("/").pop();
+  $("#sgTitle").value = t.title || t.name || ""; $("#sgArtist").value = (t.artist && !/^unknown/i.test(t.artist) ? t.artist : folderArtist) || "";
+  $("#sgAlbum").value = t.album || ""; $("#sgTrack").value = t.track || ""; $("#sgYear").value = t.year || "";
+  $("#sgHeard").innerHTML = ""; $("#sgErr").textContent = "";
+  $("#sgDlg").showModal();
+  if (listen) sgListen();
+}
+async function sgListen() {
+  const p = sgRow.path, folder = p.slice(0, p.lastIndexOf("/")), file = p.split("/").pop(), box = $("#sgHeard");
+  box.innerHTML = `<span class="muted">Listening to it… (AcoustID compares its sound with millions of recordings)</span>`; $("#sgListen").disabled = true;
+  try {
+    const r = await post("/api/identify", { action: "listen", path: folder, files: [file] }, { quiet: true });
+    if (r.state === "no-key" || r.state === "bad-key") { box.innerHTML = `<span style="color:var(--bad)">Identifying by sound needs a free AcoustID key. Add it in Needs you, or type the details yourself.</span>`; return; }
+    const h = ((r.tracks || []).find(x => x.file === file) || {}).heard;
+    if (!h) { box.innerHTML = `<span class="muted">Not recognised. Type what you know below; an album name files it into that album.</span>`; return; }
+    box.innerHTML = `<div class="sgheard"><b>${esc(h.title)}</b> · ${esc(h.artist || "")}${h.album ? ` · <i>${esc(h.album)}</i>` : ""}${h.year ? ` (${esc(h.year)})` : ""} <span class="chip ${h.score >= 0.9 ? "ok" : ""}">${Math.round(h.score * 100)}% sure</span>
+      <button class="small primary" id="sgUse">Use these</button></div>`;
+    $("#sgUse").onclick = () => { $("#sgTitle").value = h.title || ""; $("#sgArtist").value = h.artist || ""; $("#sgAlbum").value = h.album || ""; $("#sgTrack").value = h.track || ""; $("#sgYear").value = h.year || ""; };
+  } catch (e) { box.innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`; }
+  finally { $("#sgListen").disabled = false; }
+}
+async function sgSave() {
+  const p = sgRow.path, folder = p.slice(0, p.lastIndexOf("/")), file = p.split("/").pop();
+  const it = { file, title: $("#sgTitle").value.trim(), artist: $("#sgArtist").value.trim(), album: $("#sgAlbum").value.trim(), track: $("#sgTrack").value.trim(), year: $("#sgYear").value.trim() };
+  if (!it.title || !it.artist) { $("#sgErr").textContent = "A title and an artist are needed."; return; }
+  $("#sgSave").disabled = true; $("#sgErr").textContent = "";
+  try {
+    const r = await post("/api/identify", { action: "apply", path: folder, items: [it] });
+    if (r.failed && r.failed.length) { $("#sgErr").textContent = r.failed[0].error; return; }
+    $("#sgDlg").close();
+    toast(r.filed ? `Saved · “${it.title}” is now in ${it.album}` : it.album ? `Saved · it'll go into ${it.album} once it's checked (Floating songs page)` : `Saved · it stays a floating song under ${it.artist}`);
+    lsRows = []; route();
+  } catch (e) { $("#sgErr").textContent = e.message; }
+  finally { $("#sgSave").disabled = false; }
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-sgid],[data-sgedit]"); if (!b) return;
+  e.preventDefault(); sgOpen(b.dataset.sgid || b.dataset.sgedit, !!b.dataset.sgid);
+});
 document.addEventListener("click", e => { const b = e.target.closest(".lsmore .kpop button"); if (b) setTimeout(() => { const d = b.closest("details"); if (d) d.open = false; }); }, true);
 // The album a song is on; songs not filed yet show where they came from (the disc or folder) as a source, not as an album
 function lsAlbumCell(t) {
@@ -5774,7 +5844,7 @@ async function alRender(path) {
       <td><b>${esc(t.title || t.name)}</b>${multiArtist && t.artist ? `<div class="small muted">${artistLink(t.artist)}</div>` : ""}</td>
       <td class="mono small muted" style="width:56px;text-align:right">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="small muted" style="width:120px">${esc(fmtq(t))}</td>
-      <td style="width:120px"><div class="rowact">${favBtn(t.path, t.nsfw, t.title || t.name)}${markBtns(t.path, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title || t.name)}${playBtn(t.path, t.title || t.name)}</div></td></tr>`.replace("</b>", "</b>" + stkBadge(t))).join("") || `<tr><td class="muted">No tracks indexed for this folder yet.</td></tr>`;
+      <td style="width:120px"><div class="rowact">${favBtn(t.path, t.nsfw, t.title || t.name)}${markBtns(t.path, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title || t.name)}${sgFixable(t.path) && !t.nsfw ? `<button class="ib" data-sgid="${esc(t.path)}" title="Identify by sound" aria-label="Identify ${esc(t.title || t.name)} by sound">${SGID_SVG}</button><button class="ib" data-sgedit="${esc(t.path)}" title="Edit details" aria-label="Edit details of ${esc(t.title || t.name)}">${SGEDIT_SVG}</button>` : ""}${playBtn(t.path, t.title || t.name)}</div></td></tr>`.replace("</b>", "</b>" + stkBadge(t))).join("") || `<tr><td class="muted">No tracks indexed for this folder yet.</td></tr>`;
     alComplete(r, a);
   } catch (e) { $("#alRows").innerHTML = `<tr><td style="color:var(--bad)">${esc(e.message)}</td></tr>`; }
 }
@@ -9875,6 +9945,7 @@ async function eqSaveDo(name, rename) {
 $("#eqsGo").onclick = () => { const n = $("#eqsName").value.trim(), base = $("#eqsUpd").dataset.n; eqSaveDo(n, base && n !== base && !(eqData.presets || {})[n] && confirm(`Rename “${base}” to “${n}”?\n\nOK renames it. Cancel keeps “${base}” and saves a new preset.`) ? base : ""); };
 $("#eqsUpd").onclick = () => eqSaveDo($("#eqsUpd").dataset.n, "");
 $("#eqsCancel").onclick = () => $("#eqSaveDlg").close();
+$("#sgListen").onclick = sgListen; $("#sgSave").onclick = sgSave; $("#sgCancel").onclick = () => $("#sgDlg").close();
 $("#eqSaveDlg").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); $("#eqsGo").click(); } });
 
 // ================= Player: guided hearing check =================
