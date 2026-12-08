@@ -18,6 +18,8 @@ _lock = threading.RLock()
 JOB = {"running": False, "stop": False, "done": 0, "total": 0, "found": 0, "synced": 0, "plain": 0,
        "instrumental": 0, "none": 0, "errors": 0, "started": None, "finished": None, "result": None, "current": None}
 _STAMP = re.compile(r"\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]")
+_WORD = re.compile(r"<(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)>")      # enhanced LRC: a time before each word
+_OFFSET = re.compile(r"^\[offset\s*:\s*([+-]?\d+)\s*\]\s*$", re.I | re.M)
 _META = re.compile(r"^\[(ar|ti|al|by|au|length|offset|re|ve|#)\s*:.*\]\s*$", re.I)
 
 
@@ -81,16 +83,35 @@ def _secs(m):
     return int(m.group(1)) * 60 + float(s)
 
 
+def _words(line):
+    """Enhanced LRC ("<00:12.34>word <00:12.80>word"): [[seconds, word], ...], or None when the line has no word times."""
+    ms = list(_WORD.finditer(line))
+    if not ms: return None
+    out = []
+    for i, m in enumerate(ms):
+        w = line[m.end():ms[i + 1].start() if i + 1 < len(ms) else len(line)].strip()
+        if w: out.append([round(_secs(m), 2), w])
+    return out or None
+
+
+def offset_of(text):
+    """The file's [offset:ms] tag. Positive means the words should show sooner (LRC convention)."""
+    m = _OFFSET.search(text or "")
+    return max(-10000, min(10000, int(m.group(1)))) if m else 0
+
+
 def parse(text):
-    """[[seconds or None, line], ...] in time order; synced is True when lines carry time stamps."""
+    """[[seconds or None, line(, word times)], ...] in time order; synced is True when lines carry time stamps."""
     timed, plain = [], []
     for raw in (text or "").splitlines():
         line = raw.strip("﻿").rstrip()
         if _META.match(line): continue
         stamps = list(_STAMP.finditer(line))
         if stamps and stamps[0].start() == 0:
-            words = _STAMP.sub("", line).strip()
-            for m in stamps: timed.append([round(_secs(m), 2), words])
+            rest = _STAMP.sub("", line)
+            wt = _words(rest)
+            words = re.sub(r"\s+", " ", _WORD.sub("", rest)).strip()
+            for m in stamps: timed.append([round(_secs(m), 2), words] + ([wt] if wt and len(stamps) == 1 else []))
         else:
             plain.append([None, line.strip()])
     if timed:
@@ -107,7 +128,7 @@ def read(rel):
     if os.path.isfile(p):
         with open(p, encoding="utf-8", errors="replace") as f: text = f.read()
         lines, synced = parse(text)
-        out.update(has=True, synced=synced, lines=lines, text=text, source=st.get("src") or "your file")
+        out.update(has=True, synced=synced, lines=lines, text=text, source=st.get("src") or "your file", offset=offset_of(text))
     row = _row(rel)
     out.update(title=row.get("title") or os.path.splitext(os.path.basename(rel))[0], artist=row.get("artist") or "",
                private=bool(row.get("nsfw")))
@@ -208,6 +229,19 @@ def save(rel, text):
     _mark(rel, "synced" if synced else "plain", src="edited by you")
     _audit("lyrics-edited", dest_abs=p, reason="saved by you%s" % (" · earlier version in Arkstead's Trash" if old else ""))
     return dict(read(rel), trashed=bool(old))
+
+
+def set_offset(rel, ms):
+    """Nudge when the words show: rewrites only the file's [offset:] tag (a timing note, so no Trash copy)."""
+    full, rel = _song_path(rel)
+    ms = max(-10000, min(10000, int(ms)))
+    p = lrc_of(full)
+    if not os.path.isfile(p): raise ValueError("this song has no lyrics file")
+    with open(p, encoding="utf-8", errors="replace") as f: text = f.read()
+    body = _OFFSET.sub("", text).lstrip("\n")
+    _write_lrc(p, ("[offset:%+d]\n" % ms if ms else "") + body)
+    _audit("lyrics-timing", dest_abs=p, reason="words shown %s by %.1f s (your nudge)" % ("sooner" if ms > 0 else "later", abs(ms) / 1000) if ms else "timing nudge cleared")
+    return read(rel)
 
 
 def remove(rel):

@@ -3724,6 +3724,7 @@ def api_lyrics_post(b):
         r = L.fetch(path, force=bool(b.get("force")))
         return dict(L.read(path), result=r["state"])
     if a == "save": return L.save(path, b.get("text") or "")
+    if a == "offset": return L.set_offset(path, b.get("ms") or 0)
     if a == "remove":
         e = L.remove(path); info = L.read(path)
         name = "a private song" if info.get("private") else info["title"]

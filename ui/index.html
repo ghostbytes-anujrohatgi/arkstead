@@ -1598,6 +1598,14 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .lyrbody p.ln{margin:0;padding:5px 6px;border-radius:8px;font-size:16px;line-height:1.4;color:var(--muted);cursor:pointer;transition:color .2s,background-color .2s}
 .lyrbody p.ln{opacity:.55}.lyrbody p.ln:hover{background:var(--panel);opacity:.85}.lyrbody p.ln.on{color:var(--ink);font-weight:650;opacity:1}.lyrbody p.ln.gap{min-height:14px}
 .lyrbody.plain p.ln{cursor:default;opacity:1;color:var(--ink);font-size:15px;padding:2px 6px}.lyrbody .lyrnote{font-size:13px;color:var(--muted);margin:0 0 12px}
+.lyrbody p.ln .w{white-space:pre-wrap}
+.lyrbody p.ln.on.kar .w{background:linear-gradient(90deg,var(--accent) 0 calc(var(--p,0)*100%),var(--ink) calc(var(--p,0)*100%));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lyrbody.kar p.ln{transition:color .12s,background-color .12s}
+.lyrball{position:absolute;left:0;top:0;width:11px;height:11px;margin:-14px 0 0 -5.5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--sunk),0 2px 6px rgba(0,0,0,.35);pointer-events:none;opacity:0;transition:opacity .2s;will-change:transform;z-index:2}
+.lyrball.on{opacity:1}
+.lyrtime{display:flex;flex-direction:column;gap:4px;padding:6px 10px}.lyrtime #lyrOff{min-width:86px;text-align:center}
+.lyrtime .row button{min-height:30px;padding:0 8px;width:auto}
+@media (prefers-reduced-motion: reduce){.lyrball{display:none}}
 .lyrbody .lyrempty{display:flex;flex-direction:column;gap:10px;align-items:flex-start;color:var(--muted);font-size:14px}
 #plLyr[aria-pressed=true],#abPlLyr[aria-pressed=true]{color:var(--accent)}
 .icjob .bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:4px 0}.icjob .bar i{display:block;height:100%;background:var(--accent);width:0}
@@ -2911,6 +2919,8 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   <div class="lyrh"><div class="lyrt"><b id="lyrTitle">Lyrics</b><small class="muted" id="lyrSub"></small></div>
     <button class="small" id="lyrEdit">Edit</button>
     <details class="kmenu" id="lyrMore"><summary aria-label="More" title="More">⋯</summary><div class="kpop">
+      <div class="lyrtime" id="lyrTime"><span class="small muted">Timing</span><div class="row" style="gap:4px;justify-content:flex-start"><button class="small" id="lyrSooner" title="The words come too late: show them sooner">◀ Sooner</button><b id="lyrOff" class="small">on time</b><button class="small" id="lyrLater" title="The words come too early: show them later">Later ▶</button></div></div>
+      <label class="kitem"><input type="checkbox" id="lyrBall"> Bouncing ball</label><label class="kitem"><input type="checkbox" id="lyrWords"> Colour each word as it's sung</label><hr>
       <button id="lyrAgain">Look up again on LRCLIB</button><button id="lyrFinder">Show in Finder</button><hr><button class="trashb" id="lyrRemove">Remove lyrics…</button></div></details>
     <button class="ib" id="lyrClose" aria-label="Close lyrics" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="lyrbody" id="lyrBody"></div>
@@ -11297,8 +11307,34 @@ function lyrRender() {
   }
   b.classList.toggle("plain", !x.synced);
   b.innerHTML = (x.synced ? "" : `<p class="lyrnote">These lyrics have no times, so they don't follow the song. Edit to sync them.</p>`)
-    + x.lines.map(([t, w], i) => `<p class="ln${w ? "" : " gap"}" data-i="${i}"${t != null ? ` data-t="${t}"` : ""}>${esc(w) || "&nbsp;"}</p>`).join("");
-  clearInterval(lyrT); lyrT = x.synced ? setInterval(lyrTick, 200) : null; lyrHold = 0; lyrTick();
+    + x.lines.map(([t, w], i) => `<p class="ln${w ? "" : " gap"}" data-i="${i}"${t != null ? ` data-t="${t}"` : ""}>${x.synced && w ? lyrWordSpans(w) : esc(w) || "&nbsp;"}</p>`).join("")
+    + (x.synced ? `<i class="lyrball" id="lyrBallDot" aria-hidden="true"></i>` : "");
+  lyrWT = x.synced ? lyrWordTimes(x.lines) : [];
+  lyrOffShow();
+  clearInterval(lyrT); lyrT = null; lyrHold = 0; lyrOn = -1; lyrTick(); lyrLoop();
+}
+// Word by word: real word times when the file has them (enhanced LRC), otherwise each line's time is shared
+// out over its words by syllables, ending a little before the next line (LRCLIB lyrics are timed per line).
+const lyrSyl = w => Math.max(1, (w.toLowerCase().replace(/[^a-zà-ÿ]/g, "").replace(/e$/, "").match(/[aeiouyà-ÿ]+/g) || [1]).length + (/[^\x00-\x7f]/.test(w) && !/[a-zà-ÿ]/i.test(w) ? w.length - 1 : 0));
+const lyrWordSpans = w => w.split(/(\s+)/).filter(Boolean).map(x => /^\s+$/.test(x) ? x : `<span class="w">${esc(x)}</span>`).join("");
+let lyrWT = [], lyrRaf = 0, lyrPrefs = (() => { try { return JSON.parse(localStorage.getItem("lyrPrefs") || "{}"); } catch (e) { return {}; } })();
+const lyrPref = k => lyrPrefs[k] !== false;
+function lyrWordTimes(L) {
+  return L.map(([t, w, wt], i) => {
+    if (t == null || !w) return null;
+    let next = null; for (let k = i + 1; k < L.length; k++) if (L[k][0] != null && L[k][0] > t) { next = L[k][0]; break; }
+    const gap = (next == null ? t + 6 : next) - t, words = w.split(/\s+/).filter(Boolean);
+    if (wt && wt.length === words.length) return wt.map(([s], j) => [s, j + 1 < wt.length ? wt[j + 1][0] : Math.min(t + gap, s + 0.8)]);
+    const syl = words.map(lyrSyl), tot = syl.reduce((a, b) => a + b, 0);
+    const dur = Math.max(Math.min(gap * 0.92, tot * 0.32 + 0.25), Math.min(gap, 0.5));
+    let at = t; return syl.map(n => { const s = at; at += dur * n / tot; return [s, at]; });
+  });
+}
+function lyrNow() { return (plEl().currentTime || 0) + 0.08 + ((lyr && lyr.offset) || 0) / 1000; }
+function lyrLoop() {
+  cancelAnimationFrame(lyrRaf);
+  const step = () => { if (!lyr || !lyr.synced || $("#lyrSheet").hidden) { lyrRaf = 0; return; } lyrTick(); lyrRaf = requestAnimationFrame(step); };
+  lyrRaf = requestAnimationFrame(step);
 }
 let lyrHold = 0;          // you scrolled the lyrics yourself: following waits a few seconds
 function lyrCenter(p, instant) {
@@ -11307,14 +11343,51 @@ function lyrCenter(p, instant) {
 ["wheel", "touchmove"].forEach(ev => $("#lyrBody").addEventListener(ev, () => { lyrHold = Date.now() + 4000; }, { passive: true }));
 function lyrTick() {
   if (!lyr || !lyr.synced || $("#lyrSheet").hidden) return;
-  const t = (plEl().currentTime || 0) + 0.15, L = lyr.lines; let i = -1;
+  const t = lyrNow(), L = lyr.lines; let i = -1;
   for (let k = 0; k < L.length; k++) { if (L[k][0] <= t) i = k; else break; }
-  if (i === lyrOn) return;
-  lyrOn = i;
-  $("#lyrBody").querySelectorAll("p.ln.on").forEach(p => p.classList.remove("on"));
-  const p = i >= 0 && $("#lyrBody").querySelector(`p.ln[data-i="${i}"]`);
-  if (p) { p.classList.add("on"); if (Date.now() > lyrHold) lyrCenter(p); }
+  const b = $("#lyrBody");
+  if (i !== lyrOn) {
+    lyrOn = i;
+    b.querySelectorAll("p.ln.on").forEach(p => { p.classList.remove("on", "kar"); p.querySelectorAll(".w").forEach(w => w.style.removeProperty("--p")); });
+    const p = i >= 0 && b.querySelector(`p.ln[data-i="${i}"]`);
+    if (p) { p.classList.add("on"); p.classList.toggle("kar", lyrPref("words")); if (Date.now() > lyrHold) lyrCenter(p); }
+  }
+  lyrKaraoke(i, t);
 }
+function lyrKaraoke(i, t) {
+  const ball = $("#lyrBallDot"), wt = lyrWT[i], p = i >= 0 && $("#lyrBody").querySelector(`p.ln[data-i="${i}"]`);
+  const ws = p ? p.querySelectorAll(".w") : [];
+  if (!wt || !ws.length || wt.length !== ws.length || t > wt[wt.length - 1][1] + 0.6) { if (ball) ball.classList.remove("on"); if (p && wt && t > wt[wt.length - 1][1]) ws.forEach(w => w.style.setProperty("--p", 1)); return; }
+  let j = 0; while (j < wt.length - 1 && t >= wt[j][1]) j++;
+  if (lyrPref("words")) ws.forEach((w, k) => w.style.setProperty("--p", k < j ? 1 : k > j ? 0 : Math.max(0, Math.min(1, (t - wt[k][0]) / Math.max(0.05, wt[k][1] - wt[k][0])))));
+  if (!ball) return;
+  if (!lyrPref("ball") || t < wt[0][0] - 0.4) { ball.classList.remove("on"); return; }
+  // the ball hops from word to word: it lands on each word as it starts and arcs over to the next
+  const at = k => { const w = ws[Math.min(k, ws.length - 1)]; return [w.offsetLeft + Math.min(w.offsetWidth / 2, 14), w.offsetTop]; };
+  let x, y, h;
+  if (t < wt[0][0]) { const q = 1 - (wt[0][0] - t) / 0.4, [x0, y0] = at(0); x = x0 - 24 * (1 - q); y = y0; h = Math.sin(Math.PI * (0.5 + q / 2)) * 10; }
+  else {
+    const q = Math.max(0, Math.min(1, (t - wt[j][0]) / Math.max(0.05, wt[j][1] - wt[j][0]))), [x0, y0] = at(j), [x1, y1] = j + 1 < ws.length ? at(j + 1) : [x0 + 18, y0];
+    const same = Math.abs(y1 - y0) < 4; x = same ? x0 + (x1 - x0) * q : x0; y = same ? y0 : y0; h = Math.sin(Math.PI * q) * Math.min(16, 6 + Math.abs(x1 - x0) / 10);
+  }
+  ball.style.transform = `translate(${x}px,${y - h}px)`; ball.classList.add("on");
+}
+function lyrOffShow() {
+  const o = (lyr && lyr.offset) || 0, el = $("#lyrOff"); if (!el) return;
+  el.textContent = !o ? "on time" : `${(Math.abs(o) / 1000).toFixed(1)} s ${o > 0 ? "sooner" : "later"}`;
+  $("#lyrTime").hidden = !(lyr && lyr.has && lyr.synced);
+  $("#lyrBall").checked = lyrPref("ball"); $("#lyrWords").checked = lyrPref("words");
+}
+let lyrOffT = 0;
+function lyrNudge(d) {
+  if (!lyr || !lyr.has) return;
+  lyr.offset = Math.max(-10000, Math.min(10000, ((lyr.offset || 0) + d))); lyrOffShow(); lyrOn = -2;
+  const path = lyrPath, ms = lyr.offset;
+  clearTimeout(lyrOffT); lyrOffT = setTimeout(() => post("/api/lyrics", { action: "offset", path, ms }).then(r => { if (lyrPath === path) { lyr.text = r.text; } }).catch(e => toast(e.message)), 700);
+}
+$("#lyrSooner").onclick = () => lyrNudge(100);
+$("#lyrLater").onclick = () => lyrNudge(-100);
+["ball", "words"].forEach(k => { $(k === "ball" ? "#lyrBall" : "#lyrWords").onchange = e => { lyrPrefs[k] = e.target.checked; try { localStorage.setItem("lyrPrefs", JSON.stringify(lyrPrefs)); } catch (er) {} lyrOn = -2; }; });
 $("#plLyr").onclick = () => $("#lyrSheet").hidden ? lyrOpen() : lyrClose();
 $("#abPlLyr").onclick = () => $("#lyrSheet").hidden ? lyrOpen() : lyrClose();
 $("#lyrClose").onclick = lyrClose;
