@@ -3615,7 +3615,7 @@ function renderJobs(jobs, st) {
   if ($("#jobRunCard")) {
     const disc = st && st.running && st.disc && !/^(idle|stopped|no-drive|starting)$/.test(st.state) ? st : null;
     const dRow = disc && (state.discs || []).find(x => x.id === disc.disc), priv = dRow && dRow.nsfw && !showNsfw();
-    $("#jobRunCard").hidden = !run.length && !disc;
+    $("#jobRunCard").hidden = curPage !== "jobs" || (!run.length && !disc);
     $("#jobRun").innerHTML = (disc ? `<div class="jobrunrow"><span class="dot" aria-hidden="true"></span><div style="flex:1;min-width:0"><b>${disc.kind && !/audio/.test(disc.kind) ? "Image" : "Rip"} ${esc(disc.disc)}${dRow && dRow.artist && !priv ? " · " + esc(dRow.artist) + " — " + esc(dRow.album) : ""}</b>
       <div class="small muted">${disc.tracks && disc.state === "ripping" ? `track ${disc.track || 0} of ${disc.tracks}` : esc(disc.state)}${+disc.pct ? ` · ${Math.round(+disc.pct)}%` : ""}${actEta(disc) ? " · " + actEta(disc) : ""}</div>
       ${+disc.pct ? `<div class="jrbar"><i style="width:${Math.min(100, +disc.pct)}%"></i></div>` : ""}</div>
