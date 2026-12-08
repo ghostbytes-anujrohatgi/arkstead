@@ -1894,6 +1894,14 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
 #player.vid .pltr{display:none}
 #player .pltr .ib{border:0;background:none;color:var(--ink)}
 #player .pltr .ib[hidden]{display:none}
+#player .pltr .plmode{position:relative;width:32px;height:32px;min-height:32px;flex:0 0 32px;color:var(--muted);border-radius:9px}
+#player .pltr .plmode svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#player .pltr .plmode[aria-pressed="true"]{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+#player .pltr .plmode[aria-pressed="true"]::after{content:"";position:absolute;left:50%;bottom:2px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+#player.multi:not(.vid) .pltr .plskip{display:none}   /* a list: next / shuffle / repeat take that room (← → still skip 15 s) */
+.plrepb{position:absolute;top:1px;right:0;font-size:8.5px;font-weight:800;line-height:1;font-style:normal;color:var(--accent)}
+.plmode[data-rep="song"] .plrepb::before{content:"1"}.plmode[data-rep="album"] .plrepb::before{content:"A"}
+@media (prefers-reduced-motion:no-preference){#player .pltr .plmode svg{transition:transform .25s var(--ease)}#player .pltr .plmode:active svg{transform:scale(.86)}}
 #player .pltr .plskip{width:32px;height:32px;min-height:32px;flex-basis:32px;color:var(--muted)}#player .pltr .plskip svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8}
 #player .pltr .pmseek{flex:1;min-width:0;display:flex;flex-direction:row;align-items:center;gap:8px}
 #player .pltr .pmseek input{flex:1;min-width:0;width:auto;accent-color:var(--accent)}
@@ -1987,7 +1995,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   #player .plline i{display:block;height:100%;width:0;background:var(--accent)}
   /* The full-screen sheet: one 5-column grid so the play button sits exactly in the middle (approved phone design) */
   #player.sheet{inset:0!important;width:auto;max-height:none;border-radius:0;border:0;z-index:200;overflow:auto;padding:6px 18px calc(12px + env(safe-area-inset-bottom));animation:plSheetIn .3s var(--ease);overscroll-behavior:contain;
-    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:auto auto auto auto auto auto minmax(220px,1fr);gap:12px 0;align-items:center}
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:auto auto auto auto auto auto auto minmax(220px,1fr);gap:12px 0;align-items:center}
   #player.sheet>*,#player.sheet .plh>*,#player.sheet .pltr>*{grid-column:1/-1}
   #player.sheet .plh,#player.sheet .pltr{display:contents}
   #player.sheet .plgrab{display:block;grid-row:1;justify-self:center;width:40px;height:5px;border-radius:3px;background:var(--line-strong);touch-action:none;margin-bottom:-8px}
@@ -2026,7 +2034,9 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   #player.sheet .pltr .plskip svg{width:25px;height:25px}
   #player.sheet .psear{color:var(--muted)}#player.sheet .psear[aria-pressed="true"]{color:var(--accent);background:none}
   #player.sheet .psfav .favb.on{color:var(--warn)}
-  #player.sheet .plpanels{grid-row:7;align-self:stretch;border-top:0;padding-top:0;min-height:0;display:flex;flex-direction:column;gap:8px}
+  #player.sheet #pmShuf{grid-row:7;grid-column:1;justify-self:center}#player.sheet #pmRep{grid-row:7;grid-column:5;justify-self:center}
+  #player.sheet .pltr .plmode{width:40px;height:40px;min-height:40px;flex-basis:40px;color:var(--muted)}#player.sheet .pltr .plmode[aria-pressed="true"]{color:var(--accent)}
+  #player.sheet .plpanels{grid-row:8;align-self:stretch;border-top:0;padding-top:0;min-height:0;display:flex;flex-direction:column;gap:8px}
   #player.sheet .pltabs button{height:36px;min-height:36px;font-size:13.5px}
   #player.sheet .plpbody{flex:1;min-height:0;max-height:none;overflow:auto}
   #player.sheet #plPanelBody .lyrsheet{min-height:0;max-height:none}
@@ -2918,6 +2928,8 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
     <button class="ib" id="pmPrev" aria-label="Previous song" title="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5.5v13L9 12z" fill="currentColor"/></svg></button>
     <button class="pmpp" id="pmPP" aria-label="Play"></button>
     <button class="ib" id="pmNext" aria-label="Next song" title="Next song"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button>
+    <button class="ib plmode" id="pmShuf" aria-pressed="false" aria-label="Shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c2 0 3.2 1 4.3 2.8l2.4 4.4c1 1.8 2.3 2.8 4.3 2.8H21"/><path d="M3 17h3.5c1.6 0 2.7-.6 3.6-1.8M14 8.8c.9-1.2 2-1.8 3.5-1.8H21"/><path d="M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/></svg></button>
+    <button class="ib plmode" id="pmRep" aria-pressed="false" data-rep="off" aria-label="Repeat is off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11V9a3 3 0 0 1 3-3h12"/><path d="m16 3 3 3-3 3"/><path d="M20 13v2a3 3 0 0 1-3 3H5"/><path d="m8 21-3-3 3-3"/></svg><b class="plrepb" aria-hidden="true"></b></button>
     <button class="ib plskip" id="plBack" aria-label="Back 15 seconds" title="Back 15 seconds (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><text x="12" y="15.5" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">15</text></svg></button>
     <button class="ib plskip" id="plFwd" aria-label="Forward 15 seconds" title="Forward 15 seconds (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/><text x="12" y="15.5" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">15</text></svg></button>
     <div class="pmseek"><span class="mono pmt" id="pmTime">0:00</span><input type="range" id="pmSeek" min="0" max="1" step="1" value="0" aria-label="Position in the song"><span class="pmtip mono" id="pmTip" aria-hidden="true"></span><span class="mono pmt" id="pmLeft" title="Time left">–</span></div>
@@ -9486,7 +9498,50 @@ function plFade(to, ms) {
 }
 // Disliked songs and songs on a break are skipped when the player moves on by itself; a song you pick still plays
 const plMarked = it => !!it && it.kind !== "video" && !!it.path && (MARKS.dis.has(it.path) || MARKS.tired.has(it.path));
-function plStep(from, dir) { for (let j = from + dir; j >= 0 && j < plQ.length; j += dir) if (!plMarked(plQ[j])) return j; return -1; }
+// Shuffle and repeat stay on until you turn them off (kept across reloads). Repeat: off → whole queue → this album → this song.
+let plMode = (() => { try { const m = JSON.parse(localStorage.getItem("ark.plMode") || "{}"); return { shuffle: !!m.shuffle, repeat: ["off", "queue", "album", "song"].includes(m.repeat) ? m.repeat : "off" }; } catch (e) { return { shuffle: false, repeat: "off" }; } })();
+let plOrder = [], plOrderQ = null, plOrderN = -1;
+const plAlbKey = it => it ? (it.album ? (it.artist || "") + "\u0001" + it.album : (it.path || "").split("/").slice(0, -1).join("/")) : "";
+function plOrd(fresh) {      // the shuffled order: the song playing now first, the rest mixed once (not again on every step)
+  if (fresh || plOrderQ !== plQ || plOrderN !== plQ.length) {
+    const rest = plQ.map((_, i) => i).filter(i => i !== plI);
+    for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+    plOrder = plQ.length ? [plI, ...rest] : []; plOrderQ = plQ; plOrderN = plQ.length;
+  }
+  return plOrder;
+}
+function plSeq() {
+  let s = plMode.shuffle ? plOrd() : plQ.map((_, i) => i);
+  if (plMode.repeat === "album") { const k = plAlbKey(plQ[plI]); s = s.filter(i => plAlbKey(plQ[i]) === k); }
+  return s;
+}
+function plStep(from, dir) {
+  const s = plSeq(), n = s.length, wrap = plMode.repeat === "queue" || plMode.repeat === "album";
+  let p = s.indexOf(from); if (p < 0) p = dir > 0 ? -1 : n;
+  for (let k = 1; k <= n; k++) {
+    let q = p + dir * k;
+    if (wrap) q = ((q % n) + n) % n; else if (q < 0 || q >= n) break;
+    const j = s[q]; if (j === from && !wrap) continue;
+    if (!plMarked(plQ[j])) return j;
+  }
+  return -1;
+}
+function plModeSet(m) {
+  const was = plMode.shuffle; plMode = Object.assign({}, plMode, m);
+  try { localStorage.setItem("ark.plMode", JSON.stringify(plMode)); } catch (e) {}
+  if (plMode.shuffle && !was) plOrd(true);
+  plModeRender();
+}
+const PL_REP_LABEL = { off: "Repeat is off", queue: "Repeating the whole list", album: "Repeating this album", song: "Repeating this song" };
+function plModeRender() {
+  const sh = $("#pmShuf"), rp = $("#pmRep"); if (!sh || !rp) return;
+  sh.setAttribute("aria-pressed", plMode.shuffle); sh.title = plMode.shuffle ? "Shuffle is on: tap to play in order" : "Shuffle: play this list in a mixed order";
+  rp.setAttribute("aria-pressed", plMode.repeat !== "off"); rp.dataset.rep = plMode.repeat;
+  rp.title = PL_REP_LABEL[plMode.repeat] + " · tap for: " + { off: "the whole list", queue: "this album", album: "this song", song: "repeat off" }[plMode.repeat];
+  rp.setAttribute("aria-label", PL_REP_LABEL[plMode.repeat]);
+  if (plQ.length && $("#pmPrev")) { $("#pmPrev").disabled = plStep(plI, -1) < 0; $("#pmNext").disabled = plStep(plI, 1) < 0; }
+  try { if (typeof plTab !== "undefined" && plTab === "next" && !$("#plPanels").hidden) plPanRender(); } catch (e) {}
+}
 function plStart(pick) {
   if (!pick && plQ.length > 1 && plMarked(plQ[plI])) {
     const j = plStep(plI, 1);
@@ -9504,7 +9559,8 @@ function plStart(pick) {
   $("#plSub").innerHTML = `${plQ.length > 1 ? `<span class="plcount">${plI + 1} of ${plQ.length} · </span>` : ""}${[it.artist && artistLink(it.artist), it.album && esc(it.album)].filter(Boolean).join(" — ") || esc(it.path.split("/").slice(-3, -1).filter(x => !/^(_Unidentified|Floating songs)$/.test(x)).join(" / "))}${it.better ? ` · ${esc(`best copy: ${it.better}`)}` : `<span class="plext"> · ${esc((it.ext || "").toUpperCase())}</span>`}`;
   if (plCx && it.artist) $("#plSub").innerHTML = `${plQ.length > 1 ? `<span class="plcount">${plI + 1} of ${plQ.length} · </span>` : ""}${[it.artist, (dkCass() || {}).name].filter((v, i, a) => v && a.indexOf(v) === i).map((v, i) => i === 0 ? artistLink(v) : esc(v)).join(" · ")}`;
   $("#pmPrev").disabled = plStep(plI, -1) < 0; $("#pmNext").disabled = plStep(plI, 1) < 0;
-  $("#pmPrev").hidden = $("#pmNext").hidden = plQ.length < 2;      // a single song: no previous / next taking room
+  $("#pmPrev").hidden = $("#pmNext").hidden = $("#pmShuf").hidden = plQ.length < 2;      // a single song: no previous / next / shuffle taking room
+  plModeRender();
   plQualRender(it); plV2Render(it);
   setTimeout(() => { deckRender(); plDockApply(); lyrFollow(); });
   $("#plDock").hidden = it.kind === "video"; $("#plLyr").hidden = it.kind === "video";
@@ -9518,7 +9574,7 @@ function plStart(pick) {
   else { clearInterval(plFadeT); const g = eqA && eqA.fade; if (g) { g.gain.cancelScheduledValues(0); g.gain.value = 1; } v.volume = 1; }
   v.play().catch(() => {});
 }
-plOn("ended", () => { const j = plStep(plI, 1); if (j >= 0) { plI = j; plStart(); } });
+plOn("ended", () => { if (plMode.repeat === "song" && plQ[plI] && plQ[plI].kind !== "video") return plStart(true); const j = plStep(plI, 1); if (j >= 0) { plI = j; plStart(); } });
 plOn("error", () => { if (plEl().getAttribute("src")) { $("#plNo").hidden = false; plEl().hidden = true; } });
 const plGo = dir => { const j = plStep(plI, dir); if (j >= 0) { plI = j; plStart(); } };
 $("#plClose").onclick = () => { dkPark(); const v = plEl(); v.pause(); v.removeAttribute("src"); v.load(); $("#player").hidden = true; deckRender(); plDockApply(); };
@@ -11737,6 +11793,9 @@ function pmSync() {
 $("#pmPP").onclick = () => { const v = plEl(); if (v.paused) { eqAttach(); v.play().catch(() => {}); } else v.pause(); };
 $("#pmPrev").onclick = () => plGo(-1);
 $("#pmNext").onclick = () => plGo(1);
+$("#pmShuf").onclick = () => { plModeSet({ shuffle: !plMode.shuffle }); toast(plMode.shuffle ? "Shuffle on: it stays on until you turn it off" : "Shuffle off: playing in order"); };
+$("#pmRep").onclick = () => { plModeSet({ repeat: { off: "queue", queue: "album", album: "song", song: "off" }[plMode.repeat] }); toast(PL_REP_LABEL[plMode.repeat]); };
+plModeRender();
 // The bar's played part, both time labels and (while dragging) a bubble above the knob all show the same moment:
 // while you drag that's where you'd land, not where the song still is.
 function pmShow(t, d) {
@@ -11798,7 +11857,8 @@ function plPanRender() {
   const body = $("#plPanelBody");
   if (plTab !== "lyr") plLyrHome();
   if (plTab === "next") {
-    body.innerHTML = `<div class="plq">${plQ.map((x, i) => `<button type="button" data-plq="${i}" class="${i === plI ? "cur" : ""}${plMarked(x) ? " marked" : ""}"${i === plI ? ' aria-current="true"' : ""}${plMarked(x) ? ' title="Disliked or on a break: skipped unless you pick it"' : ""}><span class="n">${i + 1}</span><span class="t">${esc(x.name)}</span>${x.secs ? `<span class="d">${pmT(x.secs)}</span>` : ""}</button>`).join("")}</div>`;
+    const ord = plMode.shuffle ? plOrd() : plQ.map((_, i) => i);
+    body.innerHTML = `${plMode.shuffle ? `<p class="hint" style="margin:0 0 6px">Shuffled order. Tap a song to play it.</p>` : ""}<div class="plq">${ord.map(i => [plQ[i], i]).map(([x, i], pos) => `<button type="button" data-plq="${i}" class="${i === plI ? "cur" : ""}${plMarked(x) ? " marked" : ""}"${i === plI ? ' aria-current="true"' : ""}${plMarked(x) ? ' title="Disliked or on a break: skipped unless you pick it"' : ""}><span class="n">${pos + 1}</span><span class="t">${esc(x.name)}</span>${x.secs ? `<span class="d">${pmT(x.secs)}</span>` : ""}</button>`).join("")}</div>`;
     const c = body.querySelector(".cur"); if (c) body.scrollTop = c.offsetTop - body.clientHeight / 3;
   } else if (plTab === "lyr") {
     const sh = $("#lyrSheet");
