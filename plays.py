@@ -104,3 +104,91 @@ def counts(days=None):
     except sqlite3.Error:
         return {}
     return {r[0]: r[1] for r in rows}
+
+
+# ---------------------------------------------------------------- Library › Listening (songs first)
+def _info(paths):
+    """Index details for songs: names, album folder, length and their song tags (genre-like: pop, rock, instrumental…)."""
+    import media
+    c = media.db(ro=True); c.row_factory = sqlite3.Row; out = {}
+    for i in range(0, len(paths), 400):
+        chunk = paths[i:i + 400]; qm = ",".join("?" * len(chunk))
+        for r in c.execute("SELECT path, title, name, artist, album, folder, duration, year, nsfw, added FROM items WHERE path IN (%s)" % qm, chunk):
+            out[r["path"]] = dict(r, tags=[])
+        try:
+            for r in c.execute("SELECT path, tag FROM song_tags WHERE state='on' AND path IN (%s) ORDER BY tag" % qm, chunk):
+                if r["path"] in out: out[r["path"]]["tags"].append(r["tag"])
+        except sqlite3.Error: pass
+    c.close()
+    return out
+
+
+def _song(x, n):
+    """One song row for the page: what it is, where it lives, how often and when it was played."""
+    folder = n.get("folder") or ""
+    filed = "/Floating songs" not in folder and "/_Unidentified" not in folder
+    return dict(x, title=n.get("title") or n.get("name") or os.path.splitext(os.path.basename(x["path"]))[0],
+                artist=n.get("artist") or "", album=n.get("album") or "", folder=folder if filed else "",
+                duration=n.get("duration"), year=n.get("year"), tags=n.get("tags", [])[:6])
+
+
+def listening(limit=300, q="", never_sort="added"):
+    """Everything Library › Listening shows: totals, a 30-day chart, songs by recent / most plays, songs never played,
+    and top artists and albums. Private songs and songs no longer in the archive are left out."""
+    import media
+    p = db()
+    per = [dict(r) for r in p.execute("SELECT path, COUNT(*) n, MAX(at) last, MIN(at) first, SUM(secs) secs FROM plays GROUP BY path")]
+    tot = p.execute("SELECT COUNT(*), MIN(at), SUM(secs) FROM plays").fetchone()
+    since30 = (dt.datetime.now() - dt.timedelta(days=29)).date().isoformat()
+    days = {r[0]: r[1] for r in p.execute("SELECT substr(at,1,10) d, COUNT(*) FROM plays WHERE at>=? GROUP BY d", (since30,))}
+    week = p.execute("SELECT COUNT(*) FROM plays WHERE at>=?", ((dt.datetime.now() - dt.timedelta(days=7)).isoformat(timespec="seconds"),)).fetchone()[0]
+    p.close()
+    info = _info([x["path"] for x in per])
+    per = [x for x in per if x["path"] in info and not info[x["path"]].get("nsfw")]
+    ql = (q or "").strip().lower()
+    hit = lambda n: not ql or ql in " ".join(str(n.get(k) or "") for k in ("title", "name", "artist", "album")).lower() + " " + " ".join(n.get("tags") or [])
+    rows = [_song(x, info[x["path"]]) for x in per if hit(info[x["path"]])]
+    recent = sorted(rows, key=lambda x: x["last"], reverse=True)[:limit]
+    most = sorted(rows, key=lambda x: (x["n"], x["last"]), reverse=True)[:limit]
+    arts, albs = {}, {}
+    for x in per:
+        n = info[x["path"]]
+        a = (n.get("artist") or "").strip()
+        if a and a.lower() not in ("various artists", "various", "unknown", "unknown artist"):
+            e = arts.setdefault(a.lower(), {"artist": a, "n": 0, "songs": 0, "last": ""}); e["n"] += x["n"]; e["songs"] += 1; e["last"] = max(e["last"], x["last"])
+        f = n.get("folder") or ""
+        if n.get("album") and "/Floating songs" not in f and "/_Unidentified" not in f:
+            e = albs.setdefault(f, {"album": n["album"], "artist": a, "folder": f, "n": 0, "songs": 0, "last": ""}); e["n"] += x["n"]; e["songs"] += 1; e["last"] = max(e["last"], x["last"])
+    played = {x["path"] for x in per}
+    c = media.db(ro=True); c.row_factory = sqlite3.Row
+    nev_all = [dict(r) for r in c.execute("SELECT path, title, name, artist, album, folder, duration, year, added FROM items WHERE type='music' AND nsfw=0")]
+    c.close()
+    nev = [r for r in nev_all if r["path"] not in played]
+    nev_total = len(nev)
+    if ql: nev = [r for r in nev if hit(r)]
+    key = {"artist": lambda r: ((r["artist"] or "~").lower(), (r["album"] or "").lower(), r["path"]),
+           "title": lambda r: ((r["title"] or r["name"] or "").lower(),)}.get(never_sort)
+    nev.sort(key=key) if key else nev.sort(key=lambda r: -(r["added"] or 0))
+    nev_paths = [r["path"] for r in nev[:limit]]
+    ninfo = _info(nev_paths)
+    never = [_song({"path": pth, "n": 0, "added": ninfo[pth].get("added")}, ninfo[pth]) for pth in nev_paths if pth in ninfo]
+    music = sum(x["n"] * (info[x["path"]].get("duration") or 0) for x in per)
+    return {"stats": {"plays": tot[0] or 0, "since": tot[1], "secs": round(music), "songs": len(per), "artists": len(arts), "albums": len(albs),
+                      "week": week, "never": nev_total, "library": len(nev_all),
+                      "top_artist": max(arts.values(), key=lambda e: e["n"])["artist"] if arts else None},
+            "days": [{"d": (dt.date.fromisoformat(since30) + dt.timedelta(days=i)).isoformat(), "n": days.get((dt.date.fromisoformat(since30) + dt.timedelta(days=i)).isoformat(), 0)} for i in range(30)],
+            "recent": recent, "most": most, "never": never, "never_matched": len(nev),
+            "artists": sorted(arts.values(), key=lambda e: (-e["n"], e["artist"].lower()))[:limit],
+            "albums": sorted(albs.values(), key=lambda e: (-e["n"], e["album"].lower()))[:limit],
+            "settings": settings()}
+
+
+def history(rel):
+    """Every counted play of one song, newest first, with its details."""
+    p = db()
+    plays = [dict(r) for r in p.execute("SELECT at, secs, device FROM plays WHERE path=? ORDER BY at DESC LIMIT 500", (rel,))]
+    p.close()
+    n = _info([rel]).get(rel) or {}
+    if n.get("nsfw"): return {"path": rel, "plays": [], "private": True}
+    return dict(_song({"path": rel, "n": len(plays)}, n) if n else {"path": rel}, plays=plays,
+                first=plays[-1]["at"] if plays else None, last=plays[0]["at"] if plays else None, secs=round(sum(x["secs"] or 0 for x in plays)))

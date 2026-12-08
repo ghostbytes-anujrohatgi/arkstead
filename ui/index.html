@@ -1623,6 +1623,21 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .rvtasks .tki{width:16px;height:16px;flex:none;display:grid;place-items:center;font-size:12px}.rvtasks .tki.ok{color:var(--good)}.rvtasks .tki.bad{color:var(--bad)}
 .rvtasks .tki.wait{border:2px dotted var(--muted);border-radius:50%;width:12px;height:12px}
 .rvverb.tk{display:flex;align-items:center;gap:5px;color:var(--muted);font-weight:600}.rvverb.tk .rvai{width:14px;height:14px}
+.pystats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr)) minmax(220px,2fr);gap:10px;align-items:stretch}
+.pystats .stat b{font-size:22px}.pystats .stat small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.pychart{background:var(--sunk);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pychart .bars{display:flex;align-items:flex-end;gap:2px;height:46px}.pychart .bars i{flex:1;background:var(--accent);border-radius:2px 2px 0 0;min-height:2px;opacity:.85}
+.pychart .bars i.z{background:var(--line);opacity:1}.pychart span{font-size:12px;color:var(--muted)}
+.pysong{border-bottom:1px solid var(--line)}.pysong>.pyrow{border-bottom:0}
+.pyrow .pyt button.linkish{font:inherit;font-weight:650;color:var(--ink);text-align:left;padding:0;background:none;border:0;cursor:pointer;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.pyrow .pyt button.linkish:hover{color:var(--accent)}.pyrow .pyt small a{color:var(--muted)}.pyrow .pyt small a:hover{color:var(--accent)}
+.pytags{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}.pytags a{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--muted);text-decoration:none}.pytags a:hover{border-color:var(--accent);color:var(--accent)}
+.pybadge{min-width:34px;height:24px;padding:0 8px;border-radius:99px;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--ink);font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.pybadge.zero{background:var(--sunk);color:var(--muted);font-weight:500}
+.pyhist{padding:4px 4px 12px 46px;font-size:13px}.pyhist .pyhgrid{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:8px;color:var(--muted)}.pyhist .pyhgrid b{color:var(--ink)}
+.pyhist ol{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 6px}.pyhist li{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--sunk)}
+.pyagg{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}
+.pyagg .bar{height:6px;border-radius:99px;background:var(--accent);opacity:.7}
 .pylist{display:flex;flex-direction:column}.pyrow{display:grid;grid-template-columns:36px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line)}
 .pyrow .pyt{min-width:0}.pyrow .pyt b,.pyrow .pyt small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pyrow .pyt small{color:var(--muted)}
 .pyrow .pyc{font-size:12px;color:var(--muted);white-space:nowrap;text-align:right}
@@ -1630,7 +1645,7 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .pyalb{display:flex;flex-direction:column;gap:6px;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer;min-width:0}
 .pyalb .art{aspect-ratio:1;border-radius:10px;background:var(--sunk);overflow:hidden;display:grid;place-items:center;color:var(--muted)}.pyalb .art img{width:100%;height:100%;object-fit:cover}
 .pyalb b,.pyalb small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.pyalb small{color:var(--muted);font-size:12px}
-@media (max-width:640px){.pyrow{grid-template-columns:32px minmax(0,1fr) auto}.pyrow .pyc.n{display:none}}
+@media (max-width:640px){.pyrow{grid-template-columns:32px minmax(0,1fr) auto}.pyrow .pyc.n{display:none}.pystats{grid-template-columns:repeat(2,minmax(0,1fr))}.pychart{grid-column:1/-1}.pyhist{padding-left:8px}.pyagg{grid-template-columns:minmax(0,1fr) auto}.pyagg .bar,.pyagg .pyc{display:none}}
 .jobrun{display:flex;flex-direction:column;gap:10px}.jobrunrow{display:flex;gap:12px;align-items:center;background:var(--sunk);border-radius:12px;padding:10px 12px}
 .jrbar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}.jrbar i{display:block;height:100%;background:var(--good);transition:width .6s}
 .jobrunrow .dot{width:8px;height:8px;border-radius:99px;background:var(--accent);flex:0 0 8px;animation:jrpulse 1.6s ease-in-out infinite}
@@ -2543,10 +2558,13 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
 
   <!-- ======== Artists / Movies / Tags (step 3b) ======== -->
   <section class="span12 lpage" data-page="played">
-    <div class="ltool"><div class="seg" id="pyK" role="group" aria-label="Show"><button data-pyk="recent" class="on" aria-pressed="true">Recently played</button><button data-pyk="most" aria-pressed="false">Most played</button><button data-pyk="never" aria-pressed="false">Never played</button></div>
-      <input type="search" id="pyQ" placeholder="Find" aria-label="Find in this list"><button class="primary" id="pyPlay">Play these</button><span class="small muted" id="pyN"></span></div>
+    <div class="pystats" id="pyStats"></div>
+    <div class="ltool" style="margin-top:12px"><div class="seg" id="pyK" role="tablist" aria-label="Show">
+      <button data-pyk="recent" role="tab">Recently played</button><button data-pyk="most" role="tab">Most played</button><button data-pyk="never" role="tab">Never played</button><button data-pyk="artists" role="tab">Top artists</button><button data-pyk="albums" role="tab">Top albums</button></div>
+      <input type="search" id="pyQ" placeholder="Find a song, artist, album or #tag" aria-label="Find in this list"><select id="pyNs" class="small" aria-label="Order of songs never played" hidden><option value="added">Newest arrivals first</option><option value="artist">Artist A–Z</option><option value="title">Title A–Z</option></select>
+      <span style="flex:1"></span><span class="small muted" id="pyN"></span><button class="primary small" id="pyPlay">Play these</button><button class="small" id="pyShuf">Shuffle</button></div>
     <div id="pyBody" style="margin-top:12px"><p class="muted small">Loading…</p></div>
-    <label class="small muted" style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="pyOn"> Keep a listening history (switching it off keeps what's already here)</label>
+    <label class="small muted" style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="pyOn"> Keep a listening history (switching it off keeps what's already here). A song counts once 30 seconds of it have played; private songs never count; it stays on this Mac.</label>
   </section>
   <section class="span12 lpage" data-page="artists">
     <div class="ltool"><input type="search" id="arQ" placeholder="Find an artist" aria-label="Find an artist"><select id="arSort" aria-label="Sort artists"><option value="name">A–Z</option><option value="albums">Most albums</option><option value="songs">Most songs</option></select><span class="small muted" id="arN"></span></div>
@@ -11983,39 +12001,68 @@ function plCountTick() {      // a song counts once 30 s (or half of a short one
 plOn("timeupdate", plCountTick);
 plOn("loadstart", () => { plCounted = false; plHeard = 0; plLastT = 0; });
 async function loadPlayed() {
-  try { py = await get("/api/plays"); } catch (e) { $("#pyBody").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
-  if (!lib) { try { lib = await get("/api/library"); } catch (e) {} }
+  const seq = ++pySeq;
+  try { const r = await get(`/api/plays?v=2&q=${encodeURIComponent(($("#pyQ").value || "").trim())}&never_sort=${encodeURIComponent($("#pyNs").value)}`); if (seq !== pySeq) return; py = r; }
+  catch (e) { $("#pyBody").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
   $("#pyOn").checked = !!py.settings.on; renderPlayed();
 }
-function pyItems() {
-  const q = ($("#pyQ").value || "").trim().toLowerCase();
-  if (pyK === "never") {
-    const played = new Set(py.played_folders), isPlayed = a => played.has(a.path) || py.played_folders.some(f => f.startsWith(a.path + "/"));
-    return ((lib && lib.albums) || []).filter(a => a.path.startsWith("Music/") && !/(^|\/)(Floating songs|_Unidentified)(\/|$)/.test(a.path) && !isPlayed(a))
-      .filter(a => !q || ((a.artist || "") + " " + (a.album || "")).toLowerCase().includes(q)).sort((a, b) => (a.artist || "").localeCompare(b.artist || "") || (a.year || 0) - (b.year || 0));
-  }
-  return (py[pyK] || []).filter(x => !q || (x.title + " " + x.artist + " " + x.album).toLowerCase().includes(q));
+let pySeq = 0, pyOpen = new Set(), pyHist = {};
+if (!["recent", "most", "never", "artists", "albums"].includes(pyK)) pyK = "recent";
+const pyAgo = w => { const t = new Date(w), d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? "today " + t.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d === 1 ? "yesterday" : d < 30 ? d + " days ago" : t.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); };
+const pyDur = s => s >= 3600 ? `${(s / 3600).toFixed(s >= 36000 ? 0 : 1)} h` : `${Math.max(1, Math.round(s / 60))} min`;
+function pyItems() { return py ? (py[pyK] || []) : []; }
+function pySongRow(x) {
+  const open = pyOpen.has(x.path), h = pyHist[x.path];
+  const alb = x.album ? (x.folder ? `<a href="#/album/${encodeURIComponent(x.folder)}" title="Open the album">${esc(x.album)}</a>` : `<span>${esc(x.album)}</span>`) : `<span>not on an album</span>`;
+  const art = x.artist ? `<a href="#" data-artsongs="${esc(x.artist)}" title="Every song by ${esc(x.artist)}">${esc(x.artist)}</a>` : "";
+  const when = pyK === "never" ? (x.added ? "added " + pyAgo(x.added * 1000) : "") : "last " + pyAgo(x.last);
+  return `<div class="pysong${open ? " open" : ""}"><div class="pyrow">${playBtn(x.path, x.title)}
+    <span class="pyt"><button class="linkish" data-pyopen="${esc(x.path)}" aria-expanded="${open}" title="See this song's plays">${esc(x.title)}</button><small>${[art, alb].filter(Boolean).join(" — ")}${x.year ? ` · ${esc(String(x.year).slice(0, 4))}` : ""}</small>
+      ${x.tags && x.tags.length ? `<span class="pytags">${x.tags.map(t => `<a href="#" data-pytag="${esc(t)}" title="Songs tagged ${esc(t)}">#${esc(t)}</a>`).join("")}</span>` : ""}</span>
+    <span class="pyc n">${esc(when)}</span><span class="pybadge${x.n ? "" : " zero"}" title="${x.n ? `Played ${x.n} time${x.n === 1 ? "" : "s"}` : "Never played here"}">${x.n ? "×" + num(x.n) : "new"}</span></div>
+    ${open ? `<div class="pyhist">${!h ? `<span class="muted">Loading…</span>` : `<div class="pyhgrid"><span>Played <b>${num(h.plays.length)}</b> time${h.plays.length === 1 ? "" : "s"}</span>${h.first ? `<span>First <b>${esc(pyAgo(h.first))}</b></span><span>Last <b>${esc(pyAgo(h.last))}</b></span>` : ""}${x.duration ? `<span>Length <b>${pmT(Math.round(x.duration))}</b></span>` : ""}${x.folder ? `<a href="#/album/${encodeURIComponent(x.folder)}">Open the album</a>` : ""}<a href="#" data-finder="${esc(x.path)}">Show in Finder</a></div>
+      ${h.plays.length ? `<ol aria-label="Every play">${h.plays.map(pl => `<li title="${esc(pl.device || "this Mac")}">${esc(new Date(pl.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }))}</li>`).join("")}</ol>` : `<span class="muted">Not played in Arkstead yet.</span>`}`}</div>` : ""}</div>`;
 }
 function renderPlayed() {
   if (!py) return;
-  document.querySelectorAll("[data-pyk]").forEach(b => { b.classList.toggle("on", b.dataset.pyk === pyK); b.setAttribute("aria-pressed", b.dataset.pyk === pyK); });
-  const xs = pyItems(), ago = w => { const t = new Date(w), d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? "today " + t.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d === 1 ? "yesterday" : d < 30 ? d + " days ago" : t.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); };
-  $("#pyPlay").hidden = pyK === "never" || !xs.length;
-  $("#pyN").textContent = pyK === "never" ? `${num(xs.length)} album${xs.length === 1 ? "" : "s"} you haven't played here yet` : py.plays ? `${num(py.plays)} play${py.plays === 1 ? "" : "s"} since ${new Date(py.since).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}` : "";
-  if (!py.plays && pyK !== "never") { $("#pyBody").innerHTML = `<div class="rvempty"><b>Nothing played yet</b><p class="muted small">Play something from the Library or a cassette. A song shows up here once 30 seconds of it have played.</p></div>`; return; }
-  if (pyK === "never") { $("#pyBody").innerHTML = xs.length ? `<div class="pyalbs">${xs.slice(0, 300).map(a => `<button class="pyalb" data-pyalb="${esc(a.path)}" title="Open ${esc(a.album || "")}"><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : "♪"}</span><b>${esc(a.album || a.path.split("/").pop())}</b><small>${esc([a.artist, a.year].filter(Boolean).join(" · "))}</small></button>`).join("")}</div>${xs.length > 300 ? `<p class="small muted">Showing 300 of ${num(xs.length)}. Use Find to narrow it down.</p>` : ""}` : `<p class="muted">You've played something from every album. Nothing left here.</p>`; return; }
-  $("#pyBody").innerHTML = xs.length ? `<div class="pylist">${xs.map(x => `<div class="pyrow">${playBtn(x.path, x.title)}<span class="pyt"><b>${esc(x.title)}</b><small>${esc([x.artist, x.album].filter(Boolean).join(" — "))}</small></span><span class="pyc n">${num(x.n)} play${x.n === 1 ? "" : "s"}</span><span class="pyc">${esc(ago(x.at))}</span></div>`).join("")}</div>` : `<p class="muted">Nothing matches.</p>`;
+  const st = py.stats, days = py.days || [], mx = Math.max(1, ...days.map(d => d.n));
+  $("#pyStats").innerHTML = [[num(st.plays), "plays", st.since ? "since " + new Date(st.since).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "nothing yet"],
+    [num(st.songs), "songs played", `of ${num(st.library)} in the archive`], [pyDur(st.secs || 0), "of music played", "song lengths × plays"],
+    [num(st.week), "plays this week", st.top_artist ? "most: " + esc(st.top_artist) : ""], [num(st.never), "never played", "waiting for a first listen"]]
+    .map(([b, t, sm]) => `<div class="stat"><b>${b}</b><span>${t}</span><small>${sm}</small></div>`).join("")
+    + `<div class="pychart" title="Plays per day, last 30 days"><span>Last 30 days</span><div class="bars">${days.map(d => `<i class="${d.n ? "" : "z"}" style="height:${d.n ? Math.max(8, d.n / mx * 100) : 4}%" title="${esc(new Date(d.d + "T12:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }))}: ${d.n} play${d.n === 1 ? "" : "s"}"></i>`).join("")}</div></div>`;
+  document.querySelectorAll("[data-pyk]").forEach(b => { const on = b.dataset.pyk === pyK; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+  const xs = pyItems(), songs = ["recent", "most", "never"].includes(pyK);
+  $("#pyNs").hidden = pyK !== "never"; $("#pyPlay").hidden = $("#pyShuf").hidden = !songs || !xs.length;
+  $("#pyN").textContent = pyK === "never" ? `${num(py.never_matched)} song${py.never_matched === 1 ? "" : "s"}${py.never_matched > xs.length ? `, showing ${num(xs.length)}` : ""}`
+    : pyK === "artists" ? `${num(xs.length)} artist${xs.length === 1 ? "" : "s"}` : pyK === "albums" ? `${num(xs.length)} album${xs.length === 1 ? "" : "s"}` : `${num(xs.length)} song${xs.length === 1 ? "" : "s"}`;
+  if (!st.plays && pyK !== "never") { $("#pyBody").innerHTML = `<div class="rvempty"><b>Nothing played yet</b><p class="muted small">Play something from the Library or a cassette. A song shows up here once 30 seconds of it have played.</p></div>`; return; }
+  if (!xs.length) { $("#pyBody").innerHTML = `<p class="muted">${($("#pyQ").value || "").trim() ? "Nothing matches." : pyK === "never" ? "✓ You've played every song at least once." : "Nothing here yet."}</p>`; return; }
+  if (songs) { $("#pyBody").innerHTML = `<div class="pylist">${xs.map(pySongRow).join("")}</div>`; return; }
+  const top = Math.max(1, ...xs.map(x => x.n));
+  $("#pyBody").innerHTML = `<div class="pylist">${xs.map(x => `<div class="pyagg"><span class="pyt" style="min-width:0">${pyK === "artists"
+      ? `<a href="#" data-artsongs="${esc(x.artist)}"><b>${esc(x.artist)}</b></a><small class="muted" style="display:block">${num(x.songs)} song${x.songs === 1 ? "" : "s"} played</small>`
+      : `<a href="#/album/${encodeURIComponent(x.folder)}"><b>${esc(x.album)}</b></a><small class="muted" style="display:block">${x.artist ? `<a href="#" data-artsongs="${esc(x.artist)}">${esc(x.artist)}</a> · ` : ""}${num(x.songs)} song${x.songs === 1 ? "" : "s"} played</small>`}</span>
+    <span class="bar" style="width:${Math.round(x.n / top * 120)}px"></span><span class="pyc">last ${esc(pyAgo(x.last))}</span><span class="pybadge">×${num(x.n)}</span></div>`).join("")}</div>`;
 }
-document.addEventListener("click", e => {
+document.addEventListener("click", async e => {
   const k = e.target.closest("[data-pyk]"); if (k) { pyK = k.dataset.pyk; return renderPlayed(); }
-  const a = e.target.closest("[data-pyalb]"); if (a) return openAlbum(a.dataset.pyalb, true);
+  const t = e.target.closest("[data-pytag]");
+  if (t) { e.preventDefault(); libTab = "music"; libShelf = ""; libNeed = ""; lsF = {}; $("#libQ").value = "#" + t.dataset.pytag.replace(/\s+/g, "_"); if (curPage === "songs") renderLibSongs(); else location.hash = "#/songs"; return toast(`Songs tagged ${t.dataset.pytag}`); }
+  const o = e.target.closest("[data-pyopen]");
+  if (o) { const p = o.dataset.pyopen; if (pyOpen.has(p)) pyOpen.delete(p); else { pyOpen.add(p); if (!pyHist[p]) get("/api/plays?song=" + encodeURIComponent(p)).then(h => { pyHist[p] = h; renderPlayed(); }).catch(() => {}); } renderPlayed(); }
 });
-$("#pyQ").addEventListener("input", () => renderPlayed());
-$("#pyPlay").onclick = async () => {
-  const xs = pyItems().slice(0, 200); if (!xs.length) return;
-  try { const r = await get("/api/playlist?" + xs.map(x => "p=" + encodeURIComponent(x.path)).join("&") + "&exact=1");
+let pyQT = 0;
+$("#pyQ").addEventListener("input", () => { clearTimeout(pyQT); pyQT = setTimeout(loadPlayed, 250); });
+$("#pyNs").onchange = loadPlayed;
+async function pyPlayList(shuffle) {
+  let xs = pyItems().slice(0, 300).map(x => x.path); if (!xs.length) return;
+  if (shuffle) for (let i = xs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [xs[i], xs[j]] = [xs[j], xs[i]]; }
+  try { const r = await get("/api/playlist?" + xs.map(x => "p=" + encodeURIComponent(x)).join("&") + "&exact=1");
     if (!r.items.length) return toast("Nothing playable here"); dkPark(); plQ = r.items; plI = 0; plStart(); } catch (err) { alert(err.message); }
-};
+}
+$("#pyPlay").onclick = () => pyPlayList(false);
+$("#pyShuf").onclick = () => pyPlayList(true);
 $("#pyOn").onchange = async () => { try { await post("/api/plays", { action: "settings", on: $("#pyOn").checked }); toast($("#pyOn").checked ? "Keeping a listening history" : "Not keeping a listening history any more. What's here stays."); } catch (err) { alert(err.message); } };
 
 // ---- Keep your place across reloads (an update, the Reload button, ⌘R): just before the page unloads, this tab saves

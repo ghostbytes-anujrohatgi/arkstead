@@ -3981,6 +3981,9 @@ POST.update({"/api/replaygain": api_replaygain_post})
 # ---------------------------------------------------------------- listening history
 def api_plays(qs):
     import plays
+    g = lambda k, d="": (qs.get(k) or [d])[0]
+    if g("song"): return plays.history(g("song").strip("/"))
+    if g("v") == "2": return plays.listening(q=g("q"), never_sort=g("never_sort", "added"))
     return plays.overview()
 
 
