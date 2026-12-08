@@ -2138,6 +2138,10 @@ def _review(qs):
             try: fl = [f for f in os.listdir(folder) if f.endswith(".flac")]
             except Exception: fl = []
             untitled = [f for f in fl if re.match(r"^\d\d - Track \d+\.flac$", f)]
+            # a disc filed as a mix or as floating songs is finished: songs nobody could name are floating songs
+            # (Library › Floating songs / Unknown songs), not a to-do that never goes away
+            if untitled and (x["dest"].startswith("Music/CD/%s/" % LOOSE_FOLDER) or os.path.isfile(os.path.join(SYSTEM, "discs", did, "virtual-cd.json"))):
+                untitled = []
             if untitled:
                 items.append(dict(base, kind="disc-titles", tone="info", title="%s · %s — %s" % (did, x["artist"], x["album"]),
                                   why="%d of %d tracks have no title yet" % (len(untitled), len(fl)), action="name"))
@@ -2253,7 +2257,7 @@ def api_review_post(body):
     """Accept a failed/partial disc as it is, clear a notice, or bring one back. Only hides the notice:
     disc records, files and the audit log are untouched (a re-inserted disc still retries what's missing)."""
     a, keys = body.get("action"), body.get("keys") or ([body["key"]] if body.get("key") else [])
-    if a not in ("accept", "clear", "restore") or not keys: raise ValueError("unknown action")
+    if a not in ("accept", "clear", "restore", "unnamed") or not keys: raise ValueError("unknown action")
     cur = {it["key"]: it for it in api_review({"fresh": ["1"]})["items"]}
     d = _review_dismissed()
     n = 0; logged = []
@@ -2265,13 +2269,16 @@ def api_review_post(body):
         it = cur.get(k)
         if not it: continue
         if a == "accept" and it["kind"] != "disc-fix": raise ValueError("only a disc that didn't finish can be accepted as it is")
+        if a == "unnamed" and it["kind"] != "lib-songs": raise ValueError("only songs with no name can be kept unnamed")
         d[k] = {"action": a, "at": dt.datetime.now().isoformat(timespec="seconds"), "title": it["title"], "why": it.get("why")}
-        media.audit("review-accepted" if a == "accept" else "review-cleared", source=it["id"],
+        media.audit({"accept": "review-accepted", "unnamed": "review-kept-unnamed"}.get(a, "review-cleared"), source=it["id"],
                     reason="%s — %s" % (it["title"], (it.get("why") or "")[:160]))
         if a == "accept":
             pv = _decision_preview(it["id"])
             txt = ("%d file%s may be missing" % (pv["lost_n"], "" if pv["lost_n"] == 1 else "s") if pv["lost_n"] else "some parts may be missing") + " · still retried on re-insert"
             logged.append(D.log("keep-read", it["id"], "Kept what was read", txt, {"keys": [k]})["id"])
+        elif a == "unnamed":
+            logged.append(D.log("keep-unnamed", it["id"], "Kept songs unnamed", "“%s” · they stay in Library › Unknown songs · nothing moved" % it["title"], {"keys": [k]})["id"])
         else:
             logged.append(D.log("hide", it["id"], "Hid a notice", "“%s” hidden · nothing moved" % it["title"], {"keys": [k]})["id"])
         n += 1
@@ -3359,7 +3366,7 @@ def api_decisions(qs):
         keys = e["undo"].get("keys") or []; seen_keys |= set(keys)
         r = {"id": e["id"], "at": e["at"], "item": e["item"], "kind": e["kind"], "title": e["title"], "did": e["did"], "way": None, "note": ""}
         if e["undone_at"]: r["way"] = "undone"; r["note"] = "undone %s" % e["undone_at"][:16].replace("T", " ")
-        elif e["kind"] in ("keep-read", "hide"):
+        elif e["kind"] in ("keep-read", "hide", "keep-unnamed"):
             r["way"] = "undo" if any(k in dismissed for k in keys) else "moot"
             if r["way"] == "moot": r["note"] = "the notice changed since, so it shows again by itself"
         elif e["kind"] == "archive-accept": r["way"] = "undo"
@@ -3432,7 +3439,7 @@ def api_decisions_post(b):
     e = D.get(b.get("id") or "")
     if not e: raise ValueError("unknown decision")
     if e["undone_at"]: raise ValueError("already undone")
-    if e["kind"] in ("keep-read", "hide"):
+    if e["kind"] in ("keep-read", "hide", "keep-unnamed"):
         api_review_post({"action": "restore", "keys": e["undo"].get("keys") or []})
         msg = "Back in Needs you"
     elif e["kind"] == "archive-accept":
