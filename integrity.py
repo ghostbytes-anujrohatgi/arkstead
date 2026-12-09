@@ -154,6 +154,9 @@ def _follow(rel, moves, disk):
     seen = set()
     while rel in moves and rel not in seen:
         seen.add(rel); rel = moves[rel]
+    if seen and rel not in disk:                    # then its folder was renamed
+        for a, b in FOLDER_RENAMES:
+            if rel.replace(a, b) in disk: return rel.replace(a, b)
     return rel if seen and rel in disk else None
 
 
@@ -172,6 +175,27 @@ def _renamed(c, r, moves, disk, new, by_size, now):
     return True
 
 
+FOLDER_RENAMES = (("/Floating songs/", "/Unknown album/"),)     # 2026-12-08, PR #134 (moved without a line per file in the audit log)
+
+
+def _same_file_elsewhere(r, by_name):
+    """A file that only changed folder (a folder renamed, like Floating songs -> Unknown album): exactly one file on
+    disk with the same name and the same size, and the same content when we have its checksum."""
+    for a, b in FOLDER_RENAMES:                 # a folder Arkstead renamed (tags may have been written since: small size change)
+        alt = r["rel"].replace(a, b)
+        if alt != r["rel"] and alt in by_name.get("__rels", set()):
+            sz = by_name["__sizes"][alt]
+            if abs(sz - (r["size"] or 0)) <= max(256 << 10, (r["size"] or 0) // 50): return alt
+    cands = by_name.get((os.path.basename(r["rel"]), r["size"]), [])
+    if len(cands) != 1: return None
+    if r["sha"]:
+        try:
+            if _sha(os.path.join(ARCHIVE, cands[0])) != r["sha"]: return None
+        except OSError:
+            return None
+    return cands[0]
+
+
 def sync():
     """Bring the list up to date with what's on disk (stat only, no reading). Follows moves; files that left
     through Arkstead's Trash or that you removed are dropped quietly; anything else that vanished is missing."""
@@ -182,6 +206,23 @@ def sync():
     known = {r["rel"]: r for r in c.execute("SELECT * FROM files")}
     new = [r for r in disk if r not in known]
     vanished = [r for r in known.values() if r["rel"] not in disk and r["state"] != "missing"]
+    by_name = {}
+    for rel, (size, _) in disk.items(): by_name.setdefault((os.path.basename(rel), size), []).append(rel)
+    by_name["__rels"], by_name["__sizes"] = set(disk), {rel: v[0] for rel, v in disk.items()}
+    taken = set()
+
+    def _moved_folder(c, r, new, by_size, now):
+        dest = _same_file_elsewhere(r, by_name)
+        if not dest or dest in taken: return False
+        taken.add(dest)
+        if dest in new:
+            new.remove(dest)
+            if dest in by_size.get(disk[dest][0], []): by_size[disk[dest][0]].remove(dest)
+            c.execute("UPDATE files SET rel=?, mtime_ns=?, state=CASE WHEN sha IS NULL THEN 'new' ELSE 'ok' END, since=NULL, note=? WHERE rel=?",
+                      (dest, disk[dest][1], "moved from %s on %s" % (r["rel"], now[:10]), r["rel"]))
+        else:                                                      # already listed under its new place
+            c.execute("DELETE FROM files WHERE rel=?", (r["rel"],))
+        return True
     back = [r for r in known.values() if r["rel"] in disk and r["state"] == "missing"]
     moved = dropped = missing = 0
     moves = None
@@ -206,12 +247,14 @@ def sync():
         if moves is None: moves = _audit_moves()
         if _renamed(c, r, moves, disk, new, by_size, now):          # renamed and re-tagged by Arkstead
             moved += 1
+        elif _moved_folder(c, r, new, by_size, now):                 # its folder was renamed
+            moved += 1
         else:
             c.execute("UPDATE files SET state='missing', since=?, note=? WHERE rel=?", (now, "not found in the archive", r["rel"]))
             missing += 1
     for r in [r for r in known.values() if r["state"] == "missing" and r["rel"] not in disk]:
         if moves is None: moves = _audit_moves()                  # earlier false alarms: renames made before this fix
-        if _renamed(c, r, moves, disk, new, by_size, now): moved += 1
+        if _renamed(c, r, moves, disk, new, by_size, now) or _moved_folder(c, r, new, by_size, now): moved += 1
     for r in back:
         size, mt = disk[r["rel"]]
         c.execute("UPDATE files SET state='new', size=?, mtime_ns=?, since=NULL, note='back in its place' WHERE rel=?", (size, mt, r["rel"]))
