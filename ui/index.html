@@ -4643,7 +4643,7 @@ async function loadOverview() {
   const shelf = k => lib.albums.filter(x => x.shelf === k).length;
   $("#ovTiles").innerHTML = [
     ["Archive free", a.free != null ? fmt(a.free) : "—"], ["Albums", num(lib.albums.length)], ["My CDs", num(shelf("CD"))],
-    ...(shelf("Analog") ? [["My vinyl & tapes", num(shelf("Analog"))]] : []), ...(shelf("Recordings") ? [["My recordings", num(shelf("Recordings"))]] : []), ["Hi-Res & lossless", num(shelf("Hi-Res"))], ["MP3", num(shelf("MP3"))], ["Photos", num(lib.photos.files)],
+    ...(shelf("Analog") ? [["My vinyl & tapes", num(shelf("Analog"))]] : []), ...(shelf("Recordings") ? [["My recordings", num(shelf("Recordings"))]] : []), ...(shelf("Mixes") ? [["My mixes", num(shelf("Mixes"))]] : []), ["Hi-Res & lossless", num(shelf("Hi-Res"))], ["MP3", num(shelf("MP3"))], ["Photos", num(lib.photos.files)],
     ["Videos", num(lib.videos.files)], ["Logged actions", num(au.total)]].map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join("");
   get("/api/health").then(h => { const it = [];
     it.push(h.station ? `<span class="hp ok">● Disc station running${h.station_state ? " · " + esc(h.station_state) : ""}</span>` : `<span class="hp bad">● Disc station not running</span>`);
@@ -4981,7 +4981,7 @@ function renderLibrary() {
   }
   // Two kinds of filter, one pick each, combined: Shelf (where it lives) × Needs attention (what's wrong with it).
   // Unknown songs (identified with no album + not named yet) and Virtual CDs are places of their own, so they don't combine.
-  const SHELVES = [["", "All"], ["CD", "My CDs"], ["Analog", "My vinyl & tapes"], ["Recordings", "My recordings"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["fav", "★ Favorites"], ["marked", "With disliked or tired songs"], ["ghost", "Complete your albums"], ["unknown", "Unknown songs"], ["virtual", "Virtual CDs"]];
+  const SHELVES = [["", "All"], ["CD", "My CDs"], ["Analog", "My vinyl & tapes"], ["Recordings", "My recordings"], ["Mixes", "My mixes"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["fav", "★ Favorites"], ["marked", "With disliked or tired songs"], ["ghost", "Complete your albums"], ["unknown", "Unknown songs"], ["virtual", "Virtual CDs"]];
   const NEEDS = [["rebuy", "Low bitrate"], ["nocover", "No cover"], ["unid", "Unidentified"], ["twice", "On two shelves"], ["burned", "Burned from MP3s"]];
   const ALONE = { floating: 1, virtual: 1, unknown: 1 };
   if (libShelf === "floating") libShelf = "unknown";       // older links: Floating songs is now part of Unknown songs
@@ -5328,7 +5328,7 @@ $("#lfToggle").onclick = () => { const f = $("#libFilt"); f.hidden = !f.hidden; 
 $("#lfReset").onclick = () => { lsF = {}; lfChanged(); };
 $("#lfChips").addEventListener("click", e => { const b = e.target.closest("[data-lfrm]"); if (!b) return; b.dataset.lfrm.split(",").forEach(k => delete lsF[k]); lfChanged(); });
 lfSync();
-const LS_SHELF = { CD: { shelf: ["Music/CD"] }, Analog: { shelf: ["Music/Analog"] }, Recordings: { shelf: ["Music/Recordings"] }, "Hi-Res": { shelf: ["Music/Hi-Res"] }, MP3: { shelf: ["Music/MP3"] }, rebuy: { quality: ["low"] } };
+const LS_SHELF = { CD: { shelf: ["Music/CD"] }, Analog: { shelf: ["Music/Analog"] }, Recordings: { shelf: ["Music/Recordings"] }, Mixes: { shelf: ["Music/Mixes"] }, "Hi-Res": { shelf: ["Music/Hi-Res"] }, MP3: { shelf: ["Music/MP3"] }, rebuy: { quality: ["low"] } };
 // ---------- Library · Unknown songs: everything nobody could name yet (artist Unknown, or a "Track 7" title)
 let unk = null;
 async function loadUnknown(folder) {
@@ -6017,7 +6017,7 @@ function renderLibTable(al, vc) {
     <td><span class="chip vcd">Virtual CD · ${d.kind === "mix" ? "mix" : (d.pct || 0) + "%"}</span></td><td class="hide-sm"></td><td></td></tr>`).join("");
   const arows = rows.map(a => `<tr data-album="${esc(a.path)}" tabindex="0" title="${esc(a.path)}"><td>${thumb(a)}</td>
     <td><b>${esc(a.album)}</b>${a.favs ? `<span class="albfav">★ ${num(a.favs)}</span>` : ""}</td><td>${esc(a.artist)}</td><td class="hide-sm">${esc(a.year || "")}</td><td class="hide-sm mono">${num(a.tracks)}</td>
-    <td><span class="chip ${a.shelf === "CD" || a.shelf === "Analog" || a.shelf === "Recordings" ? "ok" : a.rebuy ? "warn" : a.shelf === "Hi-Res" ? "act" : ""}">${esc(fmtTag(a))}${a.rebuy ? " · re-buy?" : ""}</span></td>
+    <td><span class="chip ${a.shelf === "CD" || a.shelf === "Analog" || a.shelf === "Recordings" || a.shelf === "Mixes" ? "ok" : a.rebuy ? "warn" : a.shelf === "Hi-Res" ? "act" : ""}">${esc(fmtTag(a))}${a.rebuy ? " · re-buy?" : ""}</span></td>
     <td class="hide-sm small muted">${a.added ? when(new Date(a.added * 1000).toISOString()).slice(0, 10) : ""}</td>
     <td><div class="acts">${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div></td></tr>`).join("");
   $("#libGrid").innerHTML = (vrows || arows) ? `<div class="tablewrap" style="max-height:none"><table class="libt albt"><thead><tr><th style="width:56px"></th>${th("album", "Album")}${th("artist", "Artist")}${th("year", "Year", "hide-sm")}${th("tracks", "Tracks", "hide-sm")}${th("fmt", "Format")}${th("added", "Added", "hide-sm")}<th></th></tr></thead><tbody>${vrows}${arows}</tbody></table></div>`
@@ -7372,7 +7372,7 @@ $("#sNsfwOn").onclick = () => sNsfw(true);
   catch (e) { alert(e.message); } });
 // ---- Move (inside the archive only): ticked albums move as whole folders, ticked songs on their own; always within one shelf
 let am = null;
-const AM_SHELF = p => { const x = (p || "").split("/"); return x[0] === "Music" && ["CD", "Analog", "Recordings", "Hi-Res", "MP3"].includes(x[1]) ? x.slice(0, 2).join("/") : x[0]; };
+const AM_SHELF = p => { const x = (p || "").split("/"); return x[0] === "Music" && ["CD", "Analog", "Recordings", "Mixes", "Hi-Res", "MP3"].includes(x[1]) ? x.slice(0, 2).join("/") : x[0]; };
 $("#sMoveBtn").onclick = async () => {
   const album = (sq.group || "album") === "album", picked = sAll ? sRows : sRows.filter(r => sSel.has(r.key));
   if (!picked.length) return;

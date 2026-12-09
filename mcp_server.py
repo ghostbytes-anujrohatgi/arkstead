@@ -204,7 +204,7 @@ TOOLS = [
  ("archive_overview", False, t_overview, "What's in the archive: drives, sources, album counts by shelf, photos, home videos.", S({})),
  ("search_media", False, t_search, "Search every file in the archive by type, quality, format, length, size, year, favorites or words. Returns albums/folders (default) or single files, with totals.",
   S({"query": QUERY, "limit": {"type": "integer", "default": 50}, "offset": {"type": "integer", "default": 0}})),
- ("library_albums", False, t_library, "List albums in the archive (artist, album, year, shelf CD/Analog/Hi-Res/MP3/Recordings, quality tag, re-buy flag).", S({"shelf": {"enum": ["CD", "Analog", "Hi-Res", "MP3", "Recordings"]}})),
+ ("library_albums", False, t_library, "List albums in the archive (artist, album, year, shelf CD/Analog/Hi-Res/MP3/Recordings/Mixes, quality tag, re-buy flag).", S({"shelf": {"enum": ["CD", "Analog", "Hi-Res", "MP3", "Recordings", "Mixes"]}})),
  ("rebuy_report", False, t_rebuy, "Albums held only at low quality (re-buy candidates) and the quality breakdown of the music library.", S({})),
  ("list_views", False, t_views, "List Views: saved searches laid out as folders of symlinks (no copies), and where they live.", S({})),
  ("preview_view", False, t_preview_view, "Preview what a View would contain and its folder layout, without creating anything.",
