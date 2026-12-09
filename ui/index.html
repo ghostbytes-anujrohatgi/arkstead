@@ -1198,6 +1198,24 @@ dialog.rulefull[open]{display:flex}
 .tok{min-height:0;padding:2px 8px;border-radius:8px;font-family:var(--mono,ui-monospace);font-size:12px;color:var(--accent);background:#0b1220;border:1.5px solid var(--line)}
 dialog.panel{width:min(640px,94vw);max-height:92vh;overflow:auto;background:var(--panel);color:var(--ink);border:1.5px solid var(--line);border-radius:20px;padding:22px}
 dialog.panel::backdrop{background:rgba(4,8,16,.6)}
+/* Arkstead's own ask / tell box (instead of the browser's confirm, alert and prompt) */
+dialog.askdlg{width:min(460px,92vw);padding:0;border-radius:20px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+dialog.askdlg[open]{animation:askIn .22s cubic-bezier(.2,1.1,.4,1)}
+@keyframes askIn{from{transform:translateY(10px) scale(.97);opacity:0}}
+dialog.askdlg::backdrop{background:rgba(4,8,16,.55);backdrop-filter:blur(3px)}
+.askin{display:flex;gap:14px;padding:22px 22px 6px}
+.askico{flex:0 0 38px;height:38px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.askico svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2}
+dialog.askdlg.danger .askico{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.asktx{min-width:0;flex:1}
+.asktx h3{margin:2px 0 6px;font-size:16.5px;line-height:1.3;overflow-wrap:anywhere}
+.asktx p{margin:0 0 8px;color:var(--muted);font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
+.asktx input{width:100%;margin:4px 0 8px}
+.askacts{display:flex;justify-content:flex-end;gap:8px;padding:12px 22px 18px}
+.askacts button{min-width:92px}
+dialog.askdlg.danger #askYes{background:var(--bad);border-color:var(--bad);color:#fff}
+dialog.askdlg.tell #askNo{display:none}
+@media (prefers-reduced-motion:reduce){dialog.askdlg[open]{animation:none}}
 dialog.panel .f{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
 dialog.panel .f>span{font-size:13px;color:var(--muted)}
 .explain{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;background:linear-gradient(135deg,var(--panel),#10243a)!important}
@@ -1364,9 +1382,9 @@ dialog.panel .f>span{font-size:13px;color:var(--muted)}
 .pgrow:hover{background:var(--sunk)}
 @media (max-width:700px){.pgrow{grid-template-columns:22px minmax(0,1fr) 70px}.pgrow .pgst,.pgrow .pgsz{display:none}}
 /* ---- every dialog is a panel that slides in from the right (the viewer and Go to… stay centred) */
-dialog:not(#gtDlg):not(#lbDlg):not(.sheet):not(.rulefull){position:fixed;inset:0 0 0 auto;margin:0 0 0 auto;height:100vh;height:100dvh;max-height:none;max-width:100vw;border-radius:20px 0 0 20px;border:0;border-left:1.5px solid var(--line-strong,var(--line));overflow:auto;overscroll-behavior:contain;box-shadow:-24px 0 60px rgba(0,0,0,.4)}
-dialog:not(#gtDlg):not(#lbDlg):not(.sheet):not(.rulefull):not([style*="width"]){width:min(560px,100vw)}
-dialog:not(#gtDlg):not(#lbDlg):not(.sheet):not(.rulefull)[open]{animation:slin .24s var(--ease) both}
+dialog:not(#gtDlg):not(#lbDlg):not(.sheet):not(.rulefull):not(.askdlg){position:fixed;inset:0 0 0 auto;margin:0 0 0 auto;height:100vh;height:100dvh;max-height:none;max-width:100vw;border-radius:20px 0 0 20px;border:0;border-left:1.5px solid var(--line-strong,var(--line));overflow:auto;overscroll-behavior:contain;box-shadow:-24px 0 60px rgba(0,0,0,.4)}
+dialog:not(#gtDlg):not(#lbDlg):not(.sheet):not(.rulefull):not(.askdlg):not([style*="width"]){width:min(560px,100vw)}
+dialog:not(#gtDlg):not(#lbDlg):not(.sheet):not(.rulefull):not(.askdlg)[open]{animation:slin .24s var(--ease) both}
 dialog:not(#gtDlg):not(#lbDlg):not(.sheet)::backdrop{background:rgba(4,8,16,.35)}
 dialog:not(#gtDlg):not(#lbDlg):not(.sheet) > .actions:last-child{position:sticky;bottom:-22px;margin:16px -22px -22px;padding:14px 22px;background:var(--panel);border-top:1.5px solid var(--line);z-index:1}
 @keyframes slin{from{transform:translateX(100%)}to{transform:none}}
@@ -2785,6 +2803,10 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
 
 
 
+<dialog class="panel askdlg" id="askDlg" aria-labelledby="askT" aria-describedby="askB">
+  <form method="dialog"><div class="askin"><span class="askico" id="askIco" aria-hidden="true"></span><div class="asktx"><h3 id="askT"></h3><div id="askB"></div><input type="text" id="askIn" hidden aria-labelledby="askT"></div></div>
+  <div class="askacts"><button type="submit" value="no" id="askNo">Cancel</button><button type="submit" value="yes" class="primary" id="askYes">OK</button></div></form>
+</dialog>
 <dialog class="panel" id="amDlg" aria-labelledby="amTitle" style="width:min(640px,94vw)">
   <div class="row"><h2 id="amTitle" style="margin:0;color:var(--accent)">Move to another folder</h2></div>
   <p class="small muted" id="amWhat"></p>
@@ -3813,7 +3835,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#actPo
 // ---- removable cards in a player (e.g. a microSD in the Echo Nano): set up once; known again by the label file on the card
 async function cardSetup(parent, uuid, from) {
   const pn = (((dpLive || dev || {}).devices || []).find(d => d.id === parent) || {}).name || "the player";
-  const label = prompt(`Name this card (it's tracked by a small label file, so you can swap cards in ${pn} and each is recognised):`, "SD card");
+  const label = await askText(`Name this card (it's tracked by a small label file, so you can swap cards in ${pn} and each is recognised):`, "SD card");
   if (label === null) return;
   try { const d = await post("/api/devices", { action: "card-setup", parent, uuid, label }); toast(`${d.label} is now ${pn}'s card. Put a cassette or a view on it.`);
     dpTab[parent] = d.id; }
@@ -3826,7 +3848,7 @@ document.addEventListener("click", async e => {
   e.stopPropagation();
   if (b.dataset.cardsetup) { const [p, u] = b.dataset.cardsetup.split("|"); return cardSetup(p, u); }
   const d = ((dev || {}).devices || []).find(x => x.id === b.dataset.cardren) || {};
-  const l = prompt("Card name", d.label || ""); if (!l) return;
+  const l = await askText("Card name", d.label || ""); if (!l) return;
   try { await post("/api/devices", { action: "card-rename", id: b.dataset.cardren, label: l }); loadDevices(); } catch (err) { alert(err.message); }
 }, true);
 // ---- plugged-in players: a pill in the top bar; its menu shows each player's view and cassettes, and swaps them on the spot
@@ -4114,7 +4136,7 @@ document.addEventListener("click", async e => {
   if (!b) return;
   const op = b.dataset.pled;
   if (op === "keep") return openKeep();
-  if (op === "nsfw" && !confirm("Mark these as NSFW?\n\nThey'll be filed under NSFW/ and kept out of media servers.")) return;
+  if (op === "nsfw" && !await ask("Mark these as NSFW?\n\nThey'll be filed under NSFW/ and kept out of media servers.")) return;
   plEdit(op);
 });
 async function openKeep() {
@@ -4206,10 +4228,10 @@ document.addEventListener("click", async e => {
   if (b.dataset.view) return openPlanFor(b.dataset.view);
   if (b.dataset.run) {
     const cmd = b.dataset.run, src = b.dataset.src || (b.dataset.srcCurrent ? state.source : "");
-    if (cmd === "retag" && !confirm(`Write tags from accepted matches into the ARCHIVE copies for "${src}"?\n\nOnly missing tags are filled. Audio is checked to be bit-identical before each file is replaced. Source files are never touched.`)) return;
-    if (cmd === "approve" && !confirm(`Approve the pending plan for "${src}"?\n\nThis only marks it approved. Nothing is copied until you press "Copy & verify" (on the Plan page or in Review).`)) return;
-    if (cmd === "approve-apply" && !confirm(`Approve the plan for "${src}" and copy the files into the archive now?\n\nEach copy is checked against the original. The source is only read, never changed.`)) return;
-    if (cmd === "apply" && !confirm(`Copy and verify all approved files for "${src}" into the archive?\n\nThe source is only read, never changed.`)) return;
+    if (cmd === "retag" && !await ask(`Write tags from accepted matches into the ARCHIVE copies for "${src}"?\n\nOnly missing tags are filled. Audio is checked to be bit-identical before each file is replaced. Source files are never touched.`)) return;
+    if (cmd === "approve" && !await ask(`Approve the pending plan for "${src}"?\n\nThis only marks it approved. Nothing is copied until you press "Copy & verify" (on the Plan page or in Review).`)) return;
+    if (cmd === "approve-apply" && !await ask(`Approve the plan for "${src}" and copy the files into the archive now?\n\nEach copy is checked against the original. The source is only read, never changed.`)) return;
+    if (cmd === "apply" && !await ask(`Copy and verify all approved files for "${src}" into the archive?\n\nThe source is only read, never changed.`)) return;
     b.disabled = true;
     try { await post("/api/run", { cmd, source: src }); showTab("jobs"); }
     catch (err) { alert(err.message); }
@@ -4218,7 +4240,7 @@ document.addEventListener("click", async e => {
 });
 $("#discToggle").onclick = async e => {
   const on = e.target.dataset.on === "1";
-  if (on && !confirm("Stop the disc station? A rip in progress will be stopped and can be redone.")) return;
+  if (on && !await ask("Stop the disc station? A rip in progress will be stopped and can be redone.")) return;
   try { await post("/api/disc", { action: on ? "stop" : "start" }); } catch (err) { alert(err.message); }
   setTimeout(refresh, 800);
 };
@@ -4251,24 +4273,24 @@ $("#stuckGiveup").onchange = e => post("/api/disc", { action: "settings", stuck_
 $("#notifyDone").onchange = e => post("/api/disc", { action: "settings", notify: e.target.checked }).catch(err => alert(err.message));
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-stclear]"); if (!b) return;
-  if (!confirm(`Clear the temp files of ${b.dataset.stclear}?\n\nThese are the station's own working copies; the finished tracks are already filed and checked in the archive.`)) return;
+  if (!await ask(`Clear the temp files of ${b.dataset.stclear}?\n\nThese are the station's own working copies; the finished tracks are already filed and checked in the archive.`)) return;
   try { await post("/api/disc", { action: "clear-staging", id: b.dataset.stclear }); refresh(); } catch (err) { alert(err.message); }
 });
 $("#ripMode").onchange = e => post("/api/disc", { action: "settings", rip_mode: e.target.value }).catch(err => alert(err.message));
 $("#delImgNsfw").onchange = e => post("/api/disc", { action: "settings", delete_image_nsfw: e.target.checked }).catch(err => alert(err.message));
 $("#nsfwNext").onchange = e => post("/api/disc", { action: "settings", nsfw_next: e.target.checked }).catch(err => alert(err.message));
 $("#discSkip").onclick = async () => {
-  if (!confirm("Skip the track being read now?\n\nThe rest of the disc carries on. Re-insert the disc later and only the skipped tracks are read.")) return;
+  if (!await ask("Skip the track being read now?\n\nThe rest of the disc carries on. Re-insert the disc later and only the skipped tracks are read.")) return;
   try { await post("/api/disc", { action: "skip" }); toast("Skipping — the drive lets go in a few seconds"); } catch (err) { alert(err.message); }
 };
 $("#discAbort").onclick = async () => {
-  if (!confirm("Stop this disc and eject it?\n\nEverything read so far is kept (tracks filed; for data discs, fully-read files catalogued). Re-insert it later and only the missing parts are read.\n\nIf the drive is stuck retrying a bad spot it only stops once that read gives up — or straight away if you unplug the drive. Nothing is lost either way.")) return;
+  if (!await ask("Stop this disc and eject it?\n\nEverything read so far is kept (tracks filed; for data discs, fully-read files catalogued). Re-insert it later and only the missing parts are read.\n\nIf the drive is stuck retrying a bad spot it only stops once that read gives up — or straight away if you unplug the drive. Nothing is lost either way.")) return;
   try { await post("/api/disc", { action: "abort" }); toast("Stopping — keeping what's read, then ejecting"); } catch (err) { alert(err.message); }
 };
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-dfinish]"); if (!b) return;
   const id = b.dataset.dfinish;
-  if (!confirm(`List the files that were read from ${id}?\n\nFiles that were read completely are catalogued now; files with unread parts are left out. Re-insert the disc any time to read the rest — those files are added then.`)) return;
+  if (!await ask(`List the files that were read from ${id}?\n\nFiles that were read completely are catalogued now; files with unread parts are left out. Re-insert the disc any time to read the rest — those files are added then.`)) return;
   b.disabled = true; b.textContent = "Working…";
   try { await post("/api/disc", { action: "finish", id }); toast(`${id}: checking and cataloguing what was read — this takes a minute`); setTimeout(refresh, 4000); }
   catch (err) { alert(err.message); b.disabled = false; b.textContent = "List the files that were read"; }
@@ -4321,7 +4343,7 @@ document.addEventListener("click", async e => {
   const ed = e.target.closest("[data-srcedit]"), rm = e.target.closest("[data-srcremove]");
   if (ed) { const s = (state.overview?.sources || []).find(x => x.name === ed.dataset.srcedit); if (s) srcDlg(s); }
   if (rm) { const n = rm.dataset.srcremove;
-    if (!confirm(`Take ${n} off the list?\n\nNothing is deleted: files already copied stay in the archive, the source drive isn't touched and the audit log keeps its history. Adding a source with the same name brings it back.`)) return;
+    if (!await ask(`Take ${n} off the list?\n\nNothing is deleted: files already copied stay in the archive, the source drive isn't touched and the audit log keeps its history. Adding a source with the same name brings it back.`)) return;
     try { await post("/api/source", { action: "remove", name: n }); toast(`${n} is off the list. Nothing was deleted.`); if (state.source === n) state.source = ""; refresh(); }
     catch (err) { alert(err.message); } }
 });
@@ -4688,7 +4710,7 @@ document.addEventListener("change", e => { const f = e.target.closest && e.targe
 document.addEventListener("click", async e => {
   if (!e.target.closest("#grApply")) return;
   const paths = grData.rows.filter(x => !grSkip.has(x.folder)).map(x => x.path); if (!paths.length) return;
-  if (!confirm(`Change the genres on ${num(paths.length)} song${paths.length === 1 ? "" : "s"}?\n\nOnly genres from the earlier album look-up are replaced. Tags you set yourself, tags you switched off and #instrumental stay. Files aren't touched. Undo any time in Decisions.`)) return;
+  if (!await ask(`Change the genres on ${num(paths.length)} song${paths.length === 1 ? "" : "s"}?\n\nOnly genres from the earlier album look-up are replaced. Tags you set yourself, tags you switched off and #instrumental stay. Files aren't touched. Undo any time in Decisions.`)) return;
   try { const r = await post("/api/tags", { action: "genres-apply", paths }); toastUndo(`Genres rebuilt on ${num(r.n)} songs`, r.decisions || []); grData = null; loadTagsPage(); } catch (err) { alert(err.message); }
 });
 async function loadTagsPage() {
@@ -4827,7 +4849,7 @@ document.addEventListener("click", e => {
 }, true);
 async function trashPaths(paths, what) {
   if (!paths.length) return false;
-  if (!confirm(`Move ${what} to the Trash?\n\nOnly Arkstead's archive copy moves (your original discs and drives aren't touched). It waits 30 days in Arkstead's Trash (System › Trash), where Restore puts it back.`)) return false;
+  if (!await ask(`Move ${what} to the Trash?\n\nOnly Arkstead's archive copy moves (your original discs and drives aren't touched). It waits 30 days in Arkstead's Trash (System › Trash), where Restore puts it back.`)) return false;
   const other = jobBusy("songs"); if (other) { toast(`Wait for “${other.label}” to finish first.`); return false; }
   const r = await post("/api/trash", { paths });
   toast(`Moved ${num(r.trashed)} item${r.trashed === 1 ? "" : "s"} to Arkstead's Trash for 30 days`);
@@ -5049,7 +5071,7 @@ $("#msSave").onclick = async () => {
   b.disabled = false; b.textContent = "Test & save";
 };
 $("#msForget").onclick = async () => {
-  if (!confirm("Forget this server? Arkstead stops talking to it. Nothing on the server changes.")) return;
+  if (!await ask("Forget this server? Arkstead stops talking to it. Nothing on the server changes.")) return;
   try { await post("/api/servers", { action: "forget", id: $("#msId").value }); $("#msDlg").close(); loadServers(true); } catch (e) { $("#msErr").textContent = e.message; }
 };
 document.addEventListener("click", async e => {
@@ -5059,7 +5081,7 @@ document.addEventListener("click", async e => {
   try {
     if (b.dataset.msrefresh) { b.disabled = true; const r = await post("/api/servers", { action: "refresh", id: b.dataset.msrefresh, library: b.dataset.mslib || null });
       toast(r.refreshed.length ? `Rescanning ${r.refreshed.join(", ")}` : "Nothing to rescan") ; if (r.skipped_nsfw.length) alert(`Not rescanned because they can see NSFW: ${r.skipped_nsfw.join(", ")}`); }
-    if (b.dataset.msadd) { const nm = prompt("Library name in Jellyfin", b.dataset.msname); if (!nm) return; b.disabled = true;
+    if (b.dataset.msadd) { const nm = await askText("Library name in Jellyfin", b.dataset.msname); if (!nm) return; b.disabled = true;
       const r = await post("/api/servers", { action: "add-library", id: b.dataset.msadd, local: b.dataset.mslocal, name: nm, type: b.dataset.mstype }); toast(`Added “${r.name}” — Jellyfin is scanning it`); }
     if (b.dataset.mscopy) { const sv = ms.servers.find(x => x.id === b.dataset.mssrv), root = (sv && sv.server_root) || ms.root;
       const path = b.dataset.mscopy.startsWith(ms.root) ? root + b.dataset.mscopy.slice(ms.root.length) : b.dataset.mscopy;
@@ -5135,7 +5157,7 @@ function adRenderJob() {
   if (j.state === "done") $("#adJob").innerHTML = `<b style="color:var(--good)">✓ Backup made and checked — ${num(j.files)} files · ${fmt(j.size)}</b><div class="small mono" style="word-break:break-all">${esc(j.result)}</div>`;
 }
 async function adSwitchTo(target, msg) {
-  if (!confirm(msg)) return;
+  if (!await ask(msg)) return;
   try {
     await post("/api/appdata", { action: "switch", target, restart: true });
     $("#adJobCard").hidden = false; $("#adJob").innerHTML = `<b>Restarting Arkstead with the new data folder…</b>`;
@@ -5154,7 +5176,7 @@ document.addEventListener("click", async e => {
     if (b.id === "adMove") { await post("/api/appdata", { action: "move", dest: $("#adP_mv").value }); return loadSettings(); }
     if (b.id === "adRsCheck") { const r = await post("/api/appdata", { action: "check", backup: $("#adRsSrc").value });
       $("#adRsInfo").innerHTML = `<span style="color:var(--good)">✓ Arkstead data from ${when(r.made)}</span> · ${num(r.files)} files · ${fmt(r.size)}${r.host ? " · made on " + esc(r.host) : ""}`; return; }
-    if (b.id === "adRestore") { if (!confirm("Check this backup and copy it into a new folder? Your current data isn't changed until you press Switch.")) return;
+    if (b.id === "adRestore") { if (!await ask("Check this backup and copy it into a new folder? Your current data isn't changed until you press Switch.")) return;
       await post("/api/appdata", { action: "restore", backup: $("#adRsSrc").value, dest: $("#adP_rs").value }); return loadSettings(); }
     if (b.id === "adSwitch") return adSwitchTo(b.dataset.target, "Switch Arkstead to this data folder and restart now? The disc station restarts too. The folder used until now is left as it was.");
     if (b.id === "adRecheck") return loadSettings();
@@ -6015,7 +6037,7 @@ document.addEventListener("click", async e => {
   const f = e.target.closest("[data-ghfind]"), u = e.target.closest("[data-ghunlink]"); if (!f && !u) return;
   const path = (f || u).dataset.ghfind || (f || u).dataset.ghunlink, a = alCur || {};
   try {
-    if (u) { if (!confirm("Forget this album's track list? Its ghost songs go away; no music changes.")) return; await post("/api/complete", { action: "unlink", folder: path }); }
+    if (u) { if (!await ask("Forget this album's track list? Its ghost songs go away; no music changes.")) return; await post("/api/complete", { action: "unlink", folder: path }); }
     else {
       ghPath = path; $("#ghMsg").textContent = ""; $("#ghGo").disabled = false;
       $("#ghAlbum").value = (a.album || path.split("/").pop()).replace(/^\d{4} - /, ""); $("#ghArtist").value = a.artist || path.split("/").slice(-2, -1)[0] || "";
@@ -6473,7 +6495,7 @@ document.addEventListener("click", async e => {
     try { ruPrev = await post("/api/rules", { action: "preview", rules: ruDraft }); const keep = $("#ruNote").value; rlRender(); $("#ruNote").value = keep; }
     catch (err) { alert(err.message); } return; }
   if (e.target.id === "ruSave") {
-    if (!ruPrev || !confirm("Save these rules as a new version? New copies will follow them from the next plan you build. Nothing in the archive moves now.")) return;
+    if (!ruPrev || !await ask("Save these rules as a new version? New copies will follow them from the next plan you build. Nothing in the archive moves now.")) return;
     try { const r = await post("/api/rules", { action: "save", rules: ruDraft, note: $("#ruNote").value }); toast(`Saved as ruleset v${r.version}`); ruEdit = null; ruPrev = null; return loadRules(); }
     catch (err) { alert(err.message); } return; }
   if (e.target.id === "ruVersBtn") { const v = $("#ruVers"); v.hidden = !v.hidden; e.target.setAttribute("aria-expanded", String(!v.hidden)); return; }
@@ -6487,7 +6509,7 @@ document.addEventListener("click", async e => {
   if (go) { try { await post("/api/rules", { action: "use", version: +go.dataset.ruusego }); toast(`Ruleset v${go.dataset.ruusego} is in use`); return loadRules(); } catch (err) { alert(err.message); } return; }
   const rn = e.target.closest("[data-rurename]");
   if (rn) { const k = rn.dataset.rurename, n = +rn.dataset.run;
-    if (!confirm(`Rename ${num(n)} ${k === "music" ? "album folders" : k === "photos" ? "photos into new date folders" : "home videos into new date folders"} to match your rules? The files themselves aren't changed, and you can undo this in Decisions.`)) return;
+    if (!await ask(`Rename ${num(n)} ${k === "music" ? "album folders" : k === "photos" ? "photos into new date folders" : "home videos into new date folders"} to match your rules? The files themselves aren't changed, and you can undo this in Decisions.`)) return;
     try { const r = await post("/api/rules", { action: "rename", kind: k }, { label: "Renaming…" });
       toast(`Renamed ${num(r.moved)}${r.n_failed ? ` · ${num(r.n_failed)} couldn't be (${r.failed[0].why})` : ""}`); loadRules(); }
     catch (err) { alert(err.message); } return; }
@@ -6510,7 +6532,7 @@ async function loadRules() {
     row("Hide names in this app (opt-in)", !showNsfw(), 'id="ruHide"') +
     row("Leave out of cloud backup", sp.leave_out_of_cloud, 'disabled title="Cloud backup isn\'t set up yet"') +
     `<span class="muted">Changes are saved right away and logged.</span>`;
-  $("#ruDrop").onchange = e => { if (!confirm((e.target.checked ? "Delete" : "Keep") + " the full DVD image for NSFW discs after their MKVs verify?")) { e.target.checked = !e.target.checked; return; }
+  $("#ruDrop").onchange = async e => { if (!await ask((e.target.checked ? "Delete" : "Keep") + " the full DVD image for NSFW discs after their MKVs verify?")) { e.target.checked = !e.target.checked; return; }
     post("/api/disc", { action: "settings", delete_image_nsfw: e.target.checked }).catch(err => alert(err.message)); };
   $("#ruHide").onchange = e => { $("#hidensfw").checked = e.target.checked; $("#hidensfw").dispatchEvent(new Event("change")); };
   $("#ruHarmless").innerHTML = r.harmless.map(h => `<div style="padding:6px 0;border-bottom:1.5px solid var(--line)"><span class="mono">${esc(h.pattern.replace(/^\^/, ""))}</span><div class="muted">${esc(h.why)}</div></div>`).join("") + `<p class="muted">These are hidden in job logs unless you ask to see them.</p>`;
@@ -6679,7 +6701,7 @@ document.addEventListener("click", async e => {
     } else {
       const body = Object.assign({}, u.save.body);
       if (b.dataset.inclear) {
-        if (!confirm(`${u.clear} for ${s.name}? You can add ${u.fields.length > 1 ? "them" : "it"} again here any time.`)) return;
+        if (!await ask(`${u.clear} for ${s.name}? You can add ${u.fields.length > 1 ? "them" : "it"} again here any time.`)) return;
         u.fields.forEach(f => body[f.key] = "");
       } else {
         let empty = 0;
@@ -6699,7 +6721,7 @@ document.addEventListener("change", async e => {
   const t = e.target.closest("[data-intog]"); if (!t || !inData) return;
   const [sid, key] = t.dataset.intog.split("|"), s = inData.services.find(x => x.id === sid), g = s && (s.setup.toggles || []).find(x => x.key === key);
   if (!g) return;
-  if (t.checked && g.warn && !confirm(`Turn on “${g.label}”? NSFW names and paths will be visible to the assistant until you turn it off.`)) { t.checked = false; return; }
+  if (t.checked && g.warn && !await ask(`Turn on “${g.label}”? NSFW names and paths will be visible to the assistant until you turn it off.`)) { t.checked = false; return; }
   try { await post(g.url, Object.assign({}, g.body, { [key]: t.checked })); toast(`${s.name}: ${g.label.toLowerCase()} ${t.checked ? "on" : "off"}`); }
   catch (err) { alert(err.message); t.checked = !t.checked; return; }
   await loadIntegrations();
@@ -7313,7 +7335,7 @@ let nyT; $("#nyQ").oninput = () => { clearTimeout(nyT); nyT = setTimeout(nyLoad,
 $("#nyRows").onchange = e => { const c = e.target.closest("[data-nyk]"); if (!c) return; const k = +c.dataset.nyk; c.checked ? ny.sel.add(k) : ny.sel.delete(k); nySel(); };
 $("#nyAll").onchange = e => { ny.rows.filter(x => x.online).forEach(x => e.target.checked ? ny.sel.add(x.id) : ny.sel.delete(x.id)); nyLoad(); };
 $("#nyGo").onclick = async () => {
-  if (!confirm(`Copy ${num(ny.sel.size)} file${ny.sel.size === 1 ? "" : "s"} into the archive?\n\nEach copy is checked against the original. The source is only read, never changed.`)) return;
+  if (!await ask(`Copy ${num(ny.sel.size)} file${ny.sel.size === 1 ? "" : "s"} into the archive?\n\nEach copy is checked against the original. The source is only read, never changed.`)) return;
   try { const r = await post("/api/copy-in", { ids: [...ny.sel] }); $("#nyDlg").close(); toast(`Copying ${num(r.n)} into the archive: follow it in Jobs`); ny.sel.clear(); setTimeout(nyCount, 4000); }
   catch (e) { alert(e.message); }
 };
@@ -7377,7 +7399,7 @@ $("#sPickAdd").onclick = async () => {
 };
 $("#sPickDev").onchange = () => { try { localStorage.setItem("sPickDev", $("#sPickDev").value); } catch (e) {} renderPick(); };
 $("#sPickShow").onclick = () => { const l = $("#sPickList"); l.hidden = !l.hidden; $("#sPickShow").textContent = l.hidden ? "Show picked" : "Hide list"; $("#sPickShow").setAttribute("aria-expanded", !l.hidden); renderPick(); };
-$("#sPickClear").onclick = () => { if (!confirm(`Clear all ${sPick.length} picked songs? (Nothing in the archive changes.)`)) return; sPick = []; savePick(); renderPick(); };
+$("#sPickClear").onclick = async () => { if (!await ask(`Clear all ${sPick.length} picked songs? (Nothing in the archive changes.)`)) return; sPick = []; savePick(); renderPick(); };
 $("#sPickList").addEventListener("click", e => { const b = e.target.closest("[data-pkdel]"); if (!b) return; sPick.splice(+b.dataset.pkdel, 1); savePick(); renderPick(); });
 $("#sPickCass").onclick = () => { if (!sPick.length) return;
   openTape({ picked: sPick.map(s => ({ path: s.path, title: s.title, artist: s.artist, size: s.size, duration: s.duration })) }); };
@@ -7390,6 +7412,35 @@ $("#sCass").onclick = async () => {     // ticked rows go on the tape as picked 
     openTape({ picked: (r.rows || []).sort((x, y) => (x.path > y.path ? 1 : -1)).map(x => ({ path: x.path, title: x.title || x.label, artist: x.artist, size: x.size, duration: x.duration })) }); } catch (e) { alert(e.message); }
 };
 let toastT;
+// ---------- Arkstead's own ask / tell / text boxes, used instead of the browser's await ask(), alert() and await askText().
+// The first paragraph of the message is the heading, the rest is the explanation. The yes button is named after the
+// question's verb ("Keep", "Move to Trash"…); deleting-type questions get a red button and Cancel has the focus.
+const ASK_VERBS = /^(keep|move|delete|remove|forget|stop|skip|copy|approve|write|clear|take|change|rename|save|restore|empty|mark|record|list|look|check|turn|let|replace|file|undo|reset|start|send|sync|eject|drop|use|apply|add|leave|set)\b/i;
+const ASK_RED = /^(delete|remove|forget|empty|stop|drop|clear|take)\b|for good|can't be undone/i;
+const ASK_ICO = { ask: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/></svg>',
+  red: '<svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg>',
+  tell: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>',
+  text: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>' };
+let askChain = Promise.resolve();
+function askBox(msg, o = {}) {
+  const run = () => new Promise(res => {
+    const d = $("#askDlg"); if (!d || !d.showModal) return res(o.kind === "tell" ? undefined : o.kind === "text" ? window.prompt(msg, o.value || "") : window.confirm(msg));
+    const parts = String(msg == null ? "" : msg).split(/\n\s*\n/), head = parts.shift().trim(), kind = o.kind || "ask";
+    const red = kind === "ask" && (o.danger ?? ASK_RED.test(head)), v = (head.match(ASK_VERBS) || [""])[0];
+    $("#askT").textContent = head; $("#askB").innerHTML = parts.map(x => `<p>${esc(x.trim()).replace(/\n/g, "<br>")}</p>`).join("");
+    $("#askIco").innerHTML = ASK_ICO[red ? "red" : kind]; d.classList.toggle("danger", red); d.classList.toggle("tell", kind === "tell");
+    const inp = $("#askIn"); inp.hidden = kind !== "text"; inp.value = o.value || "";
+    $("#askYes").textContent = o.ok || (kind === "tell" ? "OK" : kind === "text" ? "Save" : v ? v[0].toUpperCase() + v.slice(1).toLowerCase() + (/^move$/i.test(v) && /trash/i.test(head) ? " to Trash" : "") : "OK");
+    $("#askNo").textContent = o.cancel || "Cancel";
+    d.returnValue = "";
+    d.addEventListener("close", () => { const yes = d.returnValue === "yes"; res(kind === "tell" ? undefined : kind === "text" ? (yes ? inp.value : null) : yes); }, { once: true });
+    d.showModal(); (kind === "text" ? inp : red ? $("#askNo") : $("#askYes")).focus(); if (kind === "text") inp.select();
+  });
+  const p = askChain.then(run); askChain = p.catch(() => {}); return p;
+}
+const ask = (msg, o) => askBox(msg, Object.assign({ kind: "ask" }, o));          // → true / false
+const askText = (msg, value, o) => askBox(msg, Object.assign({ kind: "text", value }, o));   // → text, or null on Cancel
+function alert(msg) { return askBox(msg, { kind: "tell" }); }                     // replaces the browser's alert() everywhere
 function toast(t) {
   $("#sub").textContent = t;
   const p = $("#toastPop"); if (!p) return;
@@ -7946,7 +7997,7 @@ $("#vSave").onclick = async () => {
 };
 $("#vDel").onclick = async () => {
   const cp = !!vEdit && (vEdit.mode_now || vEdit.mode) === "copy";
-  if (!vEdit || !confirm(cp ? `Stop keeping “${vEdit.name}” up to date? The copy on that drive stays where it is; nothing is deleted.` : `Delete the view “${vEdit.name}”? Only its links are removed — no media is touched.`)) return;
+  if (!vEdit || !await ask(cp ? `Stop keeping “${vEdit.name}” up to date? The copy on that drive stays where it is; nothing is deleted.` : `Delete the view “${vEdit.name}”? Only its links are removed — no media is touched.`)) return;
   await post("/api/views", { action: "delete", id: vEdit.id }); $("#vDlg").close(); loadViews();
 };
 
@@ -7973,7 +8024,7 @@ async function vcdPlayFrom(n) {
 $("#vcdClose").onclick = () => $("#vcdSheet").close();
 $("#vcdPlay").onclick = () => vcdPlayFrom(-1);
 $("#vcdLinks").onclick = async () => { try { const r = await post("/api/virtualcds", { id: vcdCur.id }); toast("Folder refreshed"); openVcd(vcdCur.id); } catch (e) { alert(e.message); } };
-$("#vcdRename").onclick = async () => { const nm = prompt("Name for this virtual CD", vcdCur.title); if (!nm || nm.trim() === vcdCur.title) return;
+$("#vcdRename").onclick = async () => { const nm = await askText("Name for this virtual CD", vcdCur.title); if (!nm || nm.trim() === vcdCur.title) return;
   try { await post("/api/virtualcds", { id: vcdCur.id, action: "rename", name: nm.trim() }); toast("Renamed"); openVcd(vcdCur.id); lib = null; if (curPage === "library") loadLibrary(); } catch (e) { alert(e.message); } };
 document.addEventListener("click", e => {
   const p = e.target.closest("[data-vcdplay]"); if (p) return vcdPlayFrom(+p.dataset.vcdplay);
@@ -8507,7 +8558,7 @@ document.addEventListener("keydown", e => {
   }
   if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); sel.paths.splice(i, 1); cxPlFocus = Math.min(i, sel.paths.length - 1); return cxPlSave(c, pls); }
 });
-document.addEventListener("click", e => {
+document.addEventListener("click", async e => {
   const c = cxCur(); if (!c || cxTab !== "playlists" || !e.target.closest("#cxPanel")) return;
   const t = e.target.closest("[data-cxpl],[data-cxplnaming],[data-cxpladd],[data-cxplmenu],[data-cxfb],[data-cxfo],[data-cxfclr],[data-cxfreset],[data-cxpltog],[data-cxplrm],[data-cxplclear],[data-cxpldel],[data-cxpladdall],[data-cxplplay],[data-cxplplayl]");
   if (!t) { if (!e.target.closest(".plpop") && cxPlFO) { cxPlFO = null; renderCxPanel(); } if (!e.target.closest("#cxPlMenu") && $("#cxPlMenu")) $("#cxPlMenu").hidden = true; return; }
@@ -8525,8 +8576,8 @@ document.addEventListener("click", e => {
   const pls = cxPlClone(c), sel = pls.find(p => p.id === cxPlSel); if (!sel) return;
   if ("cxpltog" in d) { const p = d.cxpltog; if (sel.paths.includes(p)) sel.paths = sel.paths.filter(x => x !== p); else { sel.paths.push(p); cxPlFlash = [p]; } return cxPlSave(c, pls); }
   if ("cxplrm" in d) { sel.paths.splice(+d.cxplrm, 1); return cxPlSave(c, pls); }
-  if ("cxplclear" in d) { if (!confirm(`Take every song out of “${sel.name}”? The songs stay on the cassette.`)) return; sel.paths = []; return cxPlSave(c, pls); }
-  if ("cxpldel" in d) { if (!confirm(`Delete the playlist “${sel.name}”? The songs stay on the cassette; players lose this playlist at their next sync.`)) return; cxPlSel = null; return cxPlSave(c, pls.filter(p => p !== sel)); }
+  if ("cxplclear" in d) { if (!await ask(`Take every song out of “${sel.name}”? The songs stay on the cassette.`)) return; sel.paths = []; return cxPlSave(c, pls); }
+  if ("cxpldel" in d) { if (!await ask(`Delete the playlist “${sel.name}”? The songs stay on the cassette; players lose this playlist at their next sync.`)) return; cxPlSel = null; return cxPlSave(c, pls.filter(p => p !== sel)); }
   if ("cxpladdall" in d) { const add = cxPlPool(cxSongs[c.id] || [], pls).map(x => x.path).filter(p => !sel.paths.includes(p)); sel.paths.push(...add); cxPlFlash = add; return cxPlSave(c, pls); }
 });
 document.addEventListener("change", e => {
@@ -8974,7 +9025,7 @@ document.addEventListener("click", async e => {
   if (t.dataset.cxleft) { cxSongF = "left:" + t.dataset.cxleft; cxTab = "songs"; return renderCxPanel(); }
   if (t.dataset.cxshgo) return cxShareGo(cxSel, t.dataset.cxshgo);
   if (t.dataset.cxcopy) { try { const r = await post("/api/devices", { action: "cassette-share", id: cxSel, kind: "text" }); await navigator.clipboard.writeText(r.text); toast("Song list copied"); } catch (err) { alert(err.message); } return; }
-  if (t.dataset.cxdel) { const c = (dev.cassettes || []).find(x => x.id === cxSel); if (!c || !confirm(`Take “${c.name}” off the shelf?\n\nPlayers carrying it drop its songs at their next sync. Its history is kept.`)) return;
+  if (t.dataset.cxdel) { const c = (dev.cassettes || []).find(x => x.id === cxSel); if (!c || !await ask(`Take “${c.name}” off the shelf?\n\nPlayers carrying it drop its songs at their next sync. Its history is kept.`)) return;
     try { await post("/api/devices", { action: "cassette-delete", id: c.id }); toast(`“${c.name}” taken off the shelf`); cxSel = null; return cxGo(null); } catch (err) { return alert(err.message); } }
   if (t.dataset.cxmode) { cxMode = t.dataset.cxmode; try { localStorage.setItem("cxMode", cxMode); } catch (_) {} return renderCxList(); }
   if (t.dataset.cxsort) { const k = t.dataset.cxsort; cxSortDir = cxSortK === k ? -cxSortDir : (/name|tags|made_by/.test(k) ? 1 : -1); cxSortK = k; return renderCxList(); }
@@ -9000,7 +9051,7 @@ document.addEventListener("click", async e => {
       await cxSetDeviceCassettes(did, (d.cassettes || []).concat([{ id: c.id, order: "favorites", favorites_only: false, smaller: false, leave_off: [], use: ($("#cxAddUse") || {}).value || null }]));
       toast(`On ${d.name} from its next sync`); return loadCassettes(); }
     if (t.dataset.cxoff) { const d = dev.devices.find(x => x.id === t.dataset.cxoff);
-      if (!confirm(`Take “${c.name}” off ${d.name}? Its songs leave the device at the next sync (only songs Arkstead put there).`)) return;
+      if (!await ask(`Take “${c.name}” off ${d.name}? Its songs leave the device at the next sync (only songs Arkstead put there).`)) return;
       await cxSetDeviceCassettes(d.id, (d.cassettes || []).filter(x => x.id !== c.id)); return loadCassettes(); }
     if (t.dataset.cxcard) {
       const u = `/api/cassette-image?id=${encodeURIComponent(c.id)}&kind=card`;
@@ -9021,7 +9072,7 @@ document.addEventListener("click", async e => {
     }
     if (t.dataset.cxrestore) {
       const n = +t.dataset.cxrestore;
-      if (!confirm(`Restore version ${n} of “${c.name}”?\n\nThe list becomes exactly that version (songs no longer in the archive can't come back). It stops following its view or search until you choose “Follow it again”. Today's list is kept as a version.`)) return;
+      if (!await ask(`Restore version ${n} of “${c.name}”?\n\nThe list becomes exactly that version (songs no longer in the archive can't come back). It stops following its view or search until you choose “Follow it again”. Today's list is kept as a version.`)) return;
       const r = await post("/api/devices", { action: "cassette-restore", id: c.id, v: n });
       delete cxHist[c.id]; delete cxSongs[c.id]; toast(`Restored: ${num(r.songs)} songs${r.missing ? `, ${num(r.missing)} no longer in the archive` : ""}. Devices get it at their next sync.`); return loadCassettes();
     }
@@ -9158,7 +9209,7 @@ $("#cSave").onclick = async () => {
   } catch (e) { $("#cErr").textContent = e.message; }
 };
 $("#cForget").onclick = async () => {
-  if (!cEdit || !confirm(`Take “${cEdit.name}” off the shelf?\n\nDevices carrying it drop its songs at their next sync. Its history is kept.`)) return;
+  if (!cEdit || !await ask(`Take “${cEdit.name}” off the shelf?\n\nDevices carrying it drop its songs at their next sync. Its history is kept.`)) return;
   try { await post("/api/devices", { action: "cassette-delete", id: cEdit.id }); $("#cDlg").close(); cxSel = null; cxGo(null); } catch (e) { $("#cErr").textContent = e.message; }
 };
 document.addEventListener("click", async e => {
@@ -9422,7 +9473,7 @@ $("#dSave").onclick = async () => {
   } catch (e) { alert(e.message); }
 };
 $("#dForget").onclick = async () => {
-  if (!dEdit || !confirm(`Forget “${dEdit.name}”? Files already on it stay there.`)) return;
+  if (!dEdit || !await ask(`Forget “${dEdit.name}”? Files already on it stay there.`)) return;
   await post("/api/devices", { action: "forget", id: dEdit.id }); $("#dDlg").close(); loadDevices();
 };
 let dRisky = {};
@@ -9485,7 +9536,7 @@ $("#dPlanGo").onclick = async () => { try { await post("/api/devices", { action:
 document.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.dplan) return previewDevice(b.dataset.dplan);
-  if (b.dataset.drisky) { const [did, on] = b.dataset.drisky.split("|"); if (on === "1" && !confirm("Remove these songs from the device even though the archive doesn't have them? This can't be undone.")) return; dRisky[did] = on === "1"; return previewDevice(did); }
+  if (b.dataset.drisky) { const [did, on] = b.dataset.drisky.split("|"); if (on === "1" && !await ask("Remove these songs from the device even though the archive doesn't have them? This can't be undone.")) return; dRisky[did] = on === "1"; return previewDevice(did); }
   if (b.dataset.drescue) {
     const [did, which] = b.dataset.drescue.split("|"); b.disabled = true; b.textContent = "Copying…";
     try {
@@ -10047,7 +10098,7 @@ $("#eqMainPreset").onchange = () => { const p = EQ_MAIN_PRESETS[$("#eqMainPreset
 $("#eqPreset").onchange = () => { const n = $("#eqPreset").value, p = (eqData.presets || {})[n]; if (!p) return; eqS = JSON.parse(JSON.stringify(p)); eqData.preset = eqLast = n; eqChanged(true); toast(`Preset “${n}”`); };
 $("#eqSaveAs").onclick = () => eqSaveOpen();
 $("#eqDelete").onclick = async () => {
-  const n = eqData.preset; if (!n || !confirm(`Delete the preset “${n}”? It's kept aside in player-eq.json, not lost.`)) return;
+  const n = eqData.preset; if (!n || !await ask(`Delete the preset “${n}”? It's kept aside in player-eq.json, not lost.`)) return;
   try { eqData = await post("/api/player-eq", { action: "delete-preset", name: n }); eqRender(); toast(`Deleted “${n}” — your current sound is unchanged`); } catch (err) { alert(err.message); }
 };
 $("#eqReset").onclick = () => { const on = eqS.on; eqS = EQ_FLAT(); eqS.on = on; eqDirty(); eqChanged(true); };
@@ -10137,7 +10188,7 @@ async function eqSaveDo(name, rename) {
     eqS = JSON.parse(JSON.stringify(eqData.current)); eqLast = eqData.preset; $("#eqSaveDlg").close(); eqRender(); pleRefresh(); toast(`Saved “${eqData.preset}”`);
   } catch (err) { $("#eqsErr").textContent = err.message; }
 }
-$("#eqsGo").onclick = () => { const n = $("#eqsName").value.trim(), base = $("#eqsUpd").dataset.n; eqSaveDo(n, base && n !== base && !(eqData.presets || {})[n] && confirm(`Rename “${base}” to “${n}”?\n\nOK renames it. Cancel keeps “${base}” and saves a new preset.`) ? base : ""); };
+$("#eqsGo").onclick = async () => { const n = $("#eqsName").value.trim(), base = $("#eqsUpd").dataset.n; eqSaveDo(n, base && n !== base && !(eqData.presets || {})[n] && await ask(`Rename “${base}” to “${n}”?\n\nOK renames it. Cancel keeps “${base}” and saves a new preset.`) ? base : ""); };
 $("#eqsUpd").onclick = () => eqSaveDo($("#eqsUpd").dataset.n, "");
 $("#eqsCancel").onclick = () => $("#eqSaveDlg").close();
 $("#sgListen").onclick = sgListen; $("#sgSave").onclick = sgSave; $("#sgCancel").onclick = () => $("#sgDlg").close();
@@ -10302,8 +10353,8 @@ async function saveMcp() {
   catch (e) { alert(e.message); }
 }
 $("#mcWrites").onchange = saveMcp;
-$("#mcNsfw").onchange = () => {
-  if ($("#mcNsfw").checked && !confirm("Let a connected AI assistant see NSFW file names and paths?\n\nThis is your special-handling choice; the assistant itself can never change it.")) { $("#mcNsfw").checked = false; return; }
+$("#mcNsfw").onchange = async () => {
+  if ($("#mcNsfw").checked && !await ask("Let a connected AI assistant see NSFW file names and paths?\n\nThis is your special-handling choice; the assistant itself can never change it.")) { $("#mcNsfw").checked = false; return; }
   saveMcp();
 };
 $("#mcTest").onclick = async () => {
@@ -10650,7 +10701,7 @@ document.addEventListener("click", async e => {
     if (b.dataset.icrestore) { b.disabled = true; const r = await post("/api/integrity", { action: "restore", rel: b.dataset.icrestore }); toast(r.msg); }
     if (b.dataset.icaccept) {
       const p = icData.problems.find(x => x.rel === b.dataset.icaccept), dmg = p && p.state === "damaged";
-      if (!confirm(dmg ? "Record this file as it is now?\n\nIt won't be flagged again unless it changes again. Only do this if it opens and plays fine. You can undo it in Decisions."
+      if (!await ask(dmg ? "Record this file as it is now?\n\nIt won't be flagged again unless it changes again. Only do this if it opens and plays fine. You can undo it in Decisions."
                        : "Stop looking for this file?\n\nUse this if you removed it yourself. You can undo it in Decisions.")) return;
       const r = await post("/api/integrity", { action: "accept", rel: b.dataset.icaccept });
       toastUndo(dmg ? "Recorded as it is now" : "No longer looking for it", [r.decision]);
@@ -10724,7 +10775,7 @@ document.addEventListener("click", async e => {
     else if (b.dataset.trkeep) { await post("/api/arktrash", { action: "keep", id: b.dataset.trkeep, days: b.dataset.days ? +b.dataset.days : null }); toast("Kept longer"); }
     else if (b.dataset.trshow) { await post("/api/arktrash", { action: "reveal", id: b.dataset.trshow }); return; }
     else if (b.dataset.trdel) { const x = trData.items.find(i => i.id === b.dataset.trdel);
-      if (!confirm(`Delete ${x && !(x.nsfw && !showNsfw()) ? `“${x.name}”` : "this item"} for good?\n\nThis can't be undone.`)) return;
+      if (!await ask(`Delete ${x && !(x.nsfw && !showNsfw()) ? `“${x.name}”` : "this item"} for good?\n\nThis can't be undone.`)) return;
       await post("/api/arktrash", { action: "delete", id: b.dataset.trdel, confirm: true }); toast("Deleted for good"); }
   } catch (err) { alert(err.message); }
   loadTrash();
@@ -10732,7 +10783,7 @@ document.addEventListener("click", async e => {
 $("#trReveal").onclick = () => post("/api/arktrash", { action: "reveal" }).catch(e => alert(e.message));
 $("#trEmpty").onclick = async () => {
   if (!trData || !trData.items.length) return;
-  if (!confirm(`Empty Arkstead's Trash?\n\n${num(trData.items.length)} item${trData.items.length === 1 ? "" : "s"} (${fmt(trData.size)}) will be deleted for good. This can't be undone.`)) return;
+  if (!await ask(`Empty Arkstead's Trash?\n\n${num(trData.items.length)} item${trData.items.length === 1 ? "" : "s"} (${fmt(trData.size)}) will be deleted for good. This can't be undone.`)) return;
   try { const r = await post("/api/arktrash", { action: "empty", confirm: true }); toast(`Deleted ${num(r.n)} for good`); } catch (e) { alert(e.message); }
   loadTrash();
 };
@@ -10961,8 +11012,10 @@ async function rvLibSongs(sj) {
   const busy = tkOf(path), heard = {}; (res.tracks || []).forEach(t => heard[t.file] = t);
   const files = items.map(x => x.path.split("/").pop()), got = files.filter(f => heard[f] && heard[f].heard), sure = got.filter(f => heard[f].heard.score >= 0.9);
   let ans;
-  const lk = (sj.its.find(x => x.kind === "lib-songs") || {}).key, miss = files.length - sure.length;
-  const keepBtn = lk && (res.tracks || []).length && miss ? `<button data-rvunnamed="${esc(lk)}" data-rvid="${esc(path)}" title="Finish this: they stay where they are and are listed in Library › Unknown songs. Undo any time in Decisions.">Keep ${sure.length ? `the other ${num(miss)} ` : ""}as Unknown songs</button>` : "";
+  const lsIt = sj.its.find(x => x.kind === "lib-songs") || {}, lk = lsIt.key;
+  const cardN = (String(lsIt.title || "").match(/· ([\d,]+)(?: of [\d,]+)? songs? with no name/) || [])[1];   // the card's own count of unnamed songs
+  const miss = cardN ? Math.max(0, +cardN.replace(/,/g, "") - sure.length) : files.length - sure.length;
+  const keepBtn = lk && (res.tracks || []).length && miss ? `<button data-rvunnamed="${esc(lk)}" data-rvid="${esc(path)}" data-n="${miss}" title="Finish this: they stay where they are and are listed in Library › Unknown songs. Undo any time in Decisions.">Keep ${sure.length ? `the other ${num(miss)} ` : ""}as Unknown songs</button>` : "";
   if (busy) ans = rvBusyBox(busy, files.length);
   else if (!sj.its[0].key_set && !got.length) ans = rvKeyBox(path);
   else if (got.length) ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>${num(got.length)} of ${num(files.length)} songs recognised</b><small>Apply writes the title, artist, album and year into each song's tags, then files each song into its own artist and album folder, like any other song (one disc can hold several albums). The sound is checked unchanged, and every change is in the audit log.</small></div>
@@ -11005,7 +11058,7 @@ document.addEventListener("click", async e => {
   const lo = e.target.closest("[data-rvloose]");
   if (lo) { const info = $("#rvBody")._info, id = lo.dataset.rvloose; if (!info) return;
     const hs = {}; (info.heard || []).forEach(t => hs[t.n] = t.heard); const n = info.tracks.length, named = info.tracks.filter(t => hs[t.n]).length;
-    if (!confirm(`Keep ${id}'s ${num(n)} songs with no album?\n\nEach song gets its own title and artist and no album, so players list it under its artist. ${n - named ? `${num(n - named)} not recognised are saved with artist Unknown (Library › Unknown songs). ` : ""}The files stay together in Music/CD/Unknown album/${id}. The audio is checked unchanged.`)) return;
+    if (!await ask(`Keep ${id}'s ${num(n)} songs with no album?\n\nEach song gets its own title and artist and no album, so players list it under its artist. ${n - named ? `${num(n - named)} not recognised are saved with artist Unknown (Library › Unknown songs). ` : ""}The files stay together in Music/CD/Unknown album/${id}. The audio is checked unchanged.`)) return;
     return tkStart("file-disc", id, `${id} → songs with no album`, { id, loose: true, tracks: info.tracks.map(t => { const h = hs[t.n] || {}; return { n: t.n, title: h.title || "", artist: h.artist || "", from: h.album || "" }; }) }); }
   const m = e.target.closest("[data-rvmix]");
   if (m) { await openName(m.dataset.rvmix); dnSetMix(true);
@@ -11013,8 +11066,8 @@ document.addEventListener("click", async e => {
     const n = Object.values(arts).reduce((a, b) => a + b, 0), best = Object.entries(arts).sort((a, b) => b[1] - a[1])[0], main = best && best[1] / n >= 0.6 ? best[0] : "Various Artists";
     if (!$("#dnArtist").value.trim()) $("#dnArtist").value = main; if (!$("#dnAlbum").value.trim()) $("#dnAlbum").value = main === "Various Artists" ? "Mix" : main + " mix"; dnPreview(); return; }
   const un = e.target.closest("[data-rvunnamed]");
-  if (un) { const id = un.dataset.rvid, n = (un.textContent.match(/[\d,]+/) || [""])[0];
-    if (!confirm(`Keep ${n} song${n === "1" ? "" : "s"} in ${id.split("/").pop()} as Unknown songs?\n\nNothing is moved or changed. They stay listed in Library › Unknown songs, where you can name them any time, and this leaves Needs you. Undo any time in Decisions.`)) return;
+  if (un) { const id = un.dataset.rvid, n = un.dataset.n || "";
+    if (!await ask(`Keep ${n} song${n === "1" ? "" : "s"} in ${id.split("/").pop()} as Unknown songs?\n\nNothing is moved or changed. They stay listed in Library › Unknown songs, where you can name them any time, and this leaves Needs you. Undo any time in Decisions.`)) return;
     un.disabled = true;
     try { const r = await post("/api/review", { action: "unnamed", key: un.dataset.rvunnamed }); toastUndo(`Done · ${id.split("/").pop()} kept unnamed`, r.decisions || []); loadReview(); loadReviewBadge(true); }
     catch (err) { un.disabled = false; alert(err.message); } return; }
@@ -11283,7 +11336,7 @@ $("#miSave").onclick = async () => {
   try { await post("/api/mirror", { action: "save", id: miEdit?.id, name: $("#miName").value, uuid: $("#miDrive").value || miEdit?.uuid, folder: $("#miFolder").value, nsfw: $("#miNsfw").checked, skip_disliked: $("#miSkipDis").checked, system: $("#miSys").checked, auto: $("#miAuto").checked }); $("#miDlg").close(); loadMirror(); }
   catch (e) { alert(e.message); }
 };
-$("#miForget").onclick = async () => { if (!miEdit || !confirm(`Forget “${miEdit.name}”? The copies already on it stay there.`)) return; await post("/api/mirror", { action: "forget", id: miEdit.id }); $("#miDlg").close(); loadMirror(); };
+$("#miForget").onclick = async () => { if (!miEdit || !await ask(`Forget “${miEdit.name}”? The copies already on it stay there.`)) return; await post("/api/mirror", { action: "forget", id: miEdit.id }); $("#miDlg").close(); loadMirror(); };
 async function mirrorPlan(id) {
   $("#miPlanCard").hidden = false; $("#miPlanBody").innerHTML = `<p class="muted">Comparing the archive with the mirror… (the first time this reads every folder and can take a few minutes)</p>`;
   $("#miPlanCard").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -11493,7 +11546,7 @@ document.addEventListener("click", async e => {
     if (b.dataset.lorescan) { b.disabled = true; const r = await post("/api/lost", { action: "rescan", id: b.dataset.lorescan }); toast(r.found ? `Found ${r.found} more track${r.found > 1 ? "s" : ""} in the archive` : "No new tracks in the archive yet — import the purchases first"); }
     if (b.dataset.locheck) { await post("/api/lost", { action: "check", id: b.dataset.locheck }); toast("Looking up again…"); }
     if (b.dataset.loedit) loOpen(loData.discs.find(d => d.id === b.dataset.loedit));
-    if (b.dataset.loremove && confirm("Remove this record? It's kept aside in lost.json, not deleted.")) await post("/api/lost", { action: "remove", id: b.dataset.loremove });
+    if (b.dataset.loremove && await ask("Remove this record? It's kept aside in lost.json, not deleted.")) await post("/api/lost", { action: "remove", id: b.dataset.loremove });
     if (b.dataset.lomark) { const [id, n, v] = b.dataset.lomark.split("|"); await post("/api/lost", { action: "mark", id, n: +n, value: v }); }
     loadLost();
   } catch (err) { alert(err.message); }
@@ -11817,15 +11870,15 @@ async function lyrFetch(btn, force) {
     toast(r.result === "synced" ? "Synced lyrics found" : r.result === "plain" ? "Lyrics found (no times)" : r.result === "kept" ? "This song already has lyrics" : r.result === "instrumental" ? "LRCLIB says it's instrumental" : "LRCLIB doesn't have lyrics for this song");
   } catch (e) { toast(e.message); if (btn) { btn.disabled = false; btn.textContent = "Find lyrics on LRCLIB"; } }
 }
-$("#lyrAgain").onclick = () => {
+$("#lyrAgain").onclick = async () => {
   $("#lyrMore").open = false;
-  if (lyr && lyr.has && !confirm("Look up this song on LRCLIB again?\n\nThe lyrics it has now go to Arkstead's Trash for 30 days.")) return;
+  if (lyr && lyr.has && !await ask("Look up this song on LRCLIB again?\n\nThe lyrics it has now go to Arkstead's Trash for 30 days.")) return;
   lyrFetch(null, true);
 };
 $("#lyrFinder").onclick = () => { $("#lyrMore").open = false; post("/api/reveal", { path: ARCHIVE_PATH + "/" + lyrPath.replace(/\.[^./]+$/, ".lrc") }).catch(e => alert(e.message)); };
 $("#lyrRemove").onclick = async () => {
   $("#lyrMore").open = false;
-  if (!confirm("Remove this song's lyrics?\n\nThe .lrc file goes to Arkstead's Trash for 30 days. Undo any time in Decisions.")) return;
+  if (!await ask("Remove this song's lyrics?\n\nThe .lrc file goes to Arkstead's Trash for 30 days. Undo any time in Decisions.")) return;
   try { const r = await post("/api/lyrics", { action: "remove", path: lyrPath }); lyr = r; lyrRender(); toastUndo("Lyrics removed · in Arkstead's Trash", [r.decision]); }
   catch (e) { alert(e.message); }
 };
@@ -12164,7 +12217,7 @@ async function loadRgCard() {
 }
 $("#rgAll").onclick = async () => {
   const n = $("#rgAll").textContent.match(/[\d,]+/); 
-  if (!confirm(`Write ReplayGain tags into ${n ? n[0] + " songs" : "every song still to do"}?\n\nOnly a small tag is added to each file; the sound isn't changed, and each song is checked afterwards. Players and your backup mirror will see the files as updated. It pauses while the disc station is reading.\n\nYou can stop it any time, and undo it in Decisions (the tags come back out).`)) return;
+  if (!await ask(`Write ReplayGain tags into ${n ? n[0] + " songs" : "every song still to do"}?\n\nOnly a small tag is added to each file; the sound isn't changed, and each song is checked afterwards. Players and your backup mirror will see the files as updated. It pauses while the disc station is reading.\n\nYou can stop it any time, and undo it in Decisions (the tags come back out).`)) return;
   try { await post("/api/replaygain", { action: "all" }); toast("Levelling the volume in the background · it's on Running now"); } catch (e) { alert(e.message); } setTimeout(loadRgCard, 400);
 };
 $("#rgStop").onclick = async () => { try { await post("/api/replaygain", { action: "stop" }); } catch (e) { alert(e.message); } setTimeout(loadRgCard, 800); };
