@@ -4652,7 +4652,8 @@ async function loadMovies() {
   renderMovies();
 }
 const MV_SHELVES = [["", "All", () => true], ["4K", "4K", m => m.res === "4K"], ["HD", "HD", m => m.res === "HD"], ["SD", "SD (DVD)", m => m.res === "SD"],
-  ["extras", "With extras", m => m.extras > 0], ["disc", "Whole disc kept", m => m.disc]];
+  ["extras", "With extras", m => m.extras > 0], ["disc", "Whole disc kept", m => m.disc],
+  ["marked", "Disliked or tired", m => MARKS.dis.has(m.main) || MARKS.tired.has(m.main)]];
 function renderMovies() {
   const all = mvRows || [], q = $("#mvQ").value.trim().toLowerCase(), sort = $("#mvSort").value;
   const hit = m => !q || (m.title + " " + m.year).toLowerCase().includes(q), sh = MV_SHELVES.find(x => x[0] === mvShelf) || MV_SHELVES[0];
@@ -4667,8 +4668,8 @@ function renderMovies() {
   if (!all.length) { $("#mvGrid").innerHTML = `<div class="mvempty"><b>No movies yet.</b><span class="small muted">They show here as soon as there's a folder in <code>Movies</code> or <code>Videos/Movies</code>. Each movie gets one, whatever shape it came in:</span></div>`; return; }
   $("#mvGrid").innerHTML = list.map(m => { const mins = m.duration ? Math.round(m.duration / 60) : 0;
     const bits = [m.year, mins ? `${Math.floor(mins / 60)} h ${mins % 60} min` : "", m.extras ? `${num(m.extras)} extra${m.extras === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
-    return `<div class="mvcard"><button type="button" class="poster ${m.poster ? "" : "frame"}" data-mvplay="${esc(m.main)}" title="Play ${esc(m.title)} in your default video app" aria-label="Play ${esc(m.title)}"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(m.poster || m.main)}"><em>${esc(m.res || (m.ext || "file").toUpperCase())}</em>${m.disc ? `<em class="mvdisc" title="The whole disc is kept too, menus and all">Disc</em>` : ""}<span class="mvplay" aria-hidden="true">▶</span></button><b>${esc(m.title)}</b><small>${esc(bits) || "&nbsp;"}</small>
-      <span class="mvacts"><button class="small" data-mvplay="${esc(m.main)}" title="Opens in your default video app">▶ Play</button><button class="small" data-mvreveal="${esc(m.main)}">Show in Finder</button></span></div>`; }).join("") || `<p class="muted small">No movie matches.</p>`;
+    return `<div class="mvcard"><button type="button" class="poster ${m.poster ? "" : "frame"}" data-mvplay="${esc(m.main)}" title="Play ${esc(m.title)} in your default video app" aria-label="Play ${esc(m.title)}"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(m.poster || m.main)}"><em>${esc(m.res || (m.ext || "file").toUpperCase())}</em>${m.disc ? `<em class="mvdisc" title="The whole disc is kept too, menus and all">Disc</em>` : ""}<span class="mvplay" aria-hidden="true">▶</span></button><b>${esc(m.title)}${markBadge(m.main)}</b><small>${esc(bits) || "&nbsp;"}</small>
+      <span class="mvacts"><button class="small" data-mvplay="${esc(m.main)}" title="Opens in your default video app">▶ Play</button>${markBtns(m.main, m.title)}<button class="small" data-mvreveal="${esc(m.main)}">Show in Finder</button></span></div>`; }).join("") || `<p class="muted small">No movie matches.</p>`;
 }
 $("#mvSort").onchange = () => { try { localStorage.setItem("mvSort", $("#mvSort").value); } catch (e) {} renderMovies(); };
 document.addEventListener("click", e => { const b = e.target.closest("[data-mvshelf]"); if (b) { mvShelf = mvShelf === b.dataset.mvshelf ? "" : b.dataset.mvshelf; renderMovies(); } });
@@ -4837,6 +4838,7 @@ function markPaint() {
 function markRedraw() {      // a list filtered to Disliked / Tired follows a change straight away (badges update in place)
   clearTimeout(markRedraw.t); markRedraw.t = setTimeout(() => {
     if (curPage === "songs") { if (lsF.mark) renderLibSongs(); }
+    else if (curPage === "movies") { if (mvRows) renderMovies(); }
     else if (curPage === "search") { if (sq.mark && sq.mark.length) loadSearch(); else if (sRes && (sq.group || "album") === "album") renderResults(); }
     else if (!!LIB_ALIAS[curPage] && (libTab === "photos" || libTab === "videos")) { if (gal.mark) renderGallery(); }
     else if (!!LIB_ALIAS[curPage] && libTab === "music" && lib && libShelf !== "unknown") renderLibrary();
