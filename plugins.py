@@ -34,7 +34,7 @@ from paths import ARCHIVE, HERE, SYSTEM
 PERMISSIONS = {
     "index:read": "Read the library: search, songs, albums and lyrics (never private songs)",
     "play": "Play songs and follow the player: what's playing, play, pause and jump",
-    "files:own": "Keep its own files in _Plugin Files/<id> in the archive (it can't change anything else)",
+    "files:own": "Keep its own files in _Plugin Files/<id> in the archive, and mix or convert them (it can't change anything else)",
     "network": "Reach the internet",
     "audio:record": "Record from this Mac's audio inputs into its own folder (only while its page is open and you press record), and mix its recordings",
     "publish": "Ask to add what it made to the library: Arkstead asks you each time and links the file into Music; undo removes the link",
@@ -156,6 +156,7 @@ def _adds(m):
         b = a["playerButton"]
         out["playerButton"] = {"title": str(b.get("title") or m.get("name"))[:40], "icon": b.get("icon") if b.get("icon") and _inside(m["_dir"], b["icon"]) else None,
                                "fullscreen": bool(b.get("fullscreen")), "music_only": b.get("for") != "any"}
+    if a.get("publishTo") in PUBLISH_TO and "publish" in (m.get("permissions") or []): out["publishTo"] = a["publishTo"]
     return out
 
 
@@ -195,6 +196,7 @@ def _profile(m, own):
         "(allow file-write* (subpath %s) (subpath \"/private/var/folders\") (subpath \"/private/tmp\") (literal \"/dev/null\"))" % _sb(own),
         "(deny file-read* %s)" % " ".join("(subpath %s)" % _sb(p) for p in sorted(deny_read)),
         "(allow file-read* (subpath %s) (subpath %s) (literal %s))" % (_sb(m["_dir"]), _sb(own), _sb(HOST)),
+        "(allow file-read-metadata (literal %s) (literal %s))" % (_sb(ARCHIVE), _sb(os.path.dirname(own))),   # SQLite checks each folder above its file
         "" if net else "(deny network*)",
     ])
 
@@ -350,7 +352,8 @@ def _ask(m, fn, a, via="process"):
     def need(p):
         if p not in have: raise PermissionError("%s didn't ask for “%s”" % (m.get("name") or m["id"], p))
     if str(fn).startswith("audio_"):
-        need("audio:record")
+        if fn in ("audio_mixdown", "audio_wave") and "files:own" in have: pass     # mixing or converting its own files
+        else: need("audio:record")
         if via != "page": raise PermissionError("recording is started from the plugin's page, while you're looking at it")
         return _audio(m, fn, a)
     if fn == "search":

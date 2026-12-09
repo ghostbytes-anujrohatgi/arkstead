@@ -28,6 +28,7 @@
     lyricSongs: (q = "", limit = 300) => ask("lyric_songs", { q, limit }),   // songs that have lyrics: {songs: [{path, title, artist, album, secs, synced}], total}
     // playing ("play")
     // a URL the page can play: Arkstead reads the song and hands it over (the page itself can't reach the network)
+    songData: async path => (await call("audio", { path })).data,    // the song's bytes as an ArrayBuffer (for Web Audio decks)
     streamUrl: async path => { const a = await call("audio", { path }); return URL.createObjectURL(new Blob([a.data], { type: a.type || "audio/mpeg" })); },
     player: {
       current: () => call("player", { do: "current" }),

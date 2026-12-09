@@ -1,0 +1,15 @@
+{
+  "id": "dj",
+  "name": "DJ",
+  "version": "1.0",
+  "author": "Arkstead",
+  "description": "Two decks and a mixer for your own music: beat grids, BPM and key, sync, hot cues, loops, EQ and filter, and recording the mix into Music/Mixes.",
+  "permissions": ["index:read", "play", "files:own", "publish"],
+  "server": "plugin.py",
+  "adds": {
+    "page": {"title": "DJ", "html": "page.html", "hub": "library", "icon": "icon.svg",
+             "description": "Mix your music on two decks"},
+    "publishTo": "Music/Mixes"
+  },
+  "network": []
+}
