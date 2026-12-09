@@ -1544,9 +1544,12 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .dkrow:not(:disabled):hover .dkmini{transform:translateY(-3px) rotate(-3deg)}
 .dkrow.lift .dkmini{transform:translateY(-14px) rotate(-8deg)!important;opacity:.4;transition:transform .3s,opacity .3s}
 #player.docked{display:none!important}
-.abpl{flex:0 0 auto;position:relative;display:flex;align-items:center;gap:2px;padding:3px 8px 5px 4px;border-radius:14px;background:var(--sunk);border:1.5px solid var(--accent);min-height:42px;width:min(380px,30vw);min-width:0;overflow:hidden;animation:abplIn .42s cubic-bezier(.2,1.2,.4,1)}
+.abpl{flex:0 1 auto;position:relative;display:flex;align-items:center;gap:2px;padding:4px 6px 6px 5px;border-radius:14px;background:var(--sunk);border:1.5px solid var(--line);min-height:44px;width:min(460px,36vw);transition:border-color .2s;min-width:0;overflow:hidden;animation:abplIn .42s cubic-bezier(.2,1.2,.4,1)}
 .abpl[hidden]{display:none}
-.abcov,.plbardock,.abcass{display:none}
+.abpl.on{border-color:color-mix(in srgb,var(--accent) 70%,var(--line))}
+.abpl .abcov{display:grid;place-items:center;flex:0 0 34px;height:34px;margin-right:4px;border-radius:7px;background:var(--panel) center/cover no-repeat;color:var(--muted)}
+.abpl .abcov svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6}
+.plbardock,.abcass{display:none}
 #player:not(.vid):not(.sheet):not(.docked) .plbardock{display:inline-flex}   /* dock to the top bar: in the card's header on every screen size */
 #player #plDock{display:none}
 .dtwrap{display:block;position:relative;width:150px}.dtwrap>.dtile{width:100%}
@@ -1561,12 +1564,13 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 .abpl .ib.eqon{color:var(--accent)}
 .abpp{width:32px;height:32px;min-height:32px;flex:0 0 32px;padding:0;border-radius:50%;background:var(--accent);border-color:var(--accent);color:#04202e;display:inline-flex;align-items:center;justify-content:center;transform:none!important}
 .abpp svg{width:14px;height:14px}
-.abplt{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.2;padding:0 8px}
+.abplt{display:flex;flex-direction:column;min-width:60px;flex:1;line-height:1.25;padding:0 8px}
 .abplt b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.abplt small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.abplbar{position:absolute;left:0;right:0;bottom:0;height:6px;cursor:pointer;display:flex;align-items:flex-end}
+.abplbar{position:absolute;left:0;right:0;bottom:0;height:7px;cursor:pointer;display:flex;align-items:flex-end;background:linear-gradient(to top,color-mix(in srgb,var(--ink) 10%,transparent) 3px,transparent 3px)}
 .abplbar i{display:block;height:3px;width:0;background:var(--accent);transition:width .25s linear}
-@media (max-width:1180px){.abpl{width:min(300px,30vw)}.abplx{display:none}}
-@media (max-width:1100px){.abpl{width:240px}}
+.abplbar:hover i,.abplbar:hover{background-size:auto}.abplbar:hover i{height:5px}
+@media (max-width:1280px){.abpl{width:min(380px,34vw)}}
+@media (max-width:1100px){.abpl{width:280px}.abplx,.abpl .abcov{display:none}}
 @media (max-width:900px){.abpl .abplt{display:none}.abpl{width:auto}}
 @media (max-width:640px){#abPlPrev,#abPlNext{display:none}}
 @media (prefers-reduced-motion:reduce){.abpl,.deck.clunk,.dkc.dkflip,.dkrow .dkmini{animation:none;transition:none}}
@@ -2118,7 +2122,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
     <span class="abcov" id="abPlCov" aria-hidden="true"></span>
     <button class="ib" id="abPlPrev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5.5v13L9 12z" fill="currentColor"/></svg></button><button class="abpp" id="abPlPP" aria-label="Play"></button><button type="button" class="abcass" id="abPlCass" aria-label="Cassette player" aria-expanded="false" aria-controls="deckPop" hidden></button><button class="ib" id="abPlNext" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5.5v13L15 12z" fill="currentColor"/></svg></button>
     <div class="abplt"><b id="abPlT"></b><small id="abPlS"></small></div>
-    <button class="ib abplx" id="abPlLyr" aria-label="Lyrics" title="Lyrics" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><circle cx="17.5" cy="17" r="2.5"/><path d="M20 17V7l-3 1"/></svg></button><button class="ib abplx" id="abPlEq" aria-label="Ear adjustment" title="Ear adjustment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.6"/><path d="M10 9.5a2 2 0 0 1 4 0"/></svg></button><button class="ib" id="abPlUndock" aria-label="Undock: back to the floating player" title="Undock: back to the floating player (share, Finder, AirPlay, speed…)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/><path d="M12 9v11M7.5 15.5 12 20l4.5-4.5"/></svg></button>
+    <button class="ib abplx" id="abPlLyr" aria-label="Lyrics" title="Lyrics" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><circle cx="17.5" cy="17" r="2.5"/><path d="M20 17V7l-3 1"/></svg></button><button class="ib abplx" id="abPlEq" aria-label="Ear adjustment (sound tuned to your hearing)" title="Ear adjustment: sound tuned to your hearing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="14" r="2" fill="var(--sunk)"/><circle cx="12" cy="8" r="2" fill="var(--sunk)"/><circle cx="18" cy="16" r="2" fill="var(--sunk)"/></svg></button><button class="ib" id="abPlUndock" aria-label="Undock: back to the floating player" title="Undock: back to the floating player (share, Finder, AirPlay, speed…)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/><path d="M12 9v11M7.5 15.5 12 20l4.5-4.5"/></svg></button>
     <span class="abplbar" id="abPlBar" title="Position in the song: click to jump"><i></i></span>
   </div>
   <div class="deck" id="deck" hidden><button type="button" class="deckpill" id="deckBtn" aria-expanded="false" aria-controls="deckPop" aria-label="Cassette player"><span class="mc" id="deckArt"></span><span class="dt"><b id="deckT">Play a cassette</b><small id="deckS"></small></span></button><button type="button" class="deckpp" id="deckPP" aria-label="Play" hidden></button></div>
@@ -9874,12 +9878,13 @@ function abPlRender() {
   const it = plQ[plI], v = plEl(); if (!it) return;
   $("#abPlT").textContent = it.name; $("#abPlS").innerHTML = $("#plSub").innerHTML;
   const cv = $("#plCov"); $("#abPlCov").style.backgroundImage = cv.style.backgroundImage; $("#abPlCov").innerHTML = cv.style.backgroundImage ? "" : cv.innerHTML;
-  $("#abPlPP").innerHTML = v.paused ? DK_PLAY : DK_PAUSE; $("#abPlPP").setAttribute("aria-label", v.paused ? "Play" : "Pause");
+  $("#abPl").classList.toggle("on", !v.paused); $("#abPlPP").innerHTML = v.paused ? DK_PLAY : DK_PAUSE; $("#abPlPP").setAttribute("aria-label", v.paused ? "Play" : "Pause");
   $("#abPlPrev").disabled = plI === 0; $("#abPlNext").disabled = plI >= plQ.length - 1;
   $("#abPlEq").classList.toggle("eqon", $("#plEq").classList.contains("eqon"));
   abPlTick();
 }
-function abPlTick() { if ($("#abPl").hidden) return; const v = plEl(); $("#abPlBar i").style.width = ((v.currentTime || 0) / (v.duration || 1) * 100).toFixed(2) + "%"; }
+const abFmt = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+function abPlTick() { if ($("#abPl").hidden) return; const v = plEl(); $("#abPlBar i").style.width = ((v.currentTime || 0) / (v.duration || 1) * 100).toFixed(2) + "%"; $("#abPlBar").title = abFmt(v.currentTime) + " of " + abFmt(v.duration) + " · click to jump"; }
 $("#plDock").onclick = () => plDockSet(true);
 if (window.WebKitPlaybackTargetAvailabilityEvent) {
   plOn("webkitplaybacktargetavailabilitychanged", e => { $("#plAir").hidden = e.availability !== "available"; });
