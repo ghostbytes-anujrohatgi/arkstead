@@ -1,0 +1,14 @@
+{
+  "id": "karaoke",
+  "name": "Karaoke",
+  "version": "1.0",
+  "author": "Arkstead",
+  "description": "Sing along: big lyrics in time with the song, a word at a time, on the whole screen.",
+  "permissions": ["index:read", "play"],
+  "adds": {
+    "page": {"title": "Karaoke", "html": "page.html", "hub": "library", "icon": "icon.svg",
+             "description": "Sing along with songs that have lyrics"},
+    "playerButton": {"title": "Karaoke", "icon": "icon.svg", "fullscreen": true}
+  },
+  "network": []
+}

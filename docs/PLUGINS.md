@@ -56,7 +56,8 @@ the kit:
 </script>
 ```
 
-Also: `search(query, offset, limit)`, `track(path)`, `streamUrl(path)`, `player.current/play/pause/seek`,
+Also: `search(query, offset, limit)`, `track(path)`, `lyricSongs(q)` (songs that have lyrics), `streamUrl(path)`,
+`player.current/play/pause/seek`, `player.playSongs(paths, start)` (replaces the queue; private songs are refused),
 `toast(text)`, `confirm(msg, okLabel)`, `openSearch(q)`, `exitFullscreen()`, `close()`, `theme()`.
 
 ## The part that runs on the Mac
@@ -69,7 +70,9 @@ def register(api):
     api.get("hello", lambda query: {"hi": True})             # GET  /api/plugins/<id>/hello
     api.post("save", lambda body: save(api.own_dir, body))    # POST /api/plugins/<id>/save
     api.on("song.played", lambda path, secs: ...)            # also "library.updated"
-    api.search({"type": ["music"]}); api.lyrics(path); api.stream_url(path)
+    api.search({"type": ["music"]}); api.lyrics(path); api.lyric_songs(q); api.stream_url(path)
 ```
 
 `print()` goes to `_system/logs/plugins.log`.
+
+Karaoke (`plugins/karaoke.arkplugin/`) is a small, complete example: a page only, no part on the Mac.
