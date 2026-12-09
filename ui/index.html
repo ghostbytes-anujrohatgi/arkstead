@@ -2480,7 +2480,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   </section>
 
   <section class="card span12 explain" data-page="views">
-    <div><h2 style="color:var(--accent)">1 · Rules file it once</h2><p class="small" style="margin:0">The archive keeps one real layout (Music/CD, Music/Hi-Res, Photos/Year/…). Files never move again just to see them differently.</p></div>
+    <div><h2 style="color:var(--accent)">1 · Rules file it once</h2><p class="small" style="margin:0">The archive keeps one real layout (<span data-shf="cd">Music/CD</span>, <span data-shf="hires">Music/Hi-Res</span>, Photos/Year/…). Files never move again just to see them differently.</p></div>
     <div><h2 style="color:var(--accent)">2 · A view is a saved search</h2><p class="small" style="margin:0">Pick what goes in, how folders are named and where it goes. On the archive's drive it's a folder of links that uses almost no space. On another drive Arkstead keeps a checked copy, and asks first.</p></div>
     <div><h2 style="color:var(--accent)">3 · It stays ready</h2><p class="small" style="margin:0">Rip a CD or add a purchase and matching views update themselves within a few minutes. Delete a view and only the links go — never the media.</p></div>
   </section>
@@ -2520,7 +2520,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
     </div>
     <div class="row" style="justify-content:flex-start;gap:10px;margin:14px 0;flex-wrap:wrap">
       <button class="primary" data-rcnew="vinyl">New vinyl record</button><button data-rcnew="cassette">New cassette</button>
-      <span class="small muted">Each record or tape is one recording: record its sides, check where the songs start, name it, then copy it into Music/Analog.</span>
+      <span class="small muted">Each record or tape is one recording: record its sides, check where the songs start, name it, then copy it into <span data-shf="analog">Music/Analog</span>.</span>
     </div>
     <div id="rcSess"></div>
     <h3 class="h2" style="margin:18px 0 8px">Recordings</h3><div id="rcList" class="card" style="padding:6px 14px"></div>
@@ -2726,7 +2726,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
       <label>Song title contains<input data-lf="title_q" type="search"></label>
       <label>Artist contains<input data-lf="artist_q" type="search"></label>
       <label>Album contains<input data-lf="album_q" type="search"></label>
-      <label>Folder contains<input data-lf="folder_q" type="search" placeholder="e.g. Music/CD or Hisaishi"></label>
+      <label>Folder contains<input data-lf="folder_q" type="search" placeholder="e.g. a folder or an artist"></label>
       <label>Format<select data-lf="format"><option value="">Any</option></select></label>
       <label>Quality<select data-lf="quality"><option value="">Any</option><option value="hires">Hi-Res 24-bit</option><option value="lossless">Lossless (CD)</option><option value="good">Lossy ≥256</option><option value="ok">Lossy 192–255</option><option value="low">Lossy &lt;192</option></select></label>
       <label>Release year<span class="rng2"><input data-lf="year_min" type="number" placeholder="from"><span>–</span><input data-lf="year_max" type="number" placeholder="to"></span></label>
@@ -3327,7 +3327,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   <div class="row"><h2 id="exTitle" style="margin:0;color:var(--accent)">Export / copy</h2><button id="exClose" aria-label="Close">Close</button></div>
   <p class="small" id="exSum" style="margin:8px 0 16px"></p>
   <label class="f"><span>Copy to (a folder outside the archive)</span><input id="exDest" list="exDrives" placeholder="/Volumes/USB-STICK/Car"><datalist id="exDrives"></datalist></label>
-  <label class="f"><span>Folder layout at the destination</span><select id="exLayout"><option value="keep">Same as the archive (Music/CD/Artist/Year - Album/…)</option><option value="artist">Artist / Album / 01 Title</option><option value="flat">Everything in one folder (Artist - Title)</option></select></label>
+  <label class="f"><span>Folder layout at the destination</span><select id="exLayout"><option value="keep">Same as the archive (shelf/Artist/Year - Album/…)</option><option value="artist">Artist / Album / 01 Title</option><option value="flat">Everything in one folder (Artist - Title)</option></select></label>
   <label class="small" style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="exPlaylist"> Also write a playlist (.m3u8) named <input id="exPlName" value="Exported" style="flex:1;min-height:34px"></label>
   <p class="small muted">Every copy is checked with sha256, files that are already there are skipped, and nothing is overwritten. The archive is only read. Each copy is written to the audit log.</p>
   <div id="exProg" class="small" hidden><div class="bar"><i id="exBar" style="width:0"></i></div><span id="exTxt"></span></div>
@@ -4429,7 +4429,7 @@ const PAGE = {
   views: ["Views", "Different ways to see the same archive, built from links: nothing is copied or re-organised, and they update themselves."],
   history: ["History", "What happened to every disc: what was filed, what was copied, what's still missing and how to finish it. Keeping what was read takes a disc out of Needs you, never out of here; Decisions has the way back."],
   import: ["Import", "Drop songs, photos or videos here, or pick a folder (iCloud Drive works). They're copied into the archive like any source: checked, sorted and duplicates skipped. The originals are never changed."],
-  recorder: ["Recorder", "Record vinyl and cassettes from an audio input. Each side is kept whole; the songs are found, named and copied into Music/Analog like a disc rip."],
+  recorder: ["Recorder", "Record vinyl and cassettes from an audio input. Each side is kept whole; the songs are found, named and copied into your vinyl & tapes shelf like a disc rip."],
   disc: ["Disc station", "Insert a disc: it is identified, ripped or imaged, checked twice, filed and ejected."],
   overview: ["Home", "What needs you, what's running and what just came in. The things waiting on you are the same list as Needs you and the bell."],
   review: ["Needs you", "Discs to name, songs to identify and copies to approve. Pick one to see its next step."],
@@ -4468,6 +4468,13 @@ let plugMon = null;      // the plugin whose page is showing levels of an audio 
 // Library pages in the sidebar (step 3): each is the Library view with a preset kind, shelf or layout
 const LIB_ALIAS = { library: { tab: "music", shelf: "" }, songs: { tab: "music", shelf: "" }, floating: { tab: "music", shelf: "unknown" },
   photos: { tab: "photos" }, videos: { tab: "videos" }, private: { tab: "nsfw" }, recent: { tab: "recent" } };
+// ---------------- the layout: each music shelf's folder and name come from your ruleset (Settings › Rules); these are only the defaults
+let LAYOUT = { music: "Music", folders: { music: "Music", photos: "Photos", videos: "Videos", movies: "Movies", nsfw: "NSFW", documents: "Documents" }, shelves: [["cd", "CD", "My CDs"], ["analog", "Analog", "My vinyl & tapes"], ["hires", "Hi-Res", "Hi-Res & lossless"], ["lossy", "MP3", "MP3"],
+  ["recordings", "Recordings", "My recordings"], ["mixes", "Mixes", "My mixes"]].map(([key, name, label]) => ({ key, name, label, folder: "Music/" + name })) };
+const SH = k => LAYOUT.shelves.find(x => x.key === k) || { key: k, name: k, label: k, folder: LAYOUT.music + "/" + k };
+const shKey = name => (LAYOUT.shelves.find(x => x.name === name) || {}).key;
+const shFill = () => document.querySelectorAll("[data-shf]").forEach(el => { el.textContent = SH(el.dataset.shf).folder; });
+get("/api/layout").then(l => { const was = JSON.stringify(LAYOUT); LAYOUT = l; shFill(); if (JSON.stringify(l) !== was) route(); }).catch(() => {});
 function route() {
   const p = (location.hash.match(/^#\/(\w+)/) || [])[1];
   curPage = PAGE[p] ? p : "disc";
@@ -4642,8 +4649,8 @@ async function loadOverview() {
   const o = state.overview || {}, a = (o.drives || []).find(d => d.archive) || {};
   const shelf = k => lib.albums.filter(x => x.shelf === k).length;
   $("#ovTiles").innerHTML = [
-    ["Archive free", a.free != null ? fmt(a.free) : "—"], ["Albums", num(lib.albums.length)], ["My CDs", num(shelf("CD"))],
-    ...(shelf("Analog") ? [["My vinyl & tapes", num(shelf("Analog"))]] : []), ...(shelf("Recordings") ? [["My recordings", num(shelf("Recordings"))]] : []), ...(shelf("Mixes") ? [["My mixes", num(shelf("Mixes"))]] : []), ["Hi-Res & lossless", num(shelf("Hi-Res"))], ["MP3", num(shelf("MP3"))], ["Photos", num(lib.photos.files)],
+    ["Archive free", a.free != null ? fmt(a.free) : "—"], ["Albums", num(lib.albums.length)],
+    ...LAYOUT.shelves.filter(x => ["cd", "hires", "lossy"].includes(x.key) || shelf(x.name)).map(x => [x.label, num(shelf(x.name))]), ["Photos", num(lib.photos.files)],
     ["Videos", num(lib.videos.files)], ["Logged actions", num(au.total)]].map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join("");
   get("/api/health").then(h => { const it = [];
     it.push(h.station ? `<span class="hp ok">● Disc station running${h.station_state ? " · " + esc(h.station_state) : ""}</span>` : `<span class="hp bad">● Disc station not running</span>`);
@@ -4916,7 +4923,7 @@ document.addEventListener("click", e => {
 }, true);
 const STAR_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>`;
 const DEVIL_SVG = `<span class="devilemo" aria-hidden="true">😈</span>`;
-const isNsfwPath = p => /^NSFW(\/|$)/.test(p || "");
+const isNsfwPath = p => { const n = (LAYOUT.folders && LAYOUT.folders.nsfw) || "NSFW", x = p || ""; return x === n || x.startsWith(n + "/"); };
 function favBtn(path, nsfw, label) {
   nsfw = nsfw || isNsfwPath(path); const on = FAV.has(path);
   return `<button class="favb ${nsfw ? "devil" : ""} ${on ? "on" : ""}" data-fav="${esc(path)}" aria-pressed="${on}" title="${on ? "Unfavorite" : nsfw ? "Devil favorite" : "Favorite"}" aria-label="${nsfw ? "Devil favorite" : "Favorite"}${label ? " " + esc(label) : ""}">${nsfw ? DEVIL_SVG : STAR_SVG}</button>`;
@@ -4981,7 +4988,8 @@ function renderLibrary() {
   }
   // Two kinds of filter, one pick each, combined: Shelf (where it lives) × Needs attention (what's wrong with it).
   // Unknown songs (identified with no album + not named yet) and Virtual CDs are places of their own, so they don't combine.
-  const SHELVES = [["", "All"], ["CD", "My CDs"], ["Analog", "My vinyl & tapes"], ["Recordings", "My recordings"], ["Mixes", "My mixes"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["fav", "★ Favorites"], ["marked", "With disliked or tired songs"], ["ghost", "Complete your albums"], ["unknown", "Unknown songs"], ["virtual", "Virtual CDs"]];
+  const order = ["cd", "analog", "recordings", "mixes", "hires", "lossy"];
+  const SHELVES = [["", "All"], ...order.map(k => [SH(k).name, SH(k).label]), ["fav", "★ Favorites"], ["marked", "With disliked or tired songs"], ["ghost", "Complete your albums"], ["unknown", "Unknown songs"], ["virtual", "Virtual CDs"]];
   const NEEDS = [["rebuy", "Low bitrate"], ["nocover", "No cover"], ["unid", "Unidentified"], ["twice", "On two shelves"], ["burned", "Burned from MP3s"]];
   const ALONE = { floating: 1, virtual: 1, unknown: 1 };
   if (libShelf === "floating") libShelf = "unknown";       // older links: Floating songs is now part of Unknown songs
@@ -5046,8 +5054,8 @@ function renderLibrary() {
       <div class="art"><svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2.4"/><circle cx="12" cy="12" r="2.5"/></svg></div>
       <b>${esc(d.title)}</b><div class="small muted">${esc(d.artist)}${d.year ? " · " + esc(d.year) : ""} · ${d.tracks.length} tracks · ${esc(d.condition)} original</div>
       <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip vcd">Virtual CD · ${d.pct || 0}% rebuilt</span></div></div>`; }
-    const badge = a.shelf === "CD" ? `<span class="chip ok">CD rip</span>` : a.rebuy ? `<span class="chip warn">${esc(a.tag || "MP3")} · re-buy?</span>`
-      : `<span class="chip ${a.shelf === "Hi-Res" ? "act" : ""}">${esc(a.tag || a.shelf)}</span>`;
+    const sk = shKey(a.shelf), badge = sk === "cd" ? `<span class="chip ok">CD rip</span>` : a.rebuy ? `<span class="chip warn">${esc(a.tag || SH("lossy").name)} · re-buy?</span>`
+      : `<span class="chip ${sk === "hires" ? "act" : ""}">${esc(a.tag || a.shelf)}</span>`;
     const nm = libShelf === "floating" ? (a.artist || a.album) : a.album;      // every floating folder is called "Floating songs": use the artist
     const ini = esc(nm.split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase());
     const art = a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : ini;
@@ -5281,7 +5289,7 @@ $("#libSelect").onclick = () => {
   let p;
   if (libTab === "music") {
     if (libShelf === "virtual") return toast("Virtual CDs are on the Lost & damaged page");
-    p = Object.assign({ type: ["music"], group: mode === "songs" ? "track" : "album", sort: "quality", q }, LS_SHELF[libShelf] || {}, LS_SHELF[libNeed] || {}, mode === "songs" ? lfQuery() : {});
+    p = Object.assign({ type: ["music"], group: mode === "songs" ? "track" : "album", sort: "quality", q }, lsShelf(libShelf) || {}, lsShelf(libNeed) || {}, mode === "songs" ? lfQuery() : {});
   } else {
     const kind = libTab === "nsfw" ? (gal.nkind === "video" ? "video" : "photo") : libTab === "photos" ? "photo" : "video";
     p = { type: [kind], group: "track", sort: gal.sort === "old" ? "added" : "added", q };
@@ -5328,7 +5336,7 @@ $("#lfToggle").onclick = () => { const f = $("#libFilt"); f.hidden = !f.hidden; 
 $("#lfReset").onclick = () => { lsF = {}; lfChanged(); };
 $("#lfChips").addEventListener("click", e => { const b = e.target.closest("[data-lfrm]"); if (!b) return; b.dataset.lfrm.split(",").forEach(k => delete lsF[k]); lfChanged(); });
 lfSync();
-const LS_SHELF = { CD: { shelf: ["Music/CD"] }, Analog: { shelf: ["Music/Analog"] }, Recordings: { shelf: ["Music/Recordings"] }, Mixes: { shelf: ["Music/Mixes"] }, "Hi-Res": { shelf: ["Music/Hi-Res"] }, MP3: { shelf: ["Music/MP3"] }, rebuy: { quality: ["low"] } };
+const lsShelf = k => k === "rebuy" ? { quality: ["low"] } : shKey(k) ? { shelf: [SH(shKey(k)).folder] } : null;     // a shelf chip -> search filter
 // ---------- Library · Unknown songs: everything nobody could name yet (artist Unknown, or a "Track 7" title)
 let unk = null;
 async function loadUnknown(folder) {
@@ -5558,7 +5566,7 @@ function lsAlbumCell(t) {
 async function renderLibSongs(more) {
   const seq = ++lsSeq;
   if (libShelf === "virtual") { $("#libGrid").innerHTML = `<p class="muted">Virtual CDs are listed on the Lost &amp; damaged page.</p>`; return; }
-  const p = Object.assign({ type: ["music"], group: "track", sort: lsSort, q: $("#libQ").value.trim() || undefined, stacks: !lsAllCopies }, LS_SHELF[libShelf] || {}, LS_SHELF[libNeed] || {}, lfQuery());
+  const p = Object.assign({ type: ["music"], group: "track", sort: lsSort, q: $("#libQ").value.trim() || undefined, stacks: !lsAllCopies }, lsShelf(libShelf) || {}, lsShelf(libNeed) || {}, lfQuery());
   const off = more ? lsNext : 0;
   if (!more) $("#libGrid").innerHTML = `<p class="muted">Loading songs…</p>`;
   const r = await get(`/api/search?offset=${off}&limit=200&p=${encodeURIComponent(JSON.stringify(p))}`);
@@ -5769,7 +5777,7 @@ document.addEventListener("click", e => {
   if (g && galPick) { const x = galRows[+g.dataset.glb]; galPick.has(x.path) ? galPick.delete(x.path) : galPick.add(x.path); (g.closest(".gtile") || g.closest("tr") || g).classList.toggle("picked", galPick.has(x.path)); const cb = g.closest("tr") && g.closest("tr").querySelector("input[type=checkbox]"); if (cb) cb.checked = galPick.has(x.path); document.querySelectorAll("body>#galPickBar").forEach(b => b.outerHTML = galPickBar(libTab === "nsfw")); return; }
   if (e.target.id === "galPickBtn" && !galPick) return;
   if (g) return openLightbox(galRows, +g.dataset.glb);
-  const one = e.target.closest("[data-nsfwone]"); if (one) { e.stopPropagation(); return nsfwMark([one.dataset.nsfwone], !one.dataset.nsfwone.startsWith("NSFW/")); }
+  const one = e.target.closest("[data-nsfwone]"); if (one) { e.stopPropagation(); return nsfwMark([one.dataset.nsfwone], !isNsfwPath(one.dataset.nsfwone)); }
   const tr = e.target.closest("[data-glbrow]");
   if (tr && !e.target.closest("button, a, input, select")) {
     const x = galRows[+tr.dataset.glbrow];
@@ -5884,7 +5892,7 @@ function lbShow() {
   $("#lbDock").hidden = !vid;
   $("#lbFavWrap").innerHTML = favBtn(x.path, x.nsfw, x.name).replace('class="favb', 'class="ib favb') + (x.nsfw ? "" : markBtns(x.path, x.name).replaceAll('class="favb', 'class="ib favb'));
   $("#lbTitle").textContent = x.name;
-  const isN = (x.path || "").startsWith("NSFW/");
+  const isN = isNsfwPath(x.path);
   $("#lbNsfw").hidden = /^Music\//.test(x.path || "");
   $("#lbNsfw").textContent = isN ? "Not NSFW" : "Mark NSFW";
   $("#lbInfo").textContent = [niceDate(x.date), (x.ext || "").toUpperCase(), x.width ? x.width + "×" + x.height : "", x.duration ? fmtDur(x.duration) : "", fmt(x.size), `${lbI + 1} of ${lbList.length}`].filter(Boolean).join(" · ");
@@ -5998,7 +6006,7 @@ $("#lbTrash").onclick = async () => {
 $("#lbNsfw").onclick = async () => {
   const x = lbList[lbI]; if (!x) return;
   const v = $("#lbStage video"); if (v) v.pause();
-  const j = await nsfwMark([x.path], !(x.path || "").startsWith("NSFW/"));
+  const j = await nsfwMark([x.path], !isNsfwPath(x.path));
   if (!j || !j.moved) return;
   lbList.splice(lbI, 1);
   if (!lbList.length) $("#lbDlg").close(); else { lbI = Math.min(lbI, lbList.length - 1); lbShow(); }
@@ -6006,7 +6014,7 @@ $("#lbNsfw").onclick = async () => {
 $("#lbFinder").onclick = () => lbList[lbI] && post("/api/reveal", { path: ARCHIVE_PATH + "/" + lbList[lbI].path }).catch(e => alert(e.message));
 
 function renderLibTable(al, vc) {
-  const fmtTag = a => a.shelf === "CD" ? "CD rip" : a.tag || a.shelf;
+  const fmtTag = a => shKey(a.shelf) === "cd" ? "CD rip" : a.tag || a.shelf;
   const rows = libSorted(al);
   const th = (k, t, cls) => `<th class="${cls || ""}" data-lsort="${k}" ${libSort.k === k ? `aria-sort="${libSort.dir > 0 ? "ascending" : "descending"}"` : ""} scope="col">${t}${libSort.k === k ? `<span> ${libSort.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`;
   const hue = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
@@ -6017,7 +6025,7 @@ function renderLibTable(al, vc) {
     <td><span class="chip vcd">Virtual CD · ${d.kind === "mix" ? "mix" : (d.pct || 0) + "%"}</span></td><td class="hide-sm"></td><td></td></tr>`).join("");
   const arows = rows.map(a => `<tr data-album="${esc(a.path)}" tabindex="0" title="${esc(a.path)}"><td>${thumb(a)}</td>
     <td><b>${esc(a.album)}</b>${a.favs ? `<span class="albfav">★ ${num(a.favs)}</span>` : ""}</td><td>${esc(a.artist)}</td><td class="hide-sm">${esc(a.year || "")}</td><td class="hide-sm mono">${num(a.tracks)}</td>
-    <td><span class="chip ${a.shelf === "CD" || a.shelf === "Analog" || a.shelf === "Recordings" || a.shelf === "Mixes" ? "ok" : a.rebuy ? "warn" : a.shelf === "Hi-Res" ? "act" : ""}">${esc(fmtTag(a))}${a.rebuy ? " · re-buy?" : ""}</span></td>
+    <td><span class="chip ${["cd", "analog", "recordings", "mixes"].includes(shKey(a.shelf)) ? "ok" : a.rebuy ? "warn" : shKey(a.shelf) === "hires" ? "act" : ""}">${esc(fmtTag(a))}${a.rebuy ? " · re-buy?" : ""}</span></td>
     <td class="hide-sm small muted">${a.added ? when(new Date(a.added * 1000).toISOString()).slice(0, 10) : ""}</td>
     <td><div class="acts">${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div></td></tr>`).join("");
   $("#libGrid").innerHTML = (vrows || arows) ? `<div class="tablewrap" style="max-height:none"><table class="libt albt"><thead><tr><th style="width:56px"></th>${th("album", "Album")}${th("artist", "Artist")}${th("year", "Year", "hide-sm")}${th("tracks", "Tracks", "hide-sm")}${th("fmt", "Format")}${th("added", "Added", "hide-sm")}<th></th></tr></thead><tbody>${vrows}${arows}</tbody></table></div>`
@@ -6078,7 +6086,7 @@ async function alRender(path) {
     const fmtq = t => t.codec === "flac" || t.codec === "alac" ? `${(t.codec || "").toUpperCase()} ${t.bits || 16}/${((t.rate || 44100) / 1000).toFixed(1).replace(/\.0$/, "")}` : `${(t.ext || t.codec || "").toUpperCase()} ${t.kbps ? t.kbps + " kbps" : ""}`;
     $("#alSrc") && $("#alSrc").remove();
     if (r.disc) $("#alChips").insertAdjacentHTML("afterend", `<div id="alSrc" class="small" style="margin:6px 0"><span class="muted">Ripped from</span> <a href="#/history/${esc(r.disc)}" data-dhgo="${esc(r.disc)}">${esc(r.disc)} · disc history and rip log →</a></div>`);
-    $("#alChips").innerHTML = [`${r.tracks.length} tracks`, fmtDur(r.total), fmt(r.bytes), t0.codec ? fmtq(t0) : "", a.shelf === "CD" ? "CD rip" : a.tag || ""].filter(Boolean).map((x, i) => `<span class="chip ${i === 4 ? "ok" : ""}">${esc(x)}</span>`).join("")
+    $("#alChips").innerHTML = [`${r.tracks.length} tracks`, fmtDur(r.total), fmt(r.bytes), t0.codec ? fmtq(t0) : "", shKey(a.shelf) === "cd" ? "CD rip" : a.tag || ""].filter(Boolean).map((x, i) => `<span class="chip ${i === 4 ? "ok" : ""}">${esc(x)}</span>`).join("")
       + (a.burned ? `<span class="chip warn" title="Its sound stops sharply around 16–20 kHz, like an MP3. The rip is a perfect copy of the disc, but the disc was most likely burned from MP3s.">Burned from MP3s</span>` : "");
     $("#alRows").innerHTML = r.tracks.map((t, i) => `<tr style="--i:${i}"><td class="mono muted" style="width:34px">${t.track || i + 1}</td>
       <td><b>${esc(t.title || t.name)}</b>${multiArtist && t.artist ? `<div class="small muted">${artistLink(t.artist)}</div>` : ""}</td>
@@ -6525,14 +6533,21 @@ let ruData = null, ruEdit = null, ruDraft = null, ruPrev = null;
 const RU_LABEL = { "on.lossless": "Copy new lossless music", "on.lossy": "Copy new lossy music (MP3, AAC…)", "on.photos": "Copy new photos", "on.videos": "Copy new home videos",
   music_album: "Album folder name", low_kbps: "Low-bitrate cut-off (kbps)", photos: "Photo folders under Photos/", videos: "Video folders under Videos/Home/",
   sidecars: "Keep covers, rip logs and cue sheets with their album", not_media: "Documents and other files" };
-const ruGet = (r, k) => k.startsWith("on.") ? r.on[k.slice(3)] : r[k];
-function ruSet(r, k, v) { if (k.startsWith("on.")) r.on[k.slice(3)] = v; else r[k] = v; }
+const ruGet = (r, k) => { const [a, b] = k.split("."); return b ? r[a][b] : r[k]; };          // "on.photos", "folders.cd", "labels.cd"
+function ruSet(r, k, v) { const [a, b] = k.split("."); if (b) r[a][b] = v; else r[k] = v; }
 function ruSample(pat) {        // how a pattern names a few albums (the server does the real naming)
   const fill = (a, y, q) => pat.replace(/\{(\w+)\}/g, (_, t) => ({ album: a, year: y, quality: q ? `[${q}]` : "", artist: "The Band" })[t] ?? "")
     .replace(/\(\s*\)|\[\s*\]/g, "").replace(/\s*([-–_,.])(\s*[-–_,.])+\s*/g, " $1 ").replace(/^[\s\-–_,.]+|[\s\-–_,.]+$/g, "").replace(/\s{2,}/g, " ").trim();
   return [fill("Abbey Road", "1969", "FLAC 24-96"), fill("Greatest Hits", "", "")];
 }
 function ruField(k) {
+  if (k === "folders") {          // each music shelf: its folder under the music folder, and what the app calls it
+    const L = ruData.layout, mu = ruDraft.folders.music;
+    return `<div class="rufield"><span>Music shelves (folders under ${esc(mu)}/)</span><table class="small" style="width:100%"><thead><tr><th>Holds</th><th>Folder</th><th>Name in the app</th></tr></thead><tbody>
+      ${L.shelves.map(x => `<tr><td class="muted">${esc(x.about)}</td><td><input data-ruf="folders.${x.key}" value="${esc(ruDraft.folders[x.key])}" maxlength="60" spellcheck="false" class="mono" style="width:150px"></td>
+        <td><input data-ruf="labels.${x.key}" value="${esc(ruDraft.labels[x.key])}" maxlength="40" style="width:170px"></td></tr>`).join("")}</tbody></table>
+      <small class="muted">Top folders (${L.top_locked.map(k => esc(ruDraft.folders[k])).join(", ")}) stay as they are for now. Renaming a shelf here only changes where new files go; after saving, “Rename” moves the shelf's folder in one step you can undo.</small></div>`;
+  }
   const v = ruGet(ruDraft, k), id = "ruf_" + k.replace(".", "_");
   if (typeof v === "boolean") return `<label class="rufield rucheck"><input type="checkbox" id="${id}" data-ruf="${k}" ${v ? "checked" : ""}> ${RU_LABEL[k]}</label>`;
   if (k === "not_media") return `<label class="rufield"><span>${RU_LABEL[k]}</span><select id="${id}" data-ruf="${k}"><option value="skip" ${v === "skip" ? "selected" : ""}>Leave them in the source</option><option value="copy" ${v === "copy" ? "selected" : ""}>Copy to Documents/&lt;source&gt;/…</option></select></label>`;
@@ -6545,7 +6560,7 @@ function ruField(k) {
 }
 function ruPrevHtml(p) {
   const block = (t, x, unit) => x.n ? `<div><b>${num(x.n)} ${unit} would be named differently</b> in the archive (only if you rename them after saving):<ul class="small">${x.samples.map(m => `<li><span class="mono muted">${esc(m.from)}</span> → <span class="mono">${esc(m.to)}</span></li>`).join("")}${x.n > x.samples.length ? `<li class="muted">and ${num(x.n - x.samples.length)} more</li>` : ""}</ul></div>` : "";
-  const parts = [block("albums", p.albums, "album folders"), block("photos", p.photos, "photos"), block("videos", p.videos, "home videos"),
+  const parts = [block("shelves", p.shelves || { n: 0 }, "shelf folders"), block("albums", p.albums, "album folders"), block("photos", p.photos, "photos"), block("videos", p.videos, "home videos"),
     p.low.to_low || p.low.from_low ? `<div><b>Re-buy:</b> ${p.low.to_low ? `${num(p.low.to_low)} album${p.low.to_low === 1 ? "" : "s"} would count as low quality` : ""}${p.low.to_low && p.low.from_low ? "; " : ""}${p.low.from_low ? `${num(p.low.from_low)} would no longer` : ""}.</div>` : "",
     ...p.notes.map(n => `<div>${esc(n)}</div>`)].filter(Boolean);
   return parts.length ? parts.join("") : `<div class="muted">This changes nothing in the archive today; it only affects new copies.</div>`;
@@ -6569,13 +6584,13 @@ function rlRender() {
 }
 async function ruRenameCheck() {
   const out = [];
-  for (const [k, t] of [["music", "album folder"], ["photos", "photo"], ["videos", "home video"]]) {
+  for (const [k, t] of [["shelves", "shelf folder"], ["music", "album folder"], ["photos", "photo"], ["videos", "home video"]]) {
     try { const r = await post("/api/rules", { action: "rename", kind: k, dry: true }, { quiet: true }); if (r.n) out.push([k, t, r]); } catch (e) {}
   }
   const box = $("#ruRename"); box.hidden = !out.length;
   box.innerHTML = out.map(([k, t, r]) => `<div class="banner busy" style="margin:10px 0 0"><b>${num(r.n)} ${t}${r.n === 1 ? "" : "s"} in the archive ${r.n === 1 ? "is" : "are"} still named the old way.</b>
     <span class="small">For example <span class="mono">${esc(r.samples[0].old.split("/").slice(-2).join("/"))}</span> → <span class="mono">${esc(r.samples[0].new.split("/").slice(-2).join("/"))}</span>. Renaming is a move on the same drive: the files aren't changed, and plays, favorites, cassettes and views follow. You can undo it in Decisions.</span>
-    <button class="small primary" data-rurename="${k}" data-run="${r.n}">Rename ${num(r.n)} now…</button></div>`).join("");
+    <button class="small primary" data-rurename="${k}" data-rucount="${r.n}">Rename ${num(r.n)} now…</button></div>`).join("");
 }
 document.addEventListener("click", async e => {
   const ed = e.target.closest("[data-ruedit]");
@@ -6600,8 +6615,8 @@ document.addEventListener("click", async e => {
   const go = e.target.closest("[data-ruusego]");
   if (go) { try { await post("/api/rules", { action: "use", version: +go.dataset.ruusego }); toast(`Ruleset v${go.dataset.ruusego} is in use`); return loadRules(); } catch (err) { alert(err.message); } return; }
   const rn = e.target.closest("[data-rurename]");
-  if (rn) { const k = rn.dataset.rurename, n = +rn.dataset.run;
-    if (!await ask(`Rename ${num(n)} ${k === "music" ? "album folders" : k === "photos" ? "photos into new date folders" : "home videos into new date folders"} to match your rules? The files themselves aren't changed, and you can undo this in Decisions.`)) return;
+  if (rn) { const k = rn.dataset.rurename, n = +rn.dataset.rucount;
+    if (!await ask(`Rename ${num(n)} ${k === "shelves" ? "shelf folders (everything in them moves with them)" : k === "music" ? "album folders" : k === "photos" ? "photos into new date folders" : "home videos into new date folders"} to match your rules? The files themselves aren't changed, and you can undo this in Decisions.`)) return;
     try { const r = await post("/api/rules", { action: "rename", kind: k }, { label: "Renaming…" });
       toast(`Renamed ${num(r.moved)}${r.n_failed ? ` · ${num(r.n_failed)} couldn't be (${r.failed[0].why})` : ""}`); loadRules(); }
     catch (err) { alert(err.message); } return; }
@@ -6613,6 +6628,7 @@ document.addEventListener("input", e => { const f = e.target.closest("[data-ruf]
 document.addEventListener("change", e => { const f = e.target.closest("[data-ruf]"); if (f && (f.type === "checkbox" || f.tagName === "SELECT")) f.dispatchEvent(new Event("input", { bubbles: true })); });
 async function loadRules() {
   const r = await get("/api/rules");
+  if (r.layout) { LAYOUT = r.layout; shFill(); }
   $("#ruGuard").innerHTML = r.guardrails.map(g => `<span class="chip warn">${esc(g)}</span>`).join("");
   ruData = r; rlRender(); ruRenameCheck();
   const sp = r.special;
@@ -7372,7 +7388,7 @@ $("#sNsfwOn").onclick = () => sNsfw(true);
   catch (e) { alert(e.message); } });
 // ---- Move (inside the archive only): ticked albums move as whole folders, ticked songs on their own; always within one shelf
 let am = null;
-const AM_SHELF = p => { const x = (p || "").split("/"); return x[0] === "Music" && ["CD", "Analog", "Recordings", "Mixes", "Hi-Res", "MP3"].includes(x[1]) ? x.slice(0, 2).join("/") : x[0]; };
+const AM_SHELF = p => { const x = (p || "").split("/"); return x[0] === LAYOUT.music && shKey(x[1]) ? x.slice(0, 2).join("/") : x[0]; };
 $("#sMoveBtn").onclick = async () => {
   const album = (sq.group || "album") === "album", picked = sAll ? sRows : sRows.filter(r => sSel.has(r.key));
   if (!picked.length) return;
@@ -11085,7 +11101,7 @@ async function rvDiscSongs(sj) {
   if (busy) ans = rvBusyBox(busy, tr.length);
   else if (!info.key_set && !got.length) ans = rvKeyBox(id);
   else if (one) {
-    const al = albums[0][0], h0 = got[0], art = artists[0][0], dest = `Music/CD/${art}/${h0.year ? h0.year + " - " : ""}${al}`;
+    const al = albums[0][0], h0 = got[0], art = artists[0][0], dest = `${SH("cd").folder}/${art}/${h0.year ? h0.year + " - " : ""}${al}`;
     ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>${part ? `${num(got.length)} of ${num(tr.length)} songs heard, all from one album` : `All ${num(tr.length)} songs are from one album`}</b><small>${esc(al)}${h0.year ? " (" + esc(h0.year) + ")" : ""} · ${esc(art)} · ${pct}, heard by AcoustID</small></div>
       <div class="rvacts"><button data-rvloose="${esc(id)}">Keep with no album…</button><button data-rvmix="${esc(id)}">Name it as a mix…</button><button class="primary" data-rvfile="${esc(id)}">File as ${esc(al)}</button></div></div>
       <p class="xs muted" style="margin:0">Files to <span class="mono">${esc(dest)}</span>. The audio is checked unchanged afterwards.${part ? ` The album's full track list is looked up too: songs it has that this disc couldn't give (${tr.filter(t => !(heard[t.n] && heard[t.n].heard)).map(t => "track " + t.n).slice(0, 4).join(", ")}) show as ghost songs in Library › Complete your albums.` : ""} <button class="linkish" data-dname="${esc(id)}">Change artist or album…</button></p>`;
@@ -11158,7 +11174,7 @@ document.addEventListener("click", async e => {
   const lo = e.target.closest("[data-rvloose]");
   if (lo) { const info = $("#rvBody")._info, id = lo.dataset.rvloose; if (!info) return;
     const hs = {}; (info.heard || []).forEach(t => hs[t.n] = t.heard); const n = info.tracks.length, named = info.tracks.filter(t => hs[t.n]).length;
-    if (!await ask(`Keep ${id}'s ${num(n)} songs with no album?\n\nEach song gets its own title and artist and no album, so players list it under its artist. ${n - named ? `${num(n - named)} not recognised are saved with artist Unknown (Library › Unknown songs). ` : ""}The files stay together in Music/CD/Unknown album/${id}. The audio is checked unchanged.`)) return;
+    if (!await ask(`Keep ${id}'s ${num(n)} songs with no album?\n\nEach song gets its own title and artist and no album, so players list it under its artist. ${n - named ? `${num(n - named)} not recognised are saved with artist Unknown (Library › Unknown songs). ` : ""}The files stay together in ${SH("cd").folder}/Unknown album/${id}. The audio is checked unchanged.`)) return;
     return tkStart("file-disc", id, `${id} → songs with no album`, { id, loose: true, tracks: info.tracks.map(t => { const h = hs[t.n] || {}; return { n: t.n, title: h.title || "", artist: h.artist || "", from: h.album || "" }; }) }); }
   const m = e.target.closest("[data-rvmix]");
   if (m) { await openName(m.dataset.rvmix); dnSetMix(true);
@@ -11337,10 +11353,10 @@ function dnPreview() {
   const a = c($("#dnArtist").value), al = c($("#dnAlbum").value), y = $("#dnYear").value.replace(/\D/g, "").slice(0, 4);
   if ($("#dnMix").checked) {
     const rows = [...document.querySelectorAll("[data-dnf]")], withAlb = rows.filter(i => i.value.trim()).length;
-    $("#dnDest").textContent = `${withAlb} song${withAlb === 1 ? "" : "s"} → Music/CD/<artist>/<album> · ${rows.length - withAlb} with no album → Unknown album · the disc → virtual CD “${al || "Mix"}” (no copies)`;
+    $("#dnDest").textContent = `${withAlb} song${withAlb === 1 ? "" : "s"} → ${SH("cd").folder}/<artist>/<album> · ${rows.length - withAlb} with no album → Unknown album · the disc → virtual CD “${al || "Mix"}” (no copies)`;
     $("#dnSave").disabled = !al; return;
   }
-  $("#dnDest").textContent = a && al ? `Music/CD/${a}/${y ? y + " - " : ""}${al}` : "Music/CD/<Artist>/<Year - Album>";
+  $("#dnDest").textContent = a && al ? `${SH("cd").folder}/${a}/${y ? y + " - " : ""}${al}` : `${SH("cd").folder}/<Artist>/<Year - Album>`;
   $("#dnSave").disabled = !(a && al);
 }
 ["dnArtist", "dnAlbum", "dnYear"].forEach(i => $("#" + i).addEventListener("input", dnPreview));
@@ -12810,7 +12826,7 @@ window.addEventListener("message", async e => {
         need("publish");
         const i = a.info || {}, clean = x => String(x || "").replace(/[^\w .,()&'+-]+/gu, "").trim().slice(0, 120);
         const info = { title: clean(i.title), artist: clean(i.artist) || "Unknown artist", album: clean(i.album), year: String(i.year || new Date().getFullYear()).replace(/\D/g, "").slice(0, 4), track: +i.track || undefined };
-        const shelf = (p.adds && p.adds.publishTo) || "Music/Recordings";
+        const shelf = (p.adds && p.adds.publishTo && p.adds.publishTo.folder) || SH("recordings").folder;
         if (!(await ask(`Add “${info.title || String(a.file || "").split("/").pop()}” to the library?\n\nArkstead links it into ${shelf}/${info.artist}/${info.year} - ${info.album || info.title}. The file itself stays in ${p.name}'s folder and is locked while it's in the library, so nothing can change it.\n\nUndo from Decisions takes the link away again.`, { ok: "Add to the library" }))) return reply(false);
         const r = await post("/api/plugins", { action: "publish", id: p.id, file: String(a.file || ""), info }, { quiet: true });
         toast(`In the library: ${r.link}`);

@@ -117,7 +117,7 @@ def _check_dest(dest_parent):
     if not os.access(dest_parent, os.W_OK): raise ValueError("can't write there")
     rp = os.path.realpath(dest_parent)
     if rp == os.path.realpath(SYSTEM) or rp.startswith(os.path.realpath(SYSTEM) + os.sep): raise ValueError("pick a folder outside Arkstead's data folder")
-    for top in ("Music", "Photos", "Videos", "NSFW", "_Disc Images"):
+    for top in tuple(__import__("ruleset").folder(k) for k in ("music", "photos", "videos", "nsfw")) + ("_Disc Images",):
         if rp.startswith(os.path.realpath(os.path.join(ARCHIVE, top)) + os.sep) or rp == os.path.realpath(os.path.join(ARCHIVE, top)):
             raise ValueError("pick a folder outside the media folders")
     return dest_parent

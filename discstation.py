@@ -21,6 +21,7 @@ import sqlite3, subprocess, sys, threading, time, urllib.parse, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 import sys as _sys; _h = os.path.dirname(os.path.abspath(__file__)); _sys.path.insert(0, _h) if _h not in _sys.path else None
 from paths import SYSTEM, ARCHIVE  # noqa: E402
+import ruleset  # where each kind of content goes (folders, names)
 import outcalls; outcalls.install()  # noqa: E402  (recent outside calls, for Integrations)
 DB_PATH = os.path.join(SYSTEM, "discs.db")   # separate from catalog.db so rips never wait on scans
 STAGING = os.path.join(SYSTEM, "staging")
@@ -628,9 +629,9 @@ def _rip_audio(c, disc_id, dev, disc_log):
         year = (rel["date"] or "")[:4]
         album = rel["title"] + (" (Disc %d)" % rel["disc"] if rel["discs"] > 1 else "")
         import ruleset; folder = ruleset.album_folder(album, year, "", rel["artist"])     # your ruleset's album folder name
-        dest_rel = "Music/CD/%s/%s" % (archiver.clean(rel["artist"]), folder)   # bit-perfect rips of your own discs
+        dest_rel = "%s/%s/%s" % (ruleset.folder("cd"), archiver.clean(rel["artist"]), folder)   # bit-perfect rips of your own discs
     else:
-        dest_rel = "Music/CD/_Unidentified/%s" % disc_id
+        dest_rel = "%s/_Unidentified/%s" % (ruleset.folder("cd"), disc_id)
     if have:
         dest_rel = prev_dest                 # fill in the missing tracks of the earlier partial rip
     dest = os.path.join(ARCHIVE, dest_rel)
@@ -1193,7 +1194,7 @@ def package_dvd(c, disc_id, out, name, vol, main_vts, disc_log, src_label):
     titles = dvd_structure(os.path.join(out, name), open(info_path).read() if os.path.exists(info_path) else "")
     row = c.execute("SELECT label, nsfw FROM discs WHERE id=?", (disc_id,)).fetchone()
     title = archiver.clean(row["label"] or pretty_title(vol), 100)
-    top = "NSFW/Videos/DVD" if row["nsfw"] else "Movies"
+    top = "%s/%s/DVD" % (ruleset.folder("nsfw"), ruleset.folder("videos")) if row["nsfw"] else ruleset.folder("movies")
     existing = c.execute("SELECT dest FROM discs WHERE id=?", (disc_id,)).fetchone()["dest"]
     dest_rel = existing or "%s/%s" % (top, title)
     if not existing and os.path.exists(os.path.join(ARCHIVE, dest_rel)): dest_rel += " [%s]" % disc_id
@@ -1373,7 +1374,7 @@ def cmd_name(disc_id, artist, album, year=None, conductor=None):
     if not row["dest"] or not os.path.isdir(os.path.join(ARCHIVE, row["dest"])): sys.exit("%s: no ripped folder" % disc_id)
     old_rel = row["dest"]; old = os.path.join(ARCHIVE, old_rel)
     import ruleset
-    new_rel = "Music/CD/%s/%s" % (archiver.clean(artist), ruleset.album_folder(album, year, "", artist))
+    new_rel = "%s/%s/%s" % (ruleset.folder("cd"), archiver.clean(artist), ruleset.album_folder(album, year, "", artist))
     new = os.path.join(ARCHIVE, new_rel)
     if os.path.normpath(new) != os.path.normpath(old) and os.path.exists(new):
         sys.exit("target already exists: %s" % new_rel)

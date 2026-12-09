@@ -14,6 +14,7 @@ import array, datetime as dt, json, math, os, re, shutil, signal, subprocess, th
 
 import audioin
 from paths import ARCHIVE, SYSTEM
+import ruleset  # where each kind of content goes (folders, names)
 
 FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
 ROOT_REL = "_Disc Images/Analog"
@@ -431,7 +432,7 @@ def _dest(s):
     al = s["album"]; sd0 = s["sides"][0]
     rate = max(x.get("rate") or 48000 for x in s["sides"])
     tag = "%s 24-%s" % (MEDIA[s["medium"]], ("%g" % (rate / 1000)).rstrip("0").rstrip("."))
-    rel = "Music/Analog/%s/%s" % (archiver.clean(al["artist"]), ruleset.album_folder(al["title"], al.get("year", ""), tag, al["artist"]))
+    rel = "%s/%s/%s" % (ruleset.folder("analog"), archiver.clean(al["artist"]), ruleset.album_folder(al["title"], al.get("year", ""), tag, al["artist"]))
     return rel, tag
 
 

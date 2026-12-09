@@ -58,7 +58,8 @@ def _song_path(rel):
     full = os.path.realpath(os.path.join(ARCHIVE, str(rel or "").lstrip("/")))
     if not full.startswith(root + os.sep) or not os.path.isfile(full): raise ValueError("that song isn't in the archive")
     r = os.path.relpath(full, root)
-    if r.split(os.sep)[0] != "Music": raise ValueError("lyrics are only for songs in Music")
+    mu = __import__("ruleset").folder("music")
+    if r.split(os.sep)[0] != mu: raise ValueError("lyrics are only for songs in %s" % mu)
     if r.rsplit(".", 1)[-1].lower() not in AUDIO: raise ValueError("that isn't a song")
     return full, r
 

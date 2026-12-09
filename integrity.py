@@ -312,7 +312,7 @@ def check(budget_bytes=None, kind="daily"):
         for r in pick:
             if JOB["stop"]: stopped = True; break
             if kind != "full" and station_busy(): stopped = True; break     # give the drive back to the disc station
-            JOB["file"] = "a private file" if (r["rel"].startswith("NSFW/") or "/NSFW/" in r["rel"]) else r["rel"]
+            JOB["file"] = "a private file" if __import__("ruleset").in_nsfw(r["rel"]) else r["rel"]
             try:
                 counts[_check_one(c, r, JOB)] += 1
             except InterruptedError:

@@ -59,8 +59,9 @@ def from_name(stem):
 def known_artists():
     """Artist folders already in Music/, by lower-case and squashed spelling ("backstreetboys" -> "Backstreet Boys")."""
     out = {}
-    for shelf in ("CD", "Analog", "Hi-Res", "MP3"):
-        try: names = os.listdir(os.path.join(ARCHIVE, "Music", shelf))
+    import ruleset
+    for shelf in ruleset.shelf_names():
+        try: names = os.listdir(os.path.join(ARCHIVE, ruleset.folder("music"), shelf))
         except OSError: continue
         for n in sorted(names):
             if n.startswith((".", "_")) or n in (LOOSE, OLD_LOOSE): continue

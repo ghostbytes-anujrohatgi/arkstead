@@ -11,7 +11,7 @@ import media
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, "bin", "covertool")
 WORK = os.path.join(SYSTEM, "covers-work")
-MUSIC = os.path.join(ARCHIVE, "Music")
+MUSIC = os.path.join(ARCHIVE, __import__("ruleset").folder("music"))
 COVER_NAMES = ("cover.jpg", "folder.jpg", "cover.png", "front.jpg")
 NUM_OPTS = {"exposure": (-3, 3), "brightness": (-1, 1), "contrast": (0, 4), "saturation": (0, 4), "warmth": (-1, 1),
             "highlights": (0, 1), "shadows": (-1, 1), "blackpoint": (0, 0.5), "whitepoint": (0.5, 1), "temp": (2000, 12000),
