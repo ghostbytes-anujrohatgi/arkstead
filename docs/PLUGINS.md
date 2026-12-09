@@ -1,0 +1,75 @@
+# Writing an Arkstead plugin
+
+Only plugins that come with Arkstead (in `plugins/<id>.arkplugin/`) can be turned on for now.
+
+## The folder
+
+```
+plugins/karaoke.arkplugin/
+  manifest.json
+  page.html        the page part (optional)
+  plugin.py        the part that runs on the Mac (optional)
+  icon.svg
+```
+
+`manifest.json`:
+
+```json
+{
+  "id": "karaoke", "name": "Karaoke", "version": "1.0", "author": "Arkstead",
+  "description": "Sing along: full-screen lyrics in time with the song.",
+  "permissions": ["index:read", "play"],
+  "server": "plugin.py",
+  "adds": {
+    "page": {"title": "Karaoke", "html": "page.html", "hub": "library", "icon": "icon.svg"},
+    "playerButton": {"title": "Karaoke", "icon": "icon.svg", "fullscreen": true}
+  },
+  "network": []
+}
+```
+
+Permissions:
+
+| id | What it allows |
+|---|---|
+| `index:read` | search, songs, albums and lyrics. Private (NSFW) songs are never included. |
+| `play` | follow the player (song, time, play/pause), control it, get a URL to stream a song |
+| `files:own` | keep files in `<archive>/_Plugin Files/<id>/` |
+| `network` | reach the internet (list the sites in `"network"`) |
+
+There's no permission to change, move or delete media. A new version that asks for more keeps the
+permissions it had until the owner approves the rest.
+
+## The page part
+
+The page runs in a sandboxed frame. It can't read Arkstead's page, cookies or APIs directly; it talks through
+the kit:
+
+```html
+<script src="/plugin-kit.js"></script>
+<script>
+  arkstead.player.onTrack(song => …);          // {path, title, artist, album, secs} or null
+  arkstead.player.onTime(({t, playing}) => …);  // about 4 times a second while playing
+  const lyr = await arkstead.lyrics(song.path); // {has, synced, lines: [{t, text}], …}
+  await arkstead.fullscreen();
+  const r = await arkstead.get("hello");        // your plugin.py's GET route
+</script>
+```
+
+Also: `search(query, offset, limit)`, `track(path)`, `streamUrl(path)`, `player.current/play/pause/seek`,
+`toast(text)`, `confirm(msg, okLabel)`, `openSearch(q)`, `exitFullscreen()`, `close()`, `theme()`.
+
+## The part that runs on the Mac
+
+`plugin.py` runs in its own process inside a macOS sandbox: it can write only to its own folder in
+`_Plugin Files`, can't read the archive or Arkstead's data, and has no network unless it asked for it.
+
+```python
+def register(api):
+    api.get("hello", lambda query: {"hi": True})             # GET  /api/plugins/<id>/hello
+    api.post("save", lambda body: save(api.own_dir, body))    # POST /api/plugins/<id>/save
+    api.on("song.played", lambda path, secs: ...)            # also "library.updated"
+    api.search({"type": ["music"]}); api.lyrics(path); api.stream_url(path)
+```
+
+`print()` goes to `_system/logs/plugins.log`.

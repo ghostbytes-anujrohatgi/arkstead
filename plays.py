@@ -54,6 +54,9 @@ def record(rel, secs, device=""):
             p.close(); return False
         p.execute("INSERT INTO plays VALUES(?,?,?,?)", (rel, now.isoformat(timespec="seconds"), float(secs or 0), str(device or "")[:40]))
         p.commit(); p.close()
+    try:
+        import plugins; plugins.emit("song.played", path=rel, secs=float(secs or 0))
+    except Exception: pass
     return True
 
 

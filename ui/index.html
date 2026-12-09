@@ -1020,6 +1020,11 @@ button,.btnlike{white-space:nowrap}
 .gtile .gfav{position:absolute;left:6px;top:6px;width:22px;height:22px;border-radius:7px;background:rgba(0,0,0,.6);color:var(--warn);display:flex;align-items:center;justify-content:center}
 .gtile .gfav svg{width:15px;height:15px;stroke:currentColor;fill:currentColor;stroke-width:1.6}.gtile .gfav.devil{color:#c9a3ff}.gtile .gfav.devil svg{fill:none}
 .albfav{color:var(--warn);font-size:12px;font-weight:700;margin-left:4px}
+.pglist{display:grid;gap:10px;margin-top:12px}.pgcard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:6px}
+.pgcard.on{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}.pgcard .pghd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pgcard ul{margin:2px 0 0;padding-left:18px}.pgcard li.new{color:var(--warn)}.pgcard .pgact{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.plugpage{padding:0;overflow:hidden}.plugframe{display:block;width:100%;height:calc(100vh - 170px);min-height:420px;border:0;background:transparent}
+.plugpage:fullscreen .plugframe{height:100vh}.plugpage:fullscreen{border-radius:0;background:var(--bg)}.side img.plugico{width:20px;height:20px}
 .mkb{display:inline-flex;align-items:center;gap:3px;vertical-align:-2px;margin-left:5px;font-size:12px;font-weight:700;color:var(--bad)}.mkb svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}.mkb.tired{color:#9fb3ff}
 .gtile .gmk{position:absolute;right:6px;top:6px;display:flex;gap:3px}.gtile .gmk .mkb{margin:0;width:22px;height:22px;border-radius:7px;background:rgba(0,0,0,.6);justify-content:center}
 .ghostsvg{width:14px;height:14px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -2126,7 +2131,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   <div class="hsub" data-hubsub="collection"><a href="#/rebuy" data-route="rebuy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg><span>Re-buy</span></a><a href="#/ownership" data-route="ownership"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg><span>Ownership</span></a><a href="#/lost" data-route="lost"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3l-1.5 5 2.5 2-2 4"/></svg><span>Lost &amp; damaged</span></a></div>
   <div style="flex:1;min-height:12px"></div>
   <a href="#/settings" class="hub" data-hub="system" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
-  <div class="hsub" data-hubsub="system"><a href="#/settings" data-route="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><a href="#/rules" data-route="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Rules</span></a><a href="#/backups" data-route="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Backups</span></a><a href="#/check" data-route="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="M8.5 12.5l2.3 2.3 4.7-5"/></svg><span>Archive check</span></a><a href="#/trash" data-route="trash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Trash</span></a><a href="#/audit" data-route="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Audit log</span></a><a href="#/mcp" data-route="mcp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></a><a href="#/integrations" data-route="integrations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span>Integrations</span></a></div>
+  <div class="hsub" data-hubsub="system"><a href="#/settings" data-route="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><a href="#/rules" data-route="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Rules</span></a><a href="#/backups" data-route="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Backups</span></a><a href="#/check" data-route="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="M8.5 12.5l2.3 2.3 4.7-5"/></svg><span>Archive check</span></a><a href="#/trash" data-route="trash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Trash</span></a><a href="#/audit" data-route="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Audit log</span></a><a href="#/mcp" data-route="mcp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></a><a href="#/integrations" data-route="integrations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span>Integrations</span></a><a href="#/plugins" data-route="plugins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v4M15 3v4M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/><path d="M4 21h16" opacity=".5"/></svg><span>Plugins</span></a></div>
   <button type="button" class="gotob" id="gotoBtn" aria-label="Go to… (⌘K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><span>Go to…</span><kbd>⌘K</kbd></button>
   <div class="foot"><span class="dot" id="navDot"></span> <span id="navState">Station off</span></div>
 </nav>
@@ -2372,6 +2377,11 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
       <li>Files Arkstead rewrote on purpose (tags, covers) get a new checksum. Moves are followed. Files that went to the Trash or that you removed aren't flagged.</li>
       <li>It only reads. Bringing back a good copy from a mirror moves the damaged one to Arkstead's Trash first.</li>
     </ul>
+  </section>
+  <section class="card span12" data-page="plugins">
+    <div class="row" style="flex-wrap:wrap;gap:10px"><b id="pgSum">Loading…</b><span style="flex:1"></span><button class="small" id="pgReveal" hidden>Show the folder for your plugins</button><button class="small" id="pgAgain">Look again</button></div>
+    <div id="pgList" class="pglist"></div>
+    <p class="small muted" style="margin:12px 0 0">Only plugins that come with Arkstead can be turned on for now. A plugin never sees your private (NSFW) folder and can't change the archive: its page runs walled off from Arkstead's, the part that runs on this Mac is sandboxed, and the only place it can keep files is its own folder in <code>_Plugin Files</code>. Turning one on or off is in the Audit log.</p>
   </section>
   <section class="card span12" data-page="trash">
     <div class="row" style="flex-wrap:wrap;gap:10px"><b id="trSum">Loading…</b><span style="flex:1"></span><button class="small" id="trReveal">Show in Finder</button><button class="small" id="trEmpty">Empty Trash now…</button></div>
@@ -3023,6 +3033,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
       <button class="ib" id="plUndock" title="Back to the large viewer" aria-label="Open in the large viewer" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M8 9h8v6H8z" fill="currentColor" stroke="none"/></svg></button>
       <button class="ib" id="plDock" title="Dock in the top bar" aria-label="Dock the player in the top bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/><path d="M12 20V9M7.5 13.5 12 9l4.5 4.5"/></svg></button>
     </div></div>
+    <div class="ptgrp" id="plgPlug" hidden><span class="plgl">Plugins</span><div id="plPlugBtns"></div></div>
     <div class="ptgrp" id="plgMarks"><span class="plgl">Your marks</span><div class="plmarks" role="group" aria-label="Your marks" id="plFavWrap"></div></div>
   </div>
   <div class="plpanels" id="plPanels" hidden>
@@ -4408,9 +4419,11 @@ const PAGE = {
   backups: ["Backups", "A second, verified copy of the whole archive on another drive. Nothing on it is ever deleted."],
   mcp: ["AI & MCP", "Let Claude search the archive, build views and sync devices — with the same guardrails, every call audited."],
   audit: ["Audit log", "Every copy, rip, move, rename and deletion — full paths, drives and checksums."],
+  plugins: ["Plugins", "Add-ons that extend Arkstead, like Karaoke. Nothing of a plugin runs until you turn it on, and it never sees anything private."],
   jobs: ["Jobs", "What the archive is doing and has done, with logs. Jobs keep running if you close this page."],
 };
 let curPage = "disc";
+const PLUG_PAGES = {};   // pages added by plugins that are on (see plugBoot)
 // Library pages in the sidebar (step 3): each is the Library view with a preset kind, shelf or layout
 const LIB_ALIAS = { library: { tab: "music", shelf: "" }, songs: { tab: "music", shelf: "" }, floating: { tab: "music", shelf: "unknown" },
   photos: { tab: "photos" }, videos: { tab: "videos" }, private: { tab: "nsfw" }, recent: { tab: "recent" } };
@@ -4436,7 +4449,7 @@ function route() {
   galPickOff();
   document.title = PAGE[curPage][0] + " · Arkstead";
   ({ overview: loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, artists: loadArtists, played: loadPlayed, movies: loadMovies, tags: loadTagsPage, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: () => { loadFp(); loadLyricsCard(); loadRgCard(); }, rebuy: loadRebuy,
-     history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, decisions: loadDecisions, trash: loadTrash, check: loadCheck, sources: () => state.overview && renderDest(state.overview) }[curPage] || (() => {}))();
+     history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, decisions: loadDecisions, trash: loadTrash, check: loadCheck, plugins: loadPlugins, sources: () => state.overview && renderDest(state.overview) }[curPage] || PLUG_PAGES[curPage] || (() => {}))();
   window.scrollTo(0, 0);
   if (/^#\/disc\/lookup/.test(location.hash)) setTimeout(() => {
     const c = $("#lookupCard"); c.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -9771,6 +9784,7 @@ function plStart(pick) {
   $("#psFavWrap").innerHTML = it.path ? favBtn(it.path, it.nsfw, it.name).replace('class="favb', 'class="ib favb') : "";
   $("#plFavWrap").innerHTML = it.path ? favBtn(it.path, it.nsfw, it.name).replace('class="favb', 'class="ib favb') + markBtns(it.path, it.name).replaceAll('class="favb', 'class="ib favb') : "";
   $("#plShare").hidden = !canShareItem(it.kind === "video" ? "video" : "music", it.path);
+  plugTrack(it);
   $("#plBig").hidden = $("#plUndock").hidden = it.kind !== "video"; $("#plEq").hidden = it.kind === "video";
   $("#plSub").innerHTML = `${plQ.length > 1 ? `<span class="plcount">${plI + 1} of ${plQ.length} · </span>` : ""}${[it.artist && artistLink(it.artist), it.album && esc(it.album)].filter(Boolean).join(" — ") || esc(it.path.split("/").slice(-3, -1).filter(x => !/^(_Unidentified|Unknown album|Floating songs)$/.test(x)).join(" / "))}${it.better ? ` · ${esc(`best copy: ${it.better}`)}` : `<span class="plext"> · ${esc((it.ext || "").toUpperCase())}</span>`}`;
   if (plCx && it.artist) $("#plSub").innerHTML = `${plQ.length > 1 ? `<span class="plcount">${plI + 1} of ${plQ.length} · </span>` : ""}${[it.artist, (dkCass() || {}).name].filter((v, i, a) => v && a.indexOf(v) === i).map((v, i) => i === 0 ? artistLink(v) : esc(v)).join(" · ")}`;
@@ -12396,6 +12410,120 @@ window.addEventListener("beforeunload", keepSave);
     } catch (e) {}
   }, 400);
 })();
+// ================= Plugins (Settings › Plugins). Design: _system/PLUGINS-DJ-PLAN.md, section 1 =================
+// A plugin's page runs in a sandboxed frame (it can't read this page) and talks to Arkstead through
+// /plugin-kit.js messages. Arkstead knows which plugin asked from which frame sent it, and checks its permissions.
+let plugList = null;
+const PLUG_FRAMES = new Map();     // frame window -> { p, subs:Set }
+const plugKey = id => ("x_" + id).replace(/-/g, "_");
+const plugCan = (p, perm) => p.permissions.some(x => x.id === perm && !x.new);      // asked for and approved
+const plugSafeItem = it => !it || it.nsfw || isNsfwPath(it.path) || it.kind === "video" ? null      // never private things
+  : { path: it.path, title: it.title || it.name, artist: it.artist || "", album: it.album || "", secs: it.secs || 0 };
+function plugSend(ev, data) {
+  PLUG_FRAMES.forEach((f, w) => { if (f.subs.has(ev) && plugCan(f.p, "play")) { try { w.postMessage({ ark: 1, event: ev, data }, "*"); } catch (e) {} } });
+}
+function plugTrack(it) { plugSend("track", plugSafeItem(it)); plugBtnsRender(); }
+let plugTimeAt = 0;
+plOn("timeupdate", () => { const n = performance.now(); if (n - plugTimeAt < 200 || !PLUG_FRAMES.size) return; plugTimeAt = n;
+  if (plugSafeItem(plQ[plI])) plugSend("time", { t: plEl().currentTime, playing: !plEl().paused }); });
+["play", "pause", "ended"].forEach(ev => plOn(ev, () => { if (plugSafeItem(plQ[plI])) plugSend("state", { playing: !plEl().paused, ended: ev === "ended" }); }));
+function plugBtnsRender() {
+  const it = plQ[plI], btns = (plugList || []).filter(p => p.status === "on" && p.adds.playerButton && (it && (p.adds.playerButton.music_only ? !!plugSafeItem(it) : !it.nsfw)));
+  $("#plgPlug").hidden = !btns.length;
+  $("#plPlugBtns").innerHTML = btns.map(p => { const b = p.adds.playerButton;
+    return `<button class="ib" data-plugopen="${esc(p.id)}" title="${esc(b.title)}" aria-label="${esc(b.title)}">${b.icon ? `<img src="/plugins/${esc(p.id)}/${esc(b.icon)}?v=${encodeURIComponent(p.version)}" alt="" width="20" height="20">` : esc(b.title.slice(0, 1))}</button>`; }).join("");
+}
+function plugPage(p) {          // the plugin's page: made the first time it's opened, then kept so it remembers where it was
+  const k = plugKey(p.id), sec = document.querySelector(`[data-page="${k}"]`);
+  if (!sec || sec.querySelector("iframe")) return;
+  const fr = document.createElement("iframe");
+  fr.className = "plugframe"; fr.title = p.adds.page.title;
+  fr.setAttribute("sandbox", "allow-scripts"); fr.setAttribute("allow", "fullscreen; autoplay"); fr.allowFullscreen = true;
+  fr.src = `/plugins/${p.id}/${p.adds.page.html}?v=${encodeURIComponent(p.version)}`;
+  sec.appendChild(fr);
+  PLUG_FRAMES.set(fr.contentWindow, { p, subs: new Set(), fr });
+}
+async function plugBoot() {
+  try { plugList = (await get("/api/plugins")).plugins; } catch (e) { return; }
+  plugList.filter(p => p.status === "on" && p.adds.page).forEach(p => {
+    const k = plugKey(p.id), pg = p.adds.page;
+    PAGE[k] = [pg.title, pg.description || ""];
+    const sec = document.createElement("section");
+    sec.className = "card span12 plugpage"; sec.dataset.page = k; sec.hidden = true;
+    document.querySelector('[data-page="plugins"]').before(sec);
+    PLUG_PAGES[k] = () => plugPage(p);
+    const hs = document.querySelector(`.side [data-hubsub="${pg.hub}"]`);
+    if (hs) hs.insertAdjacentHTML("beforeend", `<a href="#/${k}" data-route="${k}">${pg.icon ? `<img class="plugico" src="/plugins/${esc(p.id)}/${esc(pg.icon)}?v=${encodeURIComponent(p.version)}" alt="">` : `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg>`}<span>${esc(pg.title)}</span></a>`);
+  });
+  if (PLUG_PAGES[(location.hash.match(/^#\/(\w+)/) || [])[1]]) route();
+  plugBtnsRender();
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-plugopen]"); if (!b) return;
+  const p = (plugList || []).find(x => x.id === b.dataset.plugopen); if (!p) return;
+  location.hash = "#/" + plugKey(p.id);
+  if (!b.dataset.plugnofs && p.adds.playerButton && p.adds.playerButton.fullscreen) setTimeout(() => { const s = document.querySelector(`[data-page="${plugKey(p.id)}"]`); s && s.requestFullscreen && s.requestFullscreen().catch(() => {}); }, 60);
+});
+window.addEventListener("message", async e => {
+  const f = PLUG_FRAMES.get(e.source), m = e.data || {};
+  if (!f || !m.ark || !m.id) return;
+  const p = f.p, a = m.args || {}, reply = (result, error) => { try { e.source.postMessage({ ark: 1, reply: m.id, result, error }, "*"); } catch (er) {} };
+  const need = perm => { if (!plugCan(p, perm)) throw new Error(`${p.name} didn't ask for “${perm}”`); };
+  try {
+    const own = `/api/plugins/${p.id}/${encodeURIComponent(String(a.name || ""))}`;
+    switch (m.op) {
+      case "get": return reply(await get(own + (a.params ? "?" + new URLSearchParams(a.params) : "")));
+      case "post": return reply(await post(own, a.body || {}, { quiet: true }));
+      case "ask": return reply((await post("/api/plugins", { action: "ask", id: p.id, fn: a.fn, args: a.args }, { quiet: true })).result);
+      case "subscribe": f.subs.add(String(a.event)); return reply(true);
+      case "player": {
+        need("play");
+        const it = plugSafeItem(plQ[plI]), v = plEl();
+        if (a.do === "current") return reply(it && Object.assign({ t: v.currentTime, playing: !v.paused }, it));
+        if (!it) throw new Error("nothing is playing that a plugin can follow");
+        if (a.do === "play") await v.play(); else if (a.do === "pause") v.pause(); else if (a.do === "seek") v.currentTime = Math.max(0, +a.t || 0);
+        return reply(true);
+      }
+      case "toast": toast(`${p.name}: ${String(a.text || "").slice(0, 200)}`); return reply(true);
+      case "confirm": return reply(await ask(`${p.name}: ${String(a.msg || "").slice(0, 600)}`, a.ok ? { ok: String(a.ok).slice(0, 30) } : {}));
+      case "openSearch": location.hash = "#/search"; sq = { q: String(a.q || "") || undefined }; loadSearch(); return reply(true);
+      case "fullscreen": { const s = f.fr.closest("section"); await (s.requestFullscreen ? s.requestFullscreen() : Promise.reject(new Error("no full screen here"))); return reply(true); }
+      case "exitFullscreen": if (document.fullscreenElement) await document.exitFullscreen(); return reply(true);
+      case "close": if (document.fullscreenElement) await document.exitFullscreen(); history.length > 1 ? history.back() : (location.hash = "#/library"); return reply(true);
+      case "theme": { const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+        return reply({ dark: !matchMedia("(prefers-color-scheme: light)").matches || document.documentElement.dataset.theme === "dark", bg: v("--bg"), text: v("--ink"), panel: v("--panel"), muted: v("--muted"), accent: v("--accent"), line: v("--line"), font: getComputedStyle(document.body).fontFamily }); }
+      default: throw new Error("Arkstead doesn't offer “" + m.op + "”");
+    }
+  } catch (er) { reply(null, er.message || String(er)); }
+});
+async function loadPlugins() {
+  let r; try { r = await get("/api/plugins"); } catch (e) { $("#pgSum").textContent = e.message; return; }
+  const on = r.plugins.filter(p => p.status === "on").length;
+  $("#pgSum").textContent = r.plugins.length ? `${num(r.plugins.length)} plugin${r.plugins.length === 1 ? "" : "s"} · ${num(on)} on` : "No plugins yet";
+  const ST = { on: "On", off: "Off", unsigned: "Not from Arkstead: stays off for now", broken: "Can't be turned on" };
+  $("#pgList").innerHTML = r.plugins.map(p => `<div class="pgcard ${p.status === "on" ? "on" : ""}">
+    <div class="pghd"><b>${esc(p.name)}</b>${p.version ? `<span class="small muted">${esc(p.version)}</span>` : ""}<span class="chip">${p.from === "arkstead" ? "Comes with Arkstead" : "Added by you"}</span><span class="chip ${p.status === "on" ? "good" : p.status === "off" ? "" : "warn"}">${ST[p.status] || p.status}</span>${p.asks_more ? `<span class="chip warn">Asks for more</span>` : ""}</div>
+    ${p.description ? `<div class="small">${esc(p.description)}</div>` : ""}
+    ${p.permissions.length ? `<div class="small muted">It can:<ul>${p.permissions.map(x => `<li class="${x.new ? "new" : ""}">${esc(x.text)}${x.new ? " (asks for this now: not allowed until you approve)" : ""}</li>`).join("")}</ul></div>` : `<div class="small muted">It asks for no permissions.</div>`}
+    ${p.network.length ? `<div class="small muted">Sites it reaches: ${p.network.map(esc).join(", ")}</div>` : ""}
+    ${p.server ? `<div class="small muted">Part of it runs on this Mac in its own walled-off process${p.status === "on" ? p.running ? (p.sandboxed ? " (running, sandboxed)" : " (running)") : " (not running)" : ""}.</div>` : ""}
+    ${p.problem ? `<div class="small" style="color:var(--bad)">${esc(p.problem)}</div>` : ""}${p.error ? `<div class="small" style="color:var(--bad)">${esc(p.error)}</div>` : ""}
+    <div class="pgact">${p.status === "on" ? `${p.adds.page ? `<button class="small" data-plugopen="${esc(p.id)}" data-plugnofs="1">Open</button>` : ""}${p.asks_more ? `<button class="small primary" data-pgon="${esc(p.id)}">Approve…</button>` : ""}<button class="small" data-pgoff="${esc(p.id)}">Turn off</button>` : p.status === "off" ? `<button class="small primary" data-pgon="${esc(p.id)}">Turn on…</button>` : ""}${p.since && p.status === "on" ? `<span class="small muted">On since ${esc(p.since.slice(0, 10))}</span>` : ""}</div></div>`).join("")
+    || `<p class="muted small">No plugins yet.</p>`;
+}
+document.addEventListener("click", async e => {
+  const on = e.target.closest("[data-pgon]"), off = e.target.closest("[data-pgoff]");
+  if (!on && !off) return;
+  const id = (on || off).dataset[on ? "pgon" : "pgoff"];
+  const r = await get("/api/plugins"), p = r.plugins.find(x => x.id === id); if (!p) return;
+  if (on && !(await ask(`${p.asks_more ? "Let" : "Turn on"} ${p.name}${p.asks_more ? " use more" : ""}?\n\n${p.permissions.length ? "It will be able to:\n" + p.permissions.map(x => "• " + x.text + (x.new ? " (new)" : "")).join("\n") : "It asks for no permissions."}${p.server ? "\n\nPart of it runs on this Mac, in its own walled-off process." : ""}\n\nIt never sees your private folder and can't change the archive. You can turn it off here at any time.`, { ok: p.asks_more ? "Approve" : "Turn on" }))) return;
+  if (off && !(await ask(`Turn off ${p.name}?\n\nIts page and buttons go away and anything of it that runs stops. What it saved stays, for when you turn it on again.`, { ok: "Turn off" }))) return;
+  try { await post("/api/plugins", { action: on ? "on" : "off", id }); } catch (er) { return alert(er.message); }
+  await loadPlugins();
+  if (await ask(on ? `${p.name} is on. Reload Arkstead now to add it to the page?` : `${p.name} is off. Reload Arkstead now to take it out of the page?`, { ok: "Reload", cancel: "Later" })) location.reload();
+});
+$("#pgAgain").onclick = () => loadPlugins();
+$("#pgReveal").onclick = () => post("/api/plugins", { action: "reveal" }).catch(e => alert(e.message));
+plugBoot();
 </script>
 </body>
 </html>
