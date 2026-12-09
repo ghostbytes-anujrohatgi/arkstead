@@ -1020,6 +1020,8 @@ button,.btnlike{white-space:nowrap}
 .gtile .gfav{position:absolute;left:6px;top:6px;width:22px;height:22px;border-radius:7px;background:rgba(0,0,0,.6);color:var(--warn);display:flex;align-items:center;justify-content:center}
 .gtile .gfav svg{width:15px;height:15px;stroke:currentColor;fill:currentColor;stroke-width:1.6}.gtile .gfav.devil{color:#c9a3ff}.gtile .gfav.devil svg{fill:none}
 .albfav{color:var(--warn);font-size:12px;font-weight:700;margin-left:4px}
+.mkb{display:inline-flex;align-items:center;gap:3px;vertical-align:-2px;margin-left:5px;font-size:12px;font-weight:700;color:var(--bad)}.mkb svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}.mkb.tired{color:#9fb3ff}
+.gtile .gmk{position:absolute;right:6px;top:6px;display:flex;gap:3px}.gtile .gmk .mkb{margin:0;width:22px;height:22px;border-radius:7px;background:rgba(0,0,0,.6);justify-content:center}
 .ghostsvg{width:14px;height:14px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .albhave{display:inline-flex;align-items:center;gap:4px}
 .altracks tr.ghostrow td{color:var(--muted)}.altracks tr.ghostrow b{font-weight:600;font-style:italic}
@@ -2313,6 +2315,8 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
       <h3>Year</h3><div class="rng"><input id="sYearMin" type="number" placeholder="from"><span class="muted">–</span><input id="sYearMax" type="number" placeholder="to"></div>
       <h3>Other</h3>
       <label><input type="checkbox" id="sFav"> ★ Favorites only</label>
+      <label title="Songs, videos or photos you marked Disliked: they stay in the archive and in Find"><input type="checkbox" id="sMarkDis"> Disliked</label>
+      <label title="Things you're tired of: on a 30-day break from players and cassettes"><input type="checkbox" id="sMarkTired"> Tired of (on a break)</label>
       <label title="Special handling: NSFW is left out of search unless you include it"><input type="checkbox" id="sNsfw"> Include NSFW <span class="n" id="sNsfwN"></span></label>
     </aside>
     <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
@@ -4797,7 +4801,7 @@ let FAV = new Set();
 async function favLoad() { try { FAV = new Set((await get("/api/favorites")).paths); } catch (e) {} marksLoad(); }
 // Dislike (for good) and Tired (a 30-day break): player and cassette syncs leave these songs off. Nothing is deleted.
 let MARKS = { dis: new Set(), tired: new Map(), days: 30 };
-async function marksLoad() { try { const r = await get("/api/marks"); MARKS = { dis: new Set(r.dislike), tired: new Map(Object.entries(r.tired)), days: r.days }; markPaint(); } catch (e) {} }
+async function marksLoad() { try { const r = await get("/api/marks"); MARKS = { dis: new Set(r.dislike), tired: new Map(Object.entries(r.tired)), days: r.days }; markPaint(); if (MARKS.dis.size || MARKS.tired.size) markRedraw(); } catch (e) {} }
 const DIS_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 14V3H7.5a2 2 0 0 0-2 1.6L4 12a2 2 0 0 0 2 2.4h5l-1 4.6a1.9 1.9 0 0 0 3.5 1.3L17 14z"/><path d="M17 3h3v11h-3"/></svg>`;
 const TIRED_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><path d="M15 3h4l-4 5h4"/></svg>`;
 const markTitle = (k, p) => k === "dislike" ? (MARKS.dis.has(p) ? "Disliked: left off players and cassettes. Tap to undo." : "Dislike: leave it off players and cassettes")
@@ -4807,15 +4811,42 @@ function markBtns(path, label) {
   return ["dislike", "tired"].map(k => { const on = k === "dislike" ? MARKS.dis.has(path) : MARKS.tired.has(path);
     return `<button class="favb markb ${k} ${on ? "on" : ""}" data-mark="${k}" data-mpath="${esc(path)}" aria-pressed="${on}" title="${esc(markTitle(k, path))}" aria-label="${k === "dislike" ? "Dislike" : "Tired of it"}${label ? " " + esc(label) : ""}">${k === "dislike" ? DIS_SVG : TIRED_SVG}</button>`; }).join("");
 }
+// A small "disliked" / "tired" sign beside a name, so marked songs, videos and photos are easy to spot in every list
+function markBadgeIn(p) {
+  if (MARKS.dis.has(p)) return `<span class="mkb dis" title="Disliked: left off players and cassettes" role="img" aria-label="Disliked">${DIS_SVG}</span>`;
+  if (MARKS.tired.has(p)) return `<span class="mkb tired" title="${esc(markTitle("tired", p))}" role="img" aria-label="Tired of it">${TIRED_SVG}</span>`;
+  return "";
+}
+const markBadge = p => p ? `<span class="mkslot" data-mkslot="${esc(p)}">${markBadgeIn(p)}</span>` : "";
+// The same for an album or folder: how many of its files are disliked or on a break
+function markCountBadge(d, t) {
+  return (d ? `<span class="mkb dis" title="${num(d)} disliked song${d === 1 ? "" : "s"}, left off players and cassettes">${DIS_SVG}${num(d)}</span>` : "")
+    + (t ? `<span class="mkb tired" title="${num(t)} song${t === 1 ? "" : "s"} on a ${MARKS.days}-day break">${TIRED_SVG}${num(t)}</span>` : "");
+}
+function markCounts(folder) {
+  const pre = String(folder || "").replace(/\/$/, "") + "/"; let d = 0, t = 0;
+  if (pre === "/") return { d, t };
+  MARKS.dis.forEach(p => { if (p.startsWith(pre)) d++; }); MARKS.tired.forEach((u, p) => { if (p.startsWith(pre)) t++; });
+  return { d, t };
+}
 function markPaint() {
   document.querySelectorAll("[data-mark]").forEach(b => { const p = b.dataset.mpath, k = b.dataset.mark, on = k === "dislike" ? MARKS.dis.has(p) : MARKS.tired.has(p);
     b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.title = markTitle(k, p); });
+  document.querySelectorAll("[data-mkslot]").forEach(x => { x.innerHTML = markBadgeIn(x.dataset.mkslot); });
 }
+function markRedraw() {      // a list filtered to Disliked / Tired follows a change straight away (badges update in place)
+  clearTimeout(markRedraw.t); markRedraw.t = setTimeout(() => {
+    if (curPage === "songs") { if (lsF.mark) renderLibSongs(); }
+    else if (curPage === "search") { if (sq.mark && sq.mark.length) loadSearch(); else if (sRes && (sq.group || "album") === "album") renderResults(); }
+    else if (!!LIB_ALIAS[curPage] && (libTab === "photos" || libTab === "videos")) { if (gal.mark) renderGallery(); }
+    else if (!!LIB_ALIAS[curPage] && libTab === "music" && lib && libShelf !== "unknown") renderLibrary();
+  }, 300); }
 async function markSet(body, mark) {
   const r = await post("/api/marks", { ...body, mark });
   (body.paths || []).forEach(p => { if (mark === "clear") { MARKS.dis.delete(p); MARKS.tired.delete(p); }
     else if (mark === "dislike") { MARKS.dis.add(p); MARKS.tired.delete(p); } else { MARKS.tired.set(p, r.until); MARKS.dis.delete(p); } });
   if (!body.paths) await marksLoad(); else markPaint();
+  markRedraw();
   return r;
 }
 document.addEventListener("click", e => {
@@ -4891,13 +4922,13 @@ function renderLibrary() {
   }
   // Two kinds of filter, one pick each, combined: Shelf (where it lives) × Needs attention (what's wrong with it).
   // Unknown songs (identified with no album + not named yet) and Virtual CDs are places of their own, so they don't combine.
-  const SHELVES = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["fav", "★ Favorites"], ["ghost", "Complete your albums"], ["unknown", "Unknown songs"], ["virtual", "Virtual CDs"]];
+  const SHELVES = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["fav", "★ Favorites"], ["marked", "With disliked or tired songs"], ["ghost", "Complete your albums"], ["unknown", "Unknown songs"], ["virtual", "Virtual CDs"]];
   const NEEDS = [["rebuy", "Low bitrate"], ["nocover", "No cover"], ["unid", "Unidentified"], ["twice", "On two shelves"], ["burned", "Burned from MP3s"]];
   const ALONE = { floating: 1, virtual: 1, unknown: 1 };
   if (libShelf === "floating") libShelf = "unknown";       // older links: Floating songs is now part of Unknown songs
   if (NEEDS.some(([k]) => k === libShelf) && !ALONE[libShelf]) { libNeed = libShelf; libShelf = ""; }   // older links set a need as the shelf
   if (ALONE[libShelf]) libNeed = "";
-  const twin = libTwins(lib.albums), special = { nocover: a => !a.cover && !unid(a) && !/^_/.test(a.artist || ""), twice: a => twin.has(a.path), fav: a => a.favs > 0, ghost: a => a.of && a.have < a.of, burned: a => a.burned };
+  const twin = libTwins(lib.albums), special = { nocover: a => !a.cover && !unid(a) && !/^_/.test(a.artist || ""), twice: a => twin.has(a.path), fav: a => a.favs > 0, marked: a => { const m = markCounts(a.path); return m.d + m.t > 0; }, ghost: a => a.of && a.have < a.of, burned: a => a.burned };
   const unid = a => !a.artist || /^_/.test(a.artist) || /\/_unidentified(\/|$)/i.test(a.path) || /^(unknown|various unknown|untitled|audio cd|track \d)/i.test(a.artist) || /^(unknown|untitled|audio cd|cd-\d{3,})/i.test(a.album || "");
   // songs with no album live in <Artist>/Floating songs: one folder per artist, so they'd show as dozens of "Floating songs" albums.
   // They're kept off the album shelves and shown together under their own shelf (one card in All).
@@ -4962,7 +4993,7 @@ function renderLibrary() {
     const ini = esc(nm.split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase());
     const art = a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : ini;
     return `<div class="album" title="${esc(a.path)}" data-album="${esc(a.path)}" tabindex="0" role="button" aria-label="${esc(a.album)} by ${esc(a.artist)} — show tracks"><div class="aact">${a.cover ? "" : `<button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}" title="Find a cover online" aria-label="Find a cover for ${esc(a.album)}">🖼</button>`}${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div><div class="art" style="${a.cover ? "" : `background:linear-gradient(135deg,hsl(${hue(nm)} 50% 36%),hsl(${hue(nm) + 25} 55% 18%))`}">${art}</div>
-      ${libShelf === "floating" ? `<b>${esc(a.artist)}</b><div class="small muted">${num(a.tracks)} floating song${a.tracks === 1 ? "" : "s"}` : `<b>${esc(a.album)}</b><div class="small muted">${artistLink(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks`}${a.favs ? `<span class="albfav" title="${num(a.favs)} favorite song${a.favs === 1 ? "" : "s"}">★ ${num(a.favs)}</span>` : ""}</div><div style="margin-top:6px">${badge}${a.burned ? ` <span class="chip warn" title="This CD was most likely burned from MP3s: its sound is cut off like an MP3's">from MP3s</span>` : ""}${a.of && a.have < a.of ? ` <span class="chip albhave" title="${num(a.of - a.have)} ghost song${a.of - a.have === 1 ? "" : "s"}: on the album, not in your archive">${GHOST_SVG}${num(a.have)} of ${num(a.of)}</span>` : ""}${libNeed === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libNeed === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
+      ${libShelf === "floating" ? `<b>${esc(a.artist)}</b><div class="small muted">${num(a.tracks)} floating song${a.tracks === 1 ? "" : "s"}` : `<b>${esc(a.album)}</b><div class="small muted">${artistLink(a.artist)}${a.year ? " · " + esc(a.year) : ""} · ${num(a.tracks)} tracks`}${a.favs ? `<span class="albfav" title="${num(a.favs)} favorite song${a.favs === 1 ? "" : "s"}">★ ${num(a.favs)}</span>` : ""}${(m => markCountBadge(m.d, m.t))(markCounts(a.path))}</div><div style="margin-top:6px">${badge}${a.burned ? ` <span class="chip warn" title="This CD was most likely burned from MP3s: its sound is cut off like an MP3's">from MP3s</span>` : ""}${a.of && a.have < a.of ? ` <span class="chip albhave" title="${num(a.of - a.have)} ghost song${a.of - a.have === 1 ? "" : "s"}: on the album, not in your archive">${GHOST_SVG}${num(a.have)} of ${num(a.of)}</span>` : ""}${libNeed === "twice" ? ` <span class="chip">${esc(a.shelf)}</span>` : ""}${!a.cover && libNeed === "nocover" ? ` <button class="small" data-ocfind="${esc(a.path)}" data-ocartist="${esc(a.artist || "")}" data-ocalbum="${esc(a.album || "")}">Find cover</button>` : ""}</div></div>`;
   }).join("");
   if (!al.length) $("#libGrid").innerHTML = `<p class="muted">No albums match.</p>`;
 }
@@ -5206,15 +5237,16 @@ $("#libSelect").onclick = () => {
 
 // ---------- Library · Songs (every track, from the search index) ----------
 let lsSort = "added", lsRows = [], lsNext = 0, lsRes = null, lsSeq = 0, lsF = {};
-const LS_QUICK = [["recent", 30, "Added in the last 30 days"], ["fav", 1, "★ Favorites"], ["quality", "hires", "Hi-Res"], ["quality", "lossless", "CD quality"], ["quality", "low", "Low bitrate"]];
+const LS_QUICK = [["recent", 30, "Added in the last 30 days"], ["fav", 1, "★ Favorites"], ["quality", "hires", "Hi-Res"], ["quality", "lossless", "CD quality"], ["quality", "low", "Low bitrate"], ["mark", "dislike", "Disliked"], ["mark", "tired", "Tired of"]];
 try { lsF = JSON.parse(localStorage.getItem("lsF") || "{}"); } catch (e) {}
-const LF_LAB = { recent: "Added", title_q: "Title", artist_q: "Artist", album_q: "Album", folder_q: "Folder", format: "Format", quality: "Quality", fav: "★ Favorites" };
+const LF_LAB = { recent: "Added", title_q: "Title", artist_q: "Artist", album_q: "Album", folder_q: "Folder", format: "Format", quality: "Quality", fav: "★ Favorites", mark: "Marked" };
+const MARK_LAB = { dislike: "Disliked", tired: "Tired of (on a break)" };
 function lfQuery() {
   const q = {};
   for (const [k, v] of Object.entries(lsF)) {
     if (v === "" || v == null || v === false) continue;
     if (k === "recent") q.added_min = new Date(Date.now() - v * 864e5).toISOString().slice(0, 10);
-    else if (k === "format" || k === "quality") q[k] = [v]; else q[k] = v;
+    else if (k === "format" || k === "quality" || k === "mark") q[k] = [v]; else q[k] = v;
   }
   return q;
 }
@@ -5223,7 +5255,7 @@ function lfSync() {
   const act = Object.entries(lsF).filter(([, v]) => v !== "" && v != null && v !== false);
   const pairs = [["year_min", "year_max", "Year"], ["len_min", "len_max", "Length", " min"], ["size_min", "size_max", "Size", " MB"], ["added_min", "added_max", "File date"]];
   const chips = [];
-  act.forEach(([k, v]) => { if (LF_LAB[k]) chips.push([k, k === "fav" ? LF_LAB[k] : k === "recent" ? `Added in the last ${v} days` : `${LF_LAB[k]}: ${k === "quality" ? (QLAB[v] || v) : k === "format" ? String(v).toUpperCase() : v}`]); });
+  act.forEach(([k, v]) => { if (LF_LAB[k]) chips.push([k, k === "fav" ? LF_LAB[k] : k === "mark" ? MARK_LAB[v] || v : k === "recent" ? `Added in the last ${v} days` : `${LF_LAB[k]}: ${k === "quality" ? (QLAB[v] || v) : k === "format" ? String(v).toUpperCase() : v}`]); });
   pairs.forEach(([a, b, l, u]) => { if (lsF[a] || lsF[b]) chips.push([a + "," + b, `${l}: ${lsF[a] || "…"}–${lsF[b] || "…"}${u || ""}`]); });
   $("#lfChips").innerHTML = chips.map(([k, t]) => `<span class="fchip"><b>${esc(t)}</b><button data-lfrm="${k}" aria-label="Remove ${esc(t)}">×</button></span>`).join("");
   $("#lfToggle").textContent = chips.length ? `⚲ More filters · ${chips.length}` : "⚲ More filters";
@@ -5483,7 +5515,7 @@ async function renderLibSongs(more) {
     <span class="lsq" role="group" aria-label="Quick filters">${LS_QUICK.map(([k, v, t]) => { const on = k === "fav" ? !!lsF.fav : lsF[k] == v; return `<button class="chip ${on ? "on" : ""}" data-lsq="${k}|${v}" aria-pressed="${on}">${t}</button>`; }).join("")}</span>
     <label class="small" style="display:inline-flex;gap:6px;align-items:center" title="A song you have more than once is listed once, as its best copy (that's the one that plays)"><input type="checkbox" id="lsAll" ${lsAllCopies ? "checked" : ""}> Every copy${!lsAllCopies && lsRows.some(t => t.copies) ? " (×N = you have copies)" : ""}</label></div>
     <div class="tablewrap" style="max-height:none"><table class="libt songt"><thead><tr>${th("name", "Song")}${th("", "Artist")}${th("", "Album", "hide-sm")}${hasYear ? th("year", "Year", "hide-sm") : ""}${th("quality", "Quality")}${th("length", "Length", "num")}${th("added", "Added", "hide-sm")}<th></th></tr></thead><tbody>
-    ${lsRows.map(t => `<tr><td><b>${esc(t.title || t.name)}</b>${t.copies ? ` <span class="stkb best" title="You have ${t.copies} copies; this is the best one">×${t.copies}</span>` : ""}</td><td class="art">${artistLink(t.artist)}</td><td class="hide-sm alb">${lsAlbumCell(t)}</td>
+    ${lsRows.map(t => `<tr><td><b>${esc(t.title || t.name)}</b>${markBadge(t.path)}${t.copies ? ` <span class="stkb best" title="You have ${t.copies} copies; this is the best one">×${t.copies}</span>` : ""}</td><td class="art">${artistLink(t.artist)}</td><td class="hide-sm alb">${lsAlbumCell(t)}</td>
       ${hasYear ? `<td class="hide-sm mono">${esc(t.year || "")}</td>` : ""}<td><span class="chip ${QCLS[t.quality] || ""}">${esc(fq(t))}</span></td><td class="num mono">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="hide-sm small muted">${(t.added || t.mtime) ? new Date((t.added || t.mtime) * 1000).toISOString().slice(0, 10) : ""}</td>
       <td><div class="acts">${playBtn(t.path, t.title || t.name)}${favBtn(t.path, t.nsfw, t.title || t.name)}${lsMore(t)}</div></td></tr>`).join("")}</tbody></table></div>
@@ -5565,7 +5597,7 @@ async function renderGallery(more) {
   let mode = libLayout();
   document.querySelectorAll("#libMode button").forEach(b => { b.classList.toggle("on", b.dataset.mode === mode); b.setAttribute("aria-pressed", b.dataset.mode === mode); });
   $("#libGrid").classList.add("tableview");
-  const qs = new URLSearchParams({ type: kind, q: $("#libQ").value.trim(), year: gal.year, month: gal.month, ext: gal.ext, sort: gal.sort, offset: more ? galNext : 0, limit: 240, nsfw: nsfwTab ? "1" : "", fav: gal.fav ? "1" : "" });
+  const qs = new URLSearchParams({ type: kind, q: $("#libQ").value.trim(), year: gal.year, month: gal.month, ext: gal.ext, sort: gal.sort, offset: more ? galNext : 0, limit: 240, nsfw: nsfwTab ? "1" : "", fav: gal.fav ? "1" : "", mark: nsfwTab ? "" : gal.mark || "" });
   if (!FAV.size) await favLoad();
   if (!more) $("#libGrid").innerHTML = `<p class="muted">Loading…</p>`;
   const r = await get("/api/gallery?" + qs);
@@ -5574,7 +5606,7 @@ async function renderGallery(more) {
   galRes = r; galRows = more ? galRows.concat(r.rows) : r.rows; galNext = r.next ?? galRows.length;
   const chip = (attr, v, label, on) => `<button class="chip ${on ? "on" : ""}" data-${attr}="${esc(v)}">${label}</button>`;
   $("#libShelves").innerHTML = (nsfwTab ? chip("gk", "photo", "Photos", kind === "photo") + chip("gk", "video", "Videos", kind === "video") + chip("gk", "folder", "Folders", false) : "")
-    + `<button class="chip ${gal.fav ? "on" : ""}" data-gfav="1" aria-pressed="${!!gal.fav}" style="display:inline-flex;align-items:center;gap:5px"><span class="favb ${nsfwTab ? "devil" : ""} on" style="width:16px;height:16px;pointer-events:none">${nsfwTab ? DEVIL_SVG : STAR_SVG}</span>${nsfwTab ? "Devil favorites" : "Favorites"}</button><span style="width:100%"></span>` + chip("gy", "", "All years", !gal.year) + r.years.map(([y, n]) => chip("gy", y, `${esc(y)} · ${num(n)}`, gal.year === y)).join("")
+    + `<button class="chip ${gal.fav ? "on" : ""}" data-gfav="1" aria-pressed="${!!gal.fav}" style="display:inline-flex;align-items:center;gap:5px"><span class="favb ${nsfwTab ? "devil" : ""} on" style="width:16px;height:16px;pointer-events:none">${nsfwTab ? DEVIL_SVG : STAR_SVG}</span>${nsfwTab ? "Devil favorites" : "Favorites"}</button>${nsfwTab ? "" : [["dislike", "Disliked", DIS_SVG], ["tired", "Tired of", TIRED_SVG]].map(([k, t, ic]) => `<button class="chip ${gal.mark === k ? "on" : ""}" data-gmark="${k}" aria-pressed="${gal.mark === k}" style="display:inline-flex;align-items:center;gap:5px"><span class="mkb ${k === "tired" ? "tired" : "dis"}" style="margin:0">${ic}</span>${t}</button>`).join("")}<span style="width:100%"></span>` + chip("gy", "", "All years", !gal.year) + r.years.map(([y, n]) => chip("gy", y, `${esc(y)} · ${num(n)}`, gal.year === y)).join("")
     + (r.months.length > 1 ? `<span style="width:100%"></span>` + chip("gm", "", "Whole year", !gal.month) + r.months.map(([m, n]) => chip("gm", +m, `${MONTHS[+m] || m} · ${num(n)}`, +gal.month === +m)).join("") : "");
   const bar = (hideN ? `<div class="small" style="color:#c9a3ff;margin-bottom:8px">“Hide NSFW names” is on, so previews are blurred and names hidden. Untick it at the top of the page to see them.</div>` : "") + `<div class="gbar"><span class="small muted">${num(r.matched)} ${kind === "photo" ? "photos" : "videos"} · ${fmt(r.size)}${r.duration ? " · " + fmtDur(r.duration) : ""}</span><span style="flex:1"></span>
     ${r.exts.length > 1 ? `<select id="galExt" aria-label="File type"><option value="">All types</option>${r.exts.map(([x, n]) => `<option value="${esc(x)}" ${gal.ext === x ? "selected" : ""}>${esc(x.toUpperCase())}${x === "orf" || x === "cr2" || x === "nef" || x === "arw" || x === "dng" ? " (camera RAW)" : ""} · ${num(n)}</option>`).join("")}</select>` : ""}
@@ -5584,16 +5616,16 @@ async function renderGallery(more) {
   if (!galRows.length) body = `<p class="muted">Nothing matches.</p>`;
   else if (mode === "table") {
     body = `<div class="tablewrap" style="max-height:none"><table class="libt"><thead><tr><th style="width:56px"></th><th>Name</th><th>Date</th><th class="hide-sm">Type</th>${kind === "video" ? `<th class="num">Length</th>` : `<th class="hide-sm">Size (px)</th>`}<th class="num">File size</th><th></th></tr></thead><tbody>
-      ${galRows.map((x, i) => `<tr class="gtrow ${galPick && galPick.has(x.path) ? "picked" : ""}" data-glbrow="${i}" tabindex="0"><td>${galPick ? `<input type="checkbox" aria-label="Select" ${galPick.has(x.path) ? "checked" : ""} style="margin-right:6px;pointer-events:none">` : ""}<img class="sthumb ${hideN ? "blur" : ""}" loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}${nq}" data-glb="${i}"></td><td class="${hideN ? "blur" : ""}"><b>${esc(x.name)}</b><div class="path muted">${esc(x.folder)}</div></td><td>${esc(x.date || x.year || "")}</td>
+      ${galRows.map((x, i) => `<tr class="gtrow ${galPick && galPick.has(x.path) ? "picked" : ""}" data-glbrow="${i}" tabindex="0"><td>${galPick ? `<input type="checkbox" aria-label="Select" ${galPick.has(x.path) ? "checked" : ""} style="margin-right:6px;pointer-events:none">` : ""}<img class="sthumb ${hideN ? "blur" : ""}" loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}${nq}" data-glb="${i}"></td><td class="${hideN ? "blur" : ""}"><b>${esc(x.name)}</b>${nsfwTab ? "" : markBadge(x.path)}<div class="path muted">${esc(x.folder)}</div></td><td>${esc(x.date || x.year || "")}</td>
         <td class="hide-sm">${esc((x.ext || "").toUpperCase())}</td>${kind === "video" ? `<td class="num mono">${x.duration ? fmtDur(x.duration) : ""}</td>` : `<td class="hide-sm mono small">${x.width ? x.width + "×" + x.height : ""}</td>`}
-        <td class="num mono">${fmt(x.size)}</td><td><div class="acts">${favBtn(x.path, nsfwTab)}<button class="small" data-nsfwone="${esc(x.path)}" title="${nsfwTab ? "Not NSFW: move it to Photos or Videos" : "Move it into the NSFW folder"}">${nsfwTab ? "Not NSFW" : "NSFW"}</button>${finderBtn(x.path)}<button class="ib trashb" data-trash="${esc(x.path)}" title="Move to Trash" aria-label="Move to Trash"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg></button></div></td></tr>`).join("")}</tbody></table></div>`;
+        <td class="num mono">${fmt(x.size)}</td><td><div class="acts">${favBtn(x.path, nsfwTab)}${nsfwTab ? "" : markBtns(x.path, x.name)}<button class="small" data-nsfwone="${esc(x.path)}" title="${nsfwTab ? "Not NSFW: move it to Photos or Videos" : "Move it into the NSFW folder"}">${nsfwTab ? "Not NSFW" : "NSFW"}</button>${finderBtn(x.path)}<button class="ib trashb" data-trash="${esc(x.path)}" title="Move to Trash" aria-label="Move to Trash"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg></button></div></td></tr>`).join("")}</tbody></table></div>`;
   } else {
     let last = null, h = "";
     galRows.forEach((x, i) => {
       const day = gal.sort === "new" || gal.sort === "old" ? (x.date || x.year || "").slice(0, 10) : null;
       if (day !== null && day !== last) { const n = galRows.filter(y => (y.date || y.year || "").slice(0, 10) === day).length; h += `<div class="ghead">${esc(niceDate(day))}<span class="small muted">${n}</span></div>`; last = day; }
       const raw = /^(orf|cr2|cr3|nef|arw|dng|rw2|raf)$/.test(x.ext || "");
-      h += `<button class="gtile ${galPick && galPick.has(x.path) ? "picked" : ""}" data-glb="${i}" title="${hideN ? "" : esc(x.name) + " · "}${esc(x.date || "")}" aria-label="${hideN ? "NSFW item" : esc(x.name)}, ${esc(niceDate(x.date))}"><img loading="lazy" alt="" class="${hideN ? "blur" : ""}" style="${hideN ? "filter:blur(18px)" : ""}" src="/api/thumb?path=${encodeURIComponent(x.path)}${nq}">${raw ? `<span class="graw">RAW</span>` : ""}${FAV.has(x.path) ? `<span class="gfav ${nsfwTab ? "devil" : ""}" aria-label="favorite">${nsfwTab ? DEVIL_SVG : STAR_SVG}</span>` : ""}${x.duration ? `<span class="gdur">${fmtDur(x.duration)}</span>` : kind === "video" ? `<span class="gdur">▶</span>` : ""}</button>`;
+      h += `<button class="gtile ${galPick && galPick.has(x.path) ? "picked" : ""}" data-glb="${i}" title="${hideN ? "" : esc(x.name) + " · "}${esc(x.date || "")}" aria-label="${hideN ? "NSFW item" : esc(x.name)}, ${esc(niceDate(x.date))}"><img loading="lazy" alt="" class="${hideN ? "blur" : ""}" style="${hideN ? "filter:blur(18px)" : ""}" src="/api/thumb?path=${encodeURIComponent(x.path)}${nq}">${raw ? `<span class="graw">RAW</span>` : ""}${FAV.has(x.path) ? `<span class="gfav ${nsfwTab ? "devil" : ""}" aria-label="favorite">${nsfwTab ? DEVIL_SVG : STAR_SVG}</span>` : ""}${nsfwTab ? "" : `<span class="gmk">${markBadge(x.path)}</span>`}${x.duration ? `<span class="gdur">${fmtDur(x.duration)}</span>` : kind === "video" ? `<span class="gdur">▶</span>` : ""}</button>`;
     });
     body = `<div class="gtiles">${h}</div>`;
   }
@@ -5669,6 +5701,7 @@ document.addEventListener("keydown", e => {
 document.addEventListener("click", e => {
   const gk = e.target.closest("[data-gk]"); if (gk) { gal.nkind = gk.dataset.gk; return renderGallery(); }
   if (e.target.closest("[data-gfav]")) { gal.fav = !gal.fav; return renderGallery(); }
+  const gm = e.target.closest("[data-gmark]"); if (gm) { gal.mark = gal.mark === gm.dataset.gmark ? "" : gm.dataset.gmark; return renderGallery(); }
   const y = e.target.closest("[data-gy]"); if (y) { gal.year = y.dataset.gy; gal.month = ""; return renderGallery(); }
   const m = e.target.closest("[data-gm]"); if (m) { gal.month = m.dataset.gm; return renderGallery(); }
   if (e.target.id === "galMore") { e.target.disabled = true; return renderGallery(true); }
@@ -5790,7 +5823,7 @@ function lbShow() {
     : `<img alt="${esc(x.name)}" src="${(lbFs() || lbImm()) && LB_WEB_IMG.test(x.ext || "") ? "/api/play?path=" + encodeURIComponent(x.path) : "/api/thumb?path=" + encodeURIComponent(x.path) + "&s=1600" + nq}">`)
     + (lbI > 0 ? `<button class="lbnav" style="left:10px" id="lbPrev" aria-label="Previous">‹</button>` : "") + (lbI < lbList.length - 1 ? `<button class="lbnav" style="right:10px" id="lbNext" aria-label="Next">›</button>` : "");
   $("#lbDock").hidden = !vid;
-  $("#lbFavWrap").innerHTML = favBtn(x.path, x.nsfw, x.name).replace('class="favb', 'class="ib favb');
+  $("#lbFavWrap").innerHTML = favBtn(x.path, x.nsfw, x.name).replace('class="favb', 'class="ib favb') + (x.nsfw ? "" : markBtns(x.path, x.name).replaceAll('class="favb', 'class="ib favb'));
   $("#lbTitle").textContent = x.name;
   const isN = (x.path || "").startsWith("NSFW/");
   $("#lbNsfw").hidden = /^Music\//.test(x.path || "");
@@ -6972,6 +7005,7 @@ function syncInputs() {
   [["#sLenMin", "len_min"], ["#sLenMax", "len_max"], ["#sSizeMin", "size_min"], ["#sSizeMax", "size_max"], ["#sYearMin", "year_min"], ["#sYearMax", "year_max"]]
     .forEach(([id, k]) => $(id).value = sq[k] ?? "");
   $("#sFav").checked = !!sq.fav; $("#sNsfw").checked = !!sq.nsfw;
+  $("#sMarkDis").checked = (sq.mark || []).includes("dislike"); $("#sMarkTired").checked = (sq.mark || []).includes("tired");
 }
 function renderChips() {
   const ch = [];
@@ -6982,6 +7016,7 @@ function renderChips() {
   [["title_q", "Title has"], ["artist_q", "Artist has"], ["album_q", "Album has"], ["folder_q", "Folder has"]].forEach(([k, l]) => { if (sq[k]) ch.push([l, sq[k], k]); });
   if (sq.added_min || sq.added_max) ch.push(["Added", `${sq.added_min || "…"} – ${sq.added_max || "…"}`, "added"]);
   if (sq.fav) ch.push(["", "★ Favorites", "fav"]);
+  (sq.mark || []).forEach(v => ch.push(["", MARK_LAB[v] || v, "mark", v]));
   if (sq.plays_min != null || sq.plays_max != null) ch.push(["Played", !+sq.plays_min && +sq.plays_max === 0 ? "never" : `${sq.plays_min || 0}–${sq.plays_max ?? "∞"} times`, "plays"]);
   if (sq.played_days) ch.push(["Played in the last", `${sq.played_days} days`, "played_days"]);
   if (sq.artist_is) ch.push(["Artist", sq.artist_is, "artist_is"]);
@@ -7005,7 +7040,9 @@ async function loadSearch(append) {
   if (!append) nyCount();
   if (!append) { sOff = 0; sSel.clear(); sAll = false; }
   syncInputs(); renderChips();
+  const seq = loadSearch.seq = (loadSearch.seq || 0) + 1;         // an older, slower answer must not replace a newer one
   const r = await get(`/api/search?offset=${sOff}&limit=100&p=${encodeURIComponent(JSON.stringify(sq))}`);
+  if (seq !== loadSearch.seq) return;
   sRes = r; sRows = append ? sRows.concat(r.rows) : r.rows; sOff = r.next ?? sRows.length;
   renderFacets(); renderResults();
   const ix = r.index || {};
@@ -7228,7 +7265,7 @@ function renderResults() {
     return `<tr data-key="${esc(r.key)}" style="${sSel.has(r.key) || sAll ? "background:rgba(92,200,255,.07)" : ""}">
       <td class="ck"><input type="checkbox" data-sk="${esc(r.key)}" ${sSel.has(r.key) || sAll ? "checked" : ""} aria-label="Select ${esc(title)}"></td>
       <td><button class="star ${fav ? "on" : ""}" data-star="${esc(r.key)}" title="${fav ? "Unfavorite" : part ? "Some favorited · favorite all" : "Favorite"}" aria-label="Favorite">${nsfw ? `<span class="favb devil ${fav || part ? "on" : ""}" style="pointer-events:none">${DEVIL_SVG}</span>` : fav ? "★" : part ? "⯪" : "☆"}</button></td>
-      <td class="tcol ${nsfw && hide ? "blur" : ""}"><div class="tcell">${!album && !nsfw && (r.type === "photo" || r.type === "video") ? `<img class="sthumb" loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(r.path)}" data-slb="${esc(r.path)}">` : ""}<div style="min-width:0"><b>${esc(title)}</b><div class="small muted">${esc(sub || (r.date || ""))}</div></div></div></td>
+      <td class="tcol ${nsfw && hide ? "blur" : ""}"><div class="tcell">${!album && !nsfw && (r.type === "photo" || r.type === "video") ? `<img class="sthumb" loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(r.path)}" data-slb="${esc(r.path)}">` : ""}<div style="min-width:0"><b>${esc(title)}</b>${nsfw ? "" : album ? markCountBadge(r.dis, r.tired) : markBadge(r.path)}<div class="small muted">${esc(sub || (r.date || ""))}</div></div></div></td>
       <td>${qualCell(r)}</td><td class="num mono">${album ? num(r.files) : esc(r.track || "")}</td>
       <td class="num mono">${r.duration ? fmtDur(r.duration) : "—"}</td><td class="num mono">${fmt(r.size)}</td>
       <td class="loccol"><a href="#" class="path muted" data-reveal="${esc(album ? r.folder : r.path)}" title="Show in Finder">${nsfw && hide ? maskPath(album ? r.folder : r.path) : esc(album ? r.folder : r.path)}</a></td>
@@ -7341,6 +7378,8 @@ $("#nyGo").onclick = async () => {
 };
 $("#sNsfwOff").onclick = () => sNsfw(false);
 $("#sFav").onchange = e => { if (e.target.checked) sq.fav = true; else delete sq.fav; loadSearch(); };
+[["#sMarkDis", "dislike"], ["#sMarkTired", "tired"]].forEach(([id, m]) => $(id).onchange = e => {
+  sq.mark = (sq.mark || []).filter(x => x !== m).concat(e.target.checked ? [m] : []); if (!sq.mark.length) delete sq.mark; loadSearch(); });
 $("#sNsfw").onchange = e => { if (e.target.checked) sq.nsfw = true; else { delete sq.nsfw; delete sq.nsfw_only; } loadSearch(); };
 $("#sMore").onclick = () => loadSearch(true);
 $("#sClear").onclick = () => { sSel.clear(); sAll = false; renderResults(); };
@@ -8045,7 +8084,7 @@ document.addEventListener("click", async e => {
   if (t.id === "vEditQ") { sq = JSON.parse($("#vDlg").dataset.q || "{}"); sEditView = { ...vBody(), id: vEdit?.id, origQuery: vBody().query }; $("#vDlg").close(); location.hash = "#/search"; return; }
   const b = t.closest("button,a"); if (!b) return;
   if (b.dataset.rmf) { const k = b.dataset.rmf, v = b.dataset.v;
-    if (["type", "quality", "shelf", "format", "tags"].includes(k)) { sq[k] = (sq[k] || []).filter(x => x !== v); if (!sq[k].length) delete sq[k]; }
+    if (["type", "quality", "shelf", "format", "tags", "mark"].includes(k)) { sq[k] = (sq[k] || []).filter(x => x !== v); if (!sq[k].length) delete sq[k]; }
     else if (k === "len" || k === "size" || k === "year" || k === "added" || k === "plays") { delete sq[k + "_min"]; delete sq[k + "_max"]; }
     else { delete sq[k]; if (k === "nsfw") delete sq.nsfw_only; }
     return loadSearch(); }
