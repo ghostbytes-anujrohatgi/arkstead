@@ -238,6 +238,9 @@ def build(log=print):
             try:
                 import vcd; vcd.rebuild_all(log)                                    # virtual CDs follow songs that moved
             except Exception as e: log("virtual CDs: %s" % e)
+            try:
+                import plugins; plugins.emit("library.updated", changed=n)
+            except Exception: pass
         return n
     except Exception as e:
         state["error"] = str(e); raise

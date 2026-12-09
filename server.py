@@ -2610,7 +2610,7 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers(); self.wfile.write(data)
 
-    def _send_file_cached(self, path, ctype, max_age=86400, revalidate=False):
+    def _send_file_cached(self, path, ctype, max_age=86400, revalidate=False, headers=None):
         """Static-ish files (page, covers, previews): the browser keeps them and only asks "changed?" (304)."""
         st = os.stat(path)
         tag = '"%x-%x"' % (int(st.st_mtime), st.st_size)
@@ -2627,7 +2627,9 @@ class H(BaseHTTPRequestHandler):
                 _GZ[(path, tag)] = data
         self.send_response(200); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(data)))
         if gz: self.send_header("Content-Encoding", "gzip"); self.send_header("Vary", "Accept-Encoding")
-        self.send_header("ETag", tag); self.send_header("Cache-Control", cc); self.end_headers(); self.wfile.write(data)
+        self.send_header("ETag", tag); self.send_header("Cache-Control", cc)
+        for k, v in (headers or {}).items(): self.send_header(k, v)
+        self.end_headers(); self.wfile.write(data)
 
     def _send_missing(self, msg):
         """'No preview / no cover' is remembered by the browser for an hour instead of being asked again and again."""
@@ -2711,6 +2713,21 @@ class H(BaseHTTPRequestHandler):
                 return self._send_file_cached(full, "image/heic" if fmt == "heic" else "image/jpeg", revalidate=True)
             except Exception as e:
                 return self._send_missing(str(e))
+        if u.path == "/plugin-kit.js":              # the bridge a plugin's page uses to talk to Arkstead
+            return self._send_file_cached(os.path.join(HERE, "ui", "plugin-kit.js"), "text/javascript; charset=utf-8", revalidate=True)
+        if u.path.startswith("/plugins/"):         # a plugin's page part (only while it's on). The sandbox header keeps it
+            import plugins                         # walled off even when opened on its own, outside Arkstead's frame
+            try:
+                pid, _, rel = u.path[len("/plugins/"):].partition("/")
+                full, ctype = plugins.ui_file(pid, rel)
+                return self._send_file_cached(full, ctype, revalidate=True, headers={"Content-Security-Policy": "sandbox allow-scripts", "X-Content-Type-Options": "nosniff"})
+            except LookupError as e: return self._send(404, {"error": str(e)})
+        if u.path.startswith("/api/plugins/"):
+            import plugins
+            try: return self._send(200, plugins.dispatch("GET", u.path, parse_qs(u.query)))
+            except LookupError as e: return self._send(404, {"error": str(e)})
+            except (ValueError, PermissionError, RuntimeError, TimeoutError) as e: return self._send(400, {"error": str(e)})
+            except Exception as e: return self._send(500, {"error": str(e)})
         if u.path == "/api/play":
             try: return self._stream(archive_file((parse_qs(u.query).get("path") or [""])[0]))
             except (ValueError, OSError) as e: return self._send(404, {"error": str(e)})
@@ -2729,6 +2746,14 @@ class H(BaseHTTPRequestHandler):
         if urlparse(self.path).path == "/api/import/upload":        # a dropped file: the body is the file itself
             try: return self._send(200, api_import_upload(parse_qs(urlparse(self.path).query), self.rfile, int(self.headers.get("Content-Length") or 0)))
             except ValueError as e: return self._send(400, {"error": str(e)})
+            except Exception as e: return self._send(500, {"error": str(e)})
+        if urlparse(self.path).path.startswith("/api/plugins/"):
+            import plugins
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                return self._send(200, plugins.dispatch("POST", urlparse(self.path).path, json.loads(self.rfile.read(n) or b"{}")))
+            except LookupError as e: return self._send(404, {"error": str(e)})
+            except (ValueError, PermissionError, RuntimeError, TimeoutError) as e: return self._send(400, {"error": str(e)})
             except Exception as e: return self._send(500, {"error": str(e)})
         fn = POST.get(urlparse(self.path).path)
         if not fn: return self._send(404, {"error": "not found"})
@@ -3415,6 +3440,28 @@ def api_copy_in(body):
 GET.update({"/api/archive-folders": api_archive_folders, "/api/not-yet": api_not_yet})
 
 
+# ---- Plugins (Settings › Plugins): list them, turn one on or off. Their own routes are /api/plugins/<id>/<name>.
+def api_plugins(qs):
+    import plugins
+    return plugins.listing()
+
+
+def api_plugins_post(body):
+    import plugins
+    a = body.get("action")
+    if a in ("on", "off"): return plugins.set_on(str(body.get("id") or ""), a == "on")
+    if a == "ask":                          # a plugin's page asking through the bridge (the page knows which frame asked)
+        return {"result": plugins.ask_from_page(str(body.get("id") or ""), str(body.get("fn") or ""), body.get("args") or {})}
+    if a == "reveal":                       # the folder for plugins you add yourself
+        d = plugins.listing()["folder"]; os.makedirs(d, exist_ok=True)
+        subprocess.Popen(["open", d]); return {"ok": True, "folder": d}
+    raise ValueError("on, off or reveal")
+
+
+GET.update({"/api/plugins": api_plugins})
+POST.update({"/api/plugins": api_plugins_post})
+
+
 # ---- Dislike / Tired: songs you never want to hear, or want a 30-day break from
 def api_marks(qs):
     m = media.marks()
@@ -4077,6 +4124,7 @@ if __name__ == "__main__":
     mirror.watcher()         # runs a mirror when its drive is plugged in (if set to)
     import mediaservers; mediaservers.watcher()   # asks Jellyfin/Plex to rescan after new rips (if set to)
     import gallery; gallery.warm()                 # makes photo/video previews in the background
+    import plugins; plugins.start()                # the server part of every plugin that's turned on
     def _warm_pages():                             # fill the slow pages' caches right away, so the first visit is quick
         time.sleep(5)
         for fn in (lambda: api_overview({}), lambda: uiapi.api_library({}), lambda: uiapi.api_rebuy({}),

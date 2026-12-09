@@ -1,0 +1,49 @@
+// Arkstead plugin kit. A plugin's page includes it with <script src="/plugin-kit.js"></script> and then uses
+// window.arkstead. The page runs in a sandboxed frame: it can't read Arkstead's page, so everything goes
+// through these messages, and Arkstead checks the plugin's permissions on every one.
+(() => {
+  const pending = new Map(), subs = {};
+  let n = 0;
+  const call = (op, args) => new Promise((res, rej) => {
+    const id = ++n; pending.set(id, { res, rej });
+    parent.postMessage({ ark: 1, id, op, args: args || {} }, "*");
+  });
+  addEventListener("message", e => {
+    if (e.source !== parent) return;
+    const m = e.data || {};
+    if (!m.ark) return;
+    if (m.reply) { const p = pending.get(m.reply); if (!p) return; pending.delete(m.reply); m.error ? p.rej(new Error(m.error)) : p.res(m.result); }
+    else if (m.event) (subs[m.event] || []).forEach(f => { try { f(m.data); } catch (er) { console.error(er); } });
+  });
+  const on = (event, fn) => { (subs[event] = subs[event] || []).push(fn); call("subscribe", { event }).catch(() => {}); };
+  const ask = (fn, args) => call("ask", { fn, args });
+  window.arkstead = {
+    // your plugin's own server part: GET / POST /api/plugins/<id>/<name>
+    get: (name, params) => call("get", { name, params }),
+    post: (name, body) => call("post", { name, body }),
+    // reading the library ("index:read"); private songs are never included
+    search: (query, offset = 0, limit = 100) => ask("search", { query, offset, limit }),
+    track: path => ask("track", { path }),
+    lyrics: path => ask("lyrics", { path }),
+    // playing ("play")
+    streamUrl: path => ask("stream_url", { path }),
+    player: {
+      current: () => call("player", { do: "current" }),
+      play: () => call("player", { do: "play" }),
+      pause: () => call("player", { do: "pause" }),
+      seek: t => call("player", { do: "seek", t }),
+      onTrack: fn => on("track", fn),          // the song changed: {path, title, artist, album, secs} or null
+      onTime: fn => on("time", fn),            // about four times a second while it plays: {t, playing}
+      onState: fn => on("state", fn),          // {playing}
+    },
+    // Arkstead's own pop-overs and page
+    toast: text => call("toast", { text }),
+    confirm: (msg, ok) => call("confirm", { msg, ok }),
+    openSearch: q => call("openSearch", { q }),
+    fullscreen: async () => { try { await document.documentElement.requestFullscreen(); } catch (e) { return call("fullscreen"); } },
+    exitFullscreen: () => document.fullscreenElement ? document.exitFullscreen() : call("exitFullscreen"),
+    close: () => call("close"),
+    theme: () => call("theme"),                // Arkstead's colours and font, to look like the rest of the app
+    on,
+  };
+})();

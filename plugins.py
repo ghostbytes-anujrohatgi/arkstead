@@ -1,0 +1,380 @@
+"""Plugins: add-ons that extend Arkstead without changing its core (Karaoke, the DJ workstation, …).
+Design: _system/PLUGINS-DJ-PLAN.md, section 1.
+
+A plugin is a folder <id>.arkplugin holding manifest.json:
+
+    {
+      "id": "karaoke", "name": "Karaoke", "version": "1.0", "author": "Arkstead",
+      "description": "Sing along: full-screen lyrics in time with the song.",
+      "permissions": ["index:read", "play"],          from PERMISSIONS below
+      "server": "plugin.py",                          optional: register(api) runs in its own process
+      "adds": {
+        "page": {"title": "Karaoke", "html": "page.html", "hub": "library", "icon": "icon.svg"},
+        "playerButton": {"title": "Karaoke", "icon": "icon.svg", "opens": "page", "fullscreen": true}
+      },
+      "network": ["lrclib.net"]                        sites it reaches, when it asks for "network"
+    }
+
+Rules (none of them can be changed by a plugin):
+  * Only Arkstead's own plugins (the ones that come in <code>/plugins) can be turned on for now.
+    Folders found in <data>/plugins are listed but stay off until signed plugins are supported.
+  * Nothing runs until the owner turns it on. On, off and approvals go into the audit log.
+  * The server part runs in its own process inside a macOS sandbox: it can write only to
+    <archive>/_Plugin Files/<id>/, can't read the archive or Arkstead's data, and has no network
+    unless it asked for it. It reads through Arkstead (search, lyrics, stream URLs), which leaves out
+    everything private (NSFW) and never hands out paths it could open.
+  * The page part runs in a sandboxed frame and talks to Arkstead only through a small message bridge
+    (ui/plugin-kit.js); it can't read Arkstead's page.
+  * A new version that asks for more keeps running with what was approved, and asks.
+"""
+import atexit, itertools, json, os, re, subprocess, sys, threading, time, traceback
+
+from paths import ARCHIVE, HERE, SYSTEM
+
+PERMISSIONS = {
+    "index:read": "Read the library: search, songs, albums and lyrics (never private songs)",
+    "play": "Play songs and follow the player: what's playing, play, pause and jump",
+    "files:own": "Keep its own files in _Plugin Files/<id> in the archive (it can't change anything else)",
+    "network": "Reach the internet",
+}
+ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,39}$")
+HUBS = ("home", "library", "bringin", "carry", "collection", "system")
+UI_TYPES = {"html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8",
+            "json": "application/json", "svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "webp": "image/webp",
+            "woff2": "font/woff2", "mp3": "audio/mpeg", "wav": "audio/wav"}
+HOST = os.path.join(HERE, "plugin_host.py")
+
+_lock = threading.RLock()
+_procs = {}           # id -> Proc
+_errors = {}          # id -> what went wrong last (shown on the Plugins page)
+
+
+# ---------------------------------------------------------------- finding plugins
+def _state_file(): return os.path.join(SYSTEM, "plugins.json")
+
+
+def _state():
+    try:
+        with open(_state_file()) as f: d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def _save_state(d):
+    tmp = _state_file() + ".part"
+    with open(tmp, "w") as f: json.dump(d, f, indent=1)
+    os.replace(tmp, _state_file())
+
+
+def _inside(base, rel):
+    p = os.path.realpath(os.path.join(base, str(rel)))
+    return p.startswith(os.path.realpath(base) + os.sep) and os.path.isfile(p)
+
+
+def discover():
+    """{id: manifest + _dir, _from ("arkstead" | "yours"), _problem}. Arkstead's own come first, so an added
+    folder can't take over a built-in id."""
+    out = {}
+    for root, where in ((os.path.join(HERE, "plugins"), "arkstead"), (os.path.join(SYSTEM, "plugins"), "yours")):
+        if not os.path.isdir(root): continue
+        for name in sorted(os.listdir(root)):
+            d = os.path.join(root, name)
+            mf = os.path.join(d, "manifest.json")
+            if not os.path.isfile(mf): continue
+            folder_id = name[:-len(".arkplugin")] if name.endswith(".arkplugin") else name
+            if folder_id in out: continue
+            try:
+                with open(mf, encoding="utf-8") as f: m = json.load(f)
+                if not isinstance(m, dict): raise ValueError("it isn't an object")
+            except Exception as e:
+                out[folder_id] = {"id": folder_id, "name": folder_id, "_dir": d, "_from": where, "_problem": "manifest.json can't be read: %s" % e}
+                continue
+            m["_dir"], m["_from"] = d, where
+            probs = []
+            if m.get("id") != folder_id or not ID_RE.match(str(m.get("id") or "")):
+                probs.append("its id must match the folder name (lower-case letters, digits and dashes)")
+            unknown = [p for p in m.get("permissions") or [] if p not in PERMISSIONS]
+            if unknown: probs.append("it asks for something Arkstead doesn't know: %s" % ", ".join(unknown))
+            if m.get("server") and not (str(m["server"]).endswith(".py") and _inside(d, m["server"])): probs.append("its server part isn't a .py file in its folder")
+            pg = (m.get("adds") or {}).get("page")
+            if pg and not _inside(d, pg.get("html") or ""): probs.append("its page isn't in its folder")
+            if probs: m["_problem"] = "; ".join(probs)
+            out[folder_id] = m
+    return out
+
+
+def _approved(pid, st=None):
+    e = ((st or _state()).get("enabled") or {}).get(pid)
+    return e
+
+
+def _status(m, st):
+    if m.get("_problem"): return "broken"
+    if m["_from"] != "arkstead": return "unsigned"
+    return "on" if _approved(m["id"], st) else "off"
+
+
+def perms(m, st=None):
+    """What a plugin that's on may use: what it asks for AND what the owner approved."""
+    e = _approved(m["id"], st) or {}
+    return set(m.get("permissions") or []) & set(e.get("permissions") or [])
+
+
+def own_dir(pid): return os.path.join(ARCHIVE, "_Plugin Files", pid)
+
+
+def listing():
+    st, out = _state(), []
+    for pid, m in discover().items():
+        s = _status(m, st); e = _approved(pid, st) or {}
+        asked = list(m.get("permissions") or [])
+        more = s == "on" and not set(asked) <= set(e.get("permissions") or [])
+        p = _procs.get(pid)
+        out.append({"id": pid, "name": m.get("name") or pid, "version": str(m.get("version") or ""), "description": m.get("description") or "",
+                    "author": m.get("author") or "", "from": m["_from"], "status": s, "asks_more": more, "problem": m.get("_problem"),
+                    "permissions": [{"id": x, "text": PERMISSIONS.get(x, x).replace("<id>", pid), "new": more and x not in (e.get("permissions") or [])} for x in asked],
+                    "network": [str(h) for h in m.get("network") or []][:20],
+                    "server": bool(m.get("server")), "running": bool(p and p.alive()), "sandboxed": bool(p and p.sandboxed),
+                    "error": _errors.get(pid), "adds": _adds(m) if s == "on" else {}, "since": e.get("at")})
+    return {"plugins": out, "folder": os.path.join(SYSTEM, "plugins"), "permissions": PERMISSIONS}
+
+
+def _adds(m):
+    a = m.get("adds") or {}
+    out = {}
+    if a.get("page"):
+        pg = a["page"]
+        out["page"] = {"title": str(pg.get("title") or m.get("name") or m["id"])[:40], "html": pg.get("html"),
+                       "hub": pg.get("hub") if pg.get("hub") in HUBS else "library", "icon": pg.get("icon") if pg.get("icon") and _inside(m["_dir"], pg["icon"]) else None,
+                       "description": str(pg.get("description") or m.get("description") or "")[:300]}
+    if a.get("playerButton") and out.get("page") and "play" in perms(m):
+        b = a["playerButton"]
+        out["playerButton"] = {"title": str(b.get("title") or m.get("name"))[:40], "icon": b.get("icon") if b.get("icon") and _inside(m["_dir"], b["icon"]) else None,
+                               "fullscreen": bool(b.get("fullscreen")), "music_only": b.get("for") != "any"}
+    return out
+
+
+def set_on(pid, on):
+    """Turn a plugin on (with exactly the permissions it asks for now) or off. Off stops its process; its files stay."""
+    import media
+    m = discover().get(pid)
+    if not m: raise ValueError("there's no plugin called %s" % pid)
+    if on and m.get("_problem"): raise ValueError("%s can't be turned on: %s" % (m.get("name") or pid, m["_problem"]))
+    if on and m["_from"] != "arkstead": raise ValueError("only plugins that come with Arkstead can be turned on for now")
+    with _lock:
+        st = _state(); en = st.setdefault("enabled", {})
+        was = en.get(pid)
+        if on: en[pid] = {"at": (was or {}).get("at") or time.strftime("%Y-%m-%dT%H:%M:%S"), "version": str(m.get("version") or ""),
+                          "permissions": list(m.get("permissions") or [])}
+        else: en.pop(pid, None)
+        _save_state(st)
+    media.audit("plugin-" + ("approved" if on and was else "on" if on else "off"), plugin=pid, version=str(m.get("version") or ""),
+                permissions=list(m.get("permissions") or []) if on else [], by="owner (web UI)")
+    stop(pid)
+    if on:
+        if "files:own" in (m.get("permissions") or []) or m.get("server"): os.makedirs(own_dir(pid), exist_ok=True)
+        _start(m)
+    return listing()
+
+
+# ---------------------------------------------------------------- the server part, in its own sandboxed process
+def _sb(p): return '"%s"' % os.path.realpath(p).replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _profile(m, own):
+    net = "network" in perms(m)
+    deny_read = {os.path.realpath(ARCHIVE), os.path.realpath(SYSTEM)}
+    return "\n".join([
+        "(version 1)", "(allow default)",
+        "(deny file-write*)",
+        "(allow file-write* (subpath %s) (subpath \"/private/var/folders\") (subpath \"/private/tmp\") (literal \"/dev/null\"))" % _sb(own),
+        "(deny file-read* %s)" % " ".join("(subpath %s)" % _sb(p) for p in sorted(deny_read)),
+        "(allow file-read* (subpath %s) (subpath %s) (literal %s))" % (_sb(m["_dir"]), _sb(own), _sb(HOST)),
+        "" if net else "(deny network*)",
+    ])
+
+
+class Proc:
+    def __init__(self, m):
+        self.m, self.id = m, m["id"]
+        self.calls, self.ids, self.lock = {}, itertools.count(1), threading.Lock()
+        self.ready = threading.Event(); self.failed = None
+        own = own_dir(self.id); os.makedirs(own, exist_ok=True)
+        cmd = [sys.executable, "-I", "-B", HOST, m["_dir"], self.id, m["server"], own]
+        self.sandboxed = os.path.exists("/usr/bin/sandbox-exec")
+        if self.sandboxed: cmd = ["/usr/bin/sandbox-exec", "-p", _profile(m, own)] + cmd
+        env = {"PATH": "/usr/bin:/bin", "HOME": own, "TMPDIR": "/private/tmp", "LANG": "en_US.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
+        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=own, env=env,
+                                  text=True, bufsize=1, start_new_session=True)
+        threading.Thread(target=self._read, daemon=True, name="plugin-" + self.id).start()
+        threading.Thread(target=self._errs, daemon=True, name="plugin-log-" + self.id).start()
+
+    def alive(self): return self.p.poll() is None
+
+    def _send(self, msg):
+        with self.lock:
+            self.p.stdin.write(json.dumps(msg, default=str) + "\n"); self.p.stdin.flush()
+
+    def _read(self):
+        for line in self.p.stdout:
+            try: m = json.loads(line)
+            except ValueError: continue
+            t = m.get("t")
+            if t == "ready": self.ready.set()
+            elif t == "failed": self.failed = m.get("error"); _errors[self.id] = "couldn't start: %s" % self.failed; self.ready.set()
+            elif t == "reply":
+                c = self.calls.get(m.get("id"))
+                if c: c[1] = m; c[0].set()
+            elif t == "ask": threading.Thread(target=self._answer, args=(m,), daemon=True).start()
+        self.ready.set()
+        for c in list(self.calls.values()): c[0].set()          # anyone waiting hears it stopped
+
+    def _errs(self):
+        for line in self.p.stderr: _log(self.id, line.rstrip())
+
+    def _answer(self, m):
+        try: r = {"result": _ask(self.m, m.get("fn"), m.get("args") or {})}
+        except Exception as e: r = {"error": str(e) or type(e).__name__}
+        try: self._send(dict(r, t="answer", id=m.get("id")))
+        except (BrokenPipeError, ValueError): pass
+
+    def call(self, method, name, arg, timeout=30):
+        if not self.ready.wait(10) or self.failed: raise RuntimeError(self.failed or "the plugin didn't start")
+        if not self.alive(): raise RuntimeError("the plugin stopped")
+        i = next(self.ids); ev = threading.Event(); self.calls[i] = [ev, None]
+        try:
+            self._send({"t": "call", "id": i, "method": method, "name": name, "arg": arg})
+            if not ev.wait(timeout): raise TimeoutError("the plugin took too long")
+            r = self.calls[i][1]
+            if r is None: raise RuntimeError("the plugin stopped")
+            if "error" in r:
+                if r.get("code") == 404: raise LookupError(r["error"])
+                raise RuntimeError(r["error"])
+            return r.get("result")
+        finally: self.calls.pop(i, None)
+
+    def event(self, name, data):
+        if self.alive() and self.ready.is_set():
+            try: self._send({"t": "event", "event": name, "data": data})
+            except (BrokenPipeError, ValueError): pass
+
+    def stop(self):
+        try: self.p.stdin.close()
+        except Exception: pass
+        try: self.p.wait(2)
+        except subprocess.TimeoutExpired: self.p.kill()
+
+
+def _log(pid, msg):
+    try:
+        os.makedirs(os.path.join(SYSTEM, "logs"), exist_ok=True)
+        with open(os.path.join(SYSTEM, "logs", "plugins.log"), "a") as f:
+            f.write("%s [%s] %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), pid, msg))
+    except OSError: pass
+
+
+def _private(rel):
+    rel = str(rel or "").strip("/")
+    return not rel or ".." in rel.split("/") or bool(re.match(r"^NSFW(/|$)", rel))
+
+
+def _ask(m, fn, a):
+    """A plugin asking Arkstead for something. Permissions are checked here, in Arkstead's own process."""
+    import media
+    have = perms(m)
+    def need(p):
+        if p not in have: raise PermissionError("%s didn't ask for “%s”" % (m.get("name") or m["id"], p))
+    if fn == "search":
+        need("index:read")
+        q = dict(a.get("query") or {}); q.pop("nsfw", None); q.pop("nsfw_only", None)
+        r = media.search(q, int(a.get("offset") or 0), min(int(a.get("limit") or 100), 500))
+        r["rows"] = [x for x in r.get("rows") or [] if not x.get("nsfw") and not _private(x.get("path") or x.get("folder"))]
+        return r
+    if fn == "track":
+        need("index:read")
+        if _private(a.get("path")): raise PermissionError("that song is private")
+        c = media.db(ro=True)
+        try: row = c.execute("SELECT * FROM items WHERE path=? AND nsfw=0", (str(a["path"]).strip("/"),)).fetchone()
+        finally: c.close()
+        return dict(row) if row else None
+    if fn == "lyrics":
+        need("index:read")
+        if _private(a.get("path")): raise PermissionError("that song is private")
+        import lyrics
+        r = lyrics.read(str(a["path"]).strip("/"))
+        if r.get("private"): raise PermissionError("that song is private")
+        return r
+    if fn == "stream_url":
+        need("play")
+        if _private(a.get("path")): raise PermissionError("that song is private")
+        from urllib.parse import quote
+        return "/api/play?path=" + quote(str(a["path"]).strip("/"))
+    raise ValueError("Arkstead doesn't offer “%s”" % fn)
+
+
+def _start(m):
+    if not m.get("server") or m["id"] in _procs and _procs[m["id"]].alive(): return
+    try:
+        _errors.pop(m["id"], None)
+        _procs[m["id"]] = Proc(m)
+    except Exception as e:
+        _errors[m["id"]] = "couldn't start: %s" % e; _log(m["id"], traceback.format_exc())
+
+
+def stop(pid):
+    p = _procs.pop(pid, None)
+    if p: p.stop()
+
+
+def start():
+    """At server start: start every plugin that's on."""
+    st = _state()
+    for m in discover().values():
+        if _status(m, st) == "on": _start(m)
+
+
+atexit.register(lambda: [stop(pid) for pid in list(_procs)])
+
+
+def is_on(pid):
+    m = discover().get(pid)
+    return bool(m) and _status(m, _state()) == "on"
+
+
+def dispatch(method, path, arg):
+    """/api/plugins/<id>/<name> -> that plugin's own process, only while it's on."""
+    mt = re.match(r"^/api/plugins/([a-z0-9-]+)/([A-Za-z0-9_-]+)$", path)
+    if not mt: raise LookupError("not found")
+    pid, name = mt.groups()
+    m = discover().get(pid)
+    if not m or _status(m, _state()) != "on": raise LookupError("that plugin is off")
+    p = _procs.get(pid)
+    if not p or not p.alive():
+        _start(m); p = _procs.get(pid)            # it stopped: start it again once
+        if not p: raise LookupError("that plugin has no server part")
+    return p.call(method, name, arg)
+
+
+def ask_from_page(pid, fn, args):
+    """The page part asking for something (through the bridge in the Arkstead page)."""
+    m = discover().get(pid)
+    if not m or _status(m, _state()) != "on": raise LookupError("that plugin is off")
+    return _ask(m, fn, args or {})
+
+
+def emit(event, **data):
+    """Tell running plugins something happened ("song.played", "library.updated"). Never blocks Arkstead."""
+    for p in list(_procs.values()):
+        try: p.event(event, data)
+        except Exception: pass
+
+
+def ui_file(pid, rel):
+    """A file of the page part (its HTML, script, style, pictures), only while the plugin is on. Never its .py."""
+    m = discover().get(pid)
+    if not m or _status(m, _state()) != "on": raise LookupError("that plugin is off")
+    rel = str(rel or "")
+    ext = rel.rsplit(".", 1)[-1].lower() if "." in rel else ""
+    if ext not in UI_TYPES or ".." in rel.split("/") or rel.startswith("/") or not _inside(m["_dir"], rel): raise LookupError("not found")
+    return os.path.realpath(os.path.join(m["_dir"], rel)), UI_TYPES[ext]
