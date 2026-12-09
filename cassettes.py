@@ -117,7 +117,7 @@ def save_cassette(body):
 
 
 # ---------------------------------------------------------------- quick cassettes
-_HOLDING = re.compile(r"(^|/)(_[^/]*|Floating songs)(/|$)")
+_HOLDING = re.compile(r"(^|/)(_[^/]*|Unknown album|Floating songs)(/|$)")
 
 
 def quick_options():

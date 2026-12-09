@@ -1,5 +1,5 @@
 """Floating songs: a song that came in on its own (a data disc's dump folder, not a whole album) goes under its artist,
-Music/<shelf>/<Artist>/Floating songs/<Title>.<ext>, so it can be found by artist like everything else.
+Music/<shelf>/<Artist>/Unknown album/<Title>.<ext>, so it can be found by artist like everything else.
 
 The artist comes from the song's tags when they are real, otherwise from its file name ("Foo Fighters - My Hero",
 "(Aqua) My Oh My"). Spellings are matched to artist folders the archive already has. A song with no artist
@@ -8,7 +8,8 @@ anywhere stays where it is, to be identified by its sound. Only our own archive 
 import os, re, unicodedata
 from paths import ARCHIVE
 
-LOOSE = "Floating songs"
+LOOSE = "Unknown album"
+OLD_LOOSE = "Floating songs"     # the folder's name before 2026-12-08
 _JUNK = re.compile(r"^\s*(_.*|unidentified|unknown( artist)?|various( artists)?|va|artist|track ?\d*|\?+|(cd|dvd|bd)-\d+)?\s*$", re.I)
 _SQ = lambda s: re.sub(r"[\W_]", "", (s or "").lower()) or None     # keeps any script's letters ("林原めぐみ"); never an empty key
 
@@ -62,7 +63,7 @@ def known_artists():
         try: names = os.listdir(os.path.join(ARCHIVE, "Music", shelf))
         except OSError: continue
         for n in sorted(names):
-            if n.startswith((".", "_")) or n == LOOSE: continue
+            if n.startswith((".", "_")) or n in (LOOSE, OLD_LOOSE): continue
             out.setdefault(n.lower(), n)
             if _SQ(n): out.setdefault(_SQ(n), n)
     return out
