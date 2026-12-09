@@ -1641,7 +1641,7 @@ GET.update({"/api/servers": api_servers})
 def api_gallery(qs):
     import gallery
     g = lambda k, d="": (qs.get(k) or [d])[0]
-    return gallery.listing(g("type"), g("q"), g("year"), g("month"), g("ext"), g("sort", "new"), int(g("offset", "0") or 0), min(500, int(g("limit", "200") or 200)), g("nsfw") == "1", g("fav") == "1")
+    return gallery.listing(g("type"), g("q"), g("year"), g("month"), g("ext"), g("sort", "new"), int(g("offset", "0") or 0), min(500, int(g("limit", "200") or 200)), g("nsfw") == "1", g("fav") == "1", g("mark"))
 
 
 GET.update({"/api/gallery": api_gallery})
@@ -3423,8 +3423,8 @@ def api_marks(qs):
 
 def api_marks_post(body):
     paths = body.get("paths") or []
-    if not paths and body.get("query"):              # ticked rows in Find & select (albums mark every song in them)
-        paths = [r["path"] for r in media.files_for(body["query"], body.get("keys")) if (r.get("type") or "music") == "music"]
+    if not paths and body.get("query"):              # ticked rows in Find & select (albums mark every file in them; any kind)
+        paths = [r["path"] for r in media.files_for(body["query"], body.get("keys")) ]
     return media.set_mark(paths, body.get("mark"))
 
 

@@ -273,6 +273,8 @@ def where(p, skip=None):
         if vals and key != skip:
             w.append("%s IN (%s)" % (col, ",".join("?" * len(vals)))); a += vals
     if p.get("fav"): w.append("i.path IN (SELECT path FROM favorites)")
+    mw = mark_sql(p.get("mark"))
+    if mw and skip != "mark": w.append("i.path IN (SELECT path FROM song_marks WHERE %s)" % mw)
     lo, hi, days = _num(p.get("plays_min")), _num(p.get("plays_max")), _num(p.get("played_days"))
     if lo is not None or hi is not None or days:                 # listening history ("Played … times", "in the last N days")
         import plays
@@ -374,8 +376,10 @@ def search(p, offset=0, limit=100):
                    "SUM(i.size) AS size, MAX(%s) AS qrank, GROUP_CONCAT(DISTINCT i.ext) AS formats, MAX(i.mtime) AS mtime, MAX(COALESCE(i.added, i.mtime)) AS added, "
                    "MAX(i.bits) AS bits, MAX(i.rate) AS rate, MIN(i.kbps) AS kbps_min, "
                    "COALESCE(MAX(i.album), i.folder) AS label, "
-                   "SUM(CASE WHEN f.path IS NULL THEN 0 ELSE 1 END) AS favs "
-                   "FROM items i LEFT JOIN favorites f ON f.path=i.path %s GROUP BY i.folder %s") % (QRANK, w, h)
+                   "SUM(CASE WHEN f.path IS NULL THEN 0 ELSE 1 END) AS favs, "
+                   "SUM(CASE WHEN m.mark='dislike' THEN 1 ELSE 0 END) AS dis, "
+                   "SUM(CASE WHEN m.mark='tired' AND m.until>%s THEN 1 ELSE 0 END) AS tired "
+                   "FROM items i LEFT JOIN favorites f ON f.path=i.path LEFT JOIN song_marks m ON m.path=i.path %s GROUP BY i.folder %s") % (QRANK, NOW_SQL, w, h)
             args = a + ha
         else:
             sql = ("SELECT i.path AS key, 1 AS files, i.*, %s AS qrank, i.title AS label, CASE WHEN f.path IS NULL THEN 0 ELSE 1 END AS favs "
@@ -606,6 +610,15 @@ def set_mark(paths, mark):
     audit("song-" + ("unmarked" if mark == "clear" else mark + "d" if mark == "dislike" else "tired"), paths=paths[:500], n=len(paths),
           reason=("on a break until %s" % until[:10]) if until else "", by="owner (web UI)")
     return {"n": len(paths), "until": until}
+
+
+NOW_SQL = "strftime('%Y-%m-%dT%H:%M:%S','now','localtime')"
+
+
+def mark_sql(v):
+    """SQL test on song_marks for a "mark" filter ("dislike", "tired" or both); a tired mark that ran out doesn't count."""
+    mk = [x for x in _list(v) if x in ("dislike", "tired")]
+    return " OR ".join(("mark='dislike'" if x == "dislike" else "(mark='tired' AND until>%s)" % NOW_SQL) for x in mk)
 
 
 def marks():

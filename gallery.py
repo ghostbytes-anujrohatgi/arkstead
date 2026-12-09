@@ -19,7 +19,7 @@ def _db():
     return sqlite3.connect("file:%s?mode=ro" % IDX, uri=True, timeout=5)
 
 
-def listing(kind, q="", year="", month="", ext="", sort="new", offset=0, limit=200, nsfw=False, fav=False):
+def listing(kind, q="", year="", month="", ext="", sort="new", offset=0, limit=200, nsfw=False, fav=False, mark=""):
     """nsfw=True lists only the NSFW folder (the owner opened that tab; it's never mixed into the normal lists)."""
     if kind not in ("photo", "video"): raise ValueError("photos or videos")
     priv = "(nsfw=1 OR top LIKE 'NSFW%')" if nsfw else "nsfw=0 AND top NOT LIKE 'NSFW%' AND " + NOT_MOVIE   # movies have their own page
@@ -28,6 +28,8 @@ def listing(kind, q="", year="", month="", ext="", sort="new", offset=0, limit=2
     if month: w.append("substr(date,6,2)=?"); a.append("%02d" % int(month))
     if ext: w.append("ext=?"); a.append(ext.lower())
     if fav: w.append("path IN (SELECT path FROM favorites)")
+    import media; mw = media.mark_sql(mark)
+    if mw: w.append("path IN (SELECT path FROM song_marks WHERE %s)" % mw)
     for t in (q or "").split():
         w.append("(path LIKE ? OR name LIKE ? OR date LIKE ?)"); a += ["%" + t + "%"] * 3
     where = " WHERE " + " AND ".join(w)
