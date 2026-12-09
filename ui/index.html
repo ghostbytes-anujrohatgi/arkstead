@@ -12477,6 +12477,15 @@ window.addEventListener("message", async e => {
       case "subscribe": f.subs.add(String(a.event)); return reply(true);
       case "player": {
         need("play");
+        if (a.do === "playSongs") {          // exactly these songs (never private ones), not a "better copy": its lyrics belong to this file
+          const ps = (Array.isArray(a.paths) ? a.paths : []).map(String).filter(x => x && !isNsfwPath(x)).slice(0, 200);
+          if (!ps.length) throw new Error("no songs to play");
+          const r = await get("/api/playlist?exact=1&" + ps.map(x => "p=" + encodeURIComponent(x)).join("&"));
+          const items = r.items.filter(x => x.kind === "audio" && !isNsfwPath(x.path));
+          if (!items.length) throw new Error("nothing playable");
+          dkPark(); plQ = items; plI = Math.max(0, Math.min(+a.start || 0, items.length - 1)); plStart(true);
+          return reply(true);
+        }
         const it = plugSafeItem(plQ[plI]), v = plEl();
         if (a.do === "current") return reply(it && Object.assign({ t: v.currentTime, playing: !v.paused }, it));
         if (!it) throw new Error("nothing is playing that a plugin can follow");

@@ -52,6 +52,7 @@ class API:
     def search(self, query=None, offset=0, limit=100): return ask("search", query=query or {}, offset=offset, limit=limit)
     def track(self, path): return ask("track", path=path)
     def lyrics(self, path): return ask("lyrics", path=path)
+    def lyric_songs(self, q="", limit=300): return ask("lyric_songs", q=q, limit=limit)
     # playing (play): a URL Arkstead streams the song from; never a file path
     def stream_url(self, path): return ask("stream_url", path=path)
 

@@ -25,6 +25,7 @@
     search: (query, offset = 0, limit = 100) => ask("search", { query, offset, limit }),
     track: path => ask("track", { path }),
     lyrics: path => ask("lyrics", { path }),
+    lyricSongs: (q = "", limit = 300) => ask("lyric_songs", { q, limit }),   // songs that have lyrics: {songs: [{path, title, artist, album, secs, synced}], total}
     // playing ("play")
     streamUrl: path => ask("stream_url", { path }),
     player: {
@@ -32,6 +33,7 @@
       play: () => call("player", { do: "play" }),
       pause: () => call("player", { do: "pause" }),
       seek: t => call("player", { do: "seek", t }),
+      playSongs: (paths, start = 0) => call("player", { do: "playSongs", paths, start }),   // replace the queue with these songs
       onTrack: fn => on("track", fn),          // the song changed: {path, title, artist, album, secs} or null
       onTime: fn => on("time", fn),            // about four times a second while it plays: {t, playing}
       onState: fn => on("state", fn),          // {playing}

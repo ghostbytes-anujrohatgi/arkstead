@@ -305,12 +305,46 @@ def _ask(m, fn, a):
         r = lyrics.read(str(a["path"]).strip("/"))
         if r.get("private"): raise PermissionError("that song is private")
         return r
+    if fn == "lyric_songs":
+        need("index:read")
+        return _lyric_songs(str(a.get("q") or ""), min(int(a.get("limit") or 300), 1000))
     if fn == "stream_url":
         need("play")
         if _private(a.get("path")): raise PermissionError("that song is private")
         from urllib.parse import quote
         return "/api/play?path=" + quote(str(a["path"]).strip("/"))
     raise ValueError("Arkstead doesn't offer “%s”" % fn)
+
+
+def _lyric_songs(q, limit):
+    """Songs (not private) that have an .lrc next to them: from the index and from Arkstead's own look-ups."""
+    import media, lyrics
+    c = media.db(ro=True)
+    try:
+        stems = {r[0].rsplit(".", 1)[0] for r in c.execute("SELECT path FROM items WHERE ext='lrc' AND nsfw=0")}
+        stems |= {k.rsplit(".", 1)[0] for k, v in lyrics._load().items() if v.get("s") in ("synced", "plain")}
+        stems = {x for x in stems if not _private(x)}
+        folders = sorted({x.rsplit("/", 1)[0] for x in stems if "/" in x})
+        rows = []
+        for i in range(0, len(folders), 400):
+            part = folders[i:i + 400]
+            rows += c.execute("SELECT path, title, artist, album, year, duration, ext FROM items WHERE nsfw=0 AND folder IN (%s)"
+                              % ",".join("?" * len(part)), part).fetchall()
+    finally: c.close()
+    words = [w for w in q.lower().split() if w]
+    out = []
+    for r in rows:
+        r = dict(r)
+        if r["ext"] not in lyrics.AUDIO or r["path"].rsplit(".", 1)[0] not in stems or _private(r["path"]): continue
+        if words and not all(w in " ".join(str(r.get(k) or "") for k in ("title", "artist", "album", "path")).lower() for w in words): continue
+        try:
+            with open(lyrics.lrc_of(os.path.join(ARCHIVE, r["path"])), encoding="utf-8", errors="replace") as f: head = f.read(4000)
+        except OSError: continue
+        out.append({"path": r["path"], "title": r["title"] or os.path.splitext(os.path.basename(r["path"]))[0], "artist": r["artist"] or "",
+                    "album": r["album"] or "", "year": r["year"] or "", "secs": round(r["duration"] or 0),
+                    "synced": bool(re.search(r"^\s*\[\d{1,3}:\d{1,2}", head, re.M))})
+    out.sort(key=lambda x: (x["artist"].lower(), x["album"].lower(), x["path"]))
+    return {"songs": out[:limit], "total": len(out)}
 
 
 def _start(m):
