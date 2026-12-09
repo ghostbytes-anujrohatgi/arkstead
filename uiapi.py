@@ -264,7 +264,7 @@ AUDIO_EXTS = (".flac", ".mp3", ".m4a", ".ogg", ".wav", ".aiff", ".alac", ".opus"
 
 def _album_list():
     out = []
-    for shelf in ("CD", "Analog", "Hi-Res", "MP3"):
+    for shelf in ("CD", "Analog", "Hi-Res", "MP3", "Recordings"):
         base = os.path.join(MUSIC, shelf)
         if not os.path.isdir(base): continue
         for artist in sorted(os.listdir(base)):
@@ -310,7 +310,7 @@ def _music_sig():
     """Fingerprint of Music/ down to album folders. A new album or renamed track changes its folder's time,
     which the top-level folder alone never shows (that's why new rips could be missing until something else changed)."""
     sig = []
-    for shelf in ("CD", "Analog", "Hi-Res", "MP3"):
+    for shelf in ("CD", "Analog", "Hi-Res", "MP3", "Recordings"):
         base = os.path.join(MUSIC, shelf)
         try: sig.append(os.path.getmtime(base))
         except OSError: continue

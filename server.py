@@ -2728,6 +2728,11 @@ class H(BaseHTTPRequestHandler):
             except LookupError as e: return self._send(404, {"error": str(e)})
             except (ValueError, PermissionError, RuntimeError, TimeoutError) as e: return self._send(400, {"error": str(e)})
             except Exception as e: return self._send(500, {"error": str(e)})
+        if u.path == "/api/plugin-file":       # a plugin's own recording, read by Arkstead's page and handed to the plugin's frame
+            import plugins
+            q = parse_qs(u.query)
+            try: return self._stream(plugins.own_file((q.get("id") or [""])[0], (q.get("file") or [""])[0]))
+            except (LookupError, ValueError, PermissionError, OSError) as e: return self._send(404, {"error": str(e)})
         if u.path in ("/api/recorder/side", "/api/recorder/photo"):     # a recorded side (to check the cuts) or a sleeve photo
             import recorder
             q = parse_qs(u.query); sid = (q.get("session") or [""])[0]
@@ -3459,25 +3464,22 @@ GET.update({"/api/archive-folders": api_archive_folders, "/api/not-yet": api_not
 
 # ---- Plugins (Settings › Plugins): list them, turn one on or off. Their own routes are /api/plugins/<id>/<name>.
 # ---- Recorder (Bring in › Recorder): vinyl and cassettes into Music/Analog. See recorder.py
-_rec_dev = {"at": 0, "list": []}
 
 
 def api_recorder(qs):
     import recorder
     if qs.get("session"): return recorder.view((qs.get("session") or [""])[0])
     if qs.get("live"): return {"live": recorder.status()}
-    if time.time() - _rec_dev["at"] > 20 or qs.get("again"):       # asking macOS for its inputs takes a moment
-        _rec_dev.update(at=time.time(), list=recorder.devices())
-    return {"devices": _rec_dev["list"], "live": recorder.status(), "sessions": recorder.sessions(), "free_gb": recorder._free_gb(),
+    return {"devices": recorder.devices(bool(qs.get("again"))), "live": recorder.status(), "sessions": recorder.sessions(), "free_gb": recorder._free_gb(),
             "folder": recorder.ROOT_REL}
 
 
 def api_recorder_post(b):
     import recorder
     a, sid = b.get("action"), str(b.get("session") or "")
-    if a == "monitor": return recorder.monitor(bool(b.get("on")), b.get("device"))
+    if a == "monitor": return recorder.monitor(bool(b.get("on")), b.get("device"), b.get("inputs"))
     if a == "new": return recorder.new(str(b.get("medium") or ""))
-    if a == "record": return recorder.record(sid, b.get("device"))
+    if a == "record": return recorder.record(sid, b.get("device"), b.get("inputs"))
     if a == "stop": return recorder.stop()
     if a == "pick-file":                    # the Mac's own file picker; the chosen file is only read
         r = subprocess.run(["osascript", "-e", 'POSIX path of (choose file with prompt "Pick a recording of one side (WAV, AIFF or FLAC). It is only read." of type {"public.audio"})'],
@@ -3516,6 +3518,10 @@ def api_plugins_post(body):
     if a in ("on", "off"): return plugins.set_on(str(body.get("id") or ""), a == "on")
     if a == "ask":                          # a plugin's page asking through the bridge (the page knows which frame asked)
         return {"result": plugins.ask_from_page(str(body.get("id") or ""), str(body.get("fn") or ""), body.get("args") or {})}
+    if a == "publish":                      # Arkstead's own page asked you first; a plugin's frame can't send requests
+        return plugins.publish(str(body.get("id") or ""), str(body.get("file") or ""), body.get("info") or {})
+    if a == "set-aside":
+        return plugins.set_aside(str(body.get("id") or ""), str(body.get("file") or ""))
     if a == "reveal":                       # the folder for plugins you add yourself
         d = plugins.listing()["folder"]; os.makedirs(d, exist_ok=True)
         subprocess.Popen(["open", d]); return {"ok": True, "folder": d}
@@ -3644,6 +3650,12 @@ def api_decisions(qs):
         elif e["kind"] == "archive-move": r["way"] = "undo"
         elif e["kind"] == "genres": r["way"] = "undo"
         elif e["kind"] == "recorder-file": r["way"] = "undo"
+        elif e["kind"] == "plugin-publish":
+            if os.path.islink(os.path.join(ARCHIVE, e["undo"].get("link") or "-")): r["way"] = "undo"
+            else: r["note"] = "the link isn't there any more"
+        elif e["kind"] == "plugin-trash":
+            if D.trash_has(e["undo"].get("trash_id")): r["way"] = "undo"
+            else: g = D.trash_gone(e["undo"].get("trash_id")); r["note"] = "deleted for good (%s)" % (g["why"] if g else "restored from the Trash")
         elif e["kind"] == "recorder-discard":
             if D.trash_has(e["undo"].get("trash_id")): r["way"] = "undo"
             else: g = D.trash_gone(e["undo"].get("trash_id")); r["note"] = "deleted for good (%s)" % (g["why"] if g else "restored from the Trash")
@@ -3738,6 +3750,12 @@ def api_decisions_post(b):
     elif e["kind"] == "recorder-file":
         import recorder
         msg = recorder.undo_file(e)
+    elif e["kind"] == "plugin-publish":
+        import plugins
+        msg = plugins.undo_publish(e)
+    elif e["kind"] == "plugin-trash":
+        D.trash_restore(e["undo"]["trash_id"])
+        msg = "Put back in the plugin's folder"
     elif e["kind"] == "recorder-discard":
         D.trash_restore(e["undo"]["trash_id"])
         msg = "The recording is back on the Recorder page"

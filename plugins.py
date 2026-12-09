@@ -36,7 +36,11 @@ PERMISSIONS = {
     "play": "Play songs and follow the player: what's playing, play, pause and jump",
     "files:own": "Keep its own files in _Plugin Files/<id> in the archive (it can't change anything else)",
     "network": "Reach the internet",
+    "audio:record": "Record from this Mac's audio inputs into its own folder (only while its page is open and you press record), and mix its recordings",
+    "publish": "Ask to add what it made to the library: Arkstead asks you each time and links the file into Music; undo removes the link",
 }
+AUDIO_EXTS = (".flac", ".wav", ".aiff", ".aif", ".mp3", ".m4a")
+PUBLISH_TO = ("Music/Recordings", "Music/Mixes")          # where published files are linked from (never another shelf)
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,39}$")
 HUBS = ("home", "library", "bringin", "carry", "collection", "system")
 UI_TYPES = {"html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8",
@@ -279,12 +283,76 @@ def _private(rel):
     return not rel or ".." in rel.split("/") or bool(re.match(r"^NSFW(/|$)", rel))
 
 
-def _ask(m, fn, a):
-    """A plugin asking Arkstead for something. Permissions are checked here, in Arkstead's own process."""
+def own_path(pid, rel, must_exist=True):
+    """A file or folder in the plugin's own folder, from a path relative to it; never anything outside."""
+    rel = str(rel or "").strip().strip("/")
+    if not rel or ".." in rel.split("/") or "\x00" in rel: raise ValueError("not a file of this plugin")
+    base = os.path.realpath(own_dir(pid)); full = os.path.realpath(os.path.join(base, rel))
+    if not full.startswith(base + os.sep): raise ValueError("not a file of this plugin")
+    if must_exist and not os.path.exists(full): raise LookupError("that file isn't there any more")
+    return full
+
+
+def _safe_name(x, n=80): return re.sub(r"[^\w .,()&'+-]+", "", str(x or ""), flags=re.U).strip(" .")[:n]
+
+
+def _audio(m, fn, a):
+    """Recording for a plugin page (audio:record). Files go only into the plugin's own folder."""
+    import audioin
+    pid, label = m["id"], m.get("name") or m["id"]
+    owner = "plugin:" + pid
+    if fn == "audio_inputs":
+        return {"devices": audioin.devices(bool(a.get("again"))), "status": audioin.status(owner)}
+    if fn == "audio_status": return audioin.status(owner)
+    if fn == "audio_monitor": return audioin.monitor(owner, label, bool(a.get("on", True)), a.get("device"))
+    if fn == "audio_record":
+        folder = own_path(pid, a.get("folder") or "Recordings", must_exist=False)
+        os.makedirs(folder, exist_ok=True)
+        stamp, outs = time.strftime("%Y%m%d-%H%M%S"), []
+        for t in (a.get("tracks") or [])[:32]:
+            tag = _safe_name(t.get("id"), 40) or "track%d" % (len(outs) + 1)
+            outs.append({"path": os.path.join(folder, "%s %s.flac" % (tag, stamp)), "inputs": t.get("inputs") or [], "tag": t.get("id")})
+        st = audioin.record(owner, label, a.get("device"), outs)
+        _log(pid, "recording %d track(s) from %s" % (len(outs), st.get("device")))
+        return st
+    if fn == "audio_stop":
+        e = audioin.stop(owner, monitor_after=bool(a.get("monitor_after", True)))
+        base = os.path.realpath(own_dir(pid))
+        files = [{"tag": r.get("tag"), "file": os.path.relpath(os.path.realpath(r["path"]), base), "secs": r["secs"], "clips": r["clips"],
+                  "rate": r["rate"], "channels": r["channels"], "inputs": r["inputs"], "loudest": r["loudest"], "wave": r["wave"],
+                  "wave_step": r["wave_step"]} for r in e.results() if os.path.exists(r["path"])]
+        _log(pid, "recorded %d file(s), %.1f s" % (len(files), max([f["secs"] or 0 for f in files] or [0])))
+        return {"files": files, "t0": round(e.t0 * 1000) if e.t0 else None}
+    if fn == "audio_wave":
+        w = audioin.envelope_of(own_path(pid, a.get("file")))
+        wv, ws = audioin.wave(w.envs[0])
+        return {"wave": wv, "wave_step": ws, "secs": audioin.probe_secs(own_path(pid, a.get("file")))}
+    if fn == "audio_mixdown":
+        tracks = []
+        for t in (a.get("tracks") or [])[:64]:
+            full = own_path(pid, t.get("file"))
+            if not full.lower().endswith(AUDIO_EXTS): raise ValueError("only sound files can be mixed")
+            tracks.append({"path": full, "gain_db": t.get("gain_db"), "pan": t.get("pan"), "start": t.get("start"), "channels": t.get("channels")})
+        name = _safe_name(a.get("name")) or "Mix " + time.strftime("%Y-%m-%d %H.%M")
+        out = os.path.join(own_path(pid, a.get("folder") or "Mixes", must_exist=False), name + ".flac")
+        if os.path.exists(out): raise ValueError("there's already a mix called “%s”" % name)
+        r = audioin.mixdown(tracks, out, int(a.get("rate") or 48000))
+        _log(pid, "mixed %d track(s) into %s" % (len(tracks), name))
+        return dict(r, file=os.path.relpath(os.path.realpath(out), os.path.realpath(own_dir(pid))))
+    raise ValueError("Arkstead doesn't offer “%s”" % fn)
+
+
+def _ask(m, fn, a, via="process"):
+    """A plugin asking Arkstead for something. Permissions are checked here, in Arkstead's own process.
+    via: "page" when its page asked (through the bridge in Arkstead's page), "process" when its server part did."""
     import media
     have = perms(m)
     def need(p):
         if p not in have: raise PermissionError("%s didn't ask for “%s”" % (m.get("name") or m["id"], p))
+    if str(fn).startswith("audio_"):
+        need("audio:record")
+        if via != "page": raise PermissionError("recording is started from the plugin's page, while you're looking at it")
+        return _audio(m, fn, a)
     if fn == "search":
         need("index:read")
         q = dict(a.get("query") or {}); q.pop("nsfw", None); q.pop("nsfw_only", None)
@@ -394,7 +462,92 @@ def ask_from_page(pid, fn, args):
     """The page part asking for something (through the bridge in the Arkstead page)."""
     m = discover().get(pid)
     if not m or _status(m, _state()) != "on": raise LookupError("that plugin is off")
-    return _ask(m, fn, args or {})
+    return _ask(m, fn, args or {}, via="page")
+
+
+def _plugin_on(pid):
+    m = discover().get(pid)
+    if not m or _status(m, _state()) != "on": raise LookupError("that plugin is off")
+    return m
+
+
+def own_file(pid, rel):
+    """A sound file of the plugin's own, for its page to play (audio:record or files:own)."""
+    m = _plugin_on(pid)
+    if not perms(m) & {"audio:record", "files:own"}: raise PermissionError("that plugin has no files of its own")
+    full = own_path(pid, rel)
+    if not os.path.isfile(full) or not full.lower().endswith(AUDIO_EXTS): raise LookupError("not a sound file")
+    return full
+
+
+def set_aside(pid, rel):
+    """One of the plugin's own files or folders into Arkstead's Trash (you confirmed it in Arkstead's page). Undoable."""
+    import decisions as D
+    m = _plugin_on(pid)
+    if not perms(m) & {"audio:record", "files:own"}: raise PermissionError("that plugin has no files of its own")
+    full = own_path(pid, rel)
+    if full == os.path.realpath(own_dir(pid)): raise ValueError("that's the plugin's whole folder")
+    locked = [p for p in ([full] if os.path.isfile(full) else [os.path.join(dp, f) for dp, _, fs in os.walk(full) for f in fs])
+              if os.stat(p).st_flags & 0x2]
+    if locked: raise ValueError("it's in the library: take it out of the library first (undo in Decisions)")
+    arel = os.path.relpath(full, os.path.realpath(ARCHIVE))
+    e = D.trash_put(arel, m.get("name") or pid, "set aside in %s" % (m.get("name") or pid))
+    D.log("plugin-trash", pid, os.path.basename(full), "%s set aside: %s (in Arkstead's Trash for 30 days)" % (m.get("name") or pid, os.path.basename(full)),
+          undo={"trash_id": e["id"]})
+    return {"ok": True, "until": e.get("until")}
+
+
+def publish(pid, rel, info):
+    """Link one of the plugin's files into Music/Recordings (or Music/Mixes): you confirmed it in Arkstead's page.
+    The file stays in the plugin's folder, gets its tags, and is locked so nobody can change it while it's in the
+    library. Logged as a decision; undo removes the link and unlocks the file."""
+    import decisions as D, hashlib
+    m = _plugin_on(pid)
+    if "publish" not in perms(m): raise PermissionError("%s didn't ask to add things to the library" % (m.get("name") or pid))
+    full = own_path(pid, rel)
+    if not os.path.isfile(full) or not full.lower().endswith(AUDIO_EXTS): raise ValueError("only sound files can go into the library")
+    shelf = (m.get("adds") or {}).get("publishTo") or "Music/Recordings"
+    if shelf not in PUBLISH_TO: raise ValueError("plugins publish only into %s" % " or ".join(PUBLISH_TO))
+    title = _safe_name(info.get("title"), 120) or os.path.splitext(os.path.basename(full))[0]
+    artist = _safe_name(info.get("artist"), 80) or "Unknown artist"
+    album = _safe_name(info.get("album"), 120) or title
+    year = re.sub(r"\D", "", str(info.get("year") or time.strftime("%Y")))[:4]
+    folder = os.path.join(ARCHIVE, shelf, artist, "%s - %s" % (year, album) if year else album)
+    link = os.path.join(folder, title + os.path.splitext(full)[1].lower())
+    if os.path.lexists(link): raise ValueError("there's already “%s” in %s" % (title, os.path.relpath(folder, ARCHIVE)))
+    if full.lower().endswith(".flac"):
+        tags = {"TITLE": title, "ARTIST": artist, "ALBUMARTIST": artist, "ALBUM": album, "DATE": year,
+                "COMMENT": "Recorded with Arkstead %s" % (m.get("name") or pid), "MEDIA_ARCHIVE_RECORDING": pid}
+        if info.get("track"): tags["TRACKNUMBER"] = str(int(info["track"]))
+        cmd = ["metaflac"] + ["--remove-tag=%s" % k for k in tags] + ["--set-tag=%s=%s" % (k, v) for k, v in tags.items() if v]
+        subprocess.run(cmd + [full], check=True, capture_output=True, timeout=60)
+    h = hashlib.sha256()
+    with open(full, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
+    os.makedirs(folder, exist_ok=True)
+    os.symlink(os.path.relpath(full, folder), link)          # relative: still right if the drive mounts somewhere else
+    subprocess.run(["chflags", "uchg", full], capture_output=True)
+    lrel, frel = os.path.relpath(link, ARCHIVE), os.path.relpath(full, os.path.realpath(ARCHIVE))
+    D.log("plugin-publish", pid, title, "%s added to the library: %s (a link to %s)" % (m.get("name") or pid, lrel, frel),
+          undo={"link": lrel, "file": frel, "sha256": h.hexdigest()})
+    try:
+        import archiver; archiver.audit_file("plugin-publish", src_abs=full, dest_abs=link, reason="linked by Arkstead for %s" % pid)
+    except Exception: pass
+    import media; threading.Thread(target=media.build, daemon=True).start()
+    return {"ok": True, "link": lrel}
+
+
+def undo_publish(e):
+    """Take a published file out of the library again: only the link goes; the file stays in the plugin's folder."""
+    link = os.path.join(ARCHIVE, e["undo"]["link"]); full = os.path.join(ARCHIVE, e["undo"]["file"])
+    if os.path.islink(link): os.unlink(link)
+    subprocess.run(["chflags", "nouchg", full], capture_output=True)
+    d = os.path.dirname(link)
+    for _ in range(2):                                        # the album and artist folders, once they're empty
+        try: os.rmdir(d); d = os.path.dirname(d)
+        except OSError: break
+    import media; threading.Thread(target=media.build, daemon=True).start()
+    return "Taken out of the library (the file is still in the plugin's folder)"
 
 
 EVENT_NEEDS = {"song.played": "index:read", "library.updated": "index:read"}     # what you play is part of reading the library

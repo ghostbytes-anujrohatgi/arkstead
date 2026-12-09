@@ -12,6 +12,7 @@
 """
 import array, datetime as dt, json, math, os, re, shutil, signal, subprocess, threading, time, uuid
 
+import audioin
 from paths import ARCHIVE, SYSTEM
 
 FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
@@ -20,9 +21,7 @@ ROOT = os.path.join(ARCHIVE, ROOT_REL)
 ENV_STEP = 0.05                      # the level is kept every 50 ms: the waveform and the gap finder use it
 MEDIA = {"vinyl": "Vinyl", "cassette": "Cassette"}
 _lock = threading.RLock()
-LIVE = {"state": "idle", "device": None, "session": None, "side": None, "started": None, "secs": 0.0,
-        "l": -90.0, "r": -90.0, "pl": -90.0, "pr": -90.0, "clips": 0, "error": None, "rate": None, "channels": None}
-_cap = None                          # the running capture
+LIVE = {"state": "idle", "device": None, "session": None, "side": None, "started": None, "inputs": None}
 _jobs = {}                           # session id -> filing progress
 
 
@@ -37,33 +36,8 @@ def _audit(event, **f):
         pass
 
 
-# ---------------------------------------------------------------- inputs
-def devices():
-    """Audio inputs ffmpeg can record from: [{index, name, rate, channels}]."""
-    try:
-        out = subprocess.run([FFMPEG, "-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""],
-                             capture_output=True, text=True, timeout=15).stderr
-    except Exception:
-        return []
-    devs, audio = [], False
-    for line in out.splitlines():
-        if "audio devices" in line: audio = True; continue
-        if "video devices" in line: audio = False; continue
-        m = re.search(r"\]\s*\[(\d+)\]\s*(.+?)\s*(?:\[uid:.*\])?$", line)
-        if audio and m: devs.append({"index": int(m.group(1)), "name": m.group(2).strip()})
-    info = {}
-    try:
-        sp = json.loads(subprocess.run(["system_profiler", "SPAudioDataType", "-json"], capture_output=True, text=True, timeout=20).stdout)
-        for grp in sp.get("SPAudioDataType", []):
-            for d in grp.get("_items", []):
-                info[d.get("_name", "")] = {"rate": int(d.get("coreaudio_device_srate") or 0) or None,
-                                            "channels": int(d.get("coreaudio_device_input") or 0) or None}
-    except Exception:
-        pass
-    for d in devs:
-        d.update(info.get(d["name"], {}))
-        d["builtin"] = bool(re.search(r"microphone|built-in", d["name"], re.I))
-    return devs
+# ---------------------------------------------------------------- inputs (shared with Studio: audioin.py)
+def devices(again=False): return audioin.devices(again)
 
 
 # ---------------------------------------------------------------- sessions (one per record or tape)
@@ -116,159 +90,64 @@ def _free_gb():
         return None
 
 
-# ---------------------------------------------------------------- levels
-def _db(v): return round(20 * math.log10(v / 32768), 1) if v > 0 else -90.0
+# ---------------------------------------------------------------- recording (the input itself: audioin.py)
+OWNER, LABEL = "recorder", "The Recorder"
+envelope_of = audioin.envelope_of
+_probe_secs = audioin.probe_secs
 
 
-class Meter:
-    """Levels from 16-bit stereo PCM: peaks per channel, clipping, and the loudness every 50 ms."""
-    def __init__(self, prate):
-        self.win = int(prate * ENV_STEP) * 2            # stereo samples per 50 ms
-        self.env, self.clips, self.buf = array.array("f"), 0, b""
-        self.hold = [-90.0, -90.0]; self.hold_t = 0; self.last = (-90.0, -90.0)
-
-    def feed(self, b):
-        self.buf += b; size = self.win * 2
-        while len(self.buf) >= size:
-            chunk, self.buf = self.buf[:size], self.buf[size:]
-            a = array.array("h"); a.frombytes(chunk)
-            L, R = a[0::2], a[1::2]
-            pk_l, pk_r = max(max(L), -min(L)), max(max(R), -min(R))
-            if pk_l >= 32700 or pk_r >= 32700: self.clips += 1
-            ss = 0
-            for x in a: ss += x * x
-            self.env.append(_db((ss / len(a)) ** 0.5))
-            l, r = _db(pk_l), _db(pk_r); self.last = (l, r)
-            self.hold_t += 1
-            if self.hold_t > 30: self.hold = [l, r]; self.hold_t = 0
-            self.hold = [max(self.hold[0], l), max(self.hold[1], r)]
+def _ins(dev, inputs):
+    """Which inputs to record: the ones asked for, else 1–2 (or 1 on a mono input)."""
+    if inputs: return audioin.check_inputs(dev, inputs)
+    return [0, 1] if audioin.inputs_of(dev) >= 2 else [0]
 
 
-def envelope_of(path):
-    """The 50 ms loudness of a whole file (for a side recorded somewhere else)."""
-    p = subprocess.Popen([FFMPEG, "-hide_banner", "-nostdin", "-loglevel", "error", "-i", path, "-ac", "2", "-ar", "48000",
-                          "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1"], stdout=subprocess.PIPE)
-    m = Meter(48000)
-    while True:
-        b = p.stdout.read(1 << 20)
-        if not b: break
-        m.feed(b)
-    p.wait()
-    return m
-
-
-# ---------------------------------------------------------------- capture
-class Capture:
-    """ffmpeg reading an input: optionally writing a side to FLAC, always handing levels back to us."""
-    def __init__(self, dev, out=None):
-        self.dev, self.out, self.env, self.clips, self.stop_at = dev, out, array.array("f"), 0, None
-        rate = dev.get("rate") or 48000
-        chans = 2 if (dev.get("channels") or 2) >= 2 else 1
-        self.chans, self.rate = chans, rate
-        cmd = [FFMPEG, "-hide_banner", "-nostdin", "-loglevel", "error", "-f", "avfoundation", "-i", ":%d" % dev["index"]]
-        if out:
-            cmd += ["-map", "0:a", "-ac", str(chans), "-c:a", "flac", "-sample_fmt", "s32", "-compression_level", "5", "-y", out]
-        cmd += ["-map", "0:a", "-ac", "2", "-ar", str(min(rate, 48000)), "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1"]
-        self.prate = min(rate, 48000)
-        self.p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.t = threading.Thread(target=self._read, daemon=True); self.t.start()
-        threading.Thread(target=self._errs, daemon=True).start()
-
-    def _errs(self):
-        err = self.p.stderr.read().decode("utf-8", "replace").strip()
-        if err and self.p.returncode not in (0, 255, None): LIVE["error"] = err.splitlines()[-1][:300]
-
-    def _read(self):
-        m = self.meter = Meter(self.prate)
-        while True:
-            b = self.p.stdout.read(m.win * 2)
-            if not b: break
-            m.feed(b)
-            self.env, self.clips = m.env, m.clips
-            LIVE.update(l=m.last[0], r=m.last[1], pl=m.hold[0], pr=m.hold[1], clips=m.clips)
-            if self.out: LIVE["secs"] = round(len(m.env) * ENV_STEP, 1)
-
-    def stop(self):
-        try: self.p.send_signal(signal.SIGINT)          # ffmpeg finishes the FLAC (its header gets the length)
-        except Exception: pass
-        try: self.p.wait(15)
-        except subprocess.TimeoutExpired: self.p.kill(); self.p.wait(5)
-        self.t.join(5)
-
-
-def _device(index):
-    d = next((x for x in devices() if x["index"] == int(index)), None)
-    if not d: raise ValueError("that input isn't connected now")
-    return d
-
-
-def monitor(on, index=None):
+def monitor(on, index=None, inputs=None):
     """Show the input's level without recording (the Recorder page asks while it's open)."""
-    global _cap
-    with _lock:
-        if LIVE["state"] == "recording": return status()
-        if _cap: _cap.stop(); _cap = None
-        LIVE.update(state="idle", l=-90.0, r=-90.0, pl=-90.0, pr=-90.0, clips=0, error=None)
-        if on and index is not None:
-            d = _device(index)
-            _cap = Capture(d)
-            LIVE.update(state="monitor", device=d, rate=d.get("rate"), channels=_cap.chans)
+    if on and index is not None and index != "":
+        LIVE["inputs"] = _ins(audioin.device(index), inputs)
+    audioin.monitor(OWNER, LABEL, bool(on), index)
     return status()
 
 
-def record(sid, index):
+def record(sid, index, inputs=None):
     """Start recording the next side of this record or tape."""
-    global _cap
     with _lock:
-        if LIVE["state"] == "recording": raise ValueError("already recording")
+        if LIVE["state"] == "recording" and LIVE.get("session"): raise ValueError("already recording")
         s = load(sid)
         if s.get("state") == "filed": raise ValueError("this one is already in the archive")
-        free = _free_gb()
-        if free is not None and free < 3: raise ValueError("only %.1f GB free on the archive drive" % free)
-        d = _device(index)
-        if _cap: _cap.stop(); _cap = None
-        key = chr(ord("A") + len(s["sides"]))
         if len(s["sides"]) >= 8: raise ValueError("eight sides is the most for one recording")
+        dev = audioin.device(index); ins = _ins(dev, inputs)
+        key = chr(ord("A") + len(s["sides"]))
         out = os.path.join(_dir(sid), "Side %s.flac" % key)
-        _cap = Capture(d, out)
-        LIVE.update(state="recording", device=d, session=sid, side=key, started=_now(), secs=0.0, clips=0, error=None,
-                    rate=d.get("rate"), channels=_cap.chans)
+        audioin.record(OWNER, LABEL, index, [{"path": out, "inputs": ins}], need_gb=3)
+        LIVE.update(state="recording", session=sid, side=key, started=_now(), inputs=ins, device=dev)
     return status()
 
 
 def stop():
     """Stop recording: the side is saved, and where its songs start is worked out."""
-    global _cap
     with _lock:
-        if LIVE["state"] != "recording" or not _cap: raise ValueError("not recording")
-        cap, sid, key, dev = _cap, LIVE["session"], LIVE["side"], LIVE["device"]
-        cap.stop(); _cap = None
-        LIVE.update(state="idle", session=None, side=None, secs=0.0)
+        if LIVE["state"] != "recording" or not LIVE.get("session"): raise ValueError("not recording")
+        sid, key, dev = LIVE["session"], LIVE["side"], LIVE["device"]
+        eng = audioin.stop(OWNER, monitor_after=monitor_after)
+        LIVE.update(state="idle", session=None, side=None)
+        r = eng.results()[0]
         s = load(sid)
-        path = os.path.join(_dir(sid), "Side %s.flac" % key)
-        secs = _probe_secs(path) or len(cap.env) * ENV_STEP
-        with open(os.path.join(_dir(sid), "Side %s.env" % key), "wb") as f: cap.env.tofile(f)
-        side = {"key": key, "file": "Side %s.flac" % key, "secs": round(secs, 2), "clips": cap.clips, "rate": cap.rate,
-                "bits": 24, "channels": cap.chans, "device": dev.get("name"), "recorded": _now()}
-        side.update(find_cuts(cap.env))
+        path = r["path"]
+        with open(os.path.join(_dir(sid), "Side %s.env" % key), "wb") as f: r["env"].tofile(f)
+        side = {"key": key, "file": "Side %s.flac" % key, "secs": r["secs"], "clips": r["clips"], "rate": r["rate"],
+                "bits": 24, "channels": r["channels"], "inputs": [x + 1 for x in r["inputs"]], "device": dev.get("name"), "recorded": _now()}
+        side.update(find_cuts(r["env"]))
         s["sides"].append(side); s["state"] = "editing"
         _assign(s); _save(s)
+        secs = r["secs"] or 0
         _audit("recorded", source=sid, kind=s["medium"], dest_abs=path, size=os.path.getsize(path),
                reason="side %s, %d:%02d" % (key, int(secs) // 60, int(secs) % 60))
-        if monitor_after: monitor(True, dev["index"])
     return {"session": s, "live": status()}
 
 
 monitor_after = True
-
-
-def _probe_secs(path):
-    try:
-        out = subprocess.run([FFMPEG, "-hide_banner", "-i", path], capture_output=True, text=True, timeout=30).stderr
-        m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", out)
-        return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else None
-    except Exception:
-        return None
 
 
 def add_file(sid, src):
@@ -283,36 +162,37 @@ def add_file(sid, src):
     out = os.path.join(_dir(sid), "Side %s.flac" % key)
     _run([FFMPEG, "-hide_banner", "-nostdin", "-loglevel", "error", "-i", src, "-map", "0:a:0", "-map_metadata", "-1",
           "-c:a", "flac", "-sample_fmt", "s32", "-compression_level", "5", "-y", out])
-    m = envelope_of(out)
-    with open(os.path.join(_dir(sid), "Side %s.env" % key), "wb") as f: m.env.tofile(f)
+    m = envelope_of(out); env = m.envs[0]
+    with open(os.path.join(_dir(sid), "Side %s.env" % key), "wb") as f: env.tofile(f)
     info = subprocess.run([FFMPEG, "-hide_banner", "-i", out], capture_output=True, text=True).stderr
     rate = int((re.search(r"(\d+) Hz", info) or [0, 48000])[1]); chans = 1 if re.search(r"Hz, mono", info) else 2
-    side = {"key": key, "file": "Side %s.flac" % key, "secs": round(_probe_secs(out) or len(m.env) * ENV_STEP, 2), "clips": m.clips,
+    side = {"key": key, "file": "Side %s.flac" % key, "secs": round(_probe_secs(out) or len(env) * ENV_STEP, 2), "clips": max(m.clips),
             "rate": rate, "bits": 24, "channels": chans, "device": "file: " + os.path.basename(src), "recorded": _now()}
-    side.update(find_cuts(m.env))
+    side.update(find_cuts(env))
     s["sides"].append(side); s["state"] = "editing"
     _assign(s); _save(s)
     _audit("recorded", source=sid, kind=s["medium"], src_abs=src, dest_abs=out, size=os.path.getsize(out), reason="side %s from a file" % key)
     return s
 
 
-def _watch():
-    """The level meter runs only while a Recorder page is looking (recording itself never stops on its own)."""
-    while True:
-        time.sleep(5)
-        if LIVE["state"] == "monitor" and time.time() - LIVE.get("seen", 0) > 20:
-            try: monitor(False)
-            except Exception: pass
-
-
-threading.Thread(target=_watch, daemon=True).start()
-
-
 def status():
-    LIVE["seen"] = time.time()
-    out = {k: LIVE[k] for k in ("state", "session", "side", "secs", "l", "r", "pl", "pr", "clips", "error", "rate", "channels")}
-    out["device"] = (LIVE["device"] or {}).get("name") if LIVE["device"] else None
-    out["device_index"] = (LIVE["device"] or {}).get("index") if LIVE["device"] else None
+    """The Recorder's view of the input: the levels of the inputs it records (l and r), or who else is recording."""
+    a = audioin.status(OWNER)
+    mine = a.get("owner") == OWNER
+    if LIVE["state"] == "recording" and not (mine and a["state"] == "recording"):     # ffmpeg stopped under us
+        LIVE.update(state="idle")
+    ins = LIVE.get("inputs") or [0, 1]
+    lv = a.get("levels") or []
+    pick = lambda i, k: lv[i][k] if mine and i < len(lv) else -90.0
+    out = {"state": a["state"] if mine and a["state"] in ("monitor", "recording") else "idle",
+           "session": LIVE.get("session") if mine else None, "side": LIVE.get("side") if mine else None,
+           "secs": a.get("secs", 0.0) if mine else 0.0,
+           "l": pick(ins[0], "db"), "r": pick(ins[-1], "db"), "pl": pick(ins[0], "hold"), "pr": pick(ins[-1], "hold"),
+           "clips": max([lv[i]["clips"] for i in ins if i < len(lv)] or [0]) if mine else 0,
+           "error": a.get("error") if mine else None, "rate": a.get("rate") if mine else None, "channels": len(ins),
+           "inputs": ins, "device_inputs": a.get("inputs") if mine else None, "levels": [x["db"] for x in lv] if mine else [],
+           "device": a.get("device") if mine else None, "device_index": a.get("device_index") if mine else None,
+           "busy": a.get("by") if not mine and a["state"] == "recording" else None}
     return out
 
 

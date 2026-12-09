@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio</title>
+<style>
+  :root { --bg: #0d0f14; --panel: #151821; --text: #e9ecf3; --muted: #8b93a7; --line: rgba(255,255,255,.12); --accent: #8ab4ff;
+          --rec: #ff5a5f; --good: #3ecf8e; --warn: #f5b942; --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 var(--font); }
+  body { padding: 14px 16px 40px; }
+  button, input, select { font: inherit; color: inherit; }
+  button { background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer;
+           display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  button:hover:not(:disabled) { background: rgba(255,255,255,.12); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  button svg { width: 15px; height: 15px; fill: currentColor; }
+  input[type=text], input[type=number], select { background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; }
+  input[type=range] { accent-color: var(--accent); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+  .muted { color: var(--muted); } .small { font-size: 12px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; font-weight: 650; }
+  #inputs { display: flex; gap: 6px; align-items: flex-end; margin-top: 10px; min-height: 52px; }
+  .inm { display: grid; justify-items: center; gap: 3px; font-size: 11px; color: var(--muted); }
+  .inm i { width: 14px; height: 40px; border-radius: 4px; background: rgba(255,255,255,.08); position: relative; overflow: hidden; display: block; }
+  .inm i b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--good); }
+  .inm i u { position: absolute; left: 0; right: 0; height: 2px; background: var(--text); opacity: .7; }
+  .inm.clip i { outline: 2px solid var(--rec); }
+  .inm.used { color: var(--text); font-weight: 650; }
+  #transport { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  #transport .big { font-size: 14px; padding: 7px 14px; }
+  #recBtn { color: var(--rec); border-color: color-mix(in srgb, var(--rec) 50%, transparent); }
+  #recBtn.going { background: var(--rec); color: #fff; }
+  #clock { font: 600 22px/1 ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; min-width: 96px; }
+  #state { font-size: 12px; color: var(--muted); }
+  .trk { display: grid; grid-template-columns: 30px minmax(110px, 170px) 150px 16px 1fr; grid-template-areas: "arm name in tm ctl" ". wave wave wave wave";
+         gap: 6px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .trk .arm { grid-area: arm; } .trk [data-name] { grid-area: name; min-width: 0; } .trk [data-in] { grid-area: in; min-width: 0; }
+  .trk .tm { grid-area: tm; } .trk .ctl { grid-area: ctl; } .trk .wave { grid-area: wave; }
+  @media (max-width: 720px) {
+    .trk { grid-template-columns: 30px minmax(0, 1fr) 12px; grid-template-areas: "arm name tm" ". in in" "ctl ctl ctl" "wave wave wave"; }
+    #transport { position: static; }
+    .mix, .mark { grid-template-columns: minmax(0, 1fr); }
+  }
+  .trk:first-of-type { border-top: 0; }
+  .arm { width: 26px; height: 26px; border-radius: 50%; padding: 0; justify-content: center; }
+  .arm.on { background: var(--rec); border-color: var(--rec); color: #fff; }
+  .tm { width: 10px; height: 26px; border-radius: 3px; background: rgba(255,255,255,.08); position: relative; overflow: hidden; }
+  .tm b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--good); }
+  .ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .ctl input[type=range] { width: 90px; }
+  .wave { display: block; width: 100%; height: 54px; border-radius: 8px; background: rgba(255,255,255,.04); cursor: pointer; }
+  .mix, .mark { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .mix:first-child, .mark:first-child { border-top: 0; }
+  .chip { font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .chip.good { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, transparent); }
+  .chip.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+  #hint { margin-top: 8px; }
+  .empty { padding: 30px 0; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="row" style="justify-content:space-between">
+    <div class="row">
+      <select id="sessSel" aria-label="Session"></select>
+      <button id="newBtn">New session</button>
+    </div>
+    <div class="row">
+      <label class="small muted">Name <input type="text" id="sName" size="22"></label>
+      <label class="small muted">Artist <input type="text" id="sArtist" size="16" placeholder="you, or the band"></label>
+      <button id="asideBtn" class="small">Set aside…</button>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Input</h2>
+  <div class="row">
+    <select id="devSel" aria-label="Audio interface"></select>
+    <button id="againBtn" title="Plugged something in? Look for it">Look again</button>
+    <span class="small muted" id="devInfo"></span>
+  </div>
+  <div id="inputs" aria-label="Level of each input"></div>
+  <div id="hint" class="small muted"></div>
+</div>
+
+<div class="card" id="transport">
+  <button class="big" id="recBtn" title="Record the armed tracks (R)"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5"/></svg>Record</button>
+  <button class="big" id="playBtn" title="Play (space)"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg>Play</button>
+  <button class="big" id="stopBtn" title="Stop (space)"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>Stop</button>
+  <button id="homeBtn" title="Back to the start (Home)"><svg viewBox="0 0 16 16"><path d="M3 3h2v10H3zM13 3v10L6 8z"/></svg></button>
+  <span id="clock">0:00.0</span>
+  <button id="markBtn" title="Mark this moment (M)">Mark</button>
+  <span class="row small muted" style="gap:6px">
+    <button id="clickBtn" class="small" title="Click track while recording and playing">Click</button>
+    <input type="number" id="bpm" min="30" max="300" style="width:62px" aria-label="Beats per minute"> bpm
+    <label>Count-in <select id="countin"><option value="0">none</option><option value="1">1 bar</option><option value="2">2 bars</option></select></label>
+  </span>
+  <span id="state"></span>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0">Tracks</h2>
+    <span class="row small muted"><span title="If new takes sound late against the others, move every take earlier by this much">Line up takes</span>
+      <button id="latDn" class="small">−5 ms</button><span id="latV">0 ms</span><button id="latUp" class="small">+5 ms</button>
+      <button id="addTrk" class="small">Add a track</button></span></div>
+  <div id="tracks"></div>
+</div>
+
+<div class="card">
+  <h2>Markers</h2>
+  <div id="marks"></div>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0">Mixes</h2>
+    <span class="row"><input type="text" id="mixName" placeholder="Name of the mix" size="22"><button id="mixBtn">Mix down</button></span></div>
+  <p class="small muted" style="margin:6px 0 4px">A mix is every track that isn't muted, with its volume and left–right, as one stereo 24-bit file. “Add to the library…” links it into Music/Recordings: Arkstead asks first, and you can undo it.</p>
+  <div id="mixes"></div>
+</div>
+
+<script src="/plugin-kit.js"></script>
+<script>
+const ark = window.arkstead;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (t, tenths = true) => { const neg = t < 0; t = Math.abs(t || 0); const m = Math.floor(t / 60), s = t - m * 60;
+  return (neg ? "−" : "") + m + ":" + (tenths ? s.toFixed(1).padStart(4, "0") : String(Math.floor(s)).padStart(2, "0")); };
+const localNow = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19); };
+const pct = db => Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+
+let S = null, devices = [], live = null, saveT = null, okMic = false;     // (the frame has no storage of its own)
+let ctx = null, master = null, playing = null, pos = 0, rec = null;
+const buffers = new Map();
+
+// ---------------------------------------------------------------- saving
+function save(now) {
+  clearTimeout(saveT);
+  const go = () => ark.post("save", { session: S }).catch(e => ark.toast("Couldn't save: " + e.message));
+  if (now) return go();
+  saveT = setTimeout(go, 600);
+}
+
+// ---------------------------------------------------------------- sessions
+async function loadSessions(pick) {
+  const r = await ark.get("sessions");
+  let list = r.sessions;
+  if (!list.length) { await ark.post("new", {}); list = (await ark.get("sessions")).sessions; }
+  $("#sessSel").innerHTML = list.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.takes ? ` · ${s.takes} take${s.takes === 1 ? "" : "s"}` : ""}</option>`).join("");
+  const id = pick || (S && S.id) || list[0].id;
+  $("#sessSel").value = list.some(s => s.id === id) ? id : list[0].id;
+  await openSession($("#sessSel").value);
+}
+async function openSession(id) {
+  stopAll();
+  S = await ark.get("session", { id });
+  const here = new Set(S.present || []); delete S.present;
+  let back = 0;
+  for (const x of [...S.takes, ...S.mixes]) if (x.aside && here.has(x.file)) { x.aside = false; back++; }
+  if (back) { ark.toast(`${back} file${back > 1 ? "s" : ""} put back from the Trash`); save(); }
+  for (const x of [...S.takes, ...S.mixes]) if (!x.aside && !here.has(x.file)) x.missing = true;
+  $("#sName").value = S.name || ""; $("#sArtist").value = S.artist || "";
+  $("#bpm").value = S.bpm || 100; $("#countin").value = String(S.countin ?? 1);
+  $("#clickBtn").classList.toggle("on", !!S.click);
+  pos = 0; renderAll();
+  if (S.device) { const d = devices.find(x => x.name === S.device); if (d && $("#devSel").value !== String(d.index)) { $("#devSel").value = String(d.index); monitor(); } }
+}
+
+// ---------------------------------------------------------------- inputs
+const dev = () => devices.find(d => String(d.index) === $("#devSel").value);
+const nIn = () => { const d = dev(); return d ? Math.max(1, d.channels || 2) : 2; };
+async function loadDevices(again) {
+  const r = await ark.audio.inputs(again);
+  devices = r.devices.filter(d => !d.virtual);
+  const keep = (S && S.device) || "";
+  $("#devSel").innerHTML = devices.length ? devices.map(d => `<option value="${d.index}">${esc(d.name)}${d.builtin ? " (built-in mic)" : ""}</option>`).join("") : `<option value="">No audio input found</option>`;
+  const pick = devices.find(d => d.name === keep) || devices.find(d => d.usb) || devices.find(d => !d.builtin) || devices[0];
+  if (pick) $("#devSel").value = String(pick.index);
+  devInfo(); renderInputs(); renderTracks();
+  if (pick) monitor();
+}
+function devInfo() {
+  const d = dev();
+  $("#devInfo").textContent = d ? `${d.channels || "?"} input${d.channels === 1 ? "" : "s"}${d.rate ? " · " + d.rate / 1000 + " kHz" : ""} · records 24-bit` : "";
+  const usb = devices.some(x => x.usb || (!x.builtin && !x.virtual));
+  $("#hint").innerHTML = [
+    !usb ? "Plug in a USB audio interface or mixer for real mics and instruments (Focusrite, MOTU, Universal Audio, PreSonus, Zoom, Tascam, RØDE, Behringer… anything a Mac sees without a driver), then press Look again." : "",
+    "Gain, phantom power (48 V) and direct monitoring are set on the interface itself. Aim for peaks around −12 dB: the meters turn amber near −6 and red at clipping.",
+    "With the click or other tracks playing while you record, use headphones so they don't get into the mics."].filter(Boolean).join(" ");
+}
+function renderInputs() {
+  const n = nIn();
+  $("#inputs").innerHTML = Array.from({ length: n }, (_, i) => `<span class="inm" data-in="${i}"><i><b></b><u></u></i>${i + 1}</span>`).join("");
+}
+async function monitor() {
+  const d = dev(); if (!d) return;
+  if (S && S.device !== d.name) { S.device = d.name; save(); }
+  try { await ark.audio.monitor(d.index, true); } catch (e) { $("#state").textContent = e.message; }
+}
+async function poll() {
+  try {
+    live = await ark.audio.status();
+    const lv = live.mine ? live.levels || [] : [], used = new Set(S ? S.tracks.flatMap(t => t.armed ? t.inputs : []) : []);
+    document.querySelectorAll("#inputs .inm").forEach(el => { const i = +el.dataset.in, x = lv[i] || { db: -90, hold: -90, clips: 0 };
+      const b = el.querySelector("b"); b.style.height = pct(x.db) + "%"; b.style.background = x.db > -3 ? "var(--rec)" : x.db > -12 ? "var(--warn)" : "var(--good)";
+      el.querySelector("u").style.bottom = pct(x.hold) + "%"; el.classList.toggle("clip", x.clips > 0 && rec != null); el.classList.toggle("used", used.has(i)); });
+    document.querySelectorAll(".tm").forEach(el => { const t = S.tracks.find(x => x.id === el.dataset.t); if (!t) return;
+      const db = Math.max(...t.inputs.map(i => (lv[i] || { db: -90 }).db)); el.querySelector("b").style.height = pct(db) + "%"; });
+    if (!live.mine && live.state === "recording") $("#state").textContent = `${live.by} is recording: the input is busy`;
+    else if (live.error) $("#state").textContent = "The input stopped: " + live.error;
+    else if (!rec && !playing) $("#state").textContent = "";
+  } catch (e) {}
+  setTimeout(poll, rec ? 100 : 150);
+}
+
+// ---------------------------------------------------------------- tracks
+const takeOf = t => S.takes.find(x => x.id === t.take && !x.aside);
+const takesFor = t => S.takes.filter(x => x.track === t.id && !x.aside);
+const inOpts = (t) => { const n = nIn(), o = [];
+  for (let i = 0; i < n; i++) o.push([`${i}`, `Input ${i + 1}`]);
+  for (let i = 0; i + 1 < n; i += 2) o.push([`${i},${i + 1}`, `Inputs ${i + 1}+${i + 2} (stereo)`]);
+  const cur = t.inputs.join(",");
+  if (!o.some(x => x[0] === cur)) o.push([cur, `Input${t.inputs.length > 1 ? "s" : ""} ${t.inputs.map(i => i + 1).join("+")} (not on this interface)`]);
+  return o.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`).join(""); };
+function renderTracks() {
+  if (!S) return;
+  $("#tracks").innerHTML = S.tracks.map(t => { const tk = takeOf(t), all = takesFor(t);
+    return `<div class="trk" data-t="${esc(t.id)}">
+      <button class="arm ${t.armed ? "on" : ""}" data-arm title="${t.armed ? "Armed: records when you press Record" : "Arm this track to record on it"}" aria-pressed="${t.armed}"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4"/></svg></button>
+      <input type="text" data-name value="${esc(t.name)}" aria-label="Track name">
+      <select data-in aria-label="Inputs for ${esc(t.name)}">${inOpts(t)}</select>
+      <span class="tm" data-t="${esc(t.id)}"><b></b></span>
+      <div class="ctl">
+        <select data-take aria-label="Take">${all.length ? all.map(x => `<option value="${esc(x.id)}" ${x.id === t.take ? "selected" : ""}>Take ${x.n} · ${fmt(x.secs, false)}${x.clips ? " · clipped" : ""}${x.missing ? " · file missing" : ""}</option>`).join("") : `<option value="">No takes yet</option>`}</select>
+        <button class="small ${t.mute ? "on" : ""}" data-mute title="Mute">M</button><button class="small ${t.solo ? "on" : ""}" data-solo title="Solo">S</button>
+        <label title="Volume">Vol <input type="range" data-gain min="-30" max="6" step="0.5" value="${t.gain}"> <span data-gv>${t.gain > 0 ? "+" : ""}${t.gain} dB</span></label>
+        <label title="Left to right">L <input type="range" data-pan min="-1" max="1" step="0.05" value="${t.pan}"> R</label>
+        ${tk ? `<button class="small" data-asidetake>Set aside take…</button>` : ""}
+        ${S.tracks.length > 1 && !all.length ? `<button class="small" data-del>Remove track</button>` : ""}
+      </div>
+      <canvas class="wave" data-wave="${esc(t.id)}" title="Tap to move the playhead here"></canvas></div>`; }).join("");
+  drawWaves();
+}
+function songLen() { let L = 10; for (const t of S.tracks) { const tk = takeOf(t); if (tk) L = Math.max(L, tk.secs - tk.lead - S.latency / 1000); }
+  for (const m of S.markers) L = Math.max(L, m.t + 2); return L; }
+function drawWaves() {
+  const L = songLen(), cs = getComputedStyle(document.documentElement), col = cs.getPropertyValue("--muted"), acc = cs.getPropertyValue("--accent");
+  document.querySelectorAll("[data-wave]").forEach(cv => {
+    const t = S.tracks.find(x => x.id === cv.dataset.wave), tk = t && takeOf(t);
+    const W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr;
+    const g = cv.getContext("2d"); g.scale(dpr, dpr);
+    if (tk && tk.wave) {
+      const off = tk.lead + S.latency / 1000; g.fillStyle = col; g.globalAlpha = t.mute ? .25 : .7;
+      for (let x = 0; x < W; x++) { const s = x / W * L, i = Math.floor((s + off) / tk.wave_step); if (i < 0 || i >= tk.wave.length) continue;
+        const h = Math.max(1, pct(tk.wave[i]) / 100 * (H - 4)); g.fillRect(x, (H - h) / 2, 1, h); }
+    } else { g.fillStyle = col; g.globalAlpha = .6; g.font = "12px " + getComputedStyle(document.body).fontFamily; g.fillText(t && t.armed ? "Armed: press Record" : "Arm it to record here", 10, H / 2 + 4); }
+    g.globalAlpha = 1; g.fillStyle = acc;
+    for (const m of S.markers) g.fillRect(m.t / L * W, 0, 1, H);
+    g.fillStyle = "#fff"; g.fillRect(Math.max(0, pos) / L * W, 0, 2, H);
+  });
+}
+
+// ---------------------------------------------------------------- playing (Web Audio)
+async function audio() {
+  if (!ctx) { ctx = new AudioContext({ latencyHint: "interactive" }); master = ctx.createGain(); master.connect(ctx.destination); }
+  if (ctx.state !== "running") await ctx.resume();
+  return ctx;
+}
+async function buf(file) {
+  if (buffers.has(file)) return buffers.get(file);
+  const p = ark.audio.data(file).then(d => ctx.decodeAudioData(d));
+  buffers.set(file, p); p.catch(() => buffers.delete(file));
+  return p;
+}
+const audible = () => { const solo = S.tracks.some(t => t.solo); return S.tracks.filter(t => !t.mute && (!solo || t.solo) && takeOf(t) && !takeOf(t).missing); };
+async function startPlayback(from, when, except = new Set(), clickOn = S.click, countIn = 0) {
+  await audio();
+  const srcs = [], list = audible().filter(t => !except.has(t.id));
+  const bufs = await Promise.all(list.map(t => buf(takeOf(t).file).catch(() => null)));
+  when = Math.max(when ?? ctx.currentTime + 0.12, ctx.currentTime + 0.05);
+  list.forEach((t, k) => { const b = bufs[k]; if (!b) return; const tk = takeOf(t);
+    const src = ctx.createBufferSource(); src.buffer = b;
+    const gn = ctx.createGain(); gn.gain.value = Math.pow(10, t.gain / 20);
+    const pn = ctx.createStereoPanner(); pn.pan.value = t.pan;
+    src.connect(gn).connect(pn).connect(master);
+    const o = from + tk.lead + S.latency / 1000;
+    if (o >= 0) src.start(when, o); else src.start(when - o, 0);
+    srcs.push(src); });
+  const beat = 60 / (S.bpm || 100), clicks = [];
+  if (clickOn || countIn) {          // a click from the count-in on (or only during the count-in)
+    const first = Math.ceil((from - 1e-6) / beat) * beat;
+    for (let b = first; b < from + (clickOn ? 3600 : 0) && clicks.length < 4000; b += beat) {
+      if (!clickOn && b >= 0) break;
+      const at = when + (b - from); const o = ctx.createOscillator(), g = ctx.createGain();
+      const n = Math.round(b / beat); o.frequency.value = ((n % 4) + 4) % 4 === 0 ? 1500 : 1000;
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.5, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.04);
+      o.connect(g).connect(master); o.start(at); o.stop(at + 0.05); clicks.push(o); }
+  }
+  playing = { srcs, clicks, when, from };
+  tick();
+  return when;
+}
+function playPos() { return playing ? playing.from + (ctx.currentTime - playing.when) : pos; }
+function stopPlayback() {
+  if (!playing) return;
+  pos = Math.max(0, playPos());
+  for (const s of [...playing.srcs, ...playing.clicks]) { try { s.stop(); } catch (e) {} }
+  playing = null;
+}
+function stopAll() { stopPlayback(); }
+function tick() {
+  if (!playing && !rec) { $("#clock").textContent = fmt(pos); drawWaves(); return; }
+  const t = rec ? rec.songPos() : playPos();
+  $("#clock").textContent = fmt(t);
+  if (playing && !rec && t > songLen() + 1) { stopPlayback(); pos = 0; }
+  if (Math.floor(t * 10) % 2 === 0) { const keep = pos; pos = t; drawWaves(); pos = keep; }
+  requestAnimationFrame(tick);
+}
+
+// ---------------------------------------------------------------- recording
+async function record() {
+  if (rec) return;
+  const d = dev(); if (!d) return ark.toast("No audio input to record from");
+  const armed = S.tracks.filter(t => t.armed);
+  if (!armed.length) return ark.toast("Arm a track first (the round button on its left)");
+  if (live && !live.mine && live.state === "recording") return ark.toast(`${live.by} is recording right now`);
+  if (d.builtin && !okMic) { if (!(await ark.confirm("Record from the built-in microphone? It's fine for trying Studio out; for real mics and instruments use a USB audio interface.", "Record anyway"))) return; okMic = true; }
+  await audio();
+  stopPlayback();
+  const from = pos;
+  $("#recBtn").classList.add("going"); $("#state").textContent = "Starting…";
+  try { await ark.audio.record(d.index, armed.map(t => ({ id: t.id, inputs: t.inputs })), `Sessions/${S.id}/Takes`); }
+  catch (e) { $("#recBtn").classList.remove("going"); $("#state").textContent = ""; return ark.toast(e.message); }
+  let st = null;
+  for (let i = 0; i < 60; i++) { st = await ark.audio.status(); if (st.t0 && st.state === "recording") break; await new Promise(r => setTimeout(r, 50)); }
+  if (!st || !st.t0) { await ark.audio.stop().catch(() => {}); $("#recBtn").classList.remove("going"); return ark.toast("The input didn't start: " + ((st && st.error) || "no sound arrived")); }
+  const countIn = (+S.countin || 0) * 4 * 60 / (S.bpm || 100);
+  // when the first sound of the count-in (or the song) is heard, on the same clock the recording is timed with
+  const P = Date.now() + 250, heard = P + ((ctx.outputLatency || 0) + (ctx.baseLatency || 0)) * 1000;
+  const lead = (heard - st.t0) / 1000 + countIn + from;     // where song time 0 falls in the new takes
+  const when = ctx.currentTime + (P - Date.now()) / 1000;
+  await startPlayback(from - countIn, when, new Set(armed.map(t => t.id)), S.click, countIn);
+  rec = { lead, armed: armed.map(t => t.id), songPos: () => (Date.now() - P) / 1000 - countIn + from };
+  $("#state").textContent = `Recording ${armed.length} track${armed.length > 1 ? "s" : ""}${countIn ? " · count-in…" : ""}`;
+  setTimeout(() => { if (rec) $("#state").textContent = `Recording ${armed.length} track${armed.length > 1 ? "s" : ""}`; }, countIn * 1000 + 250);
+  tick();
+}
+async function stopRecording() {
+  if (!rec) return;
+  const r0 = rec; rec = null;
+  stopPlayback();
+  $("#state").textContent = "Saving the takes…";
+  let res; try { res = await ark.audio.stop(); } catch (e) { $("#recBtn").classList.remove("going"); return ark.toast(e.message); }
+  $("#recBtn").classList.remove("going");
+  for (const f of res.files) {
+    const t = S.tracks.find(x => x.id === f.tag); if (!t) continue;
+    const n = Math.max(0, ...S.takes.filter(x => x.track === t.id).map(x => x.n)) + 1;
+    const tk = { id: t.id + "-" + Date.now().toString(36) + n, track: t.id, n, file: f.file, secs: f.secs, clips: f.clips, channels: f.channels,
+                 loudest: f.loudest, wave: f.wave, wave_step: f.wave_step, lead: Math.round(r0.lead * 1000) / 1000, at: localNow() };
+    S.takes.push(tk); t.take = tk.id;
+    if (f.clips) ark.toast(`${t.name}: take ${n} clipped ${f.clips}× — turn its gain down on the interface`);
+  }
+  pos = 0; save(true); renderTracks();
+  $("#state").textContent = res.files.length ? `Saved ${res.files.length} take${res.files.length > 1 ? "s" : ""}` : "Nothing was recorded";
+}
+
+// ---------------------------------------------------------------- markers and mixes
+function renderMarks() {
+  $("#marks").innerHTML = S.markers.length ? S.markers.slice().sort((a, b) => a.t - b.t).map(m => `<div class="mark" data-m="${m.t}">
+    <span class="row"><button class="small" data-goto="${m.t}">${fmt(m.t)}</button><input type="text" data-mlabel="${m.t}" value="${esc(m.label)}" size="28" aria-label="Marker name"></span>
+    <button class="small" data-mdel="${m.t}" title="Remove this marker">Remove</button></div>`).join("")
+    : `<p class="small muted" style="margin:0">Press Mark (or M) while playing or recording to note a moment: a verse, a good bit, a mistake.</p>`;
+}
+function renderMixes() {
+  const ms = S.mixes.filter(m => !m.aside);
+  $("#mixes").innerHTML = ms.length ? ms.map(m => `<div class="mix" data-f="${esc(m.file)}">
+    <span><b>${esc(m.name)}</b> <span class="small muted">${fmt(m.secs || 0, false)} · ${esc((m.at || "").slice(0, 16).replace("T", " "))}${m.clips ? ` · <span style="color:var(--warn)">clipped ${m.clips}×: lower some tracks</span>` : ""}</span>
+      ${m.published ? `<span class="chip good" title="${esc(m.published)}">In the library</span>` : ""}${m.missing ? `<span class="chip warn">file missing</span>` : ""}</span>
+    <span class="row"><button class="small" data-mplay>Play</button>${m.published ? "" : `<button class="small" data-mpub>Add to the library…</button><button class="small" data-maside>Set aside…</button>`}</span></div>`).join("")
+    : `<p class="small muted" style="margin:0">No mixes yet.</p>`;
+}
+let mixAudio = null;
+async function mixdown() {
+  const list = audible();
+  if (!list.length) return ark.toast("Nothing to mix: record a take, and check nothing is muted");
+  const name = $("#mixName").value.trim() || `${S.name} mix ${S.mixes.length + 1}`;
+  $("#mixBtn").disabled = true; $("#state").textContent = "Mixing…";
+  try {
+    const r = await ark.audio.mixdown({ name, folder: `Sessions/${S.id}/Mixes`, rate: 48000,
+      tracks: list.map(t => { const tk = takeOf(t); return { file: tk.file, gain_db: t.gain, pan: t.pan, start: tk.lead + S.latency / 1000, channels: tk.channels }; }) });
+    S.mixes.push({ name, file: r.file, secs: r.secs, clips: r.clips, loudest: r.loudest, at: localNow(),
+                   tracks: list.map(t => ({ track: t.name, take: takeOf(t).n, gain: t.gain, pan: t.pan })) });
+    $("#mixName").value = ""; save(true); renderMixes(); $("#state").textContent = "Mixed: " + name;
+  } catch (e) { ark.toast(e.message); $("#state").textContent = ""; }
+  $("#mixBtn").disabled = false;
+}
+
+function renderAll() { renderTracks(); renderMarks(); renderMixes(); $("#latV").textContent = `${S.latency || 0} ms`; }
+
+// ---------------------------------------------------------------- events
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button, canvas"); if (!b || !S) return;
+  const row = b.closest("[data-t]"), t = row && S.tracks.find(x => x.id === row.dataset.t);
+  if (b.id === "recBtn") return rec ? stopRecording() : record();
+  if (b.id === "stopBtn") { if (rec) return stopRecording(); if (playing) stopPlayback(); else pos = 0; return tick(); }
+  if (b.id === "playBtn") { if (rec) return; if (playing) { stopPlayback(); return tick(); } return startPlayback(pos); }
+  if (b.id === "homeBtn") { const was = !!playing; stopPlayback(); pos = 0; if (was) startPlayback(0); return tick(); }
+  if (b.id === "markBtn") { const at = Math.round((rec ? rec.songPos() : playPos()) * 10) / 10; S.markers.push({ t: Math.max(0, at), label: `Mark ${S.markers.length + 1}` }); save(); renderMarks(); return drawWaves(); }
+  if (b.id === "clickBtn") { S.click = !S.click; b.classList.toggle("on", S.click); return save(); }
+  if (b.id === "latDn" || b.id === "latUp") { S.latency = (S.latency || 0) + (b.id === "latUp" ? 5 : -5); $("#latV").textContent = `${S.latency} ms`; drawWaves(); return save(); }
+  if (b.id === "addTrk") { const n = S.tracks.length + 1, used = new Set(S.tracks.flatMap(x => x.inputs)), free = [...Array(nIn()).keys()].find(i => !used.has(i)) ?? 0;
+    S.tracks.push({ id: "t" + Date.now().toString(36), name: `Track ${n}`, inputs: [free], armed: true, gain: 0, pan: 0, mute: false, solo: false, take: null });
+    save(); return renderTracks(); }
+  if (b.id === "newBtn") { stopAll(); const s = await ark.post("new", { artist: S.artist, device: S.device }); return loadSessions(s.id); }
+  if (b.id === "asideBtn") { if (rec) return; const r = await ark.audio.setAside(`Sessions/${S.id}`, `the session “${S.name}” (all its takes and mixes)`).catch(er => (ark.toast(er.message), false));
+    if (r) { S = null; return loadSessions(); } return; }
+  if (b.id === "againBtn") return loadDevices(true);
+  if (b.id === "mixBtn") return mixdown();
+  if (t && b.matches("[data-arm]")) { t.armed = !t.armed; save(); return renderTracks(); }
+  if (t && b.matches("[data-mute]")) { t.mute = !t.mute; save(); renderTracks(); return restartIfPlaying(); }
+  if (t && b.matches("[data-solo]")) { t.solo = !t.solo; save(); renderTracks(); return restartIfPlaying(); }
+  if (t && b.matches("[data-del]")) { S.tracks = S.tracks.filter(x => x !== t); save(); return renderTracks(); }
+  if (t && b.matches("[data-asidetake]")) { const tk = takeOf(t);
+    const r = await ark.audio.setAside(tk.file, `take ${tk.n} of ${t.name}`).catch(er => (ark.toast(er.message), false));
+    if (r) { tk.aside = true; const rest = takesFor(t); t.take = rest.length ? rest[rest.length - 1].id : null; save(true); renderTracks(); } return; }
+  if (b.matches("[data-wave]")) { const r = b.getBoundingClientRect(); const was = !!playing; stopPlayback(); pos = Math.max(0, (e.clientX - r.left) / r.width * songLen()); if (was) startPlayback(pos); return tick(); }
+  if (b.matches("[data-goto]")) { const was = !!playing; stopPlayback(); pos = +b.dataset.goto; if (was) startPlayback(pos); return tick(); }
+  if (b.matches("[data-mdel]")) { S.markers = S.markers.filter(m => m.t !== +b.dataset.mdel); save(); renderMarks(); return drawWaves(); }
+  const mx = b.closest("[data-f]"), m = mx && S.mixes.find(x => x.file === mx.dataset.f);
+  if (m && b.matches("[data-mplay]")) { if (mixAudio && !mixAudio.paused) { mixAudio.pause(); b.textContent = "Play"; return; }
+    try { const url = await ark.audio.url(m.file); mixAudio = mixAudio || new Audio(); mixAudio.src = url; await mixAudio.play(); b.textContent = "Pause"; mixAudio.onended = () => b.textContent = "Play"; } catch (er) { ark.toast(er.message); } return; }
+  if (m && b.matches("[data-mpub]")) {
+    if (!S.artist) { $("#sArtist").focus(); return ark.toast("Who is it by? Fill in Artist first"); }
+    const r = await ark.publish(m.file, { title: m.name, artist: S.artist, album: S.name, year: (m.at || "").slice(0, 4) }).catch(er => (ark.toast(er.message), false));
+    if (r) { m.published = r.link; save(true); renderMixes(); } return; }
+  if (m && b.matches("[data-maside]")) { const r = await ark.audio.setAside(m.file, `the mix “${m.name}”`).catch(er => (ark.toast(er.message), false));
+    if (r) { m.aside = true; save(true); renderMixes(); } return; }
+});
+function restartIfPlaying() { if (playing) { const p = playPos(); stopPlayback(); pos = p; startPlayback(p); } }
+document.addEventListener("input", e => {
+  const el = e.target, row = el.closest("[data-t]"), t = row && S && S.tracks.find(x => x.id === row.dataset.t);
+  if (t && el.matches("[data-gain]")) { t.gain = +el.value; row.querySelector("[data-gv]").textContent = `${t.gain > 0 ? "+" : ""}${t.gain} dB`; save(); return restartIfPlaying(); }
+  if (t && el.matches("[data-pan]")) { t.pan = +el.value; save(); return restartIfPlaying(); }
+});
+document.addEventListener("change", e => {
+  const el = e.target; if (!S) return;
+  const row = el.closest("[data-t]"), t = row && S.tracks.find(x => x.id === row.dataset.t);
+  if (el.id === "sessSel") return openSession(el.value);
+  if (el.id === "devSel") { devInfo(); renderInputs(); renderTracks(); return monitor(); }
+  if (el.id === "sName") { S.name = el.value.trim() || S.name; save(); const o = $("#sessSel").selectedOptions[0]; if (o) o.textContent = S.name; return; }
+  if (el.id === "sArtist") { S.artist = el.value.trim(); return save(); }
+  if (el.id === "bpm") { S.bpm = Math.max(30, Math.min(300, +el.value || 100)); el.value = S.bpm; return save(); }
+  if (el.id === "countin") { S.countin = +el.value; return save(); }
+  if (t && el.matches("[data-name]")) { t.name = el.value.trim() || t.name; return save(); }
+  if (t && el.matches("[data-in]")) { t.inputs = el.value.split(",").map(Number); save(); return; }
+  if (t && el.matches("[data-take]")) { t.take = el.value || null; save(); renderTracks(); return restartIfPlaying(); }
+  if (el.matches("[data-mlabel]")) { const m = S.markers.find(x => x.t === +el.dataset.mlabel); if (m) { m.label = el.value; save(); } }
+});
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input, select, textarea")) return;
+  if (e.key === " ") { e.preventDefault(); $(rec || playing ? "#stopBtn" : "#playBtn").click(); }
+  else if (e.key === "r" || e.key === "R") $("#recBtn").click();
+  else if (e.key === "m" || e.key === "M") $("#markBtn").click();
+  else if (e.key === "Home") $("#homeBtn").click();
+});
+addEventListener("resize", () => S && drawWaves());
+addEventListener("unhandledrejection", e => { const m = (e.reason && e.reason.message) || String(e.reason); ark.toast("Something went wrong: " + m); });
+addEventListener("error", e => ark.toast("Something went wrong: " + e.message));
+
+(async () => {
+  try { const th = await ark.theme(), r = document.documentElement.style;
+    for (const [k, v] of [["--bg", th.bg], ["--text", th.text], ["--panel", th.panel], ["--muted", th.muted], ["--accent", th.accent], ["--line", th.line], ["--font", th.font]]) if (v) r.setProperty(k, v);
+  } catch (e) {}
+  try { await loadDevices(false); } catch (e) { $("#hint").textContent = e.message; }
+  try { await loadSessions(); } catch (e) { document.body.insertAdjacentHTML("afterbegin", `<p class="empty">${esc(e.message)}</p>`); }
+  poll();
+})();
+</script>
+</body>
+</html>
