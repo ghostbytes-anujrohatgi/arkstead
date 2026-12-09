@@ -42,8 +42,10 @@ permissions it had until the owner approves the rest.
 
 ## The page part
 
-The page runs in a sandboxed frame. It can't read Arkstead's page, cookies or APIs directly; it talks through
-the kit:
+The page runs in a sandboxed frame with no origin of its own. Arkstead hands it the whole page as one document:
+`/plugin-kit.js`, your own `<script src>` and `<link rel="stylesheet">` files and your pictures are put inside it.
+A rule at the top then blocks all network use, so the page can't read Arkstead's page, cookies or APIs, or reach
+any site (only the sites in `"network"`, when it has that permission). Everything goes through the kit:
 
 ```html
 <script src="/plugin-kit.js"></script>
@@ -56,9 +58,10 @@ the kit:
 </script>
 ```
 
-Also: `search(query, offset, limit)`, `track(path)`, `lyricSongs(q)` (songs that have lyrics), `streamUrl(path)`,
+Also: `search(query, offset, limit)`, `track(path)`, `lyricSongs(q)` (songs that have lyrics), `streamUrl(path)` (a blob URL
+of the song for an `<audio>`; needs `play` and `index:read`),
 `player.current/play/pause/seek`, `player.playSongs(paths, start)` (replaces the queue; private songs are refused),
-`toast(text)`, `confirm(msg, okLabel)`, `openSearch(q)`, `exitFullscreen()`, `close()`, `theme()`.
+`toast(text)`, `confirm(msg, okLabel)`, `openSearch(q)`, `openLyrics()`, `exitFullscreen()`, `close()`, `theme()`.
 
 ## The part that runs on the Mac
 
@@ -69,7 +72,7 @@ Also: `search(query, offset, limit)`, `track(path)`, `lyricSongs(q)` (songs that
 def register(api):
     api.get("hello", lambda query: {"hi": True})             # GET  /api/plugins/<id>/hello
     api.post("save", lambda body: save(api.own_dir, body))    # POST /api/plugins/<id>/save
-    api.on("song.played", lambda path, secs: ...)            # also "library.updated"
+    api.on("song.played", lambda path, secs: ...)            # also "library.updated"; both need "index:read"
     api.search({"type": ["music"]}); api.lyrics(path); api.lyric_songs(q); api.stream_url(path)
 ```
 
