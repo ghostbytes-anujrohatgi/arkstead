@@ -795,7 +795,7 @@ def rescue(did, which="at_risk", rels=None):
     if not p["connected"]: raise ValueError("%s isn't plugged in" % p["device"]["name"])
     items = p["at_risk"] if which == "at_risk" else p["foreign"]
     if rels: items = [x for x in items if x["rel"] in set(rels)]
-    dest_root = os.path.join(ARCHIVE, "Music", "_From devices", media.clean(p["device"]["name"], 60))
+    dest_root = os.path.join(ARCHIVE, __import__("ruleset").folder("music"), "_From devices", media.clean(p["device"]["name"], 60))
     jid = "rescue-" + time.strftime("%Y%m%d-%H%M%S")
     job = {"id": jid, "device": did, "name": p["device"]["name"], "reason": "copy back to archive", "running": True, "kind": "rescue",
            "total": len(items), "done": 0, "copied": 0, "skipped": 0, "removed": 0, "failed": [], "dest": dest_root,

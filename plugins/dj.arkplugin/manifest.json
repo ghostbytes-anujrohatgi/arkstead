@@ -9,7 +9,7 @@
   "adds": {
     "page": {"title": "DJ", "html": "page.html", "hub": "library", "icon": "icon.svg",
              "description": "Mix your music on two decks"},
-    "publishTo": "Music/Mixes"
+    "publishTo": "mixes"
   },
   "network": []
 }

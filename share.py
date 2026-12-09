@@ -52,7 +52,7 @@ def item(kind, path):
     if kind == "album":
         rs = _rows("SELECT artist, album, year, nsfw, top, type, duration FROM items WHERE type='music' AND (folder=? OR folder LIKE ?)", (path, path + "/%"))
         if not rs: raise ValueError("that album isn't in the index yet")
-        if any(r["nsfw"] or (r["top"] or "").startswith("NSFW") for r in rs): raise ValueError("private items can't be shared")
+        if any(r["nsfw"] or (r["top"] or "").startswith(__import__("ruleset").folder("nsfw")) for r in rs): raise ValueError("private items can't be shared")
         arts = {r["artist"] for r in rs if r["artist"]}
         pick = lambda k: max((r[k] for r in rs if r[k]), key=lambda v: sum(1 for r in rs if r[k] == v), default="")
         return {"kind": "album", "title": _clean_title(pick("album") or os.path.basename(path)),
@@ -60,7 +60,7 @@ def item(kind, path):
     rs = _rows("SELECT artist, album, title, name, year, nsfw, top, type, shelf, duration FROM items WHERE path=?", (path,))
     if not rs: raise ValueError("that file isn't in the index yet")
     r = rs[0]
-    if r["nsfw"] or (r["top"] or "").startswith("NSFW"): raise ValueError("private items can't be shared")
+    if r["nsfw"] or (r["top"] or "").startswith(__import__("ruleset").folder("nsfw")): raise ValueError("private items can't be shared")
     if r["type"] == "music":
         return {"kind": "track", "title": _clean_title(r["title"] or os.path.splitext(r["name"])[0]), "artist": r["artist"] or "",
                 "album": _clean_title(r["album"] or ""), "year": r["year"] or "", "duration": r["duration"]}

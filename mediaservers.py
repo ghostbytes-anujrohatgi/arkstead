@@ -12,11 +12,12 @@ import media
 HERE = os.path.dirname(os.path.abspath(__file__))
 from paths import SYSTEM, ARCHIVE
 ROOT = os.path.dirname(ARCHIVE)                    # covers both the archive and the Views folder
-NSFW = os.path.join(ARCHIVE, "NSFW")
+NSFW = os.path.join(ARCHIVE, __import__("ruleset").folder("nsfw"))
 CONF = os.path.join(SYSTEM, "media-servers.json")
 KINDS = {"jellyfin": "Jellyfin", "plex": "Plex", "navidrome": "Navidrome"}
 DEFAULT_PORT = {"jellyfin": 8096, "plex": 32400, "navidrome": 4533}
-AREAS = [("Music", "music", "Music"), ("Videos", "homevideos", "Videos (home videos)"), ("Photos", "homevideos", "Photos")]
+import ruleset as _rs
+AREAS = [(_rs.folder("music"), "music", _rs.folder("music")), (_rs.folder("videos"), "homevideos", "%s (home videos)" % _rs.folder("videos")), (_rs.folder("photos"), "homevideos", _rs.folder("photos"))]
 REFRESH_GAP = 600                                  # after new rips, ask servers to rescan at most every 10 minutes
 _lock = threading.Lock()
 _cache = {"t": 0, "v": None}

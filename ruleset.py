@@ -2,7 +2,11 @@
 
 What can change:
   music_album   the album folder's name, from {album} {year} {quality} {artist}: "{year} - {album} {quality}"
-                (shelf and artist folders stay: Music/<CD|Analog|Hi-Res|MP3>/<Artist>/<album folder>)
+                (artist folders stay: <music>/<shelf>/<Artist>/<album folder>)
+  folders       the folder each kind of content goes in. Music shelves (one folder under the music folder): cd, analog,
+                hires, lossy, recordings, mixes. Under Photos and Videos: home_videos. The top folders (music, photos,
+                videos, movies, nsfw, documents) are read from here too, but stay as they are for now (see TOP_LOCKED).
+  labels        what each music shelf is called in the app ("My CDs", "My mixes", …)
   photos        folders under Photos/, from {yyyy} {mm} {dd}: "{yyyy}/{yyyy}-{mm}-{dd}"
   videos        folders under Videos/Home/, same tokens
   low_kbps      lossy albums under this average bitrate count as low quality (re-buy candidates)
@@ -30,7 +34,16 @@ DEFAULT = {
     "not_media": "skip",
     "sidecars": True,
     "on": {"lossless": True, "lossy": True, "photos": True, "videos": True},
+    "folders": {"music": "Music", "cd": "CD", "analog": "Analog", "hires": "Hi-Res", "lossy": "MP3", "recordings": "Recordings", "mixes": "Mixes",
+                "photos": "Photos", "videos": "Videos", "home_videos": "Home", "movies": "Movies", "nsfw": "NSFW", "documents": "Documents"},
+    "labels": {"cd": "My CDs", "analog": "My vinyl & tapes", "hires": "Hi-Res & lossless", "lossy": "MP3", "recordings": "My recordings", "mixes": "My mixes"},
 }
+SHELVES = ("cd", "analog", "hires", "lossy", "recordings", "mixes")          # music shelves, in the order the app lists them
+SHELF_ABOUT = {"cd": "your own CD rips", "analog": "your vinyl and tape recordings (Recorder)", "hires": "lossless music that isn't your own rip",
+               "lossy": "MP3, AAC and other lossy music", "recordings": "what you record in Studio", "mixes": "your DJ mixes"}
+# Top folders: in settings like everything else, but changing them also moves NSFW privacy checks, media-server
+# libraries and device syncs, so the editor keeps them as they are until all of those read from here.
+TOP_LOCKED = ("music", "photos", "videos", "movies", "nsfw", "documents")
 ALBUM_TOKENS = ("album", "year", "quality", "artist")
 DATE_TOKENS = ("yyyy", "mm", "dd")
 ALBUM_EXAMPLES = ["{year} - {album} {quality}", "{album} ({year}) {quality}", "{album} {quality}", "{year} {album}"]
@@ -57,7 +70,8 @@ def _store(d):
 def _merge(r):
     out = copy.deepcopy(DEFAULT)
     for k, v in (r or {}).items():
-        if k == "on" and isinstance(v, dict): out["on"].update({x: bool(y) for x, y in v.items() if x in out["on"]})
+        if k in ("on", "folders", "labels") and isinstance(v, dict):
+            out[k].update({x: (bool(y) if k == "on" else str(y)) for x, y in v.items() if x in out[k]})
         elif k in out: out[k] = v
     return out
 
@@ -131,12 +145,104 @@ def validate(rules):
             raise ValueError("%s: up to three folders, none empty or starting with . or _" % k)
         if re.search(r'[:*?"<>|\\]', re.sub(r"\{[^{}]*\}", "", p)): raise ValueError('folder names can\'t contain : * ? " < > |')
         r[k] = p
+    _check_folders(r)
     try: r["low_kbps"] = int(r["low_kbps"])
     except (TypeError, ValueError): raise ValueError("the low-bitrate cut-off is a number of kbps")
     if not 64 <= r["low_kbps"] <= 320: raise ValueError("the low-bitrate cut-off is between 64 and 320 kbps")
     if r["not_media"] not in ("skip", "copy"): raise ValueError("other files are either skipped or copied")
     r["sidecars"] = bool(r["sidecars"])
     return r
+
+
+_BAD = re.compile(r'[/\\:*?"<>|]')
+
+
+def _check_folders(r):
+    f, lab = r["folders"], r["labels"]
+    for k in f:
+        v = re.sub(r"\s+", " ", str(f[k] or "")).strip()
+        if k in TOP_LOCKED and v != DEFAULT["folders"][k]: raise ValueError("the %s folder can't be renamed yet" % k)
+        if not v: raise ValueError("every folder needs a name")
+        if _BAD.search(v): raise ValueError('a folder name is one folder: no / and none of : * ? " < > |')
+        if v.startswith((".", "_")) or v in ("..",): raise ValueError("a folder name can't start with . or _")
+        if len(v) > 60: raise ValueError("folder names are at most 60 characters")
+        f[k] = v
+    names = [f[k].lower() for k in SHELVES]
+    if len(set(names)) != len(names): raise ValueError("two music shelves can't share a folder")
+    for k in SHELVES:
+        v = re.sub(r"\s+", " ", str(lab.get(k) or "")).strip()[:40]
+        if not v: raise ValueError("every shelf needs a name for the app")
+        lab[k] = v
+
+
+# ---------------------------------------------------------------- the layout: where each kind of content lives
+def folder(key, rules=None):
+    """The folder (archive-relative) for a kind of content: folder("cd") -> "Music/CD", folder("home_videos") -> "Videos/Home",
+    folder("photos") -> "Photos"."""
+    f = (rules or active())["folders"]
+    if key in SHELVES: return "%s/%s" % (f["music"], f[key])
+    if key == "home_videos": return "%s/%s" % (f["videos"], f["home_videos"])
+    return f[key]
+
+
+def shelf_names(rules=None):
+    """The music shelves' folder names in app order: ["CD", "Analog", "Hi-Res", "MP3", "Recordings", "Mixes"]."""
+    f = (rules or active())["folders"]
+    return [f[k] for k in SHELVES]
+
+
+def shelf_key(name, rules=None):
+    """"CD" -> "cd": which kind of shelf a folder under the music folder is (also under any earlier ruleset's name)."""
+    f = (rules or active())["folders"]
+    for k in SHELVES:
+        if f[k] == name: return k
+    for v in reversed(_load()["versions"]):
+        fv = _merge(v["rules"])["folders"]
+        for k in SHELVES:
+            if fv[k] == name: return k
+    return None
+
+
+def layout(rules=None):
+    """Everything the app needs to show and link the layout, for the browser and plugins."""
+    r = rules or active()
+    return {"music": r["folders"]["music"], "folders": dict(r["folders"]), "top_locked": list(TOP_LOCKED),
+            "shelves": [{"key": k, "name": r["folders"][k], "folder": folder(k, r), "label": r["labels"][k], "about": SHELF_ABOUT[k]} for k in SHELVES]}
+
+
+def in_nsfw(rel):
+    """Is this archive path private? Under the NSFW folder at the top, or an NSFW folder deeper down (Videos/…/NSFW/…)."""
+    n, rel = active()["folders"]["nsfw"], str(rel or "").strip("/")
+    return rel == n or rel.startswith(n + "/") or ("/%s/" % n) in "/" + rel + "/"
+
+
+def current_path(rel):
+    """An archive path written under an earlier ruleset ("Music/Mixes/…" before the shelf was renamed) as it is now."""
+    parts = str(rel or "").split("/")
+    if len(parts) > 1 and parts[0] == active()["folders"]["music"]:
+        k = shelf_key(parts[1])
+        if k: parts[1] = active()["folders"][k]
+    return "/".join(parts)
+
+
+def _shelf_moves():
+    """Shelf folders still under an earlier name: [{"old": "Music/Discs", "new": "Music/CD", "folder": True}]."""
+    from paths import ARCHIVE
+    cur = active()["folders"]; base = os.path.join(ARCHIVE, cur["music"]); out = []
+    for k in SHELVES:
+        olds = []
+        for v in _load()["versions"]:
+            n = _merge(v["rules"])["folders"][k]
+            if n != cur[k] and n not in olds: olds.append(n)
+        if DEFAULT["folders"][k] != cur[k] and DEFAULT["folders"][k] not in olds: olds.append(DEFAULT["folders"][k])
+        for n in olds:
+            if n in shelf_names() or not os.path.isdir(os.path.join(base, n)): continue
+            if os.path.exists(os.path.join(base, cur[k])):
+                out.append({"old": "%s/%s" % (cur["music"], n), "new": "%s/%s" % (cur["music"], cur[k]), "folder": True,
+                            "blocked": "both %s and %s exist: move what's in %s by hand (Find & select) first" % (n, cur[k], n)})
+            else:
+                out.append({"old": "%s/%s" % (cur["music"], n), "new": "%s/%s" % (cur["music"], cur[k]), "folder": True})
+    return out
 
 
 # ---------------------------------------------------------------- album folder names: write and read
@@ -231,9 +337,15 @@ def preview(new_rules, limit=12):
     new, cur = validate(new_rules), active()
     out = {"albums": {"n": 0, "samples": []}, "photos": {"n": 0, "samples": []}, "videos": {"n": 0, "samples": []},
            "low": {"to_low": 0, "from_low": 0}, "notes": []}
+    out["shelves"] = {"n": 0, "samples": []}
+    for k in SHELVES:
+        if new["folders"][k] != cur["folders"][k] and os.path.isdir(os.path.join(ARCHIVE, folder(k, cur))):
+            out["shelves"]["n"] += 1
+            out["shelves"]["samples"].append({"from": folder(k, cur), "to": folder(k, new)})
+        if new["labels"][k] != cur["labels"][k]: out["notes"].append("“%s” will be called “%s” in the app." % (cur["labels"][k], new["labels"][k]))
     if new["music_album"] != cur["music_album"]:
-        for shelf in ("CD", "Analog", "Hi-Res", "MP3"):
-            base = os.path.join(ARCHIVE, "Music", shelf)
+        for shelf in shelf_names(cur):
+            base = os.path.join(ARCHIVE, cur["folders"]["music"], shelf)
             if not os.path.isdir(base): continue
             for artist in sorted(os.listdir(base)):
                 ap = os.path.join(base, artist)
@@ -245,7 +357,8 @@ def preview(new_rules, limit=12):
                     if to != alb:
                         out["albums"]["n"] += 1
                         if len(out["albums"]["samples"]) < limit:
-                            out["albums"]["samples"].append({"from": "Music/%s/%s/%s" % (shelf, artist, alb), "to": "Music/%s/%s/%s" % (shelf, artist, to)})
+                            m0 = cur["folders"]["music"]
+                            out["albums"]["samples"].append({"from": "%s/%s/%s/%s" % (m0, shelf, artist, alb), "to": "%s/%s/%s/%s" % (m0, shelf, artist, to)})
     for key in ("photos", "videos"):
         if new[key] == cur[key]: continue
         mv = _date_moves(key, new[key])
@@ -278,9 +391,12 @@ def renames(kind, limit=None):
     folders; photos/videos: date folders whose files move to the new date folder)."""
     from paths import ARCHIVE
     r = active(); moves = []
-    if kind == "music":
-        for shelf in ("CD", "Analog", "Hi-Res", "MP3"):
-            base = os.path.join(ARCHIVE, "Music", shelf)
+    if kind == "shelves":
+        moves = [m for m in _shelf_moves() if not m.get("blocked")]
+    elif kind == "music":
+        m0 = r["folders"]["music"]
+        for shelf in shelf_names(r):
+            base = os.path.join(ARCHIVE, m0, shelf)
             if not os.path.isdir(base): continue
             for artist in sorted(os.listdir(base)):
                 ap = os.path.join(base, artist)
@@ -289,7 +405,7 @@ def renames(kind, limit=None):
                     if alb.startswith(".") or alb in ("Unknown album", "Floating songs") or not os.path.isdir(os.path.join(ap, alb)) or re.match(r"^(CD|DVD|BD)-\d", alb): continue
                     y, a, t = parse_album_folder(alb)
                     to = album_folder(a, y, t, artist)
-                    if to != alb: moves.append({"old": "Music/%s/%s/%s" % (shelf, artist, alb), "new": "Music/%s/%s/%s" % (shelf, artist, to), "folder": True})
+                    if to != alb: moves.append({"old": "%s/%s/%s/%s" % (m0, shelf, artist, alb), "new": "%s/%s/%s/%s" % (m0, shelf, artist, to), "folder": True})
     else:
         moves = _date_moves(kind, r[kind])
     return moves[:limit] if limit else moves
@@ -301,7 +417,7 @@ def _date_moves(kind, pat):
     ruleset version) are left alone."""
     import media
     from paths import ARCHIVE
-    top = "Photos" if kind == "photos" else "Videos/Home"
+    top = folder("photos") if kind == "photos" else folder("home_videos")
     prev = list(dict.fromkeys([x["rules"].get(kind) for x in _load()["versions"]] + [DEFAULT[kind]]))
     try:
         c = media.db(ro=True)

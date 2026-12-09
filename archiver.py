@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import sys as _sys; _h = os.path.dirname(os.path.abspath(__file__)); _sys.path.insert(0, _h) if _h not in _sys.path else None
 from paths import ARCHIVE, SYSTEM  # noqa: E402  (one setting for every module)
+import ruleset  # where each kind of content goes (folders, names)
 DB_PATH = os.path.join(SYSTEM, "catalog.db")
 EXIFTOOL = shutil.which("exiftool") or "/opt/homebrew/bin/exiftool"
 
@@ -361,7 +362,7 @@ def audio_quality(files):
         tag = "[%d-%s]" % (bits or 16, ("%g" % (sr / 1000.0)) if sr else "44.1")
         tag = tag.replace("-44.1]", "-44]")
         tier = "hi-res" if (sr > 48000 or bits > 16) else "lossless"
-        return {"tier": tier, "top": "Music/Hi-Res", "tag": tag, "codec": "FLAC", "sample_rate": sr, "bits": bits}
+        return {"tier": tier, "top": ruleset.folder("hires"), "tag": tag, "codec": "FLAC", "sample_rate": sr, "bits": bits}
     rates, vbr = [], False
     for r, m in files:
         br = first(m, "AudioBitrate")
@@ -372,7 +373,7 @@ def audio_quality(files):
             vbr = True
     codec = collections.Counter(LOSSY_CODEC.get(r["ext"], r["ext"].upper()) for r, _ in files).most_common(1)[0][0]
     if not rates:
-        return {"tier": "unknown", "top": "Music/MP3", "tag": "[%s]" % codec, "codec": codec}
+        return {"tier": "unknown", "top": ruleset.folder("lossy"), "tag": "[%s]" % codec, "codec": codec}
     avg, lo, hi = sum(rates) / len(rates), min(rates), max(rates)
     if vbr:
         tag = "[%s VBR ~%d]" % (codec, int(round(avg / 5.0) * 5))
@@ -381,7 +382,7 @@ def audio_quality(files):
     else:
         tag = "[%s %d]" % (codec, lo) if lo == hi else "[%s %d-%d]" % (codec, lo, hi)
         tier = "good" if lo >= 256 else "ok" if lo >= _rules()["low_kbps"] else "low"
-    return {"tier": tier, "top": "Music/MP3", "tag": tag, "codec": codec, "vbr": vbr,
+    return {"tier": tier, "top": ruleset.folder("lossy"), "tag": tag, "codec": codec, "vbr": vbr,
             "kbps_avg": int(round(avg)), "kbps_min": int(round(lo)), "kbps_max": int(round(hi))}
 
 
@@ -506,7 +507,7 @@ def cmd_plan(a):
     for d, fs in dirs.items():
         if not is_nsfw(d + "/x", cfg): continue
         if d.endswith("_files"):
-            bundles[d] = "NSFW/Collections/Web Saves/" + clean(os.path.basename(d)[:-6])
+            bundles[d] = ruleset.folder("nsfw") + "/Collections/Web Saves/" + clean(os.path.basename(d)[:-6])
             # sibling html page
             base = os.path.basename(d)[:-6]
             for r in dirs.get(os.path.dirname(d), []):
@@ -514,7 +515,7 @@ def cmd_plan(a):
                     bundles[r["relpath"]] = bundles[d]
         kinds = collections.Counter(r["kind"] for r in fs if r["kind"] != "junk")
         if kinds and kinds.get("doc", 0) >= 0.6 * sum(kinds.values()):
-            bundles[d] = "NSFW/Collections/" + clean(os.path.basename(d))
+            bundles[d] = ruleset.folder("nsfw") + "/Collections/" + clean(os.path.basename(d))
 
     def bundle_for(rel):
         if rel in bundles: return bundles[rel], ""
@@ -601,7 +602,7 @@ def cmd_plan(a):
             elif k in ("image", "video"):
                 d, conf = best_date(m, rel, r["mtime"])
                 cat = "nsfw-" + k
-                dest = "NSFW/%s/%04d/%04d-%02d/%s" % ("Photos" if k == "image" else "Videos", d.year, d.year, d.month, clean(base, 150))
+                dest = "%s/%s/%04d/%04d-%02d/%s" % (ruleset.folder("nsfw"), ruleset.folder("photos") if k == "image" else ruleset.folder("videos"), d.year, d.year, d.month, clean(base, 150))
                 reason = "date from " + conf
                 conf = "high" if conf == "exif" else ("medium" if conf == "filename" else "low")
             else:
@@ -642,16 +643,16 @@ def cmd_plan(a):
         elif k == "image":
             d, c0 = best_date(m, rel, r["mtime"])
             cat, conf = "photo", ("high" if c0 == "exif" else "medium" if c0 == "filename" else "low")
-            dest = "Photos/%s/%s" % (ruleset.date_folder("image", d), clean(base, 150))
+            dest = "%s/%s/%s" % (ruleset.folder("photos"), ruleset.date_folder("image", d), clean(base, 150))
             reason = "date from " + c0
         elif k == "video":
             d, c0 = best_date(m, rel, r["mtime"])
             cat, conf = "home-video", ("high" if c0 == "exif" else "medium" if c0 == "filename" else "low")
-            dest = "Videos/Home/%s/%s" % (ruleset.date_folder("video", d), clean(base, 150))
+            dest = "%s/%s/%s" % (ruleset.folder("home_videos"), ruleset.date_folder("video", d), clean(base, 150))
             reason = "date from " + c0
         elif RS["not_media"] == "copy" and k in ("doc", "other"):
             cat, conf = "document", "high"
-            dest = "Documents/%s/%s" % (clean(a.name), "/".join(clean(x, 150) for x in rel.split("/")))
+            dest = "%s/%s/%s" % (ruleset.folder("documents"), clean(a.name), "/".join(clean(x, 150) for x in rel.split("/")))
             reason = "your ruleset copies other files to Documents"
         else:
             action, reason = "skip", "non-media (out of scope for this run)"
@@ -664,7 +665,7 @@ def cmd_plan(a):
                 root = o.get("dest") or "Other/%s" % clean(a.name)
                 keep = os.path.relpath(rel, os.path.dirname(pfx)) if os.path.dirname(pfx) else rel
                 dest = root + "/" + "/".join(clean(x, 150) for x in keep.split("/"))
-                if is_nsfw(rel, cfg) and not dest.lower().startswith("nsfw/"): dest = "NSFW/" + dest   # NSFW never leaves NSFW/
+                if is_nsfw(rel, cfg) and not dest.lower().startswith(ruleset.folder("nsfw").lower() + "/"): dest = ruleset.folder("nsfw") + "/" + dest   # NSFW never leaves NSFW/
                 action, cat, conf = "copy", "custom", "high"
                 reason = "your destination" if o.get("dest") else "kept by you (no place for this type yet)"
             elif o.get("kind"):

@@ -41,7 +41,7 @@ def record(rel, secs, device=""):
     """Count one play of `rel` (a path inside the archive). Returns True when it was counted."""
     if not settings()["on"]: return False
     rel = str(rel or "").strip("/")
-    if not rel.startswith("Music/") or ".." in rel.split("/"): return False
+    if not rel.startswith(__import__("ruleset").folder("music") + "/") or ".." in rel.split("/"): return False
     import media
     c = media.db(ro=True); c.row_factory = sqlite3.Row
     row = c.execute("SELECT nsfw, type FROM items WHERE path=?", (rel,)).fetchone(); c.close()

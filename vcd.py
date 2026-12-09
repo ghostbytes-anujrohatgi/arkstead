@@ -12,6 +12,7 @@ import datetime as dt, json, os, re, shutil, sqlite3, subprocess
 
 import media
 from paths import SYSTEM, ARCHIVE
+import ruleset  # where each kind of content goes (folders, names)
 
 DISCS = os.path.join(SYSTEM, "discs")
 VIRTUAL_ROOT = os.path.join(os.path.dirname(ARCHIVE), "Views", "Virtual CDs")
@@ -186,7 +187,7 @@ def file_mix(did, name, artist, year, tracks, src_rel, log=print):
         old_rel = os.path.join(src_rel, f); row["path"] = old_rel
         if album and art:
             import ruleset
-            dest_dir = "Music/CD/%s/%s" % (_ar.clean(art), ruleset.album_folder(album, ayear, "", art))
+            dest_dir = "%s/%s/%s" % (ruleset.folder("cd"), _ar.clean(art), ruleset.album_folder(album, ayear, "", art))
             dest_rel = os.path.join(dest_dir, "%s.flac" % _ar.clean(title, 120))
             if os.path.exists(os.path.join(ARCHIVE, dest_rel)):
                 b = dest_rel[:-5]; k = 2

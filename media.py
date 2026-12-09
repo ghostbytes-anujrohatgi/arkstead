@@ -21,9 +21,11 @@ from paths import SYSTEM, ARCHIVE  # noqa: E402
 IDX = os.path.join(SYSTEM, "index.db")
 VIEWS_JSON = os.path.join(SYSTEM, "views.json")
 VIEWS_ROOT = os.path.join(os.path.dirname(ARCHIVE), "Views")          # e.g. <drive>/Views, beside the archive folder
-NSFW_VIEWS = os.path.join(ARCHIVE, "NSFW", "_Views")
+NSFW_VIEWS = os.path.join(ARCHIVE, __import__("ruleset").folder("nsfw"), "_Views")
 FFPROBE = shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe"
-TOPS = ("Music", "Photos", "Videos", "Movies", "NSFW")   # Movies/: video DVDs from the disc station
+import ruleset as _rs
+TOPS = tuple(_rs.folder(k) for k in ("music", "photos", "videos", "movies", "nsfw"))   # Movies/: video DVDs from the disc station
+_MUSIC, _PHOTOS, _NSFW = _rs.folder("music"), _rs.folder("photos"), _rs.folder("nsfw")
 AUDIO = {"mp3", "flac", "aiff", "aif", "wav", "m4a", "m4b", "aac", "alac", "ogg", "oga", "opus", "wma", "ape", "wv", "dsf", "dff", "mka", "mpc", "ac3", "dts", "caf", "amr"}
 LOSSLESS = {"flac", "alac", "ape", "wavpack", "tta", "mlp", "truehd", "wmalossless"}
 IMAGE = {"jpg", "jpeg", "png", "heic", "heif", "hif", "avif", "webp", "jxl", "bmp", "tif", "tiff", "gif", "psd", "orf", "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "dng", "raf", "rw2", "pef", "srw", "x3f", "3fr", "iiq", "erf", "kdc", "mos", "mrw"}
@@ -89,8 +91,8 @@ def _arrived(st):
 
 def kind_of(top, ext):
     if ext in AUDIO: return "music"
-    if ext in VIDEO: return "video" if top != "Music" else "other"
-    if ext in IMAGE: return "photo" if top in ("Photos", "NSFW") else "artwork"
+    if ext in VIDEO: return "video" if top != _MUSIC else "other"
+    if ext in IMAGE: return "photo" if top in (_PHOTOS, _NSFW) else "artwork"
     return "other"
 
 
@@ -138,7 +140,7 @@ def row_for(rel, st):
     r = dict(path=rel, top=top, type=typ, shelf=parts[1] if len(parts) > 2 else "", folder=os.path.dirname(rel),
              name=os.path.splitext(parts[-1])[0], ext=ext, size=st.st_size, mtime=st.st_mtime, duration=None, codec=None,
              bits=None, rate=None, kbps=None, width=None, height=None, quality=None, artist=None, album=None, title=None,
-             track=None, year=None, date=date_from(rel, st.st_mtime), nsfw=1 if top == "NSFW" else 0, added=_arrived(st))
+             track=None, year=None, date=date_from(rel, st.st_mtime), nsfw=1 if top == _NSFW else 0, added=_arrived(st))
     if typ in ("music", "video"):
         d = probe(os.path.join(ARCHIVE, rel))
         f = d.get("format", {})
@@ -189,8 +191,9 @@ COLS = ["path", "top", "type", "shelf", "folder", "name", "ext", "size", "mtime"
 
 def _plugin_link(full):
     """A published recording or mix: a link Arkstead made from Music/Recordings or Music/Mixes to a file in _Plugin Files."""
+    import ruleset
     rel = os.path.relpath(full, ARCHIVE).split(os.sep)
-    if rel[:2] not in (["Music", "Recordings"], ["Music", "Mixes"]): return False
+    if "/".join(rel[:2]) not in (ruleset.folder("recordings"), ruleset.folder("mixes")): return False
     real = os.path.realpath(full)
     return real.startswith(os.path.join(os.path.realpath(ARCHIVE), "_Plugin Files") + os.sep) and os.path.isfile(real)
 

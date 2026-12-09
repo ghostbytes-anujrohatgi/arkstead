@@ -40,7 +40,18 @@ PERMISSIONS = {
     "publish": "Ask to add what it made to the library: Arkstead asks you each time and links the file into Music; undo removes the link",
 }
 AUDIO_EXTS = (".flac", ".wav", ".aiff", ".aif", ".mp3", ".m4a")
-PUBLISH_TO = ("Music/Recordings", "Music/Mixes")          # where published files are linked from (never another shelf)
+PUBLISH_TO = ("recordings", "mixes")          # the shelves plugins may link into (their folders come from the ruleset)
+
+
+def publish_shelf(m):
+    """The shelf a plugin publishes into, by kind ("recordings" or "mixes"). Older manifests named the folder
+    ("Music/Mixes"); that still works."""
+    import ruleset
+    want = str((m.get("adds") or {}).get("publishTo") or "recordings")
+    if want not in PUBLISH_TO:
+        want = next((k for k in PUBLISH_TO if want in (ruleset.folder(k), ruleset.DEFAULT["folders"]["music"] + "/" + ruleset.DEFAULT["folders"][k])), want)
+    if want not in PUBLISH_TO: raise ValueError("plugins publish only into your recordings or mixes shelf")
+    return want
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,39}$")
 HUBS = ("home", "library", "bringin", "carry", "collection", "system")
 UI_TYPES = {"html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8",
@@ -156,7 +167,11 @@ def _adds(m):
         b = a["playerButton"]
         out["playerButton"] = {"title": str(b.get("title") or m.get("name"))[:40], "icon": b.get("icon") if b.get("icon") and _inside(m["_dir"], b["icon"]) else None,
                                "fullscreen": bool(b.get("fullscreen")), "music_only": b.get("for") != "any"}
-    if a.get("publishTo") in PUBLISH_TO and "publish" in (m.get("permissions") or []): out["publishTo"] = a["publishTo"]
+    if a.get("publishTo") and "publish" in (m.get("permissions") or []):
+        try:
+            import ruleset; k = publish_shelf(m)
+            out["publishTo"] = {"key": k, "folder": ruleset.folder(k), "label": ruleset.active()["labels"][k]}
+        except ValueError: pass
     return out
 
 
@@ -501,7 +516,7 @@ def set_aside(pid, rel):
 
 
 def publish(pid, rel, info):
-    """Link one of the plugin's files into Music/Recordings (or Music/Mixes): you confirmed it in Arkstead's page.
+    """Link one of the plugin's files into the recordings (or mixes) shelf: you confirmed it in Arkstead's page.
     The file stays in the plugin's folder, gets its tags, and is locked so nobody can change it while it's in the
     library. Logged as a decision; undo removes the link and unlocks the file."""
     import decisions as D, hashlib
@@ -509,13 +524,13 @@ def publish(pid, rel, info):
     if "publish" not in perms(m): raise PermissionError("%s didn't ask to add things to the library" % (m.get("name") or pid))
     full = own_path(pid, rel)
     if not os.path.isfile(full) or not full.lower().endswith(AUDIO_EXTS): raise ValueError("only sound files can go into the library")
-    shelf = (m.get("adds") or {}).get("publishTo") or "Music/Recordings"
-    if shelf not in PUBLISH_TO: raise ValueError("plugins publish only into %s" % " or ".join(PUBLISH_TO))
+    import ruleset
+    shelf = ruleset.folder(publish_shelf(m))
     title = _safe_name(info.get("title"), 120) or os.path.splitext(os.path.basename(full))[0]
     artist = _safe_name(info.get("artist"), 80) or "Unknown artist"
     album = _safe_name(info.get("album"), 120) or title
     year = re.sub(r"\D", "", str(info.get("year") or time.strftime("%Y")))[:4]
-    folder = os.path.join(ARCHIVE, shelf, artist, "%s - %s" % (year, album) if year else album)
+    folder = os.path.join(ARCHIVE, shelf, artist, ruleset.album_folder(album, year, "", artist))
     link = os.path.join(folder, title + os.path.splitext(full)[1].lower())
     if os.path.lexists(link): raise ValueError("there's already “%s” in %s" % (title, os.path.relpath(folder, ARCHIVE)))
     if full.lower().endswith(".flac"):
@@ -542,7 +557,8 @@ def publish(pid, rel, info):
 
 def undo_publish(e):
     """Take a published file out of the library again: only the link goes; the file stays in the plugin's folder."""
-    link = os.path.join(ARCHIVE, e["undo"]["link"]); full = os.path.join(ARCHIVE, e["undo"]["file"])
+    import ruleset
+    link = os.path.join(ARCHIVE, ruleset.current_path(e["undo"]["link"])); full = os.path.join(ARCHIVE, e["undo"]["file"])   # the shelf may have been renamed since
     if os.path.islink(link): os.unlink(link)
     subprocess.run(["chflags", "nouchg", full], capture_output=True)
     d = os.path.dirname(link)

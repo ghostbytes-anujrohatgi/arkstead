@@ -17,8 +17,14 @@ CATALOG = os.path.join(SYSTEM, "catalog.db")
 PLAYS = os.path.join(SYSTEM, "plays.db")
 PINNED = os.path.join(SYSTEM, "moved-by-you.json")
 LISTS = [os.path.join(SYSTEM, f) for f in ("cassettes.json", "views.json")]
-SHELVED = {"Music": ("CD", "Analog", "Hi-Res", "MP3")}
-TOPS = ("Music", "Photos", "Videos", "Movies", "TV", "NSFW")
+import ruleset
+
+TOPS = tuple(ruleset.folder(k) for k in ("music", "photos", "videos", "movies", "nsfw")) + ("TV",)
+
+
+def _shelved():
+    """Folders whose sub-folders are shelves (a move never leaves its shelf): {"Music": ("CD", "Analog", …)}."""
+    return {ruleset.folder("music"): tuple(ruleset.shelf_names())}
 SIDECARS = (".lrc",)
 _lock = threading.Lock()
 
@@ -37,7 +43,8 @@ def clean_rel(p):
 def shelf(rel):
     """Where something lives: Music/CD, Music/Hi-Res, Music/MP3, Photos, Videos, Movies, NSFW…"""
     parts = rel.split("/")
-    if parts[0] in SHELVED and len(parts) > 1 and parts[1] in SHELVED[parts[0]]: return "/".join(parts[:2])
+    sh = _shelved()
+    if parts[0] in sh and len(parts) > 1 and parts[1] in sh[parts[0]]: return "/".join(parts[:2])
     return parts[0]
 
 

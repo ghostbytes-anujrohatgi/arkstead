@@ -190,9 +190,9 @@ def api_plan_groups(qs):
             g = low
         else:
             parts = (r["dest"] or "").split("/")[:-1]
-            depth = 3 if parts and parts[0] in ("Music", "Videos", "NSFW") else 2
+            depth = 3 if parts and parts[0] in (ruleset.folder("music"), ruleset.folder("videos"), ruleset.folder("nsfw")) else 2
             key = "/".join(parts[:depth]) or "(top level)"
-            g = groups.setdefault(key, {"key": key, "kind": "dest", "n": 0, "bytes": 0, "st": {}, "nsfw": key.startswith("NSFW") or r["category"].startswith("nsfw")})
+            g = groups.setdefault(key, {"key": key, "kind": "dest", "n": 0, "bytes": 0, "st": {}, "nsfw": key.startswith(ruleset.folder("nsfw")) or r["category"].startswith("nsfw")})
         g["n"] += 1; g["bytes"] += r["size"] or 0
         g["st"][r["status"]] = g["st"].get(r["status"], 0) + 1
     out = sorted(groups.values(), key=lambda g: (-sum(v for k, v in g["st"].items() if k != "done"), -g["n"]))
@@ -1653,11 +1653,12 @@ def _priv_kind(ext):
 
 
 def api_private_folder(qs):
-    rel = ((qs.get("path") or ["NSFW"])[0] or "NSFW").strip("/")
-    if rel != "NSFW" and not rel.startswith("NSFW/"): raise ValueError("only the NSFW folder can be browsed here")
-    full, top = archive_file(rel, want_dir=True), os.path.realpath(os.path.join(ARCHIVE, "NSFW"))
+    N = ruleset.folder("nsfw")
+    rel = ((qs.get("path") or [N])[0] or N).strip("/")
+    if rel != N and not rel.startswith(N + "/"): raise ValueError("only the NSFW folder can be browsed here")
+    full, top = archive_file(rel, want_dir=True), os.path.realpath(os.path.join(ARCHIVE, N))
     if not (full == top or full.startswith(top + os.sep)): raise ValueError("only the NSFW folder can be browsed here")
-    rel = "NSFW" + full[len(top):].replace(os.sep, "/")
+    rel = N + full[len(top):].replace(os.sep, "/")
     folders, files = [], []
     for e in sorted(os.scandir(full), key=lambda e: e.name.lower()):
         if e.name.startswith(".") or e.name == "_Views": continue
@@ -1765,7 +1766,7 @@ def api_rules_post(body):
     if a == "rename":
         import archmove, decisions as D
         kind = body.get("kind")
-        if kind not in ("music", "photos", "videos"): raise ValueError("pick music, photos or home videos")
+        if kind not in ("shelves", "music", "photos", "videos"): raise ValueError("pick shelves, music, photos or home videos")
         moves = ruleset.renames(kind)
         if body.get("dry"): return {"n": len(moves), "samples": moves[:12]}
         if not moves: raise ValueError("everything is already named the way your rules say")
@@ -1773,7 +1774,7 @@ def api_rules_post(body):
         _after_archive_moves(files, done)
         e = None
         if done:
-            what = {"music": "%d album folder%s", "photos": "%d photo%s", "videos": "%d home video%s"}[kind] % (len(done), "" if len(done) == 1 else "s")
+            what = {"shelves": "%d shelf folder%s", "music": "%d album folder%s", "photos": "%d photo%s", "videos": "%d home video%s"}[kind] % (len(done), "" if len(done) == 1 else "s")
             e = D.log("archive-move", "ruleset v%s" % ruleset.state()["active"], "Renamed %s to match your rules" % what,
                       "ruleset v%s" % ruleset.state()["active"], {"moves": [{"old": n, "new": o, "folder": f} for o, n, f in done]})
         return {"moved": len(done), "files": len(files), "failed": failed[:20], "n_failed": len(failed), "decision": e and e["id"]}
@@ -1794,6 +1795,7 @@ def _ruleset_changed(old):
 
 
 POST.update({"/api/rules": api_rules_post})
+GET.update({"/api/layout": lambda qs: ruleset.layout()})     # each music shelf's folder and name, for the app and plugins
 
 
 def api_integrations_post(body):
@@ -2178,7 +2180,7 @@ def _review(qs):
             untitled = [f for f in fl if re.match(r"^\d\d - Track \d+\.flac$", f)]
             # a disc filed as a mix or as floating songs is finished: songs nobody could name are floating songs
             # (Library › Floating songs / Unknown songs), not a to-do that never goes away
-            if untitled and (x["dest"].startswith("Music/CD/%s/" % LOOSE_FOLDER) or os.path.isfile(os.path.join(SYSTEM, "discs", did, "virtual-cd.json"))):
+            if untitled and (x["dest"].startswith("%s/%s/" % (ruleset.folder("cd"), LOOSE_FOLDER)) or os.path.isfile(os.path.join(SYSTEM, "discs", did, "virtual-cd.json"))):
                 untitled = []
             if untitled:
                 items.append(dict(base, kind="disc-titles", tone="info", title="%s · %s — %s" % (did, x["artist"], x["album"]),
@@ -2245,7 +2247,7 @@ def _review(qs):
     try:                                     # Archive check: a file changed on its own, or went missing
         import integrity as _I, hashlib
         for pr in _I.problems():
-            nsfw = pr["rel"].startswith("NSFW/") or "/NSFW/" in pr["rel"]
+            nsfw = ruleset.in_nsfw(pr["rel"])
             name = "A private file" if nsfw else pr["rel"].split("/")[-1]
             iid = "check:" + hashlib.sha1(pr["rel"].encode()).hexdigest()[:10]     # no file names (private ones) in ids
             items.append({"id": iid, "group": "archive", "kind": "archive-" + pr["state"], "tone": "bad", "action": "archive",
@@ -2340,7 +2342,7 @@ IDENT_DIR = os.path.join(SYSTEM, "status", "identify")
 
 def _arch_path(rel):
     full = os.path.realpath(os.path.join(ARCHIVE, str(rel or "").strip("/")))
-    if not full.startswith(os.path.realpath(os.path.join(ARCHIVE, "Music")) + os.sep): raise ValueError("only music in the archive can be identified")
+    if not full.startswith(os.path.realpath(os.path.join(ARCHIVE, ruleset.folder("music"))) + os.sep): raise ValueError("only music in the archive can be identified")
     return full
 
 
@@ -2508,7 +2510,7 @@ def api_unknown_songs(qs):
         except sqlite3.OperationalError: pass
     groups = {}
     for r in rows:
-        if (r["folder"] in waiting and r["folder"] != want) or not r["folder"].startswith("Music/"): continue
+        if (r["folder"] in waiting and r["folder"] != want) or not r["folder"].startswith(ruleset.folder("music") + "/"): continue
         groups.setdefault(r["folder"], []).append(r)
     out = []
     for folder, songs in groups.items():
@@ -2844,7 +2846,7 @@ def setup_check(path, create=False):
     if not os.access(path, os.W_OK): return {"ok": False, "why": "Arkstead can't write to that folder (no permission, or the drive is read-only)."}
     try: tops = sorted(x for x in os.listdir(path) if not x.startswith("."))
     except OSError as e: return {"ok": False, "why": "Can't read that folder: %s" % e.strerror}
-    known = [x for x in tops if x in ("Music", "Photos", "Videos", "Movies", "TV", "NSFW", "_Disc Images")]
+    known = [x for x in tops if x in tuple(ruleset.folder(k) for k in ("music", "photos", "videos", "movies", "nsfw")) + ("TV", "_Disc Images")]
     if os.path.isdir(os.path.join(path, "_system")):
         summary = "An existing Arkstead archive: its records in _system will be used as they are."
     elif known:
@@ -2941,7 +2943,9 @@ $("#go").onclick=async()=>{$("#go").disabled=true;$("#msg").className="";$("#msg
 
 
 # ---------------------------------------------------------------- trash, favorites, data-disc tidy
-TOPS_LOCKED = {"Music", "Music/CD", "Music/Hi-Res", "Music/MP3", "Videos", "Photos", "NSFW", "Movies", "TV", "Books", "Software", "Documents"}
+def _tops_locked():
+    """Top-level library folders and shelves: never trashed as a whole."""
+    return {ruleset.folder(k) for k in ruleset.TOP_LOCKED} | {ruleset.folder(k) for k in ruleset.SHELVES} | {"TV", "Books", "Software"}
 
 
 def api_trash(body):
@@ -2951,7 +2955,7 @@ def api_trash(body):
     for rel in (body.get("paths") or [])[:500]:
         rel = str(rel or "").strip("/")
         full = os.path.realpath(os.path.join(ARCHIVE, rel))
-        if not full.startswith(root + os.sep) or rel in TOPS_LOCKED or rel.startswith(("_", ".")) or "/_system" in "/" + rel:
+        if not full.startswith(root + os.sep) or rel in _tops_locked() or rel.startswith(("_", ".")) or "/_system" in "/" + rel:
             raise ValueError("can only move archive files or album folders to the Trash")
         if os.path.exists(full):
             import decisions as D
@@ -3057,7 +3061,7 @@ def _tag_album_ok(artist, album, shelf, shared):
     k = _alb_key(artist, album)
     if shared.get(k, 0) >= 2: return True
     try:
-        for n in os.listdir(os.path.join(ARCHIVE, "Music", shelf, artist)):
+        for n in os.listdir(os.path.join(ARCHIVE, ruleset.folder("music"), shelf, artist)):
             if n not in ("Unknown album", "Floating songs") and _alb_key(artist, ruleset.parse_album_folder(n)[1]) == k: return True
     except OSError: pass
     if _alb_checks is None:
@@ -3130,7 +3134,7 @@ def _album_spelling(artist, album, shelf, spell):
     k = (artist.lower(), re.sub(r"[^a-z0-9]", "", album.lower()))
     if k in spell: return spell[k]
     try:
-        for n in os.listdir(os.path.join(ARCHIVE, "Music", shelf, artist)):        # "1999 - Affirmation" is the same album
+        for n in os.listdir(os.path.join(ARCHIVE, ruleset.folder("music"), shelf, artist)):        # "1999 - Affirmation" is the same album
             if (artist.lower(), re.sub(r"[^a-z0-9]", "", ruleset.parse_album_folder(n)[1].lower())) == k: album = n; break
     except OSError: pass
     spell[k] = album
@@ -3140,10 +3144,10 @@ def _album_spelling(artist, album, shelf, spell):
 def _tidy_dest(shelf, artist, album, track, title, ext):
     """Music/<shelf>/<Artist>/<Album>/<NN - Title> for a song whose album is known, else .../<Artist>/Floating songs/<Title>."""
     import tidy
-    if not album: return "Music/%s/%s/%s/%s%s" % (shelf, artist, tidy.LOOSE, title, ext)
+    if not album: return "%s/%s/%s/%s/%s%s" % (ruleset.folder("music"), shelf, artist, tidy.LOOSE, title, ext)
     try: n = int(str(track or "").split("/")[0])
     except ValueError: n = 0
-    return "Music/%s/%s/%s/%s%s%s" % (shelf, artist, album, "%02d - " % n if n else "", title, ext)
+    return "%s/%s/%s/%s/%s%s%s" % (ruleset.folder("music"), shelf, artist, album, "%02d - " % n if n else "", title, ext)
 
 
 def _tidy_sources():
@@ -3251,7 +3255,7 @@ def api_nsfw_mark(body):
     c = sqlite3.connect(DB, timeout=30); c.row_factory = sqlite3.Row
     by_src, skipped = {}, []
     for p in paths:
-        if p.startswith("NSFW/") == on: continue                     # already where it belongs
+        if p.startswith(ruleset.folder("nsfw") + "/") == on: continue                     # already where it belongs
         r = c.execute("SELECT p.id, p.dest, f.relpath, s.name FROM plan p JOIN files f ON f.id=p.file_id JOIN sources s ON s.id=p.source_id "
                       "WHERE p.dest=? AND p.status='done' AND p.action='copy'", (p,)).fetchone()
         if not r: skipped.append(p); continue
@@ -3380,7 +3384,7 @@ def _move_items(body):
 def api_archive_move(body):
     import archmove, decisions as D
     items = _move_items(body)
-    if any(i["path"].startswith("NSFW/") for i in items) and not body.get("nsfw_ok"):
+    if any(i["path"].startswith(ruleset.folder("nsfw") + "/") for i in items) and not body.get("nsfw_ok"):
         raise ValueError("NSFW items move with Mark private / Not private, or inside the NSFW tab")
     pl = archmove.plan(items, body.get("dest") or "")
     if body.get("action") != "move": return pl
@@ -3559,7 +3563,8 @@ def api_movie(body):
     rel = str(body.get("path") or "").strip("/")
     src = archive_file(rel)
     ext = os.path.splitext(rel)[1].lower().lstrip(".")
-    if not rel.startswith("Videos/") or rel.startswith("Videos/Movies/") or ext not in MOVIE_EXT:
+    V = ruleset.folder("videos")
+    if not rel.startswith(V + "/") or rel.startswith(V + "/Movies/") or ext not in MOVIE_EXT:
         raise ValueError("pick a video in Videos that isn't already a movie")
     title = re.sub(r"[\x00-\x1f/\\:*?\"<>|]+", " ", str(body.get("title") or "")).strip(" .")
     title = re.sub(r"\s+", " ", title)[:120]
@@ -3567,7 +3572,7 @@ def api_movie(body):
     year = str(body.get("year") or "").strip()
     if year and not (re.fullmatch(r"\d{4}", year) and 1880 <= int(year) <= 2100): raise ValueError("the year should look like 1999")
     name = "%s (%s)" % (title, year) if year else title
-    drel = "Videos/Movies/%s/%s.%s" % (name, name, ext)
+    drel = "%s/Movies/%s/%s.%s" % (V, name, name, ext)
     dest = os.path.join(ARCHIVE, drel)
     if os.path.exists(dest): raise ValueError("there's already a movie at " + drel)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -3651,7 +3656,7 @@ def api_decisions(qs):
         elif e["kind"] == "genres": r["way"] = "undo"
         elif e["kind"] == "recorder-file": r["way"] = "undo"
         elif e["kind"] == "plugin-publish":
-            if os.path.islink(os.path.join(ARCHIVE, e["undo"].get("link") or "-")): r["way"] = "undo"
+            if os.path.islink(os.path.join(ARCHIVE, ruleset.current_path(e["undo"].get("link") or "-"))): r["way"] = "undo"
             else: r["note"] = "the link isn't there any more"
         elif e["kind"] == "plugin-trash":
             if D.trash_has(e["undo"].get("trash_id")): r["way"] = "undo"
@@ -3772,7 +3777,7 @@ def api_arktrash(qs):
     import decisions as D
     r = D.trash_list()
     for x in r["items"]:                  # NSFW items: no names in the list
-        if x["orig"].startswith("NSFW/") or "/NSFW/" in x["orig"] or "NSFW" in (x.get("came_from") or ""): x["nsfw"] = True
+        if ruleset.in_nsfw(x["orig"]) or ruleset.folder("nsfw") in (x.get("came_from") or ""): x["nsfw"] = True
     return r
 
 
@@ -3915,7 +3920,7 @@ POST.update({"/api/network": api_network_post})
 
 
 # ---------------- Archive check (integrity.py): re-read the archive now and then, catch files that changed on their own
-def _ic_nsfw(rel): return rel.startswith("NSFW/") or "/NSFW/" in rel
+def _ic_nsfw(rel): return ruleset.in_nsfw(rel)
 
 
 def _ic_health():

@@ -9,7 +9,7 @@
   "adds": {
     "page": {"title": "Studio", "html": "page.html", "hub": "bringin", "icon": "icon.svg",
              "description": "Record live music: tracks, takes, a click, and a mix for the library"},
-    "publishTo": "Music/Recordings"
+    "publishTo": "recordings"
   },
   "network": []
 }

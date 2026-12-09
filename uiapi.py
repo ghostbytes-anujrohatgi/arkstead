@@ -255,7 +255,7 @@ def imaging_progress(did):
 
 
 # ------------------------------------------------------------------ library
-MUSIC = os.path.join(ARCHIVE, "Music")
+MUSIC = os.path.join(ARCHIVE, ruleset.folder("music"))      # top folders are fixed while the app runs (ruleset.TOP_LOCKED)
 COVER_NAMES = ("cover.jpg", "cover.png", "folder.jpg", "Folder.jpg", "front.jpg", "Front.jpg", "Artwork/Front.jpg")
 
 
@@ -264,7 +264,7 @@ AUDIO_EXTS = (".flac", ".mp3", ".m4a", ".ogg", ".wav", ".aiff", ".alac", ".opus"
 
 def _album_list():
     out = []
-    for shelf in ("CD", "Analog", "Hi-Res", "MP3", "Recordings", "Mixes"):
+    for shelf in ruleset.shelf_names():
         base = os.path.join(MUSIC, shelf)
         if not os.path.isdir(base): continue
         for artist in sorted(os.listdir(base)):
@@ -288,7 +288,7 @@ def _album_list():
                 year, title, tag = ruleset.parse_album_folder(head)
                 if rest: title, tag = title + " / " + rest, ""
                 cover = next((c for c in COVER_NAMES if os.path.exists(os.path.join(p, c))), "")
-                out.append({"shelf": shelf, "artist": artist, "album": title, "year": year, "tag": tag, "tracks": tracks,
+                out.append({"shelf": shelf, "shelf_key": ruleset.shelf_key(shelf), "artist": artist, "album": title, "year": year, "tag": tag, "tracks": tracks,
                             "path": os.path.relpath(p, ARCHIVE), "cover": os.path.join(os.path.relpath(p, ARCHIVE), cover) if cover else "",
                             "added": os.path.getmtime(p)})
     return out
@@ -309,8 +309,8 @@ def _count(folder):
 def _music_sig():
     """Fingerprint of Music/ down to album folders. A new album or renamed track changes its folder's time,
     which the top-level folder alone never shows (that's why new rips could be missing until something else changed)."""
-    sig = []
-    for shelf in ("CD", "Analog", "Hi-Res", "MP3", "Recordings", "Mixes"):
+    sig = [tuple(ruleset.shelf_names())]
+    for shelf in ruleset.shelf_names():
         base = os.path.join(MUSIC, shelf)
         try: sig.append(os.path.getmtime(base))
         except OSError: continue
@@ -359,8 +359,9 @@ def api_library(_):
         if burnt.get(a["path"]): a["burned"] = True
         h = comp.get(a["path"])
         if h: a["have"], a["of"] = h
-    others = _by_mtime("others", ARCHIVE, lambda: {k: _count(k) for k in ("Photos", "Videos", "NSFW")})
-    return {"albums": albums, "photos": others["Photos"], "videos": others["Videos"], "nsfw": dict(others["NSFW"], path=os.path.join(ARCHIVE, "NSFW"))}
+    P, V, N = ruleset.folder("photos"), ruleset.folder("videos"), ruleset.folder("nsfw")
+    others = _by_mtime("others", ARCHIVE, lambda: {k: _count(k) for k in (P, V, N)})
+    return {"albums": albums, "photos": others[P], "videos": others[V], "nsfw": dict(others[N], path=os.path.join(ARCHIVE, N))}
 
 
 def cover_file(qs):
@@ -461,22 +462,26 @@ def api_rules(_):
     alb = r["music_album"].replace("{", "").replace("}", "").replace("album", "Album").replace("year", "Year").replace("quality", "[quality]").replace("artist", "Artist")
     ph, vi = (x.replace("{yyyy}", "YYYY").replace("{mm}", "MM").replace("{dd}", "DD") for x in (r["photos"], r["videos"]))
     off = lambda k, t: t if r["on"][k] else "skip (turned off in your ruleset)"
+    F = lambda k: ruleset.folder(k, r)
     rows = [
         ("Already in archive", "same sha256 as a file already archived", "mark duplicate, don't copy", "", None),
         ("System & torrent junk", ".DS_Store, Thumbs.db, desktop.ini, ._ files, padding files", "skip", "", None),
-        ("NSFW", "source's NSFW folders, or a disc flagged NSFW", "→ NSFW/ · special handling", "special", None),
-        ("Own CD rip", "ripped by the disc station", "→ Music/CD/Artist/" + alb, "", ["music_album"]),
-        ("Own vinyl or tape recording", "recorded with Bring in › Recorder", "→ Music/Analog/Artist/" + alb.replace("[quality]", "[Vinyl 24-48]"), "", ["music_album"]),
-        ("Lossless audio", "FLAC / ALAC / WAV / AIFF, not an own rip", off("lossless", "→ Music/Hi-Res/Artist/" + alb), "", ["on.lossless", "music_album"]),
-        ("Lossy audio", "MP3 / AAC / OGG", off("lossy", "→ Music/MP3/Artist/" + alb + " · under %d kbps → re-buy report" % r["low_kbps"]), "", ["on.lossy", "music_album", "low_kbps"]),
+        ("NSFW", "source's NSFW folders, or a disc flagged NSFW", "→ %s/ · special handling" % F("nsfw"), "special", None),
+        ("Own CD rip", "ripped by the disc station", "→ %s/Artist/" % F("cd") + alb, "", ["music_album"]),
+        ("Own vinyl or tape recording", "recorded with Bring in › Recorder", "→ %s/Artist/" % F("analog") + alb.replace("[quality]", "[Vinyl 24-48]"), "", ["music_album"]),
+        ("Lossless audio", "FLAC / ALAC / WAV / AIFF, not an own rip", off("lossless", "→ %s/Artist/" % F("hires") + alb), "", ["on.lossless", "music_album"]),
+        ("Lossy audio", "MP3 / AAC / OGG", off("lossy", "→ %s/Artist/" % F("lossy") + alb + " · under %d kbps → re-buy report" % r["low_kbps"]), "", ["on.lossy", "music_album", "low_kbps"]),
+        ("Studio recordings", "added to the library from the Studio plugin", "→ %s/Artist/" % F("recordings") + alb.replace(" [quality]", ""), "", None),
+        ("DJ mixes", "added to the library from the DJ plugin", "→ %s/Artist/" % F("mixes") + alb.replace(" [quality]", ""), "", None),
+        ("Shelves and folders", "what each music shelf's folder is called, and its name in the app", " · ".join("%s → %s" % (x["label"], x["folder"]) for x in ruleset.layout(r)["shelves"]), "", ["folders"]),
         ("Album extras", "cover art, rip logs, cue sheets next to an album", "→ with the album" if r["sidecars"] else "skip", "", ["sidecars"]),
-        ("Photos", "JPEG / HEIC / RAW / PNG photos", off("photos", "→ Photos/" + ph + " (capture date)"), "", ["on.photos", "photos"]),
-        ("Home videos", "MOV / MP4 / AVI from phones and cameras", off("videos", "→ Videos/Home/" + vi), "", ["on.videos", "videos"]),
-        ("Other files", "documents and anything else", "→ Documents/<source>/…" if r["not_media"] == "copy" else "skip (left in the source)", "", ["not_media"]),
+        ("Photos", "JPEG / HEIC / RAW / PNG photos", off("photos", "→ %s/" % F("photos") + ph + " (capture date)"), "", ["on.photos", "photos"]),
+        ("Home videos", "MOV / MP4 / AVI from phones and cameras", off("videos", "→ %s/" % F("home_videos") + vi), "", ["on.videos", "videos"]),
+        ("Other files", "documents and anything else", "→ %s/<source>/…" % F("documents") if r["not_media"] == "copy" else "skip (left in the source)", "", ["not_media"]),
         ("Data disc", "CD-ROM / DVD-ROM", "→ disc image (ISO) + a plan to review", "", None),
         ("Video DVD", "DVD-Video", "→ main feature MKV + extras · keep disc image", "", None),
     ]
-    return {"guardrails": GUARDRAILS, "ruleset": rs, "album_examples": ruleset.ALBUM_EXAMPLES, "date_examples": ruleset.DATE_EXAMPLES,
+    return {"guardrails": GUARDRAILS, "ruleset": rs, "layout": ruleset.layout(r), "album_examples": ruleset.ALBUM_EXAMPLES, "date_examples": ruleset.DATE_EXAMPLES,
             "rules": [{"n": i + 1, "name": a, "when": b, "then": c, "tag": d, "edit": e} for i, (a, b, c, d, e) in enumerate(rows)],
             "special": {"keep_out_of_media_servers": True, "own_folder": True,
                         "drop_dvd_image_after_verify": s.get("delete_image_nsfw", True) is not False,
