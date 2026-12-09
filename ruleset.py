@@ -2,7 +2,7 @@
 
 What can change:
   music_album   the album folder's name, from {album} {year} {quality} {artist}: "{year} - {album} {quality}"
-                (shelf and artist folders stay: Music/<CD|Hi-Res|MP3>/<Artist>/<album folder>)
+                (shelf and artist folders stay: Music/<CD|Analog|Hi-Res|MP3>/<Artist>/<album folder>)
   photos        folders under Photos/, from {yyyy} {mm} {dd}: "{yyyy}/{yyyy}-{mm}-{dd}"
   videos        folders under Videos/Home/, same tokens
   low_kbps      lossy albums under this average bitrate count as low quality (re-buy candidates)
@@ -232,7 +232,7 @@ def preview(new_rules, limit=12):
     out = {"albums": {"n": 0, "samples": []}, "photos": {"n": 0, "samples": []}, "videos": {"n": 0, "samples": []},
            "low": {"to_low": 0, "from_low": 0}, "notes": []}
     if new["music_album"] != cur["music_album"]:
-        for shelf in ("CD", "Hi-Res", "MP3"):
+        for shelf in ("CD", "Analog", "Hi-Res", "MP3"):
             base = os.path.join(ARCHIVE, "Music", shelf)
             if not os.path.isdir(base): continue
             for artist in sorted(os.listdir(base)):
@@ -279,7 +279,7 @@ def renames(kind, limit=None):
     from paths import ARCHIVE
     r = active(); moves = []
     if kind == "music":
-        for shelf in ("CD", "Hi-Res", "MP3"):
+        for shelf in ("CD", "Analog", "Hi-Res", "MP3"):
             base = os.path.join(ARCHIVE, "Music", shelf)
             if not os.path.isdir(base): continue
             for artist in sorted(os.listdir(base)):

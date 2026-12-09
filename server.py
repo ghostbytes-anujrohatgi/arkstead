@@ -2728,6 +2728,14 @@ class H(BaseHTTPRequestHandler):
             except LookupError as e: return self._send(404, {"error": str(e)})
             except (ValueError, PermissionError, RuntimeError, TimeoutError) as e: return self._send(400, {"error": str(e)})
             except Exception as e: return self._send(500, {"error": str(e)})
+        if u.path in ("/api/recorder/side", "/api/recorder/photo"):     # a recorded side (to check the cuts) or a sleeve photo
+            import recorder
+            q = parse_qs(u.query); sid = (q.get("session") or [""])[0]
+            try:
+                if u.path.endswith("/side"): return self._stream(recorder.side_path(sid, (q.get("side") or [""])[0]))
+                full = recorder.photo_path(sid, (q.get("name") or [""])[0])
+                return self._send_file_cached(full, "image/png" if full.endswith(".png") else "image/jpeg")
+            except (LookupError, ValueError, OSError) as e: return self._send(404, {"error": str(e)})
         if u.path == "/api/play":
             try: return self._stream(archive_file((parse_qs(u.query).get("path") or [""])[0]))
             except (ValueError, OSError) as e: return self._send(404, {"error": str(e)})
@@ -2745,6 +2753,13 @@ class H(BaseHTTPRequestHandler):
         if not self._host_ok() or self.headers.get("X-Archive") != "1":
             self.close_connection = True           # the body wasn't read, so don't reuse this connection
             return self._send(403, {"error": "forbidden"})
+        if urlparse(self.path).path == "/api/recorder/photo":       # a sleeve or J-card photo: the body is the photo
+            import recorder
+            q = parse_qs(urlparse(self.path).query)
+            try: return self._send(200, recorder.add_photo((q.get("session") or [""])[0], (q.get("role") or [""])[0], self.rfile,
+                                                           int(self.headers.get("Content-Length") or 0), (q.get("ext") or [""])[0]))
+            except (ValueError, LookupError) as e: return self._send(400, {"error": str(e)})
+            except Exception as e: return self._send(500, {"error": str(e)})
         if urlparse(self.path).path == "/api/import/upload":        # a dropped file: the body is the file itself
             try: return self._send(200, api_import_upload(parse_qs(urlparse(self.path).query), self.rfile, int(self.headers.get("Content-Length") or 0)))
             except ValueError as e: return self._send(400, {"error": str(e)})
@@ -3443,6 +3458,52 @@ GET.update({"/api/archive-folders": api_archive_folders, "/api/not-yet": api_not
 
 
 # ---- Plugins (Settings › Plugins): list them, turn one on or off. Their own routes are /api/plugins/<id>/<name>.
+# ---- Recorder (Bring in › Recorder): vinyl and cassettes into Music/Analog. See recorder.py
+_rec_dev = {"at": 0, "list": []}
+
+
+def api_recorder(qs):
+    import recorder
+    if qs.get("session"): return recorder.view((qs.get("session") or [""])[0])
+    if qs.get("live"): return {"live": recorder.status()}
+    if time.time() - _rec_dev["at"] > 20 or qs.get("again"):       # asking macOS for its inputs takes a moment
+        _rec_dev.update(at=time.time(), list=recorder.devices())
+    return {"devices": _rec_dev["list"], "live": recorder.status(), "sessions": recorder.sessions(), "free_gb": recorder._free_gb(),
+            "folder": recorder.ROOT_REL}
+
+
+def api_recorder_post(b):
+    import recorder
+    a, sid = b.get("action"), str(b.get("session") or "")
+    if a == "monitor": return recorder.monitor(bool(b.get("on")), b.get("device"))
+    if a == "new": return recorder.new(str(b.get("medium") or ""))
+    if a == "record": return recorder.record(sid, b.get("device"))
+    if a == "stop": return recorder.stop()
+    if a == "pick-file":                    # the Mac's own file picker; the chosen file is only read
+        r = subprocess.run(["osascript", "-e", 'POSIX path of (choose file with prompt "Pick a recording of one side (WAV, AIFF or FLAC). It is only read." of type {"public.audio"})'],
+                           capture_output=True, text=True)
+        if r.returncode != 0: return {"cancelled": True}
+        return {"session": recorder.add_file(sid, r.stdout.strip())}
+    if a == "lookup": return {"candidates": recorder.lookup(str(b.get("artist") or ""), str(b.get("album") or ""))}
+    if a == "album": return recorder.set_album(sid, b.get("album") or {})
+    if a == "info": return recorder.set_info(sid, b.get("info") or {})
+    if a == "cuts": return recorder.set_cuts(sid, str(b.get("side") or ""), b.get("cuts") or [])
+    if a == "titles": return recorder.set_titles(sid, b.get("titles") or [])
+    if a == "remove-side": return recorder.remove_side(sid, str(b.get("side") or ""))
+    if a == "file": return recorder.file_into_archive(sid)
+    if a == "discard": return recorder.discard(sid)
+    if a == "reveal":
+        if b.get("filed"): p = os.path.join(ARCHIVE, recorder.load(sid)["filed"]["folder"])           # the album in Music/Analog
+        else: p = os.path.join(ARCHIVE, recorder.ROOT_REL, sid) if sid else os.path.join(ARCHIVE, recorder.ROOT_REL)
+        if not os.path.exists(p): raise ValueError("that folder isn't there any more")
+        subprocess.Popen(["open", p]); return {"ok": True}
+    raise ValueError("unknown action")
+
+
+GET.update({"/api/recorder": api_recorder})
+POST.update({"/api/recorder": api_recorder_post})
+
+
 def api_plugins(qs):
     import plugins
     if qs.get("page"): return plugins.page_html((qs.get("page") or [""])[0])     # as JSON: never opened as a page of this site
@@ -3582,6 +3643,10 @@ def api_decisions(qs):
         elif e["kind"] == "replaygain": r["way"] = "undo"
         elif e["kind"] == "archive-move": r["way"] = "undo"
         elif e["kind"] == "genres": r["way"] = "undo"
+        elif e["kind"] == "recorder-file": r["way"] = "undo"
+        elif e["kind"] == "recorder-discard":
+            if D.trash_has(e["undo"].get("trash_id")): r["way"] = "undo"
+            else: g = D.trash_gone(e["undo"].get("trash_id")); r["note"] = "deleted for good (%s)" % (g["why"] if g else "restored from the Trash")
         elif e["kind"] == "lyrics-remove":
             tid = e["undo"].get("trash_id")
             if D.trash_has(tid): r["way"] = "undo"
@@ -3670,6 +3735,12 @@ def api_decisions_post(b):
         msg = "Lyrics put back"
     elif e["kind"] == "archive-move":
         msg = _undo_archive_move(e)
+    elif e["kind"] == "recorder-file":
+        import recorder
+        msg = recorder.undo_file(e)
+    elif e["kind"] == "recorder-discard":
+        D.trash_restore(e["undo"]["trash_id"])
+        msg = "The recording is back on the Recorder page"
     elif e["kind"] == "set-aside":
         if (_disc_row(e["item"]) or {}).get("state") != "rejected": raise ValueError("%s isn't set aside any more" % e["item"])
         msg = _undo_set_aside(e)

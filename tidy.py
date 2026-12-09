@@ -59,7 +59,7 @@ def from_name(stem):
 def known_artists():
     """Artist folders already in Music/, by lower-case and squashed spelling ("backstreetboys" -> "Backstreet Boys")."""
     out = {}
-    for shelf in ("CD", "Hi-Res", "MP3"):
+    for shelf in ("CD", "Analog", "Hi-Res", "MP3"):
         try: names = os.listdir(os.path.join(ARCHIVE, "Music", shelf))
         except OSError: continue
         for n in sorted(names):

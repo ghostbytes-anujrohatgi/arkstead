@@ -264,7 +264,7 @@ AUDIO_EXTS = (".flac", ".mp3", ".m4a", ".ogg", ".wav", ".aiff", ".alac", ".opus"
 
 def _album_list():
     out = []
-    for shelf in ("CD", "Hi-Res", "MP3"):
+    for shelf in ("CD", "Analog", "Hi-Res", "MP3"):
         base = os.path.join(MUSIC, shelf)
         if not os.path.isdir(base): continue
         for artist in sorted(os.listdir(base)):
@@ -310,7 +310,7 @@ def _music_sig():
     """Fingerprint of Music/ down to album folders. A new album or renamed track changes its folder's time,
     which the top-level folder alone never shows (that's why new rips could be missing until something else changed)."""
     sig = []
-    for shelf in ("CD", "Hi-Res", "MP3"):
+    for shelf in ("CD", "Analog", "Hi-Res", "MP3"):
         base = os.path.join(MUSIC, shelf)
         try: sig.append(os.path.getmtime(base))
         except OSError: continue
@@ -444,6 +444,7 @@ RULES = [
     ("Not media", "documents and other files (out of scope for now)", "skip", ""),
     ("NSFW", "source's NSFW folders, or a disc flagged NSFW", "→ NSFW/ · special handling", "special"),
     ("Own CD rip", "ripped by the disc station", "→ Music/CD/Artist/Year - Album", ""),
+    ("Own vinyl or tape recording", "recorded with Bring in › Recorder", "→ Music/Analog/Artist/Year - Album [Vinyl 24-48]", ""),
     ("Lossless audio", "FLAC / ALAC / WAV / AIFF, not an own rip", "→ Music/Hi-Res/Artist/Year - Album [bits-kHz]", ""),
     ("Lossy audio", "MP3 / AAC / OGG", "→ Music/MP3/Artist/Year - Album [MP3 bitrate] · under 192 kbps → re-buy report", ""),
     ("Photos", "JPEG / HEIC / RAW / PNG photos", "→ Photos/Year/Year-Month-Day (capture date)", ""),
@@ -465,6 +466,7 @@ def api_rules(_):
         ("System & torrent junk", ".DS_Store, Thumbs.db, desktop.ini, ._ files, padding files", "skip", "", None),
         ("NSFW", "source's NSFW folders, or a disc flagged NSFW", "→ NSFW/ · special handling", "special", None),
         ("Own CD rip", "ripped by the disc station", "→ Music/CD/Artist/" + alb, "", ["music_album"]),
+        ("Own vinyl or tape recording", "recorded with Bring in › Recorder", "→ Music/Analog/Artist/" + alb.replace("[quality]", "[Vinyl 24-48]"), "", ["music_album"]),
         ("Lossless audio", "FLAC / ALAC / WAV / AIFF, not an own rip", off("lossless", "→ Music/Hi-Res/Artist/" + alb), "", ["on.lossless", "music_album"]),
         ("Lossy audio", "MP3 / AAC / OGG", off("lossy", "→ Music/MP3/Artist/" + alb + " · under %d kbps → re-buy report" % r["low_kbps"]), "", ["on.lossy", "music_album", "low_kbps"]),
         ("Album extras", "cover art, rip logs, cue sheets next to an album", "→ with the album" if r["sidecars"] else "skip", "", ["sidecars"]),

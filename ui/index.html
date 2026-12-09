@@ -932,6 +932,21 @@ button,.btnlike{white-space:nowrap}
 .gtile .gdur{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px}
 .impdrop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:200px;border:2px dashed var(--line);border-radius:18px;background:var(--panel);color:var(--muted);cursor:pointer;text-align:center;padding:20px}
 .impdrop b{color:var(--ink);font-size:18px}.impdrop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+.rcmeters{display:grid;gap:6px;margin:14px 0 8px}.rcm{display:grid;grid-template-columns:14px 1fr;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
+.rcbar{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--good) 22%,transparent) 0 80%,color-mix(in srgb,var(--warn) 25%,transparent) 80% 90%,color-mix(in srgb,var(--bad) 30%,transparent) 90%);overflow:hidden}
+.rcbar i{position:absolute;inset:0 auto 0 0;width:0;background:var(--good);transition:width .08s linear}.rcbar i.w{background:var(--warn)}.rcbar i.x{background:var(--bad)}
+.rcbar b{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);left:0;opacity:.8}
+.rcscale{display:flex;justify-content:space-between;padding-left:22px}.rcscale span{font-variant-numeric:tabular-nums}
+.rcside{border-top:1px solid var(--line);padding:14px 0}.rcside:first-of-type{border-top:0}
+.rcwave{display:block;width:100%;height:84px;border-radius:10px;background:color-mix(in srgb,var(--ink) 5%,transparent);cursor:crosshair}
+.rcpieces{display:grid;gap:6px;margin-top:8px}.rcpiece{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center}
+.rcpiece input{width:100%}.rcpiece .t{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+.rccut{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted);padding-left:54px}
+.rccut button{padding:2px 8px;font-size:12px;min-height:0}
+.rcrec{display:inline-flex;align-items:center;gap:8px;font-weight:700;color:var(--bad)}.rcrec::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--bad);animation:rcblink 1s steps(2) infinite}
+@keyframes rcblink{50%{opacity:.2}}
+.rcphotos{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.rcphotos figure{margin:0;text-align:center;font-size:11px;color:var(--muted)}.rcphotos img{width:96px;height:96px;object-fit:cover;border-radius:8px;display:block;border:1px solid var(--line)}
+.rccands{display:grid;gap:6px;margin-top:8px}.rccand{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
 .improw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 0;border-bottom:1.5px solid var(--line)}.improw:last-child{border-bottom:0}
 .gtrow{cursor:pointer}.gtrow:hover{background:var(--sunk)}.gtrow.picked{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .owsvcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
@@ -2124,7 +2139,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   <a href="#/library" class="hub" data-hub="library" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Library</span></a>
   <div class="hsub" data-hubsub="library"><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find</span></a><a href="#/recent" data-route="recent"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Recently added</span></a><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Albums</span></a><a href="#/songs" data-route="songs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Songs</span></a><a href="#/artists" data-route="artists"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Artists</span></a><a href="#/played" data-route="played"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Listening</span></a><a href="#/floating" data-route="floating"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Unknown songs</span></a><a href="#/photos" data-route="photos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Photos</span></a><a href="#/videos" data-route="videos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Videos</span></a><a href="#/movies" data-route="movies"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Movies</span></a><a id="navPrivate" href="#/private" data-route="private"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Private</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a><a href="#/tags" data-route="tags"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg><span>Tags</span></a></div>
   <a href="#/disc" class="hub" data-hub="bringin" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Bring in</span></a>
-  <div class="hsub" data-hubsub="bringin"><a href="#/disc" data-route="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Disc station</span></a><a href="#/import" data-route="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/></svg><span>Import</span></a><a href="#/sources" data-route="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.9a1 1 0 0 1-.8-.4L9.9 4.4A1 1 0 0 0 9.1 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"/></svg><span>Sources</span></a><a href="#/plan" data-route="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"/></svg><span>Plan</span></a><a href="#/music" data-route="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4"/></svg><span>Identify</span></a><a href="#/history" data-route="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>History</span></a><a href="#/decisions" data-route="decisions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Decisions</span></a></div>
+  <div class="hsub" data-hubsub="bringin"><a href="#/disc" data-route="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Disc station</span></a><a href="#/recorder" data-route="recorder"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v2M18.4 5.6 17 7"/></svg><span>Recorder</span></a><a href="#/import" data-route="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/></svg><span>Import</span></a><a href="#/sources" data-route="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.9a1 1 0 0 1-.8-.4L9.9 4.4A1 1 0 0 0 9.1 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"/></svg><span>Sources</span></a><a href="#/plan" data-route="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"/></svg><span>Plan</span></a><a href="#/music" data-route="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4"/></svg><span>Identify</span></a><a href="#/history" data-route="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>History</span></a><a href="#/decisions" data-route="decisions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Decisions</span></a></div>
   <a href="#/cassettes" class="hub" data-hub="carry" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Carry</span></a>
   <div class="hsub" data-hubsub="carry"><a href="#/cassettes" data-route="cassettes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Cassettes</span></a><a href="#/devices" data-route="devices"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg><span>Players</span></a><a href="#/servers" data-route="servers"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 8.5v4l3.5-2z" fill="currentColor"/></svg><span>Media servers</span></a></div>
   <a href="#/rebuy" class="hub" data-hub="collection" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4z"/><path d="M7 4h10M9 11h6"/></svg><span>Collection</span></a>
@@ -2485,6 +2500,26 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
     <div class="row" style="justify-content:flex-start;gap:10px;margin:14px 0;flex-wrap:wrap"><button id="impPick">Pick a folder…</button><span class="small muted">A folder on this Mac or iCloud Drive (e.g. iCloud Drive › Music). It's only read; nothing in it is moved or changed.</span></div>
     <div id="impNow" class="small" aria-live="polite"></div>
     <h3 class="h2" style="margin:18px 0 8px">Imports</h3><div id="impList" class="card" style="padding:6px 14px"></div>
+  </section>
+  <section class="span12" data-page="recorder" hidden>
+    <div class="card rcin">
+      <div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <label class="small" style="display:flex;gap:8px;align-items:center">Record from <select id="rcDev" aria-label="Audio input"></select></label>
+        <button class="small" id="rcDevAgain" title="Plugged something in? Look for inputs again">Look again</button>
+      </div>
+      <div class="rcmeters" aria-label="Input level">
+        <div class="rcm"><span>L</span><div class="rcbar"><i id="rcL"></i><b id="rcPL"></b></div></div>
+        <div class="rcm"><span>R</span><div class="rcbar"><i id="rcR"></i><b id="rcPR"></b></div></div>
+        <div class="rcscale small muted"><span>−60</span><span>−40</span><span>−20</span><span>−12</span><span>−6</span><span>0 dB</span></div>
+      </div>
+      <div id="rcHint" class="small muted" aria-live="polite"></div>
+    </div>
+    <div class="row" style="justify-content:flex-start;gap:10px;margin:14px 0;flex-wrap:wrap">
+      <button class="primary" data-rcnew="vinyl">New vinyl record</button><button data-rcnew="cassette">New cassette</button>
+      <span class="small muted">Each record or tape is one recording: record its sides, check where the songs start, name it, then copy it into Music/Analog.</span>
+    </div>
+    <div id="rcSess"></div>
+    <h3 class="h2" style="margin:18px 0 8px">Recordings</h3><div id="rcList" class="card" style="padding:6px 14px"></div>
   </section>
   <section class="span12 card alpage" data-page="album" id="albumPage" hidden></section>
   <section class="span12 dhgrid" data-page="history">
@@ -4390,6 +4425,7 @@ const PAGE = {
   views: ["Views", "Different ways to see the same archive, built from links: nothing is copied or re-organised, and they update themselves."],
   history: ["History", "What happened to every disc: what was filed, what was copied, what's still missing and how to finish it. Keeping what was read takes a disc out of Needs you, never out of here; Decisions has the way back."],
   import: ["Import", "Drop songs, photos or videos here, or pick a folder (iCloud Drive works). They're copied into the archive like any source: checked, sorted and duplicates skipped. The originals are never changed."],
+  recorder: ["Recorder", "Record vinyl and cassettes from an audio input. Each side is kept whole; the songs are found, named and copied into Music/Analog like a disc rip."],
   disc: ["Disc station", "Insert a disc: it is identified, ripped or imaged, checked twice, filed and ejected."],
   overview: ["Home", "What needs you, what's running and what just came in. The things waiting on you are the same list as Needs you and the bell."],
   review: ["Needs you", "Discs to name, songs to identify and copies to approve. Pick one to see its next step."],
@@ -4449,8 +4485,9 @@ function route() {
   galPickOff();
   document.title = PAGE[curPage][0] + " · Arkstead";
   ({ overview: loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, artists: loadArtists, played: loadPlayed, movies: loadMovies, tags: loadTagsPage, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: () => { loadFp(); loadLyricsCard(); loadRgCard(); }, rebuy: loadRebuy,
-     history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, decisions: loadDecisions, trash: loadTrash, check: loadCheck, plugins: loadPlugins, sources: () => state.overview && renderDest(state.overview) }[curPage] || PLUG_PAGES[curPage] || (() => {}))();
+     history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, decisions: loadDecisions, trash: loadTrash, check: loadCheck, plugins: loadPlugins, recorder: () => loadRecorder(), sources: () => state.overview && renderDest(state.overview) }[curPage] || PLUG_PAGES[curPage] || (() => {}))();
   try { plDockApply(); } catch (e) {}
+  try { if (curPage !== "recorder") rcLeave(); } catch (e) {}
   window.scrollTo(0, 0);
   if (/^#\/disc\/lookup/.test(location.hash)) setTimeout(() => {
     const c = $("#lookupCard"); c.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -4600,7 +4637,7 @@ async function loadOverview() {
   const shelf = k => lib.albums.filter(x => x.shelf === k).length;
   $("#ovTiles").innerHTML = [
     ["Archive free", a.free != null ? fmt(a.free) : "—"], ["Albums", num(lib.albums.length)], ["My CDs", num(shelf("CD"))],
-    ["Hi-Res & lossless", num(shelf("Hi-Res"))], ["MP3", num(shelf("MP3"))], ["Photos", num(lib.photos.files)],
+    ...(shelf("Analog") ? [["My vinyl & tapes", num(shelf("Analog"))]] : []), ["Hi-Res & lossless", num(shelf("Hi-Res"))], ["MP3", num(shelf("MP3"))], ["Photos", num(lib.photos.files)],
     ["Videos", num(lib.videos.files)], ["Logged actions", num(au.total)]].map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join("");
   get("/api/health").then(h => { const it = [];
     it.push(h.station ? `<span class="hp ok">● Disc station running${h.station_state ? " · " + esc(h.station_state) : ""}</span>` : `<span class="hp bad">● Disc station not running</span>`);
@@ -4938,7 +4975,7 @@ function renderLibrary() {
   }
   // Two kinds of filter, one pick each, combined: Shelf (where it lives) × Needs attention (what's wrong with it).
   // Unknown songs (identified with no album + not named yet) and Virtual CDs are places of their own, so they don't combine.
-  const SHELVES = [["", "All"], ["CD", "My CDs"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["fav", "★ Favorites"], ["marked", "With disliked or tired songs"], ["ghost", "Complete your albums"], ["unknown", "Unknown songs"], ["virtual", "Virtual CDs"]];
+  const SHELVES = [["", "All"], ["CD", "My CDs"], ["Analog", "My vinyl & tapes"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["fav", "★ Favorites"], ["marked", "With disliked or tired songs"], ["ghost", "Complete your albums"], ["unknown", "Unknown songs"], ["virtual", "Virtual CDs"]];
   const NEEDS = [["rebuy", "Low bitrate"], ["nocover", "No cover"], ["unid", "Unidentified"], ["twice", "On two shelves"], ["burned", "Burned from MP3s"]];
   const ALONE = { floating: 1, virtual: 1, unknown: 1 };
   if (libShelf === "floating") libShelf = "unknown";       // older links: Floating songs is now part of Unknown songs
@@ -5285,7 +5322,7 @@ $("#lfToggle").onclick = () => { const f = $("#libFilt"); f.hidden = !f.hidden; 
 $("#lfReset").onclick = () => { lsF = {}; lfChanged(); };
 $("#lfChips").addEventListener("click", e => { const b = e.target.closest("[data-lfrm]"); if (!b) return; b.dataset.lfrm.split(",").forEach(k => delete lsF[k]); lfChanged(); });
 lfSync();
-const LS_SHELF = { CD: { shelf: ["Music/CD"] }, "Hi-Res": { shelf: ["Music/Hi-Res"] }, MP3: { shelf: ["Music/MP3"] }, rebuy: { quality: ["low"] } };
+const LS_SHELF = { CD: { shelf: ["Music/CD"] }, Analog: { shelf: ["Music/Analog"] }, "Hi-Res": { shelf: ["Music/Hi-Res"] }, MP3: { shelf: ["Music/MP3"] }, rebuy: { quality: ["low"] } };
 // ---------- Library · Unknown songs: everything nobody could name yet (artist Unknown, or a "Track 7" title)
 let unk = null;
 async function loadUnknown(folder) {
@@ -5974,7 +6011,7 @@ function renderLibTable(al, vc) {
     <td><span class="chip vcd">Virtual CD · ${d.kind === "mix" ? "mix" : (d.pct || 0) + "%"}</span></td><td class="hide-sm"></td><td></td></tr>`).join("");
   const arows = rows.map(a => `<tr data-album="${esc(a.path)}" tabindex="0" title="${esc(a.path)}"><td>${thumb(a)}</td>
     <td><b>${esc(a.album)}</b>${a.favs ? `<span class="albfav">★ ${num(a.favs)}</span>` : ""}</td><td>${esc(a.artist)}</td><td class="hide-sm">${esc(a.year || "")}</td><td class="hide-sm mono">${num(a.tracks)}</td>
-    <td><span class="chip ${a.shelf === "CD" ? "ok" : a.rebuy ? "warn" : a.shelf === "Hi-Res" ? "act" : ""}">${esc(fmtTag(a))}${a.rebuy ? " · re-buy?" : ""}</span></td>
+    <td><span class="chip ${a.shelf === "CD" || a.shelf === "Analog" ? "ok" : a.rebuy ? "warn" : a.shelf === "Hi-Res" ? "act" : ""}">${esc(fmtTag(a))}${a.rebuy ? " · re-buy?" : ""}</span></td>
     <td class="hide-sm small muted">${a.added ? when(new Date(a.added * 1000).toISOString()).slice(0, 10) : ""}</td>
     <td><div class="acts">${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div></td></tr>`).join("");
   $("#libGrid").innerHTML = (vrows || arows) ? `<div class="tablewrap" style="max-height:none"><table class="libt albt"><thead><tr><th style="width:56px"></th>${th("album", "Album")}${th("artist", "Artist")}${th("year", "Year", "hide-sm")}${th("tracks", "Tracks", "hide-sm")}${th("fmt", "Format")}${th("added", "Added", "hide-sm")}<th></th></tr></thead><tbody>${vrows}${arows}</tbody></table></div>`
@@ -7329,7 +7366,7 @@ $("#sNsfwOn").onclick = () => sNsfw(true);
   catch (e) { alert(e.message); } });
 // ---- Move (inside the archive only): ticked albums move as whole folders, ticked songs on their own; always within one shelf
 let am = null;
-const AM_SHELF = p => { const x = (p || "").split("/"); return x[0] === "Music" && ["CD", "Hi-Res", "MP3"].includes(x[1]) ? x.slice(0, 2).join("/") : x[0]; };
+const AM_SHELF = p => { const x = (p || "").split("/"); return x[0] === "Music" && ["CD", "Analog", "Hi-Res", "MP3"].includes(x[1]) ? x.slice(0, 2).join("/") : x[0]; };
 $("#sMoveBtn").onclick = async () => {
   const album = (sq.group || "album") === "album", picked = sAll ? sRows : sRows.filter(r => sSel.has(r.key));
   if (!picked.length) return;
@@ -12412,6 +12449,210 @@ window.addEventListener("beforeunload", keepSave);
     } catch (e) {}
   }, 400);
 })();
+// ================= Recorder (Bring in › Recorder): vinyl and cassettes into Music/Analog. Server side: recorder.py =================
+let rcData = null, rcCur = null, rcT = null, rcLiveT = null, rcAudio = null, rcCands = null;
+const RC_MED = { vinyl: "Vinyl", cassette: "Cassette" };
+const rcPct = db => Math.max(0, Math.min(100, (db + 60) / 60 * 100));          // −60 dB … 0 dB across the bar
+const rcTime = s => { s = Math.max(0, +s || 0); const m = Math.floor(s / 60), x = s - m * 60; return `${m}:${x.toFixed(1).padStart(4, "0")}`; };
+function rcLeave() { clearTimeout(rcLiveT); rcLiveT = null; if (rcAudio) rcAudio.pause();
+  if (rcData && rcData.live.state === "monitor") post("/api/recorder", { action: "monitor", on: false }, { quiet: true }).catch(() => {}); }
+async function loadRecorder(again) {
+  try { rcData = await get("/api/recorder" + (again ? "?again=1" : "")); } catch (e) { $("#rcList").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  const sel = $("#rcDev"), keep = sel.value || localStorage.getItem("rcDev") || "";
+  const ds = rcData.devices;
+  sel.innerHTML = ds.length ? ds.map(d => `<option value="${d.index}">${esc(d.name)}${d.builtin ? " (built-in mic: only for trying it out)" : ""}${d.rate ? ` · ${d.rate / 1000} kHz` : ""}</option>`).join("") : `<option value="">No audio input found</option>`;
+  const pick = ds.find(d => String(d.index) === keep) || ds.find(d => !d.builtin) || ds[0];
+  if (pick) sel.value = String(pick.index);
+  rcHint();
+  rcListRender();
+  if (rcData.live.state === "recording") rcOpen(rcData.live.session, true);
+  else if (rcCur) rcOpen(rcCur.id, true);
+  if (pick && rcData.live.state !== "recording") await post("/api/recorder", { action: "monitor", on: true, device: pick.index }, { quiet: true }).catch(e => $("#rcHint").textContent = e.message);
+  rcLive();
+}
+function rcHint() {
+  const ds = (rcData && rcData.devices) || [], d = ds.find(x => String(x.index) === $("#rcDev").value);
+  const real = ds.some(x => !x.builtin);
+  $("#rcHint").innerHTML = [
+    !real ? "For records and tapes, plug in a USB audio interface (turntable through a phono preamp, or the deck's line out) or a USB turntable, then press <b>Look again</b>. The built-in microphone is only for trying this out." : "",
+    d ? `Records 24-bit FLAC at ${d.rate ? d.rate / 1000 + " kHz, the input's own rate" : "the input's own rate"}. Play the loudest part first: peaks should stay out of the red.` : "",
+    rcData && rcData.free_gb != null ? `${rcData.free_gb} GB free on the archive drive (an LP side is about 150 MB).` : ""].filter(Boolean).join(" ");
+}
+async function rcLive() {
+  clearTimeout(rcLiveT);
+  if (curPage !== "recorder") return;
+  try {
+    const L = (await get("/api/recorder?live=1")).live, was = rcData.live; rcData.live = L;
+    $("#rcL").style.width = rcPct(L.l) + "%"; $("#rcR").style.width = rcPct(L.r) + "%";
+    $("#rcPL").style.left = rcPct(L.pl) + "%"; $("#rcPR").style.left = rcPct(L.pr) + "%";
+    [["#rcL", L.l], ["#rcR", L.r]].forEach(([id, v]) => { const el = $(id); el.classList.toggle("w", v > -12 && v <= -3); el.classList.toggle("x", v > -3); });
+    const rt = $("#rcRecT"); if (rt && L.state === "recording") rt.textContent = `Recording side ${L.side} · ${rcTime(L.secs).replace(/\.\d$/, "")}${L.clips ? ` · clipped ${L.clips}×: turn the input down` : ""}`;
+    if (L.error) $("#rcHint").textContent = "The input stopped: " + L.error;
+    if (was.state === "recording" && L.state !== "recording" && rcCur) rcOpen(rcCur.id, true);
+  } catch (e) {}
+  rcLiveT = setTimeout(rcLive, rcData && rcData.live.state === "idle" ? 1500 : 150);
+}
+function rcListRender() {
+  const ss = rcData.sessions;
+  $("#rcList").innerHTML = ss.length ? ss.map(s => `<div class="improw"><span style="min-width:0"><b>${esc(s.artist && s.title ? `${s.artist} — ${s.title}` : `${RC_MED[s.medium]}, started ${s.created.slice(0, 10)}`)}</b>
+    <span class="small muted" style="display:block">${RC_MED[s.medium]} · ${s.sides.length ? `side${s.sides.length > 1 ? "s" : ""} ${s.sides.join(", ")} · ${fmtDur(s.secs)}` : "nothing recorded yet"}</span></span>
+    <span class="row" style="gap:8px">${s.state === "filed" ? `<span class="chip good">In the archive</span>` : `<span class="chip">${s.state === "recording" ? "Not recorded yet" : "Ready to check"}</span>`}<button class="small" data-rcopen="${esc(s.id)}">Open</button></span></div>`).join("")
+    : `<p class="muted small">No recordings yet.</p>`;
+}
+async function rcOpen(id, quiet) {
+  let s; try { s = await get("/api/recorder?session=" + encodeURIComponent(id)); } catch (e) { rcCur = null; $("#rcSess").innerHTML = ""; if (!quiet) alert(e.message); return; }
+  const wasRunning = rcCur && rcCur.id === s.id && rcCur.job && rcCur.job.running;
+  rcCur = s; rcRender();
+  clearTimeout(rcT); if (s.job && s.job.running) rcT = setTimeout(() => rcOpen(id, true), 1200);
+  else if (wasRunning) { rcRefreshList(); if (s.state === "filed") toast("In the archive: " + s.filed.folder); }
+  if (!quiet) $("#rcSess").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function rcRender() {           // redraws the recording; whoever was typing keeps their place
+  const a = document.activeElement, keep = a && a.closest && a.closest("#rcSess") ? (a.id ? "#" + a.id : a.dataset.rctitle != null ? `[data-rctitle="${a.dataset.rctitle}"]` : null) : null;
+  const sel = keep && a.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null;
+  rcDraw();
+  const b = keep && document.querySelector(keep);
+  if (b) { b.focus({ preventScroll: true }); if (sel && b.setSelectionRange) try { b.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
+}
+function rcDraw() {
+  const s = rcCur, L = rcData.live, al = s.album || {}, recHere = L.state === "recording" && L.session === s.id, filed = s.state === "filed";
+  const next = String.fromCharCode(65 + s.sides.length), busy = L.state === "recording";
+  const nT = s.tracks.length, job = s.job;
+  $("#rcSess").innerHTML = `<div class="card" style="margin-bottom:14px">
+    <div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b style="font-size:17px">${esc(al.artist && al.title ? `${al.artist} — ${al.title}` : RC_MED[s.medium])}</b>
+      <div class="small muted">${RC_MED[s.medium]} · started ${esc(s.created.slice(0, 16).replace("T", " "))}${s.sides.length ? ` · ${s.sides.length} side${s.sides.length > 1 ? "s" : ""}, ${nT} song${nT === 1 ? "" : "s"}` : ""}</div></div>
+      <div class="actions" style="margin-top:0">${filed ? "" : recHere ? `<span class="rcrec" id="rcRecT">Recording side ${esc(L.side)}</span><button class="primary" id="rcStop">Stop</button>`
+        : `<button class="primary" id="rcRec" ${busy || s.sides.length >= 8 ? "disabled" : ""}>Record side ${next}</button><button id="rcFile">Add side ${next} from a file…</button>`}
+        <button class="small" id="rcReveal">Show in Finder</button>${filed || recHere ? "" : `<button class="small" id="rcDiscard">Set aside…</button>`}</div></div>
+    ${recHere ? `<p class="small muted">Start the record or tape now. When the side ends, press Stop; the quiet before and after is trimmed for you.</p>` : ""}
+    ${s.sides.map(sd => rcSideHtml(s, sd, filed)).join("")}
+    ${s.sides.length ? rcAlbumHtml(s, filed) : `<p class="small muted">Press Record side A, then start the ${s.medium === "vinyl" ? "record" : "tape"}. Or bring in a side you recorded elsewhere.</p>`}
+    ${rcPhotosHtml(s, filed)}
+    ${filed ? `<div class="row" style="gap:10px;margin-top:14px;flex-wrap:wrap"><span class="chip good">In the archive</span><span class="small">${esc(s.filed.folder)}</span><button class="small" id="rcRevealFiled">Show in Finder</button><span class="small muted">Undo from Bring in › Decisions.</span></div>`
+      : s.sides.length && !recHere ? `<div class="row" style="gap:10px;margin-top:16px;flex-wrap:wrap;align-items:center">
+        <button class="primary" id="rcGo" ${!s.dest || (job && job.running) ? "disabled" : ""}>Copy ${nT} song${nT === 1 ? "" : "s"} into the archive</button>
+        <span class="small muted">${job && job.running ? `Copying ${job.done} of ${job.total}…` : job && job.error ? `<span style="color:var(--bad)">${esc(job.error)}</span>` : s.dest ? `Goes to ${esc(s.dest)}. The whole sides stay in ${esc(s.folder_rel)}.` : "Name the artist and the album first."}</span></div>` : ""}
+  </div>`;
+  s.sides.forEach(sd => rcWave(s, sd));
+}
+function rcSideHtml(s, sd, filed) {
+  const pieces = [], c = sd.cuts || [];
+  let n = s.tracks.findIndex(t => t.side === sd.key);
+  for (let k = 0; k < c.length - 1; k++, n++) {
+    const t = s.tracks[n] || {};
+    pieces.push(`<div class="rcpiece"><span class="t">${esc(t.pos || "")}</span>${filed ? `<span>${esc(t.title || "")}</span>` : `<input data-rctitle="${n}" value="${esc(t.title || "")}" aria-label="Name of ${esc(t.pos || "")}">`}<span class="t">${rcTime(c[k + 1] - c[k]).replace(/\.\d$/, "")}</span></div>`);
+    if (!filed && k < c.length - 2) pieces.push(`<div class="rccut">cut at ${rcTime(c[k + 1])}
+      <button data-rcnudge="${sd.key}:${k + 1}:-0.5" aria-label="Move this cut half a second earlier">◀ ½ s</button><button data-rcnudge="${sd.key}:${k + 1}:0.5" aria-label="Move this cut half a second later">½ s ▶</button>
+      <button data-rchear="${sd.key}:${c[k + 1]}">Hear it</button><button data-rcuncut="${sd.key}:${k + 1}">Join these two</button></div>`);
+  }
+  const last = s.sides[s.sides.length - 1] === sd;
+  return `<div class="rcside"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>Side ${esc(sd.key)}</b>
+    <span class="small muted">${rcTime(sd.secs).replace(/\.\d$/, "")} · ${sd.rate / 1000} kHz · ${sd.channels === 1 ? "mono" : "stereo"}${sd.clips ? ` · <span style="color:var(--warn)">clipped ${sd.clips}×</span>` : ""} · ${esc(sd.device || "")}
+    <button class="small" data-rchear="${sd.key}:${sd.cuts ? sd.cuts[0] : 0}">Play</button>${!filed && last ? ` <button class="small" data-rcredo="${sd.key}">Record again…</button>` : ""}</span></div>
+    <canvas class="rcwave" data-rcwave="${sd.key}" title="${filed ? "" : "Tap where a song starts to add a cut there"}"></canvas>
+    <div class="rcpieces">${pieces.join("")}</div></div>`;
+}
+function rcAlbumHtml(s, filed) {
+  if (filed) return "";
+  const al = s.album || {};
+  return `<div class="rcside"><b>Which album is it?</b>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><input id="rcArtist" placeholder="Artist" value="${esc(al.artist || "")}" style="flex:1 1 180px"><input id="rcAlbum" placeholder="Album" value="${esc(al.title || "")}" style="flex:2 1 220px"><input id="rcYear" placeholder="Year" value="${esc(al.year || "")}" style="width:80px" inputmode="numeric">
+      <button id="rcLook">Look up the songs</button></div>
+    <div class="small muted" style="margin-top:6px">${al.source && al.source !== "you" ? `Song names and lengths from ${esc(al.source)}; the cuts were placed by them and the quiet gaps. ` : "Look-ups ask Deezer, iTunes and MusicBrainz (artist and album only). "}You can also just type the song names above.</div>
+    <div id="rcCands" class="rccands">${rcCands ? rcCandsHtml(s) : ""}</div></div>`;
+}
+function rcCandsHtml(s) {
+  if (!rcCands.length) return `<p class="small muted">Nothing found. Check the spelling, or type the names yourself.</p>`;
+  const rec = s.sides.reduce((a, x) => a + ((x.cuts || [0, 0]).slice(-1)[0] - (x.cuts || [0])[0]), 0);
+  return rcCands.map((c, i) => { const tot = c.tracks.reduce((a, t) => a + (t.secs || 0), 0);
+    return `<div class="rccand"><span style="min-width:0"><b>${esc(c.title)}</b> <span class="small muted">${esc(c.artist)}${c.date ? " · " + esc(c.date.slice(0, 4)) : ""} · ${esc(c.source)}</span>
+      <span class="small muted" style="display:block">${c.tracks.length} songs · ${fmtDur(tot)}${tot ? ` (recorded so far: ${fmtDur(rec)})` : ""}: ${esc(c.tracks.slice(0, 4).map(t => t.title).join(", "))}${c.tracks.length > 4 ? "…" : ""}</span></span>
+      <button class="small" data-rcuse="${i}">Use this</button></div>`; }).join("");
+}
+function rcPhotosHtml(s, filed) {
+  const ph = s.photos || [], lab = { front: "Front", back: "Back", inside: "Inside", "label-a": "Label A", "label-b": "Label B", jcard: "J-card", other: "Other" };
+  const roles = s.medium === "vinyl" ? ["front", "back", "inside", "label-a", "label-b", "other"] : ["front", "jcard", "back", "other"];
+  return `<div class="rcside"><b>Photos of the ${s.medium === "vinyl" ? "sleeve" : "case and J-card"}</b> <span class="small muted">The front one becomes the cover; the rest go in the album's Artwork folder.</span>
+    <div class="rcphotos" style="margin-top:8px">${ph.map(p => `<figure><img src="/api/recorder/photo?session=${encodeURIComponent(s.id)}&name=${encodeURIComponent(p.file.split("/").pop())}" alt="${esc(lab[p.role] || p.role)}"><figcaption>${esc(lab[p.role] || p.role)}</figcaption></figure>`).join("")}
+      ${filed ? "" : `<label class="small">Add <select id="rcPhRole">${roles.map(r => `<option value="${r}">${lab[r]}</option>`).join("")}</select></label><button class="small" id="rcPhAdd">Choose a photo…</button><input type="file" id="rcPhFile" accept="image/jpeg,image/png,image/heic" hidden>`}</div></div>`;
+}
+function rcWave(s, sd) {
+  const cv = document.querySelector(`[data-rcwave="${sd.key}"]`); if (!cv) return;
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  const cs = getComputedStyle(document.documentElement), ink = cs.getPropertyValue("--muted").trim() || "#888", acc = cs.getPropertyValue("--accent").trim() || "#4af";
+  const wv = sd.wave || [], n = wv.length, span = n * sd.wave_step || sd.secs || 1, x = t => t / span * W;
+  g.fillStyle = ink; g.globalAlpha = .55;
+  for (let i = 0; i < n; i++) { const h = Math.max(1, rcPct(wv[i]) / 100 * (H - 6)); g.fillRect(i / n * W, (H - h) / 2, Math.max(1, W / n), h); }
+  g.globalAlpha = .18; g.fillStyle = "#000"; const c = sd.cuts || [0, span];
+  g.fillRect(0, 0, x(c[0]), H); g.fillRect(x(c[c.length - 1]), 0, W - x(c[c.length - 1]), H);
+  g.globalAlpha = 1; g.fillStyle = acc;
+  c.forEach((t, i) => { g.fillRect(x(t) - 1, 0, 2, H); if (i < c.length - 1) { g.font = "600 11px system-ui"; g.fillText(sd.key + (i + 1), x(t) + 4, 12); } });
+}
+async function rcPost(body, opts) { const r = await post("/api/recorder", Object.assign({ session: rcCur && rcCur.id }, body), opts); return r; }
+async function rcAfter(p) { try { await p; } catch (e) { return alert(e.message); } await rcOpen(rcCur.id, true); rcRefreshList(); }
+async function rcRefreshList() { try { const r = await get("/api/recorder"); rcData.sessions = r.sessions; rcData.free_gb = r.free_gb; rcListRender(); rcHint(); } catch (e) {} }
+function rcHear(key, t) {
+  if (!rcAudio) rcAudio = new Audio();
+  const src = `/api/recorder/side?session=${encodeURIComponent(rcCur.id)}&side=${encodeURIComponent(key)}`;
+  if (!rcAudio.src.endsWith(src)) rcAudio.src = src;
+  const go = () => { rcAudio.currentTime = Math.max(0, t - 3); rcAudio.play().catch(() => {}); };
+  rcAudio.readyState >= 1 ? go() : rcAudio.addEventListener("loadedmetadata", go, { once: true });
+  clearTimeout(rcHear.t); rcHear.t = setTimeout(() => rcAudio.pause(), 7000);       // three seconds either side of the cut
+}
+document.addEventListener("click", async e => {
+  const t = e.target;
+  const nw = t.closest("[data-rcnew]");
+  if (nw) { try { const s = await post("/api/recorder", { action: "new", medium: nw.dataset.rcnew }); rcCands = null; await rcOpen(s.id); rcRefreshList(); } catch (er) { alert(er.message); } return; }
+  const op = t.closest("[data-rcopen]"); if (op) { rcCands = null; return rcOpen(op.dataset.rcopen); }
+  if (!rcCur || !t.closest("#rcSess")) return;
+  if (t.closest("#rcRec")) { const dev = $("#rcDev").value; if (dev === "") return alert("No audio input to record from.");
+    const d = rcData.devices.find(x => String(x.index) === dev);
+    if (d && d.builtin && !(await ask("Record from the built-in microphone? It's fine for trying this out, but a record or tape needs a USB audio interface or USB turntable.", { ok: "Record anyway" }))) return;
+    try { rcData.live = await rcPost({ action: "record", device: +dev }); } catch (er) { return alert(er.message); } rcRender(); rcLive(); return; }
+  if (t.closest("#rcStop")) { try { const r = await rcPost({ action: "stop" }); rcData.live = r.live; } catch (er) { return alert(er.message); } await rcOpen(rcCur.id, true); rcRefreshList(); return; }
+  if (t.closest("#rcFile")) return rcAfter(rcPost({ action: "pick-file" }));
+  if (t.closest("#rcReveal")) return rcPost({ action: "reveal" }).catch(er => alert(er.message));
+  if (t.closest("#rcRevealFiled")) return rcPost({ action: "reveal", filed: true }).catch(er => alert(er.message));
+  if (t.closest("#rcDiscard")) { if (!(await ask("Set this recording aside?\n\nIts folder (the recorded sides and photos) goes to Arkstead's Trash for 30 days, then it's deleted. You can undo it from Decisions until then.", { ok: "Set aside" }))) return;
+    try { await rcPost({ action: "discard" }); } catch (er) { return alert(er.message); } toast("Recording set aside"); rcCur = null; $("#rcSess").innerHTML = ""; rcRefreshList(); return; }
+  const rd = t.closest("[data-rcredo]"); if (rd) { if (!(await ask(`Record side ${rd.dataset.rcredo} again?\n\nThis take goes to Arkstead's Trash for 30 days.`, { ok: "Record again" }))) return; return rcAfter(rcPost({ action: "remove-side", side: rd.dataset.rcredo })); }
+  const hr = t.closest("[data-rchear]"); if (hr) { const [k, at] = hr.dataset.rchear.split(":"); return rcHear(k, +at + (hr.textContent === "Play" ? 3 : 0)); }
+  const nd = t.closest("[data-rcnudge]"); if (nd) { const [k, i, d] = nd.dataset.rcnudge.split(":"); const sd = rcCur.sides.find(x => x.key === k); const c = sd.cuts.slice(); c[+i] = Math.round((c[+i] + +d) * 100) / 100; return rcAfter(rcPost({ action: "cuts", side: k, cuts: c }, { quiet: true })); }
+  const uc = t.closest("[data-rcuncut]"); if (uc) { const [k, i] = uc.dataset.rcuncut.split(":"); const sd = rcCur.sides.find(x => x.key === k); const c = sd.cuts.filter((_, j) => j !== +i); return rcAfter(rcPost({ action: "cuts", side: k, cuts: c })); }
+  const wv = t.closest("[data-rcwave]"); if (wv && rcCur.state !== "filed") { const sd = rcCur.sides.find(x => x.key === wv.dataset.rcwave), r = wv.getBoundingClientRect();
+    const span = (sd.wave || []).length * sd.wave_step || sd.secs, at = Math.round((e.clientX - r.left) / r.width * span * 10) / 10;
+    if (at <= sd.cuts[0] + 3 || at >= sd.cuts[sd.cuts.length - 1] - 3) return toast("Tap between the start and the end of the side");
+    return rcAfter(rcPost({ action: "cuts", side: sd.key, cuts: sd.cuts.concat([at]) }, { quiet: true })); }
+  if (t.closest("#rcLook")) { const artist = $("#rcArtist").value.trim(), album = $("#rcAlbum").value.trim(); if (!album && !artist) return alert("Type the artist and album first.");
+    await rcPost({ action: "info", info: { artist, title: album, year: $("#rcYear").value.trim() } }, { quiet: true }).catch(() => {});
+    try { rcCands = (await rcPost({ action: "lookup", artist, album }, { label: "Looking up the songs…" })).candidates; } catch (er) { return alert(er.message); }
+    $("#rcCands").innerHTML = rcCandsHtml(rcCur); return; }
+  const us = t.closest("[data-rcuse]"); if (us) { const c = rcCands[+us.dataset.rcuse]; rcCands = null;
+    return rcAfter(rcPost({ action: "album", album: Object.assign({}, c, { artist: c.artist || $("#rcArtist").value, year: (c.date || "").slice(0, 4) || $("#rcYear").value }) })); }
+  if (t.closest("#rcPhAdd")) return $("#rcPhFile").click();
+  if (t.closest("#rcGo")) { const n = rcCur.tracks.length;
+    if (!(await ask(`Copy ${n} song${n === 1 ? "" : "s"} into the archive?\n\n${rcCur.dest}\n\nThe songs are cut from the recorded sides and tagged; the sides themselves stay where they are. You can undo this from Decisions.`, { ok: "Copy into the archive" }))) return;
+    try { await rcPost({ action: "file" }); } catch (er) { return alert(er.message); } toast("Copying into the archive…"); return rcOpen(rcCur.id, true); }
+});
+document.addEventListener("change", async e => {
+  const t = e.target;
+  if (t.id === "rcDev") { localStorage.setItem("rcDev", t.value); rcHint(); if (rcData.live.state !== "recording") post("/api/recorder", { action: "monitor", on: true, device: +t.value }, { quiet: true }).catch(er => $("#rcHint").textContent = er.message); return; }
+  if (!rcCur) return;
+  if (t.matches("[data-rctitle]")) { const titles = rcCur.tracks.map((x, i) => ({ title: i === +t.dataset.rctitle ? t.value : x.title, artist: x.artist }));
+    try { rcCur = Object.assign(rcCur, await rcPost({ action: "titles", titles }, { quiet: true })); } catch (er) { alert(er.message); } return; }
+  if (["rcArtist", "rcAlbum", "rcYear"].includes(t.id)) { try { await rcPost({ action: "info", info: { artist: $("#rcArtist").value, title: $("#rcAlbum").value, year: $("#rcYear").value } }, { quiet: true }); } catch (er) { return alert(er.message); } return rcOpen(rcCur.id, true); }
+  if (t.id === "rcPhFile" && t.files[0]) { const f = t.files[0], ext = (f.name.split(".").pop() || "jpg").toLowerCase();
+    try { const r = await fetch(`/api/recorder/photo?session=${encodeURIComponent(rcCur.id)}&role=${encodeURIComponent($("#rcPhRole").value)}&ext=${encodeURIComponent(ext)}`, { method: "POST", headers: { "X-Archive": "1", "Content-Type": "application/octet-stream" }, body: f });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); } catch (er) { return alert(er.message); }
+    return rcOpen(rcCur.id, true); }
+});
+$("#rcDevAgain").onclick = () => loadRecorder(true);
+addEventListener("pagehide", () => {           // closing the tab stops the level meter (a recording keeps going)
+  if (curPage === "recorder" && rcData && rcData.live.state === "monitor")
+    try { fetch("/api/recorder", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Archive": "1" }, body: JSON.stringify({ action: "monitor", on: false }) }); } catch (e) {}
+});
+addEventListener("resize", () => { if (curPage === "recorder" && rcCur) rcCur.sides.forEach(sd => rcWave(rcCur, sd)); });
 // ================= Plugins (Settings › Plugins). Design: _system/PLUGINS-DJ-PLAN.md, section 1 =================
 // A plugin's page runs in a sandboxed frame (it can't read this page) and talks to Arkstead through
 // /plugin-kit.js messages. Arkstead knows which plugin asked from which frame sent it, and checks its permissions.
