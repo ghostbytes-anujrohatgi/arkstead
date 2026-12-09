@@ -12,7 +12,7 @@ import json, re, sqlite3
 import coverage, lost, rebuy, uiapi
 
 SUBS = dict(coverage.SERVICES)
-_NOT_ALBUM = re.compile(r"/(_[^/]*|Floating songs)(/|$)")
+_NOT_ALBUM = re.compile(r"/(_[^/]*|Unknown album|Floating songs)(/|$)")
 
 
 def subscriptions():

@@ -310,7 +310,7 @@ def api_recent(qs):
                                "size": r["size"], "date": m.group(1) if m else "", "folder": os.path.dirname(dest)})
     for g in by.values():
         g.pop("_alb"); g.pop("_n")
-        g["albums"].sort(key=lambda a: (a["path"].split("/")[-1] == "Floating songs" or "/_Unidentified/" in a["path"], -a["songs"]))
+        g["albums"].sort(key=lambda a: (a["path"].split("/")[-1] in ("Unknown album", "Floating songs") or "/_Unidentified/" in a["path"], -a["songs"]))
         groups.append(g)
     groups.sort(key=lambda g: g["when"] or "", reverse=True)
     return {"days": days, "groups": groups, "nsfw": nsfw}
@@ -1967,7 +1967,7 @@ def _clean_name(x):
     return re.sub(r"\s{2,}", " ", re.sub(r'[\x00-\x1f/:\\]', " ", str(x or ""))).strip()[:120]
 
 
-LOOSE_FOLDER = "Floating songs"   # Music/CD/Floating songs/<disc id>: a disc's songs kept together on disk, tagged song by song
+LOOSE_FOLDER = "Unknown album"   # Music/CD/Unknown album/<disc id>: a disc's songs kept together on disk, tagged song by song
 UNKNOWN_ARTIST = "Unknown"      # the marker for a song nobody could name yet: Library › Unknown songs lists them
 
 
@@ -2364,7 +2364,7 @@ def api_identify(body):
         r = _identify_apply(folder_rel, full, body.get("items") or [], bool(body.get("song_only")))
         if r.get("applied") and not body.get("song_only"):      # songs first: a named song is filed like any other song
             r["filed"] = _file_floating(folder_rel, [str(it.get("file") or "") for it in body.get("items") or []]) \
-                if folder_rel.endswith("/" + LOOSE_FOLDER) else _file_named(folder_rel)
+                if folder_rel.endswith(("/" + LOOSE_FOLDER, "/Floating songs")) else _file_named(folder_rel)
         return r
     if act == "file":                                            # songs named earlier, still in _Unidentified
         return {"ok": True, "filed": _file_named(folder_rel)}
@@ -2924,8 +2924,8 @@ def _tidy_rows(source):
     import tidy, archiver as _ar
     plan = [dict(r) for r in q("""SELECT p.id, p.dest FROM plan p JOIN sources s ON s.id=p.source_id
                                   WHERE s.name=? AND p.status='done' AND (p.dest LIKE 'Music/%/_Unidentified/%'
-                                        OR p.dest LIKE 'Music/%/%/Floating songs/%') ORDER BY p.dest""", source)]
-    plan = [r for r in plan if r["dest"].split("/")[2] != tidy.LOOSE]      # Music/CD/Floating songs/<disc>: an audio CD's own songs
+                                        OR p.dest LIKE 'Music/%/%/Unknown album/%' OR p.dest LIKE 'Music/%/%/Floating songs/%') ORDER BY p.dest""", source)]
+    plan = [r for r in plan if r["dest"].split("/")[2] not in (tidy.LOOSE, tidy.OLD_LOOSE)]      # Music/CD/Floating songs/<disc>: an audio CD's own songs
     tags = {}
     try:
         c = media.db(ro=True)
@@ -2993,8 +2993,8 @@ def _shared_album_tags():
     n = {}
     try:
         c = media.db(ro=True)
-        for r in c.execute("SELECT artist, album, folder FROM items WHERE type='music' AND (folder LIKE '%/Floating songs' OR folder LIKE '%/_Unidentified/%') AND COALESCE(TRIM(album),'')<>''"):
-            a = r["folder"].split("/")[2] if r["folder"].endswith("/Floating songs") else (r["artist"] or "")
+        for r in c.execute("SELECT artist, album, folder FROM items WHERE type='music' AND (folder LIKE '%/Unknown album' OR folder LIKE '%/Floating songs' OR folder LIKE '%/_Unidentified/%') AND COALESCE(TRIM(album),'')<>''"):
+            a = r["folder"].split("/")[2] if r["folder"].endswith(("/Unknown album", "/Floating songs")) else (r["artist"] or "")
             k = _alb_key(a, r["album"]); n[k] = n.get(k, 0) + 1
         c.close()
     except sqlite3.Error: pass
@@ -3010,7 +3010,7 @@ def _tag_album_ok(artist, album, shelf, shared):
     if shared.get(k, 0) >= 2: return True
     try:
         for n in os.listdir(os.path.join(ARCHIVE, "Music", shelf, artist)):
-            if n != "Floating songs" and _alb_key(artist, ruleset.parse_album_folder(n)[1]) == k: return True
+            if n not in ("Unknown album", "Floating songs") and _alb_key(artist, ruleset.parse_album_folder(n)[1]) == k: return True
     except OSError: pass
     if _alb_checks is None:
         try:
@@ -3100,7 +3100,7 @@ def _tidy_dest(shelf, artist, album, track, title, ext):
 
 def _tidy_sources():
     return [dict(r) for r in q("""SELECT s.name source, COUNT(*) n FROM plan p JOIN sources s ON s.id=p.source_id
-                                 WHERE p.status='done' AND (p.dest LIKE 'Music/%/_Unidentified/%' OR p.dest LIKE 'Music/%/%/Floating songs/%')
+                                 WHERE p.status='done' AND (p.dest LIKE 'Music/%/_Unidentified/%' OR p.dest LIKE 'Music/%/%/Unknown album/%' OR p.dest LIKE 'Music/%/%/Floating songs/%')
                                  GROUP BY s.name""")]
 
 

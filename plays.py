@@ -126,7 +126,7 @@ def _info(paths):
 def _song(x, n):
     """One song row for the page: what it is, where it lives, how often and when it was played."""
     folder = n.get("folder") or ""
-    filed = "/Floating songs" not in folder and "/_Unidentified" not in folder
+    filed = "/Floating songs" not in folder and "/Unknown album" not in folder and "/_Unidentified" not in folder
     return dict(x, title=n.get("title") or n.get("name") or os.path.splitext(os.path.basename(x["path"]))[0],
                 artist=n.get("artist") or "", album=n.get("album") or "", folder=folder if filed else "",
                 duration=n.get("duration"), year=n.get("year"), tags=n.get("tags", [])[:6])
@@ -157,7 +157,7 @@ def listening(limit=300, q="", never_sort="added"):
         if a and a.lower() not in ("various artists", "various", "unknown", "unknown artist"):
             e = arts.setdefault(a.lower(), {"artist": a, "n": 0, "songs": 0, "last": ""}); e["n"] += x["n"]; e["songs"] += 1; e["last"] = max(e["last"], x["last"])
         f = n.get("folder") or ""
-        if n.get("album") and "/Floating songs" not in f and "/_Unidentified" not in f:
+        if n.get("album") and "/Floating songs" not in f and "/Unknown album" not in f and "/_Unidentified" not in f:
             e = albs.setdefault(f, {"album": n["album"], "artist": a, "folder": f, "n": 0, "songs": 0, "last": ""}); e["n"] += x["n"]; e["songs"] += 1; e["last"] = max(e["last"], x["last"])
     played = {x["path"] for x in per}
     c = media.db(ro=True); c.row_factory = sqlite3.Row

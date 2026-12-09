@@ -567,7 +567,7 @@ TOOLS += [
  ("unknown_songs", False, t_unknown_songs, "Songs nobody has named yet (Unknown artist, 'Track 7'), grouped by folder, with earlier listening results.", S({"folder": _PATH})),
  ("identify_songs", False, t_identify_listen, "Recognise the songs in one archive folder by sound (AcoustID); results are kept for the Identify page. Nothing is written to the music. Applying names is done in the app.",
   S({"path": _PATH, "files": {**_LIST, "description": "only these file names"}, "results_only": {"type": "boolean", "description": "just show the last results"}}, ["path"])),
- ("floating_songs_preview", False, t_floating_songs, "Floating songs from data discs waiting to be filed under their artists: where each would go (nothing moves; filing is done in the app).", S({"source": _STR})),
+ ("floating_songs_preview", False, t_floating_songs, "Songs with no album (Unknown album) from data discs waiting to be filed under their artists: where each would go (nothing moves; filing is done in the app).", S({"source": _STR})),
  ("incomplete_albums", False, t_incomplete, "Albums with ghost songs (tracks the album has that the archive doesn't), or one album's status.", S({"folder": _PATH})),
  ("link_album_tracklist", True, t_link_tracklist, "Tell the app which released album a folder is, so its full track list (and ghost songs) can be shown. Changes no music.",
   S({"folder": _PATH, "artist": _STR, "album": _STR, "n": {"type": "integer", "description": "number of tracks, as a hint"}}, ["folder", "album"])),

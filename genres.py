@@ -164,7 +164,7 @@ def _nameless(artist, title, path):
 
 def _mb_for(c, folder, artist):
     """MusicBrainz genres from the earlier album look-up, only for a real one-artist album folder."""
-    if not folder or re.search(r"(^|/)(_[^/]*|Floating songs)(/|$)", folder) or re.match(r"^various", artist or "", re.I): return None
+    if not folder or re.search(r"(^|/)(_[^/]*|Unknown album|Floating songs)(/|$)", folder) or re.match(r"^various", artist or "", re.I): return None
     r = c.execute("SELECT data FROM album_lookups WHERE folder=?", (folder,)).fetchone()
     if not r: return None
     mb = (json.loads(r[0]).get("sources") or {}).get("musicbrainz") or {}

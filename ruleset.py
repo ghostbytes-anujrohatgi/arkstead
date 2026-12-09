@@ -239,7 +239,7 @@ def preview(new_rules, limit=12):
                 ap = os.path.join(base, artist)
                 if artist.startswith((".", "_")) or not os.path.isdir(ap): continue
                 for alb in sorted(os.listdir(ap)):
-                    if alb.startswith(".") or alb == "Floating songs" or not os.path.isdir(os.path.join(ap, alb)) or re.match(r"^(CD|DVD|BD)-\d", alb): continue
+                    if alb.startswith(".") or alb in ("Unknown album", "Floating songs") or not os.path.isdir(os.path.join(ap, alb)) or re.match(r"^(CD|DVD|BD)-\d", alb): continue
                     y, a, t = parse_album_folder(alb, cur["music_album"])
                     to = album_folder(a, y, t, artist, new["music_album"])
                     if to != alb:
@@ -286,7 +286,7 @@ def renames(kind, limit=None):
                 ap = os.path.join(base, artist)
                 if artist.startswith((".", "_")) or not os.path.isdir(ap): continue
                 for alb in sorted(os.listdir(ap)):
-                    if alb.startswith(".") or alb == "Floating songs" or not os.path.isdir(os.path.join(ap, alb)) or re.match(r"^(CD|DVD|BD)-\d", alb): continue
+                    if alb.startswith(".") or alb in ("Unknown album", "Floating songs") or not os.path.isdir(os.path.join(ap, alb)) or re.match(r"^(CD|DVD|BD)-\d", alb): continue
                     y, a, t = parse_album_folder(alb)
                     to = album_folder(a, y, t, artist)
                     if to != alb: moves.append({"old": "Music/%s/%s/%s" % (shelf, artist, alb), "new": "Music/%s/%s/%s" % (shelf, artist, to), "folder": True})

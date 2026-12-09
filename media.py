@@ -174,7 +174,7 @@ def row_for(rel, st):
     if typ == "music":     # fall back to the archive's own Artist/Year - Album folders
         if not r["album"] or not r["artist"]:
             fp = r["folder"].split("/")
-            if len(fp) >= 4 and not fp[2].startswith("_") and fp[3] != "Floating songs" and not DISC_ID.match(fp[3]):
+            if len(fp) >= 4 and not fp[2].startswith("_") and fp[3] not in ("Unknown album", "Floating songs") and not DISC_ID.match(fp[3]):
                 r["artist"] = r["artist"] or fp[2]
                 import ruleset
                 y, al, _t = ruleset.parse_album_folder(fp[3])
