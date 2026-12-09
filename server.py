@@ -2735,6 +2735,8 @@ class H(BaseHTTPRequestHandler):
         if not fn: return self._send(404, {"error": "not found"})
         try:
             self._send(200, fn(parse_qs(u.query)), tag=True)
+        except LookupError as e:
+            self._send(404 if u.path == "/api/plugins" else 500, {"error": str(e)})     # a plugin page that isn't there (or is off)
         except Exception as e:
             self._send(500, {"error": str(e)})
 
@@ -3443,6 +3445,7 @@ GET.update({"/api/archive-folders": api_archive_folders, "/api/not-yet": api_not
 # ---- Plugins (Settings › Plugins): list them, turn one on or off. Their own routes are /api/plugins/<id>/<name>.
 def api_plugins(qs):
     import plugins
+    if qs.get("page"): return plugins.page_html((qs.get("page") or [""])[0])     # as JSON: never opened as a page of this site
     return plugins.listing()
 
 

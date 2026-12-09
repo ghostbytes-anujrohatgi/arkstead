@@ -1024,7 +1024,7 @@ button,.btnlike{white-space:nowrap}
 .pgcard.on{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}.pgcard .pghd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pgcard ul{margin:2px 0 0;padding-left:18px}.pgcard li.new{color:var(--warn)}.pgcard .pgact{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .plugpage{padding:0;overflow:hidden}.plugframe{display:block;width:100%;height:calc(100vh - 170px);min-height:420px;border:0;background:transparent}
-.plugpage:fullscreen .plugframe{height:100vh}.plugpage:fullscreen{border-radius:0;background:var(--bg)}.side img.plugico{width:20px;height:20px}
+.plugpage:fullscreen .plugframe{height:100vh}.plugpage:fullscreen{border-radius:0;background:var(--bg)}.plugpage:-webkit-full-screen .plugframe{height:100vh}.plugpage:-webkit-full-screen{border-radius:0;background:var(--bg)}.side img.plugico{width:20px;height:20px}
 .mkb{display:inline-flex;align-items:center;gap:3px;vertical-align:-2px;margin-left:5px;font-size:12px;font-weight:700;color:var(--bad)}.mkb svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}.mkb.tired{color:#9fb3ff}
 .gtile .gmk{position:absolute;right:6px;top:6px;display:flex;gap:3px}.gtile .gmk .mkb{margin:0;width:22px;height:22px;border-radius:7px;background:rgba(0,0,0,.6);justify-content:center}
 .ghostsvg{width:14px;height:14px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -4450,6 +4450,7 @@ function route() {
   document.title = PAGE[curPage][0] + " · Arkstead";
   ({ overview: loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, artists: loadArtists, played: loadPlayed, movies: loadMovies, tags: loadTagsPage, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: () => { loadFp(); loadLyricsCard(); loadRgCard(); }, rebuy: loadRebuy,
      history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, decisions: loadDecisions, trash: loadTrash, check: loadCheck, plugins: loadPlugins, sources: () => state.overview && renderDest(state.overview) }[curPage] || PLUG_PAGES[curPage] || (() => {}))();
+  try { plDockApply(); } catch (e) {}
   window.scrollTo(0, 0);
   if (/^#\/disc\/lookup/.test(location.hash)) setTimeout(() => {
     const c = $("#lookupCard"); c.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -9988,8 +9989,9 @@ $("#dkPlay").onclick = $("#dkSlot").onclick = $("#deckPP").onclick;
 let plDocked = false; try { plDocked = localStorage.getItem("plDocked") === "1"; } catch (e) {}
 function plDockSet(on) { plDocked = on; try { localStorage.setItem("plDocked", on ? "1" : "0"); } catch (e) {} plDockApply(); if (!on) $("#plDock").focus(); }
 function plDockApply() {
-  const it = plQ[plI], active = !!it && !$("#player").hidden, dock = plDocked && active && it.kind !== "video" && !$("#player").classList.contains("sheet");
-  $("#player").classList.toggle("docked", dock); $("#abPl").hidden = !dock; if (dock) { abPlRender(); deckRender(); }
+  const onPlug = !!PLUG_PAGES[curPage];          // a plugin's page fills the screen: the player waits in the top bar
+  const it = plQ[plI], active = !!it && !$("#player").hidden, dock = (plDocked || onPlug) && active && it.kind !== "video" && !$("#player").classList.contains("sheet");
+  $("#player").classList.toggle("docked", dock); $("#abPl").hidden = !dock; $("#abPlUndock").hidden = onPlug; if (dock) { abPlRender(); deckRender(); }
 }
 function abPlRender() {
   if ($("#abPl").hidden) return;
@@ -12427,21 +12429,30 @@ let plugTimeAt = 0;
 plOn("timeupdate", () => { const n = performance.now(); if (n - plugTimeAt < 200 || !PLUG_FRAMES.size) return; plugTimeAt = n;
   if (plugSafeItem(plQ[plI])) plugSend("time", { t: plEl().currentTime, playing: !plEl().paused }); });
 ["play", "pause", "ended"].forEach(ev => plOn(ev, () => { if (plugSafeItem(plQ[plI])) plugSend("state", { playing: !plEl().paused, ended: ev === "ended" }); }));
+const plugFs = el => el ? (el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen ? Promise.resolve(el.webkitRequestFullscreen()) : Promise.reject(new Error("no full screen here"))) : Promise.reject(new Error("no full screen here"));
+const plugFsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const plugFsExit = () => document.fullscreenElement ? document.exitFullscreen() : document.webkitFullscreenElement ? Promise.resolve(document.webkitExitFullscreen()) : Promise.resolve();
 function plugBtnsRender() {
   const it = plQ[plI], btns = (plugList || []).filter(p => p.status === "on" && p.adds.playerButton && (it && (p.adds.playerButton.music_only ? !!plugSafeItem(it) : !it.nsfw)));
   $("#plgPlug").hidden = !btns.length;
   $("#plPlugBtns").innerHTML = btns.map(p => { const b = p.adds.playerButton;
     return `<button class="ib" data-plugopen="${esc(p.id)}" title="${esc(b.title)}" aria-label="${esc(b.title)}">${b.icon ? `<img src="/plugins/${esc(p.id)}/${esc(b.icon)}?v=${encodeURIComponent(p.version)}" alt="" width="20" height="20">` : esc(b.title.slice(0, 1))}</button>`; }).join("");
 }
-function plugPage(p) {          // the plugin's page: made the first time it's opened, then kept so it remembers where it was
+async function plugPage(p) {    // the plugin's page: made the first time it's opened, then kept so it remembers where it was
   const k = plugKey(p.id), sec = document.querySelector(`[data-page="${k}"]`);
-  if (!sec || sec.querySelector("iframe")) return;
+  if (!sec || sec.querySelector("iframe") || sec.dataset.loading) return;
+  sec.dataset.loading = "1";
+  // Arkstead hands the frame the whole page (kit, scripts, styles and pictures built in, and a rule that blocks the
+  // network), so the frame never fetches anything itself. It has no origin of its own: it can't read this page.
+  let r; try { r = await get("/api/plugins?page=" + encodeURIComponent(p.id)); }
+  catch (e) { sec.innerHTML = `<p class="small" style="padding:16px;color:var(--bad)">${esc(p.name)} couldn't open: ${esc(e.message)}</p>`; return; }
+  finally { delete sec.dataset.loading; }
   const fr = document.createElement("iframe");
   fr.className = "plugframe"; fr.title = p.adds.page.title;
-  fr.setAttribute("sandbox", "allow-scripts"); fr.setAttribute("allow", "fullscreen; autoplay"); fr.allowFullscreen = true;
-  fr.src = `/plugins/${p.id}/${p.adds.page.html}?v=${encodeURIComponent(p.version)}`;
+  fr.setAttribute("sandbox", "allow-scripts"); fr.setAttribute("allow", "fullscreen; autoplay"); fr.setAttribute("allowfullscreen", "");     // allowfullscreen too, for Safari
   sec.appendChild(fr);
   PLUG_FRAMES.set(fr.contentWindow, { p, subs: new Set(), fr });
+  fr.srcdoc = r.html;
 }
 async function plugBoot() {
   try { plugList = (await get("/api/plugins")).plugins; } catch (e) { return; }
@@ -12461,7 +12472,7 @@ async function plugBoot() {
 document.addEventListener("click", e => { const b = e.target.closest("[data-plugopen]"); if (!b) return;
   const p = (plugList || []).find(x => x.id === b.dataset.plugopen); if (!p) return;
   location.hash = "#/" + plugKey(p.id);
-  if (!b.dataset.plugnofs && p.adds.playerButton && p.adds.playerButton.fullscreen) setTimeout(() => { const s = document.querySelector(`[data-page="${plugKey(p.id)}"]`); s && s.requestFullscreen && s.requestFullscreen().catch(() => {}); }, 60);
+  if (!b.dataset.plugnofs && p.adds.playerButton && p.adds.playerButton.fullscreen) setTimeout(() => plugFs(document.querySelector(`[data-page="${plugKey(p.id)}"]`)).catch(() => {}), 60);
 });
 window.addEventListener("message", async e => {
   const f = PLUG_FRAMES.get(e.source), m = e.data || {};
@@ -12492,12 +12503,26 @@ window.addEventListener("message", async e => {
         if (a.do === "play") await v.play(); else if (a.do === "pause") v.pause(); else if (a.do === "seek") v.currentTime = Math.max(0, +a.t || 0);
         return reply(true);
       }
+      case "audio": {                     // the song's bytes, for streamUrl (never private songs)
+        need("play");
+        const path = String(a.path || "");
+        if (!path || isNsfwPath(path)) throw new Error("that song is private");
+        const t = await post("/api/plugins", { action: "ask", id: p.id, fn: "track", args: { path } }, { quiet: true });
+        if (!t.result) throw new Error("that song isn't in the library");
+        const res = await fetch("/api/play?path=" + encodeURIComponent(path));
+        if (!res.ok) throw new Error("couldn't read that song");
+        const data = await res.arrayBuffer();
+        try { e.source.postMessage({ ark: 1, reply: m.id, result: { data, type: res.headers.get("Content-Type") || "" } }, "*", [data]); } catch (er) {}
+        return;
+      }
       case "toast": toast(`${p.name}: ${String(a.text || "").slice(0, 200)}`); return reply(true);
       case "confirm": return reply(await ask(`${p.name}: ${String(a.msg || "").slice(0, 600)}`, a.ok ? { ok: String(a.ok).slice(0, 30) } : {}));
+      case "openLyrics": need("play"); if (!plugSafeItem(plQ[plI])) throw new Error("nothing is playing that a plugin can follow");
+        await plugFsExit(); await lyrOpen(); return reply(true);
       case "openSearch": location.hash = "#/search"; sq = { q: String(a.q || "") || undefined }; loadSearch(); return reply(true);
-      case "fullscreen": { const s = f.fr.closest("section"); await (s.requestFullscreen ? s.requestFullscreen() : Promise.reject(new Error("no full screen here"))); return reply(true); }
-      case "exitFullscreen": if (document.fullscreenElement) await document.exitFullscreen(); return reply(true);
-      case "close": if (document.fullscreenElement) await document.exitFullscreen(); history.length > 1 ? history.back() : (location.hash = "#/library"); return reply(true);
+      case "fullscreen": await plugFs(f.fr.closest("section")); return reply(true);
+      case "exitFullscreen": await plugFsExit(); return reply(true);
+      case "close": await plugFsExit(); history.length > 1 ? history.back() : (location.hash = "#/library"); return reply(true);
       case "theme": { const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
         return reply({ dark: !matchMedia("(prefers-color-scheme: light)").matches || document.documentElement.dataset.theme === "dark", bg: v("--bg"), text: v("--ink"), panel: v("--panel"), muted: v("--muted"), accent: v("--accent"), line: v("--line"), font: getComputedStyle(document.body).fontFamily }); }
       default: throw new Error("Arkstead doesn't offer “" + m.op + "”");

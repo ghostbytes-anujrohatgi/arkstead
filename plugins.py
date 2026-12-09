@@ -397,11 +397,81 @@ def ask_from_page(pid, fn, args):
     return _ask(m, fn, args or {})
 
 
+EVENT_NEEDS = {"song.played": "index:read", "library.updated": "index:read"}     # what you play is part of reading the library
+
+
 def emit(event, **data):
-    """Tell running plugins something happened ("song.played", "library.updated"). Never blocks Arkstead."""
+    """Tell running plugins something happened ("song.played", "library.updated"), only those allowed to know.
+    Never blocks Arkstead."""
+    need = EVENT_NEEDS.get(event)
     for p in list(_procs.values()):
-        try: p.event(event, data)
+        try:
+            if need and need not in perms(p.m): continue
+            p.event(event, data)
         except Exception: pass
+
+
+_KIT = os.path.join(HERE, "ui", "plugin-kit.js")
+
+
+def page_html(pid):
+    """The plugin's page, ready to go into its walled-off frame as one document.
+
+    Everything it needs is put inside: the plugin kit, its own scripts and styles, and its pictures as data. A rule at
+    the top (Content-Security-Policy) then stops the page reaching anything at all, Arkstead included, except through
+    the kit's messages, and the sites listed in its manifest when it has the "network" permission. The frame has no
+    origin of its own (sandbox without allow-same-origin), so it can't read Arkstead's page, cookies or storage."""
+    import base64, html as _h
+    m = discover().get(pid)
+    if not m or _status(m, _state()) != "on": raise LookupError("that plugin is off")
+    pg = (m.get("adds") or {}).get("page") or {}
+    if not pg.get("html"): raise LookupError("that plugin has no page")
+    path, typ = ui_file(pid, pg["html"])
+    if not typ.startswith("text/html"): raise LookupError("not found")
+    with open(path, encoding="utf-8") as f: doc = f.read()
+    base = os.path.dirname(pg["html"])
+
+    def own(ref):                       # a file of the plugin's page part, from a relative reference
+        ref = (ref or "").split("?")[0].split("#")[0]
+        if not ref or re.match(r"^[a-z]+:|^/|^//", ref, re.I): return None
+        try: return ui_file(pid, os.path.normpath(os.path.join(base, ref)))
+        except LookupError: return None
+
+    def script(body): return "<script>" + re.sub(r"</(script)", r"<\\/\1", body, flags=re.I) + "</script>"
+
+    def js(mo):
+        src = mo.group(2)
+        if src.split("?")[0] == "/plugin-kit.js":
+            with open(_KIT, encoding="utf-8") as f: return script(f.read())
+        hit = own(src)
+        if hit and hit[1].startswith("text/javascript"):
+            with open(hit[0], encoding="utf-8") as f: return script(f.read())
+        return "<!-- left out: %s -->" % _h.escape(src)
+    doc = re.sub(r"<script\b[^>]*\bsrc\s*=\s*([\"'])(.*?)\1[^>]*>\s*</script>", js, doc, flags=re.I | re.S)
+
+    def css(mo):
+        hit = own(mo.group(2))
+        if hit and hit[1].startswith("text/css"):
+            with open(hit[0], encoding="utf-8") as f: return "<style>" + re.sub(r"</(style)", r"<\\/\1", f.read(), flags=re.I) + "</style>"
+        return ""
+    doc = re.sub(r"<link\b[^>]*\bhref\s*=\s*([\"'])(.*?)\1[^>]*>", lambda mo: css(mo) if re.search(r"rel\s*=\s*[\"']?stylesheet", mo.group(0), re.I) else "", doc, flags=re.I)
+
+    def pic(mo):
+        hit = own(mo.group(3))
+        if hit and hit[1].startswith("image/"):
+            with open(hit[0], "rb") as f: data = f.read()
+            if len(data) <= 4 << 20: return "%s=%sdata:%s;base64,%s%s" % (mo.group(1), mo.group(2), hit[1].split(";")[0], base64.b64encode(data).decode(), mo.group(2))
+        return mo.group(0)
+    doc = re.sub(r"\b(src|href)\s*=\s*([\"'])(.*?)\2", pic, doc, flags=re.I)
+
+    sites = " ".join("https://" + re.sub(r"[^a-z0-9.\-:]", "", str(x).lower()) for x in (m.get("network") or []) if str(x).strip()) \
+        if "network" in perms(m) else ""
+    rule = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; "
+            "media-src blob: data:; connect-src %s; form-action 'none'; base-uri 'none'" % (sites or "'none'"))
+    meta = '<meta http-equiv="Content-Security-Policy" content="%s">' % rule
+    hm = re.search(r"<head\b[^>]*>", doc, re.I)
+    doc = doc[:hm.end()] + meta + doc[hm.end():] if hm else meta + doc
+    return {"html": doc, "version": m.get("version") or ""}
 
 
 def ui_file(pid, rel):

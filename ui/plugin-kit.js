@@ -27,7 +27,8 @@
     lyrics: path => ask("lyrics", { path }),
     lyricSongs: (q = "", limit = 300) => ask("lyric_songs", { q, limit }),   // songs that have lyrics: {songs: [{path, title, artist, album, secs, synced}], total}
     // playing ("play")
-    streamUrl: path => ask("stream_url", { path }),
+    // a URL the page can play: Arkstead reads the song and hands it over (the page itself can't reach the network)
+    streamUrl: async path => { const a = await call("audio", { path }); return URL.createObjectURL(new Blob([a.data], { type: a.type || "audio/mpeg" })); },
     player: {
       current: () => call("player", { do: "current" }),
       play: () => call("player", { do: "play" }),
@@ -42,8 +43,14 @@
     toast: text => call("toast", { text }),
     confirm: (msg, ok) => call("confirm", { msg, ok }),
     openSearch: q => call("openSearch", { q }),
-    fullscreen: async () => { try { await document.documentElement.requestFullscreen(); } catch (e) { return call("fullscreen"); } },
-    exitFullscreen: () => document.fullscreenElement ? document.exitFullscreen() : call("exitFullscreen"),
+    openLyrics: () => call("openLyrics"),     // Arkstead's own Lyrics panel for the song playing ("play")
+    fullscreen: async () => {
+      const el = document.documentElement, go = el.requestFullscreen || el.webkitRequestFullscreen;     // older Safari: webkit…
+      try { await go.call(el); } catch (e) { return call("fullscreen"); }
+    },
+    exitFullscreen: () => document.fullscreenElement ? document.exitFullscreen()
+      : document.webkitFullscreenElement ? document.webkitExitFullscreen() : call("exitFullscreen"),
+    isFullscreen: () => !!(document.fullscreenElement || document.webkitFullscreenElement),
     close: () => call("close"),
     theme: () => call("theme"),                // Arkstead's colours and font, to look like the rest of the app
     on,

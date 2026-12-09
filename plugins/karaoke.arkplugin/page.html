@@ -73,7 +73,7 @@
     <div class="dots" id="gapDots" hidden></div>
     <div class="ln next"></div>
   </div>
-  <div id="msg" hidden><div class="big"></div><div class="small"></div><button id="msgPick">Choose a song with lyrics</button></div>
+  <div id="msg" hidden><div class="big"></div><div class="small"></div><div style="display:flex;gap:8px"><button id="msgFind" hidden>Find lyrics…</button><button id="msgPick">Choose a song with lyrics</button></div></div>
 </div>
 <div id="plain" hidden></div>
 <div id="bar">
@@ -164,8 +164,8 @@ function view(which) {
   $("#card").hidden = which !== "card"; $("#lines").hidden = which !== "lines";
   $("#msg").hidden = which !== "msg"; $("#plain").hidden = which !== "plain";
 }
-function message(big, small, pickBtn = true) {
-  view("msg"); $("#msg .big").textContent = big; $("#msg .small").textContent = small || ""; $("#msgPick").hidden = !pickBtn;
+function message(big, small, find = false) {
+  view("msg"); $("#msg .big").textContent = big; $("#msg .small").textContent = small || ""; $("#msgFind").hidden = !find;
 }
 function frame() {
   requestAnimationFrame(frame);
@@ -204,8 +204,14 @@ async function setSong(s) {
   try { lyr = await ark.lyrics(s.path); } catch (e) { if (song === s) message("Can't sing along with this one", e.message); return; }
   if (song !== s) return;
   if (!secs) { try { const tr = await ark.track(s.path); secs = (tr && tr.duration) || 0; } catch (e) {} }
-  if (!lyr.has || !lyr.lines.length) return message(`No lyrics for “${s.title || "this song"}” yet`,
-    "Look them up with the Lyrics button in Arkstead's player, or choose a song that has them.");
+  if (!lyr.has || !lyr.lines.length) {
+    message(`No lyrics for “${s.title || "this song"}” yet`, "Find lyrics opens Arkstead's Lyrics panel. As soon as lyrics are saved there, they show up here.", true);
+    const again = setInterval(async () => {           // pick them up when they're found or written
+      if (song !== s) return clearInterval(again);
+      try { const x = await ark.lyrics(s.path); if (x.has && x.lines.length && song === s) { clearInterval(again); lyr = null; song = null; setSong(s); } } catch (e) {}
+    }, 4000);
+    return;
+  }
   if (lyr.synced) { L = prep(lyr.lines); if (!L.length) lyr.synced = false; }
   if (!lyr.synced) {
     const p = $("#plain"); p.textContent = "";
@@ -225,7 +231,7 @@ function offShow() {
 }
 const toggle = () => (playing ? ark.player.pause() : ark.player.play()).catch(e => ark.toast(e.message));
 const seekBy = d => ark.player.seek(Math.max(0, now() + d)).then(() => setTime(Math.max(0, now() + d))).catch(e => ark.toast(e.message));
-const isFull = () => !!document.fullscreenElement || (innerHeight >= screen.height - 4 && innerWidth >= screen.width - 4);
+const isFull = () => ark.isFullscreen() || (innerHeight >= screen.height - 4 && innerWidth >= screen.width - 4);   // or Arkstead made the whole page full screen
 const fullToggle = () => (isFull() ? ark.exitFullscreen() : ark.fullscreen());
 function setSize(d) { size = Math.max(0.6, Math.min(1.8, Math.round((size + d) * 10) / 10)); document.documentElement.style.setProperty("--size", size); }
 
@@ -238,6 +244,7 @@ $("#bBig").onclick = () => setSize(+0.1);
 $("#bFull").onclick = fullToggle;
 $("#bClose").onclick = () => ark.close();
 $("#bSongs").onclick = $("#msgPick").onclick = () => openPick();
+$("#msgFind").onclick = () => ark.openLyrics().catch(e => ark.toast(e.message));
 $("#plain").addEventListener("wheel", () => { plainUser = performance.now(); }, { passive: true });
 $("#plain").addEventListener("touchmove", () => { plainUser = performance.now(); }, { passive: true });
 
