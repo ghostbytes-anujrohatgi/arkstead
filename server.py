@@ -2191,6 +2191,7 @@ def _review(qs):
         tidy_n = {}
         for a in uiapi.api_library(None)["albums"]:
             if a.get("path") in disc_dests or not a.get("tracks"): continue
+            if a["path"].split("/")[-1] in ("Unknown album", "Floating songs"): continue      # songs with no album: named, listed in Unknown songs
             if not (not a.get("artist") or unid.match(a.get("artist") or "") or re.match(r"^(unknown|untitled|audio cd)", a.get("album") or "", re.I)): continue
             # The folder's name says "unidentified", but the songs' own tags decide: names applied from Identify count.
             songs = ic.execute("SELECT path, artist, title FROM items WHERE folder=? AND type='music'", (a["path"],)).fetchall() if ic else []
