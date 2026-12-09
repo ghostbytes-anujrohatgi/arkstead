@@ -1,0 +1,15 @@
+{
+  "id": "studio",
+  "name": "Studio",
+  "version": "1.0",
+  "author": "Arkstead",
+  "description": "Record live music: a track for each mic or instrument, as many takes as you like, a click and count-in, then a stereo mix you can add to the library.",
+  "permissions": ["audio:record", "files:own", "publish"],
+  "server": "plugin.py",
+  "adds": {
+    "page": {"title": "Studio", "html": "page.html", "hub": "bringin", "icon": "icon.svg",
+             "description": "Record live music: tracks, takes, a click, and a mix for the library"},
+    "publishTo": "Music/Recordings"
+  },
+  "network": []
+}

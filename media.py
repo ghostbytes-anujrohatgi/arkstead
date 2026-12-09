@@ -187,6 +187,14 @@ COLS = ["path", "top", "type", "shelf", "folder", "name", "ext", "size", "mtime"
         "width", "height", "quality", "artist", "album", "title", "track", "year", "date", "nsfw", "added"]
 
 
+def _plugin_link(full):
+    """A published recording or mix: a link Arkstead made from Music/Recordings or Music/Mixes to a file in _Plugin Files."""
+    rel = os.path.relpath(full, ARCHIVE).split(os.sep)
+    if rel[:2] not in (["Music", "Recordings"], ["Music", "Mixes"]): return False
+    real = os.path.realpath(full)
+    return real.startswith(os.path.join(os.path.realpath(ARCHIVE), "_Plugin Files") + os.sep) and os.path.isfile(real)
+
+
 def build(log=print):
     """Incremental: only new or changed files are probed. Returns the number of rows added, changed or removed."""
     if not _lock.acquire(blocking=False):
@@ -206,7 +214,7 @@ def build(log=print):
                 for fn in fns:
                     if fn.startswith(".") or fn.endswith((".part", ".tmp")): continue
                     full = os.path.join(dp, fn)
-                    if os.path.islink(full): continue
+                    if os.path.islink(full) and not _plugin_link(full): continue      # only Arkstead's own links to plugin files
                     rel = os.path.relpath(full, ARCHIVE)
                     st = os.stat(full)
                     seen.add(rel)

@@ -39,6 +39,22 @@
       onTime: fn => on("time", fn),            // about four times a second while it plays: {t, playing}
       onState: fn => on("state", fn),          // {playing}
     },
+    // recording ("audio:record"): Arkstead records this Mac's audio inputs for the plugin, into the plugin's own folder.
+    // Files are named by paths inside that folder ("Sessions/x/Takes/Sax 20261209-101500.flac"), never full paths.
+    audio: {
+      inputs: (again = false) => ask("audio_inputs", { again }),      // {devices: [{index, name, rate, channels, builtin, usb}], status}
+      status: () => ask("audio_status"),                              // {state, levels: [{db, hold, clips}], secs, t0, mine, by, …}
+      monitor: (device, on = true) => ask("audio_monitor", { device, on }),
+      record: (device, tracks, folder) => ask("audio_record", { device, tracks, folder }),   // tracks: [{id, inputs: [0] or [0, 1]}]
+      stop: (monitorAfter = true) => ask("audio_stop", { monitor_after: monitorAfter }),     // {files: [{tag, file, secs, clips, wave, …}], t0}
+      wave: file => ask("audio_wave", { file }),
+      mixdown: opts => ask("audio_mixdown", opts),     // {tracks: [{file, gain_db, pan, start, channels}], name, folder, rate}
+      data: async file => (await call("ownAudio", { file })).data,                           // an ArrayBuffer (for Web Audio)
+      url: async file => { const a = await call("ownAudio", { file }); return URL.createObjectURL(new Blob([a.data], { type: a.type || "audio/flac" })); },
+      setAside: (file, what) => call("setAside", { file, what }),    // Arkstead asks you, then it goes to its Trash (undo in Decisions)
+    },
+    // "publish": Arkstead asks you, then links the file into the library. Resolves false if you said no.
+    publish: (file, info) => call("publish", { file, info }),        // info: {title, artist, album, year, track}
     // Arkstead's own pop-overs and page
     toast: text => call("toast", { text }),
     confirm: (msg, ok) => call("confirm", { msg, ok }),

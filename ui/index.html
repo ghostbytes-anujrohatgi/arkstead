@@ -937,6 +937,8 @@ button,.btnlike{white-space:nowrap}
 .rcbar i{position:absolute;inset:0 auto 0 0;width:0;background:var(--good);transition:width .08s linear}.rcbar i.w{background:var(--warn)}.rcbar i.x{background:var(--bad)}
 .rcbar b{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);left:0;opacity:.8}
 .rcscale{display:flex;justify-content:space-between;padding-left:22px}.rcscale span{font-variant-numeric:tabular-nums}
+.rcall{display:flex;gap:4px;align-items:flex-end;padding-left:22px;margin:4px 0}.rcall span{display:grid;justify-items:center;gap:2px;font-size:10px;color:var(--muted);cursor:pointer}.rcall span.on{color:var(--ink);font-weight:700}
+.rcall i{display:block;width:10px;height:28px;border-radius:3px;background:color-mix(in srgb,var(--ink) 10%,transparent);position:relative;overflow:hidden}.rcall i b{position:absolute;left:0;right:0;bottom:0;background:var(--good)}
 .rcside{border-top:1px solid var(--line);padding:14px 0}.rcside:first-of-type{border-top:0}
 .rcwave{display:block;width:100%;height:84px;border-radius:10px;background:color-mix(in srgb,var(--ink) 5%,transparent);cursor:crosshair}
 .rcpieces{display:grid;gap:6px;margin-top:8px}.rcpiece{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center}
@@ -2504,12 +2506,14 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   <section class="span12" data-page="recorder" hidden>
     <div class="card rcin">
       <div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <label class="small" style="display:flex;gap:8px;align-items:center">Record from <select id="rcDev" aria-label="Audio input"></select></label>
+        <span class="row" style="gap:12px;flex-wrap:wrap"><label class="small" style="display:flex;gap:8px;align-items:center">Record from <select id="rcDev" aria-label="Audio input"></select></label>
+        <label class="small" id="rcInsL" style="display:flex;gap:8px;align-items:center" hidden>Inputs <select id="rcIns" aria-label="Which inputs"></select></label></span>
         <button class="small" id="rcDevAgain" title="Plugged something in? Look for inputs again">Look again</button>
       </div>
       <div class="rcmeters" aria-label="Input level">
         <div class="rcm"><span>L</span><div class="rcbar"><i id="rcL"></i><b id="rcPL"></b></div></div>
         <div class="rcm"><span>R</span><div class="rcbar"><i id="rcR"></i><b id="rcPR"></b></div></div>
+        <div id="rcAll" class="rcall" hidden></div>
         <div class="rcscale small muted"><span>−60</span><span>−40</span><span>−20</span><span>−12</span><span>−6</span><span>0 dB</span></div>
       </div>
       <div id="rcHint" class="small muted" aria-live="polite"></div>
@@ -4460,6 +4464,7 @@ const PAGE = {
 };
 let curPage = "disc";
 const PLUG_PAGES = {};   // pages added by plugins that are on (see plugBoot)
+let plugMon = null;      // the plugin whose page is showing levels of an audio input (stopped when you leave it)
 // Library pages in the sidebar (step 3): each is the Library view with a preset kind, shelf or layout
 const LIB_ALIAS = { library: { tab: "music", shelf: "" }, songs: { tab: "music", shelf: "" }, floating: { tab: "music", shelf: "unknown" },
   photos: { tab: "photos" }, videos: { tab: "videos" }, private: { tab: "nsfw" }, recent: { tab: "recent" } };
@@ -4488,6 +4493,7 @@ function route() {
      history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, decisions: loadDecisions, trash: loadTrash, check: loadCheck, plugins: loadPlugins, recorder: () => loadRecorder(), sources: () => state.overview && renderDest(state.overview) }[curPage] || PLUG_PAGES[curPage] || (() => {}))();
   try { plDockApply(); } catch (e) {}
   try { if (curPage !== "recorder") rcLeave(); } catch (e) {}
+  try { if (plugMon && curPage !== plugKey(plugMon)) { post("/api/plugins", { action: "ask", id: plugMon, fn: "audio_monitor", args: { on: false } }, { quiet: true }).catch(() => {}); plugMon = null; } } catch (e) {}
   window.scrollTo(0, 0);
   if (/^#\/disc\/lookup/.test(location.hash)) setTimeout(() => {
     const c = $("#lookupCard"); c.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -4637,7 +4643,7 @@ async function loadOverview() {
   const shelf = k => lib.albums.filter(x => x.shelf === k).length;
   $("#ovTiles").innerHTML = [
     ["Archive free", a.free != null ? fmt(a.free) : "—"], ["Albums", num(lib.albums.length)], ["My CDs", num(shelf("CD"))],
-    ...(shelf("Analog") ? [["My vinyl & tapes", num(shelf("Analog"))]] : []), ["Hi-Res & lossless", num(shelf("Hi-Res"))], ["MP3", num(shelf("MP3"))], ["Photos", num(lib.photos.files)],
+    ...(shelf("Analog") ? [["My vinyl & tapes", num(shelf("Analog"))]] : []), ...(shelf("Recordings") ? [["My recordings", num(shelf("Recordings"))]] : []), ["Hi-Res & lossless", num(shelf("Hi-Res"))], ["MP3", num(shelf("MP3"))], ["Photos", num(lib.photos.files)],
     ["Videos", num(lib.videos.files)], ["Logged actions", num(au.total)]].map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join("");
   get("/api/health").then(h => { const it = [];
     it.push(h.station ? `<span class="hp ok">● Disc station running${h.station_state ? " · " + esc(h.station_state) : ""}</span>` : `<span class="hp bad">● Disc station not running</span>`);
@@ -4975,7 +4981,7 @@ function renderLibrary() {
   }
   // Two kinds of filter, one pick each, combined: Shelf (where it lives) × Needs attention (what's wrong with it).
   // Unknown songs (identified with no album + not named yet) and Virtual CDs are places of their own, so they don't combine.
-  const SHELVES = [["", "All"], ["CD", "My CDs"], ["Analog", "My vinyl & tapes"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["fav", "★ Favorites"], ["marked", "With disliked or tired songs"], ["ghost", "Complete your albums"], ["unknown", "Unknown songs"], ["virtual", "Virtual CDs"]];
+  const SHELVES = [["", "All"], ["CD", "My CDs"], ["Analog", "My vinyl & tapes"], ["Recordings", "My recordings"], ["Hi-Res", "Hi-Res & lossless"], ["MP3", "MP3"], ["fav", "★ Favorites"], ["marked", "With disliked or tired songs"], ["ghost", "Complete your albums"], ["unknown", "Unknown songs"], ["virtual", "Virtual CDs"]];
   const NEEDS = [["rebuy", "Low bitrate"], ["nocover", "No cover"], ["unid", "Unidentified"], ["twice", "On two shelves"], ["burned", "Burned from MP3s"]];
   const ALONE = { floating: 1, virtual: 1, unknown: 1 };
   if (libShelf === "floating") libShelf = "unknown";       // older links: Floating songs is now part of Unknown songs
@@ -5322,7 +5328,7 @@ $("#lfToggle").onclick = () => { const f = $("#libFilt"); f.hidden = !f.hidden; 
 $("#lfReset").onclick = () => { lsF = {}; lfChanged(); };
 $("#lfChips").addEventListener("click", e => { const b = e.target.closest("[data-lfrm]"); if (!b) return; b.dataset.lfrm.split(",").forEach(k => delete lsF[k]); lfChanged(); });
 lfSync();
-const LS_SHELF = { CD: { shelf: ["Music/CD"] }, Analog: { shelf: ["Music/Analog"] }, "Hi-Res": { shelf: ["Music/Hi-Res"] }, MP3: { shelf: ["Music/MP3"] }, rebuy: { quality: ["low"] } };
+const LS_SHELF = { CD: { shelf: ["Music/CD"] }, Analog: { shelf: ["Music/Analog"] }, Recordings: { shelf: ["Music/Recordings"] }, "Hi-Res": { shelf: ["Music/Hi-Res"] }, MP3: { shelf: ["Music/MP3"] }, rebuy: { quality: ["low"] } };
 // ---------- Library · Unknown songs: everything nobody could name yet (artist Unknown, or a "Track 7" title)
 let unk = null;
 async function loadUnknown(folder) {
@@ -6011,7 +6017,7 @@ function renderLibTable(al, vc) {
     <td><span class="chip vcd">Virtual CD · ${d.kind === "mix" ? "mix" : (d.pct || 0) + "%"}</span></td><td class="hide-sm"></td><td></td></tr>`).join("");
   const arows = rows.map(a => `<tr data-album="${esc(a.path)}" tabindex="0" title="${esc(a.path)}"><td>${thumb(a)}</td>
     <td><b>${esc(a.album)}</b>${a.favs ? `<span class="albfav">★ ${num(a.favs)}</span>` : ""}</td><td>${esc(a.artist)}</td><td class="hide-sm">${esc(a.year || "")}</td><td class="hide-sm mono">${num(a.tracks)}</td>
-    <td><span class="chip ${a.shelf === "CD" || a.shelf === "Analog" ? "ok" : a.rebuy ? "warn" : a.shelf === "Hi-Res" ? "act" : ""}">${esc(fmtTag(a))}${a.rebuy ? " · re-buy?" : ""}</span></td>
+    <td><span class="chip ${a.shelf === "CD" || a.shelf === "Analog" || a.shelf === "Recordings" ? "ok" : a.rebuy ? "warn" : a.shelf === "Hi-Res" ? "act" : ""}">${esc(fmtTag(a))}${a.rebuy ? " · re-buy?" : ""}</span></td>
     <td class="hide-sm small muted">${a.added ? when(new Date(a.added * 1000).toISOString()).slice(0, 10) : ""}</td>
     <td><div class="acts">${tracksBtn(a.path, a.album)}${playBtn(a.path, a.album)}${finderBtn(a.path)}</div></td></tr>`).join("");
   $("#libGrid").innerHTML = (vrows || arows) ? `<div class="tablewrap" style="max-height:none"><table class="libt albt"><thead><tr><th style="width:56px"></th>${th("album", "Album")}${th("artist", "Artist")}${th("year", "Year", "hide-sm")}${th("tracks", "Tracks", "hide-sm")}${th("fmt", "Format")}${th("added", "Added", "hide-sm")}<th></th></tr></thead><tbody>${vrows}${arows}</tbody></table></div>`
@@ -7366,7 +7372,7 @@ $("#sNsfwOn").onclick = () => sNsfw(true);
   catch (e) { alert(e.message); } });
 // ---- Move (inside the archive only): ticked albums move as whole folders, ticked songs on their own; always within one shelf
 let am = null;
-const AM_SHELF = p => { const x = (p || "").split("/"); return x[0] === "Music" && ["CD", "Analog", "Hi-Res", "MP3"].includes(x[1]) ? x.slice(0, 2).join("/") : x[0]; };
+const AM_SHELF = p => { const x = (p || "").split("/"); return x[0] === "Music" && ["CD", "Analog", "Recordings", "Hi-Res", "MP3"].includes(x[1]) ? x.slice(0, 2).join("/") : x[0]; };
 $("#sMoveBtn").onclick = async () => {
   const album = (sq.group || "album") === "album", picked = sAll ? sRows : sRows.filter(r => sSel.has(r.key));
   if (!picked.length) return;
@@ -12463,18 +12469,39 @@ async function loadRecorder(again) {
   sel.innerHTML = ds.length ? ds.map(d => `<option value="${d.index}">${esc(d.name)}${d.builtin ? " (built-in mic: only for trying it out)" : ""}${d.rate ? ` · ${d.rate / 1000} kHz` : ""}</option>`).join("") : `<option value="">No audio input found</option>`;
   const pick = ds.find(d => String(d.index) === keep) || ds.find(d => !d.builtin) || ds[0];
   if (pick) sel.value = String(pick.index);
+  rcInsFill();
   rcHint();
   rcListRender();
   if (rcData.live.state === "recording") rcOpen(rcData.live.session, true);
   else if (rcCur) rcOpen(rcCur.id, true);
-  if (pick && rcData.live.state !== "recording") await post("/api/recorder", { action: "monitor", on: true, device: pick.index }, { quiet: true }).catch(e => $("#rcHint").textContent = e.message);
+  if (pick && rcData.live.state !== "recording") await rcMonitor();
   rcLive();
+}
+function rcDevNow() { return ((rcData && rcData.devices) || []).find(x => String(x.index) === $("#rcDev").value); }
+function rcInsNow() { const v = $("#rcIns").value; return v ? v.split(",").map(Number) : null; }
+function rcInsFill() {        // a USB interface with more than one input: which ones the record player or deck is on
+  const d = rcDevNow(), n = d ? Math.max(1, d.channels || 2) : 0, sel = $("#rcIns");
+  const keep = sel.value || localStorage.getItem("rcIns:" + (d && d.name)) || "";
+  const opts = [];
+  for (let i = 0; i + 1 < n; i += 2) opts.push([`${i},${i + 1}`, `${i + 1} and ${i + 2} (stereo)`]);
+  for (let i = 0; i < n; i++) opts.push([`${i}`, `${i + 1} only (mono)`]);
+  sel.innerHTML = opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
+  if (opts.some(o => o[0] === keep)) sel.value = keep;
+  $("#rcInsL").hidden = n <= 2;
+  $("#rcAll").hidden = n <= 2;
+  $("#rcAll").innerHTML = Array.from({ length: n > 2 ? n : 0 }, (_, i) => `<span data-rcin="${i}" title="Input ${i + 1}"><i><b></b></i>${i + 1}</span>`).join("");
+}
+async function rcMonitor() {
+  const d = rcDevNow(); if (!d) return;
+  await post("/api/recorder", { action: "monitor", on: true, device: d.index, inputs: rcInsNow() }, { quiet: true }).catch(e => $("#rcHint").textContent = e.message);
 }
 function rcHint() {
   const ds = (rcData && rcData.devices) || [], d = ds.find(x => String(x.index) === $("#rcDev").value);
   const real = ds.some(x => !x.builtin);
   $("#rcHint").innerHTML = [
     !real ? "For records and tapes, plug in a USB audio interface (turntable through a phono preamp, or the deck's line out) or a USB turntable, then press <b>Look again</b>. The built-in microphone is only for trying this out." : "",
+    rcData && rcData.live.busy ? `<b>${esc(rcData.live.busy)} is using the input right now.</b> Levels show here again when it stops.` : "",
+    d && (d.channels || 0) > 2 ? `${esc(d.name)} has ${d.channels} inputs: pick the two the turntable or deck is plugged into (the small meters show which ones hear something).` : "",
     d ? `Records 24-bit FLAC at ${d.rate ? d.rate / 1000 + " kHz, the input's own rate" : "the input's own rate"}. Play the loudest part first: peaks should stay out of the red.` : "",
     rcData && rcData.free_gb != null ? `${rcData.free_gb} GB free on the archive drive (an LP side is about 150 MB).` : ""].filter(Boolean).join(" ");
 }
@@ -12488,6 +12515,10 @@ async function rcLive() {
     [["#rcL", L.l], ["#rcR", L.r]].forEach(([id, v]) => { const el = $(id); el.classList.toggle("w", v > -12 && v <= -3); el.classList.toggle("x", v > -3); });
     const rt = $("#rcRecT"); if (rt && L.state === "recording") rt.textContent = `Recording side ${L.side} · ${rcTime(L.secs).replace(/\.\d$/, "")}${L.clips ? ` · clipped ${L.clips}×: turn the input down` : ""}`;
     if (L.error) $("#rcHint").textContent = "The input stopped: " + L.error;
+    const ins = L.inputs || [];
+    document.querySelectorAll("#rcAll [data-rcin]").forEach(el => { const i = +el.dataset.rcin; el.classList.toggle("on", ins.includes(i));
+      el.querySelector("b").style.height = rcPct((L.levels || [])[i] ?? -90) + "%"; });
+    if (!!was.busy !== !!L.busy) rcHint();
     if (was.state === "recording" && L.state !== "recording" && rcCur) rcOpen(rcCur.id, true);
   } catch (e) {}
   rcLiveT = setTimeout(rcLive, rcData && rcData.live.state === "idle" ? 1500 : 150);
@@ -12547,7 +12578,7 @@ function rcSideHtml(s, sd, filed) {
   }
   const last = s.sides[s.sides.length - 1] === sd;
   return `<div class="rcside"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>Side ${esc(sd.key)}</b>
-    <span class="small muted">${rcTime(sd.secs).replace(/\.\d$/, "")} · ${sd.rate / 1000} kHz · ${sd.channels === 1 ? "mono" : "stereo"}${sd.clips ? ` · <span style="color:var(--warn)">clipped ${sd.clips}×</span>` : ""} · ${esc(sd.device || "")}
+    <span class="small muted">${rcTime(sd.secs).replace(/\.\d$/, "")} · ${sd.rate / 1000} kHz · ${sd.channels === 1 ? "mono" : "stereo"}${sd.inputs && sd.inputs.join() !== "1,2" && sd.inputs.join() !== "1" ? ` · input${sd.inputs.length > 1 ? "s" : ""} ${sd.inputs.join("+")}` : ""}${sd.clips ? ` · <span style="color:var(--warn)">clipped ${sd.clips}×</span>` : ""} · ${esc(sd.device || "")}
     <button class="small" data-rchear="${sd.key}:${sd.cuts ? sd.cuts[0] : 0}">Play</button>${!filed && last ? ` <button class="small" data-rcredo="${sd.key}">Record again…</button>` : ""}</span></div>
     <canvas class="rcwave" data-rcwave="${sd.key}" title="${filed ? "" : "Tap where a song starts to add a cut there"}"></canvas>
     <div class="rcpieces">${pieces.join("")}</div></div>`;
@@ -12605,11 +12636,13 @@ document.addEventListener("click", async e => {
   const nw = t.closest("[data-rcnew]");
   if (nw) { try { const s = await post("/api/recorder", { action: "new", medium: nw.dataset.rcnew }); rcCands = null; await rcOpen(s.id); rcRefreshList(); } catch (er) { alert(er.message); } return; }
   const op = t.closest("[data-rcopen]"); if (op) { rcCands = null; return rcOpen(op.dataset.rcopen); }
+  const ri = t.closest("[data-rcin]"); if (ri) { const i = +ri.dataset.rcin, sel = $("#rcIns");      // tap a small meter: record that input (and its pair)
+    const o = [...sel.options].find(x => x.value.split(",").map(Number).includes(i)); if (o) { sel.value = o.value; sel.dispatchEvent(new Event("change", { bubbles: true })); } return; }
   if (!rcCur || !t.closest("#rcSess")) return;
   if (t.closest("#rcRec")) { const dev = $("#rcDev").value; if (dev === "") return alert("No audio input to record from.");
     const d = rcData.devices.find(x => String(x.index) === dev);
     if (d && d.builtin && !(await ask("Record from the built-in microphone? It's fine for trying this out, but a record or tape needs a USB audio interface or USB turntable.", { ok: "Record anyway" }))) return;
-    try { rcData.live = await rcPost({ action: "record", device: +dev }); } catch (er) { return alert(er.message); } rcRender(); rcLive(); return; }
+    try { rcData.live = await rcPost({ action: "record", device: +dev, inputs: rcInsNow() }); } catch (er) { return alert(er.message); } rcRender(); rcLive(); return; }
   if (t.closest("#rcStop")) { try { const r = await rcPost({ action: "stop" }); rcData.live = r.live; } catch (er) { return alert(er.message); } await rcOpen(rcCur.id, true); rcRefreshList(); return; }
   if (t.closest("#rcFile")) return rcAfter(rcPost({ action: "pick-file" }));
   if (t.closest("#rcReveal")) return rcPost({ action: "reveal" }).catch(er => alert(er.message));
@@ -12637,7 +12670,8 @@ document.addEventListener("click", async e => {
 });
 document.addEventListener("change", async e => {
   const t = e.target;
-  if (t.id === "rcDev") { localStorage.setItem("rcDev", t.value); rcHint(); if (rcData.live.state !== "recording") post("/api/recorder", { action: "monitor", on: true, device: +t.value }, { quiet: true }).catch(er => $("#rcHint").textContent = er.message); return; }
+  if (t.id === "rcDev") { localStorage.setItem("rcDev", t.value); rcInsFill(); rcHint(); if (rcData.live.state !== "recording") rcMonitor(); return; }
+  if (t.id === "rcIns") { const d = rcDevNow(); if (d) localStorage.setItem("rcIns:" + d.name, t.value); if (rcData.live.state !== "recording") rcMonitor(); return; }
   if (!rcCur) return;
   if (t.matches("[data-rctitle]")) { const titles = rcCur.tracks.map((x, i) => ({ title: i === +t.dataset.rctitle ? t.value : x.title, artist: x.artist }));
     try { rcCur = Object.assign(rcCur, await rcPost({ action: "titles", titles }, { quiet: true })); } catch (er) { alert(er.message); } return; }
@@ -12725,7 +12759,9 @@ window.addEventListener("message", async e => {
     switch (m.op) {
       case "get": return reply(await get(own + (a.params ? "?" + new URLSearchParams(a.params) : "")));
       case "post": return reply(await post(own, a.body || {}, { quiet: true }));
-      case "ask": return reply((await post("/api/plugins", { action: "ask", id: p.id, fn: a.fn, args: a.args }, { quiet: true })).result);
+      case "ask":
+        if (a.fn === "audio_monitor" || a.fn === "audio_record") plugMon = p.id;      // its meter stops when you leave its page
+        return reply((await post("/api/plugins", { action: "ask", id: p.id, fn: a.fn, args: a.args }, { quiet: true })).result);
       case "subscribe": f.subs.add(String(a.event)); return reply(true);
       case "player": {
         need("play");
@@ -12755,6 +12791,30 @@ window.addEventListener("message", async e => {
         const data = await res.arrayBuffer();
         try { e.source.postMessage({ ark: 1, reply: m.id, result: { data, type: res.headers.get("Content-Type") || "" } }, "*", [data]); } catch (er) {}
         return;
+      }
+      case "ownAudio": {                  // one of the plugin's own recordings, for it to play
+        if (!plugCan(p, "audio:record") && !plugCan(p, "files:own")) throw new Error(`${p.name} has no files of its own`);
+        const res = await fetch(`/api/plugin-file?id=${encodeURIComponent(p.id)}&file=${encodeURIComponent(String(a.file || ""))}`);
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "couldn't read that file");
+        const data = await res.arrayBuffer();
+        try { e.source.postMessage({ ark: 1, reply: m.id, result: { data, type: res.headers.get("Content-Type") || "" } }, "*", [data]); } catch (er) {}
+        return;
+      }
+      case "setAside": {
+        if (!plugCan(p, "audio:record") && !plugCan(p, "files:own")) throw new Error(`${p.name} has no files of its own`);
+        const what = String(a.what || String(a.file || "").split("/").pop()).slice(0, 120);
+        if (!(await ask(`${p.name}: set aside “${what}”?\n\nIt goes to Arkstead's Trash for 30 days, then it's deleted. You can undo it from Decisions until then.`, { ok: "Set aside" }))) return reply(false);
+        return reply(await post("/api/plugins", { action: "set-aside", id: p.id, file: String(a.file || "") }, { quiet: true }));
+      }
+      case "publish": {
+        need("publish");
+        const i = a.info || {}, clean = x => String(x || "").replace(/[^\w .,()&'+-]+/gu, "").trim().slice(0, 120);
+        const info = { title: clean(i.title), artist: clean(i.artist) || "Unknown artist", album: clean(i.album), year: String(i.year || new Date().getFullYear()).replace(/\D/g, "").slice(0, 4), track: +i.track || undefined };
+        const shelf = (p.adds && p.adds.publishTo) || "Music/Recordings";
+        if (!(await ask(`Add “${info.title || String(a.file || "").split("/").pop()}” to the library?\n\nArkstead links it into ${shelf}/${info.artist}/${info.year} - ${info.album || info.title}. The file itself stays in ${p.name}'s folder and is locked while it's in the library, so nothing can change it.\n\nUndo from Decisions takes the link away again.`, { ok: "Add to the library" }))) return reply(false);
+        const r = await post("/api/plugins", { action: "publish", id: p.id, file: String(a.file || ""), info }, { quiet: true });
+        toast(`In the library: ${r.link}`);
+        return reply(r);
       }
       case "toast": toast(`${p.name}: ${String(a.text || "").slice(0, 200)}`); return reply(true);
       case "confirm": return reply(await ask(`${p.name}: ${String(a.msg || "").slice(0, 600)}`, a.ok ? { ok: String(a.ok).slice(0, 30) } : {}));
