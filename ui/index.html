@@ -4430,6 +4430,13 @@ $("#discSkip").onclick = async () => {
   if (!await ask("Skip the track being read now?\n\nThe rest of the disc carries on. Re-insert the disc later and only the skipped tracks are read.")) return;
   try { await post("/api/disc", { action: "skip" }); toast("Skipping — the drive lets go in a few seconds"); } catch (err) { alert(err.message); }
 };
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-useread]"); if (!b) return;
+  const [pct, left] = b.dataset.useread.split("|");
+  if (!await ask(`Stop reading and use what was read?\n\n${pct}% is read; ${left} is still missing. Every file that was read completely is listed now (Needs you › the disc). Files that touch the missing part are left out — put the disc back in any time and only the missing part is read.\n\nThe disc is ejected once the drive lets go (a drive retrying a bad spot can take a minute or two).`)) return;
+  b.disabled = true; b.textContent = "Stopping…";
+  try { await post("/api/disc", { action: "abort" }); toast("Stopping — using what was read, then ejecting"); } catch (err) { b.disabled = false; b.textContent = "Use what's read"; alert(err.message); }
+});
 $("#discAbort").onclick = async () => {
   if (!await ask("Stop this disc and eject it?\n\nEverything read so far is kept (tracks filed; for data discs, fully-read files catalogued). Re-insert it later and only the missing parts are read.\n\nIf the drive is stuck retrying a bad spot it only stops once that read gives up — or straight away if you unplug the drive. Nothing is lost either way.")) return;
   try { await post("/api/disc", { action: "abort" }); toast("Stopping — keeping what's read, then ejecting"); } catch (err) { alert(err.message); }
@@ -10933,6 +10940,10 @@ function imgProgHtml(im, busy) {
   if (busy && im.stalled_s >= 60) note = `<div class="banner busy" style="font-size:14px;margin-top:10px"><b>No new data for ${ago(im.stalled_s)} — the drive is retrying a hard-to-read spot at ${mb(im.pos)}.</b>
       <small>Common with older burned discs (DVD±R). The drive's own retries can take several minutes per bad patch; after that, the bad patch is marked and reading carries on past it, then comes back to retry. Nothing is lost by waiting.
       ${window._stuckMin ? `After ${window._stuckMin} min with no new data the station gives up on its own, keeps and catalogues what was read, and ejects (setting at the top). ` : ""}Or now: <b>Stop &amp; eject</b> keeps everything read so far — clean the disc, re-insert it, and only the missing parts are read.</small></div>`;
+  const left = (im.untried || 0) + (im.bad || 0);
+  if (busy && im.pct >= 90 && left > 0 && (im.stalled_s >= 60 || im.pct >= 99)) note += `<div class="banner" style="font-size:14px;margin-top:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <span style="flex:1;min-width:220px"><b>Only ${mb(left)} left to read.</b> <small>You can stop here and use what was read: every file that was read completely is listed now; files that touch the missing part are left out until the disc goes back in.</small></span>
+      <button class="primary" data-useread="${esc(im.pct)}|${esc(mb(left))}">Use what's read</button></div>`;
   return `<div style="margin-top:10px">
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap" class="small"><span><b>${busy ? esc(im.phase) : im.pct >= 100 ? "Read" : "Read so far"}</b> · ${mb(im.rescued)} of ${mb(im.size)}${busy ? " read" : ""}</span><span><b>${im.pct}%</b></span></div>
       <div class="bar" role="progressbar" aria-valuenow="${im.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Disc image read" style="margin-top:6px;position:relative">
