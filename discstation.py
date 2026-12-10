@@ -456,6 +456,7 @@ def _rip_audio(c, disc_id, dev, disc_log):
         if have: log(disc_log, "already in the archive from an earlier attempt: track(s) %s" % ", ".join(map(str, sorted(have))))
     limit_min = float(settings().get("careful_limit_min", 20))
     unreadable = []
+    notread = []          # tracks not tried because you pressed Stop & eject (not the disc's fault)
     mode = settings().get("rip_mode", "verified-fast")
     log(disc_log, "rip mode: %s" % ("two fast reads compared, careful re-read on mismatch" if mode == "verified-fast"
                                     else "careful (cd-paranoia) for every track"))
@@ -489,7 +490,8 @@ def _rip_audio(c, disc_id, dev, disc_log):
             log(disc_log, "the disc left the drive — stopping; tracks read so far are kept")
             globals()["abort_disc"] = True
         if abort_disc:
-            unreadable.append(n); verify_summary.append((n, "not read (stopped)")); continue
+            notread.append(n); verify_summary.append((n, "not read (stopped)")); continue
+        globals()["skip_track"] = False       # a Skip pressed between tracks doesn't carry over to this one
         staged = wav[:-4] + ".flac"
         if os.path.exists(staged) and run(["flac", "-t", "--silent", staged]).returncode == 0:
             log(disc_log, "track %d/%d: using the copy read and verified on an earlier attempt" % (n, n_tracks))
@@ -554,7 +556,7 @@ def _rip_audio(c, disc_id, dev, disc_log):
                 raise
             except TrackSkipped as ex:
                 log(disc_log, "  track %d %s — not read this time; re-insert the disc later to read it" % (n, ex))
-                unreadable.append(n); verify_summary.append((n, "skipped"))
+                (notread if abort_disc else unreadable).append(n); verify_summary.append((n, "not read (stopped)" if abort_disc else "skipped"))
                 for f in (wav, wav2):
                     if os.path.exists(f): os.remove(f)   # partial staging files we created
                 continue
@@ -576,7 +578,7 @@ def _rip_audio(c, disc_id, dev, disc_log):
                     if stop: raise
                     if isinstance(ex, TrackSkipped):
                         log(disc_log, "  track %d %s during the careful re-read — re-insert the disc later to read it" % (n, ex))
-                        unreadable.append(n); verify_summary.append((n, "skipped"))
+                        (notread if abort_disc else unreadable).append(n); verify_summary.append((n, "not read (stopped)" if abort_disc else "skipped"))
                         if os.path.exists(wav): os.remove(wav)
                         continue
                     log(disc_log, "  track %d UNREADABLE — skipped (%s). Clean the disc and re-insert to retry it." % (n, str(ex)[:160]))
@@ -592,7 +594,7 @@ def _rip_audio(c, disc_id, dev, disc_log):
                 err = read_pass(wav, True, "careful read", 0.0, 1.0)
             except TrackSkipped as ex:
                 log(disc_log, "  track %d %s — re-insert the disc later to read it" % (n, ex))
-                unreadable.append(n); verify_summary.append((n, "skipped"))
+                (notread if abort_disc else unreadable).append(n); verify_summary.append((n, "not read (stopped)" if abort_disc else "skipped"))
                 if os.path.exists(wav): os.remove(wav)
                 continue
             problems = "skip" in err.lower() or "scratch" in err.lower()
@@ -610,8 +612,11 @@ def _rip_audio(c, disc_id, dev, disc_log):
     notes = []
     if abort_disc: log(disc_log, "stopped by you — keeping the tracks read so far; re-insert to read the rest")
     if unreadable: notes.append("UNREADABLE track(s) %s — clean disc and re-insert; only those are re-read" % ", ".join(map(str, unreadable)))
+    if notread: notes.append("not read yet (you stopped it): track(s) %s — put the disc back in to read them" % ", ".join(map(str, notread)))
     if weak: notes.append("read problems on track(s) %s — listen/check" % ", ".join(map(str, weak)))
     c.execute("UPDATE discs SET notes=? WHERE id=?", ("; ".join(notes) or None, disc_id)); c.commit()
+    if not flacs and notread and not unreadable:
+        raise RuntimeError("stopped by you before any track was read")
     if not flacs:
         if unreadable: raise RuntimeError("no track could be read this time (unreadable: %s)" % ", ".join(map(str, unreadable)))
 
@@ -677,8 +682,8 @@ def _rip_audio(c, disc_id, dev, disc_log):
               (rel["mbid"] if rel else None, rel["artist"] if rel else None, rel["title"] if rel else None,
                (rel["date"] or "")[:4] if rel else None, dest_rel, disc_id))
     c.commit()
-    if unreadable:
-        log(disc_log, "PARTIAL -> %s (missing track(s) %s)" % (dest_rel, ", ".join(map(str, unreadable))))
+    if unreadable or notread:
+        log(disc_log, "PARTIAL -> %s (missing track(s) %s)" % (dest_rel, ", ".join(map(str, sorted(unreadable + notread)))))
         return "partial"
     log(disc_log, "done -> %s" % dest_rel)
     return "done" if rel and rel["exact"] and not weak else "review"
@@ -943,7 +948,7 @@ def find_data_match(c, dev, kind, vol):
         if r.returncode == 0 and len(r.stdout) == 2 * bs: head = r.stdout
     except Exception:
         pass
-    rows = c.execute("SELECT * FROM discs WHERE kind=? AND state IN ('error','partial','needs-makemkv','review','done') "
+    rows = c.execute("SELECT * FROM discs WHERE kind=? AND state IN ('error','partial','needs-makemkv','review','done','rejected') "
                      "ORDER BY inserted", (kind,)).fetchall()
     try: names = os.listdir(IMAGES)
     except OSError: names = []
@@ -960,7 +965,7 @@ def find_data_match(c, dev, kind, vol):
         if same is None:
             same = (row["volume"] or "") == (vol or "") and row["state"] in ("error", "partial", "needs-makemkv")
         if same:
-            done = partialdisc.summary(mapf, size)["unread"] == 0 and row["state"] in ("review", "done")
+            done = row["state"] == "rejected" or (partialdisc.summary(mapf, size)["unread"] == 0 and row["state"] in ("review", "done"))
             return row, done
     return None, False
 
@@ -1025,11 +1030,14 @@ def recheck_known_data(c, row):
     disc_id = row["id"]
     ddir = os.path.join(SYSTEM, "discs", disc_id); os.makedirs(ddir, exist_ok=True)
     disc_log = os.path.join(ddir, "rip.log")
-    log(disc_log, "re-inserted %s, already fully imaged (%s) — not reading it again" % (disc_id, row["image"]))
+    aside = row["state"] == "rejected"
+    log(disc_log, ("re-inserted %s, which you set aside — not reading it again (bring it back in Decisions to read it)" % disc_id) if aside
+                  else "re-inserted %s, already fully copied (%s) — not reading it again" % (disc_id, row["image"]))
     archiver.audit_file("disc-inserted", source=disc_id, kind=row["kind"], volume=row["volume"], media="recheck", src_drive=DRIVE_NAME)
     ej = eject_disc()
     set_status(state="idle", disc=None, last=disc_id, last_result="already archived", ejected=ej, pct=None, step=None,
-               note="%s is already fully copied — nothing to do. %s" % (disc_id, "Ejected; insert the next disc." if ej else "Take it out, then insert the next disc."))
+               note="%s %s — nothing to do. %s" % (disc_id, "was set aside earlier" if aside else "is already fully copied",
+                                                  "Ejected; insert the next disc." if ej else "Take it out, then insert the next disc."))
     notify_done(disc_id, "already archived", row)
     return disc_id, "already archived"
 
@@ -1511,8 +1519,6 @@ def cmd_tracks(disc_id, spec_path, cover=None):
 
 # ---------------------------------------------------------------- main loop
 def process(c, st):
-    global skip_track, abort_disc
-    skip_track = abort_disc = False
     dev, media = st["dev"], st["media"]
     set_status(state="identifying", disc=None, track=None, tracks=None, pct=None, step=None, note="Reading the disc to see what it is…")
     kind, mps, vol = classify(dev, media)
@@ -1552,6 +1558,10 @@ def process(c, st):
         if row and finished:
             return recheck_known_data(c, row)
         prev = row
+    if kind == "video-dvd" and vol and vol.lower() not in ("untitled", "dvd_video", "dvd", "new volume"):
+        seen = c.execute("SELECT * FROM discs WHERE volume=? AND kind=? AND state IN ('done','review','rejected') ORDER BY inserted LIMIT 1",
+                         (vol, kind)).fetchone()
+        if seen: return recheck_known_data(c, seen)       # already backed up (or set aside): don't read it again
     if not prev and kind != "audio-cd" and vol and vol.lower() not in ("untitled", "cdrom", "cd_rom", "dvd_video", "dvd", "new volume", "audio cd"):
         prev = c.execute("SELECT id FROM discs WHERE volume=? AND kind=? AND state IN ('needs-makemkv','error','partial') "
                          "ORDER BY inserted LIMIT 1", (vol, kind)).fetchone()
@@ -1584,8 +1594,8 @@ def process(c, st):
             log(disc_log, "%s: catalogued only. Blu-ray ripping needs MakeMKV (not installed yet)." % kind)
             result = "needs-makemkv"
     except Exception as e:
-        if stop:
-            return stopped_mid_disc(c, disc_id, kind, vol, bool(prev), disc_log)
+        if stop or abort_disc:
+            return stopped_mid_disc(c, disc_id, kind, vol, bool(prev), disc_log, eject_dev=dev if abort_disc and not stop else None)
         log(disc_log, "ERROR: %s" % e)
         result = "error"
         c.execute("UPDATE discs SET notes=? WHERE id=?", (str(e)[:500], disc_id))
@@ -1602,28 +1612,47 @@ def process(c, st):
     return disc_id, result
 
 
-def stopped_mid_disc(c, disc_id, kind, vol, known, disc_log):
+def _read_something(c, disc_id, kind):
+    """Did this disc give us anything yet (tracks, a disc-image map, a DVD backup)?"""
+    row = c.execute("SELECT dest FROM discs WHERE id=?", (disc_id,)).fetchone()
+    if kind == "audio-cd":
+        for d in (os.path.join(SYSTEM, "staging", disc_id), os.path.join(ARCHIVE, row["dest"]) if row and row["dest"] else None):
+            if d and os.path.isdir(d) and any(f.endswith(".flac") for f in os.listdir(d)): return True
+        return False
+    names = os.listdir(IMAGES) if os.path.isdir(IMAGES) else []
+    if kind == "video-dvd":
+        return any(n.startswith(disc_id + " - ") and os.path.isdir(os.path.join(IMAGES, n)) and tree_size(os.path.join(IMAGES, n)) for n in names)
+    return any(n.endswith(".map") and (n.startswith(disc_id + " - ") or n == disc_id + ".map") for n in names)
+
+
+def stopped_mid_disc(c, disc_id, kind, vol, known, disc_log, eject_dev=None):
     """The station was turned off while a disc was being read. That's not a failure and the disc stays in the drive:
     what was read is kept and the read carries on when the station starts again (or the disc is re-inserted).
     A disc it had only just started on, with nothing read yet, gives its new number back (marked void, not deleted)."""
-    row = c.execute("SELECT * FROM discs WHERE id=?", (disc_id,)).fetchone()
-    read = bool(row["mb_discid"]) if kind == "audio-cd" else any(
-        n.endswith(".map") and (n.startswith(disc_id + " - ") or n == disc_id + ".map") for n in (os.listdir(IMAGES) if os.path.isdir(IMAGES) else []))
+    read = _read_something(c, disc_id, kind)
     now = dt.datetime.now().isoformat(timespec="seconds")
+    by_you = eject_dev is not None
+    ej = eject_disc(eject_dev) if by_you else False
     if not read and not known:
         c.execute("UPDATE discs SET state='void', notes=?, finished=? WHERE id=?",
-                  ("The station was stopped before this disc was read — number not used", now, disc_id))
-        log(disc_log, "station stopped before the disc was read — %s not used" % disc_id)
-        result, note = "void", "Stopped before the disc was read — nothing copied. It's read when the station starts again."
+                  ("Stopped before this disc was read — number not used", now, disc_id))
+        log(disc_log, "%s before the disc was read — %s not used" % ("stopped by you" if by_you else "station stopped", disc_id))
+        result, note = "void", ("Stopped before the disc was read — nothing copied." if by_you
+                                else "Stopped before the disc was read — nothing copied. It's read when the station starts again.")
     else:
         c.execute("UPDATE discs SET state='partial', notes=?, finished=? WHERE id=?",
-                  ("Stopped part-way (the station was turned off). What was read is kept; start the station or re-insert "
-                   "the disc to read the rest.", now, disc_id))
-        log(disc_log, "station stopped — keeping what was read; the rest is read next time (disc left in the drive)")
-        result, note = "partial", "%s stopped part-way — what was read is kept. It carries on when the station starts again." % disc_id
+                  (("Stopped part-way by you. What was read is kept; put the disc back in to read the rest." if by_you else
+                    "Stopped part-way (the station was turned off). What was read is kept; start the station or re-insert "
+                    "the disc to read the rest."), now, disc_id))
+        log(disc_log, "stopped by you — keeping what was read; put it back in to read the rest" if by_you else
+                      "station stopped — keeping what was read; the rest is read next time (disc left in the drive)")
+        result, note = "partial", ("%s stopped part-way — what was read is kept. Put it back in later to read the rest." % disc_id if by_you
+                                   else "%s stopped part-way — what was read is kept. It carries on when the station starts again." % disc_id)
     c.commit()
-    archiver.audit_file("disc-stopped", source=disc_id, kind=kind, result=result, volume=vol, by="station stopped")
-    set_status(disc=None, last=disc_id if result != "void" else None, last_result=result, ejected=False, pct=None, step=None, note=note)
+    archiver.audit_file("disc-stopped", source=disc_id, kind=kind, result=result, volume=vol, by="you (Stop & eject)" if by_you else "station stopped")
+    st = dict(disc=None, last=disc_id if result != "void" else None, last_result=result, ejected=ej, pct=None, step=None, note=note)
+    if by_you: st["state"] = "idle"        # Stop & eject: the station carries on with the next disc
+    set_status(**st)
     return disc_id, result
 
 
@@ -1733,7 +1762,7 @@ def recover_interrupted(c):
     file them as part-read so they don't sit at "working" forever. Nothing is deleted; re-inserting carries on."""
     for row in c.execute("SELECT id, kind FROM discs WHERE state='working'").fetchall():
         did, note, state = row["id"], None, "error"
-        maps = sorted(n for n in os.listdir(IMAGES) if n.endswith(".map") and n.startswith(did + " - ")) if os.path.isdir(IMAGES) else []
+        maps = sorted(n for n in os.listdir(IMAGES) if n.endswith(".map") and (n.startswith(did + " - ") or n == did + ".map")) if os.path.isdir(IMAGES) else []
         if (row["kind"] or "").startswith("data") and maps:
             try:
                 mapf = os.path.join(IMAGES, maps[-1]); pr = partialdisc.summary(mapf, partialdisc.map_size(mapf))
@@ -1788,6 +1817,7 @@ def main_loop(once=False, reload=False):
             if not st["present"]:
                 set_status(state="no-drive", note="No optical drive connected")
             elif st["media"] and st["dev"] and st["dev"] != busy_dev:
+                globals()["skip_track"] = globals()["abort_disc"] = False
                 set_status(state="identifying", disc=None, kind=None, volume=None, track=None, tracks=None, pct=None, step=None, ejected=None,
                            last=None, last_result=None, note="New disc in the drive — reading it to see what it is…")
                 time.sleep(4)  # let macOS finish mounting
