@@ -809,7 +809,7 @@ def image_data(c, disc_id, dev, vol, disc_log):
     last_new = time.time(); last_mtime = None
     while p.poll() is None:
         if stop:
-            stop_reader(p, disc_log, dev)       # no SIGKILL: ddrescue saves its map when it stops
+            stop_reader(p, disc_log, dev, kill_after=30)   # SIGTERM first: ddrescue saves its map when it stops
             raise RuntimeError("stopped by user (ddrescue map kept; can resume)")
         try:
             mt = os.path.getmtime(target)
@@ -1006,7 +1006,10 @@ def cmd_finish(disc_id):
 
 def eject_disc(dev=None):
     """drutil first; if the drive is still busy, macOS's own eject. Neither can interrupt a drive that is
-    retrying a bad spot, so we give each a bounded time and never hang the station on it."""
+    retrying a bad spot, so we give each a bounded time and never hang the station on it.
+    A disc that's already out (or was swapped for another) is left alone: an eject is never sent late."""
+    st = drive_state()
+    if not st["media"] or (dev and st["dev"] and st["dev"] != dev): return False
     try:
         if run(["drutil", "eject"], timeout=60).returncode == 0: return True
     except subprocess.TimeoutExpired:
@@ -1533,6 +1536,16 @@ def process(c, st):
             if not prev:   # last audio CD failed before its TOC could be read: assume it's this one again
                 prev = c.execute("SELECT id FROM discs WHERE kind='audio-cd' AND state='error' AND mb_discid IS NULL "
                                  "AND id=(SELECT id FROM discs WHERE state!='void' ORDER BY inserted DESC LIMIT 1)").fetchone()
+        elif stop:
+            return None, "stopped"
+        else:              # no track list: don't give it a number or eject it; the drive (or Music) was busy
+            why = LAST_TOC_ERR
+            print("could not read the track list of the CD in the drive: %s" % why, flush=True)
+            set_status(state="idle", disc=None, kind=None, pct=None, step=None, last=None, last_result=None,
+                       note="Couldn't read this CD's track list — the drive%s didn't answer. Nothing was copied and no "
+                            "number was used. Take it out and put it back in to try again (clean it if it keeps happening)."
+                            % (" (or another app holding it)" if "busy" in why.lower() else ""))
+            return None, "no-toc"
     if kind.startswith("data") and not prev:
         set_status(step="Checking whether this disc was read before…")
         row, finished = find_data_match(c, dev, kind, vol)
@@ -1571,6 +1584,8 @@ def process(c, st):
             log(disc_log, "%s: catalogued only. Blu-ray ripping needs MakeMKV (not installed yet)." % kind)
             result = "needs-makemkv"
     except Exception as e:
+        if stop:
+            return stopped_mid_disc(c, disc_id, kind, vol, bool(prev), disc_log)
         log(disc_log, "ERROR: %s" % e)
         result = "error"
         c.execute("UPDATE discs SET notes=? WHERE id=?", (str(e)[:500], disc_id))
@@ -1584,6 +1599,31 @@ def process(c, st):
     set_status(state="idle", last=disc_id, last_result=result, pct=None, step=None,
                note="%s finished: %s. Write %s on the sleeve, then insert the next disc." % (disc_id, result, disc_id))
     notify_done(disc_id, result, row)
+    return disc_id, result
+
+
+def stopped_mid_disc(c, disc_id, kind, vol, known, disc_log):
+    """The station was turned off while a disc was being read. That's not a failure and the disc stays in the drive:
+    what was read is kept and the read carries on when the station starts again (or the disc is re-inserted).
+    A disc it had only just started on, with nothing read yet, gives its new number back (marked void, not deleted)."""
+    row = c.execute("SELECT * FROM discs WHERE id=?", (disc_id,)).fetchone()
+    read = bool(row["mb_discid"]) if kind == "audio-cd" else any(
+        n.endswith(".map") and (n.startswith(disc_id + " - ") or n == disc_id + ".map") for n in (os.listdir(IMAGES) if os.path.isdir(IMAGES) else []))
+    now = dt.datetime.now().isoformat(timespec="seconds")
+    if not read and not known:
+        c.execute("UPDATE discs SET state='void', notes=?, finished=? WHERE id=?",
+                  ("The station was stopped before this disc was read — number not used", now, disc_id))
+        log(disc_log, "station stopped before the disc was read — %s not used" % disc_id)
+        result, note = "void", "Stopped before the disc was read — nothing copied. It's read when the station starts again."
+    else:
+        c.execute("UPDATE discs SET state='partial', notes=?, finished=? WHERE id=?",
+                  ("Stopped part-way (the station was turned off). What was read is kept; start the station or re-insert "
+                   "the disc to read the rest.", now, disc_id))
+        log(disc_log, "station stopped — keeping what was read; the rest is read next time (disc left in the drive)")
+        result, note = "partial", "%s stopped part-way — what was read is kept. It carries on when the station starts again." % disc_id
+    c.commit()
+    archiver.audit_file("disc-stopped", source=disc_id, kind=kind, result=result, volume=vol, by="station stopped")
+    set_status(last=disc_id if result != "void" else None, last_result=result, pct=None, step=None, note=note)
     return disc_id, result
 
 
@@ -1709,6 +1749,10 @@ def main_loop(once=False):
     def _stop(*_):
         global stop
         stop = True
+        try: set_status(stopping=True, step="Stopping the station…",
+                        note="Stopping — the current read ends first (a drive retrying a bad spot can take a minute or two). "
+                             "Everything read so far is kept; the disc can stay in the drive.")
+        except Exception: pass
     signal.signal(signal.SIGTERM, _stop); signal.signal(signal.SIGINT, _stop)
     global DRIVE_NAME, ARCH_VI
     _lines = drutil_status()[0].split("\n")
@@ -1718,7 +1762,7 @@ def main_loop(once=False):
     with open(PID, "w") as f: f.write(str(os.getpid()))
     busy_dev = None
     try:
-        set_status(state="starting", note="Opening catalog…", pct=None, running=True)
+        set_status(state="starting", note="Opening catalog…", pct=None, running=True, stopping=False)
         try:
             cd_autoplay_off()
             if quit_music_if_autolaunched(): print("quit Music (it had just opened for a disc)", flush=True)
@@ -1761,7 +1805,7 @@ def main_loop(once=False):
     finally:
         try: cd_autoplay_restore()
         except Exception: pass
-        set_status(state="stopped", running=False, note="Disc station stopped")
+        set_status(state="stopped", running=False, stopping=False, step=None, note="Disc station stopped")
         try: os.remove(PID)
         except OSError: pass
 

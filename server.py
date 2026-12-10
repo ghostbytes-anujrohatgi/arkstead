@@ -653,6 +653,7 @@ DISCS_DB = os.path.join(SYSTEM, "discs.db")
 def dq(sql, *p):
     return rodb.rows(DISCS_DB, sql, p, 5)
 disc_proc = {"p": None}
+_eject_busy = threading.Lock()
 
 
 def station_pid():
@@ -1006,8 +1007,13 @@ def api_disc(body):
         with open(os.path.join(SYSTEM, "status", "_disc_cmd.json"), "w") as f:
             json.dump({"cmd": "skip" if act == "skip" else "stop", "ts": time.time()}, f)
         return {"ok": True}
-    if act == "eject":
-        subprocess.run(["drutil", "eject"], capture_output=True, timeout=30)
+    if act == "eject":       # in the background: a busy drive can take a while, and the page shouldn't hang on it
+        if not _eject_busy.acquire(blocking=False): return {"ok": True, "already": True}
+        def _ej():
+            try: subprocess.run(["drutil", "eject"], capture_output=True, timeout=60)
+            except Exception: pass
+            finally: _eject_busy.release()
+        threading.Thread(target=_ej, daemon=True).start()
         return {"ok": True}
     if act in ("label", "nsfw"):
         did = str(body.get("id", ""))

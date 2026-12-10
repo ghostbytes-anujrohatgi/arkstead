@@ -3754,9 +3754,10 @@ function renderSide(o) {
 }
 
 const RESULT = { done: ["ok", "done"], review: ["warn", "review"], error: ["bad", "error"], working: ["warn", "in progress"],
-  "needs-makemkv": ["warn", "re-insert to rip"], partial: ["warn", "partial — re-insert"], void: ["", "void (duplicate)"] };
+  "needs-makemkv": ["warn", "re-insert to rip"], partial: ["warn", "partial — re-insert"], void: ["", "not used"] };
 function discBanner(st, on, d) {
   const busy = ["ripping", "imaging", "working", "scanning", "starting", "identifying"].includes(st.state);
+  if (on && (st.stopping || (window._discSwitch && window._discSwitch.to === "off"))) return ["busy", "⏳ Stopping the station…", st.note || "The current read ends first. Everything read so far is kept."];
   if (on && st.state === "identifying") return ["busy", "⏳ Identifying the disc you just put in…", st.note || "If it's one that stopped part-way before, it picks up where it left off."];
   const pct = st.pct != null ? ` · ${st.pct.toFixed(0)}%` : "";
   if (!on) return ["", "Station is off.", "Press Start station, then insert a disc."];
@@ -3790,7 +3791,12 @@ function renderDiscs(d) {
   $("#discAbort").hidden = !ripping;
   $("#discEject").hidden = ripping;
   if (ripping) { const sk = st.track ? `Skip track <span class="tnum">${esc(st.track)}</span>` : "Skip this track"; if ($("#discSkip").dataset.h !== sk) { $("#discSkip").innerHTML = sk; $("#discSkip").dataset.h = sk; } }
-  $("#discToggle").textContent = on ? "Stop station" : "Start station";
+  const sw = window._discSwitch;
+  if (sw && ((sw.to === "off" && !on) || (sw.to === "on" && on) || Date.now() - sw.at > 600000)) window._discSwitch = null;
+  const stopping = on && (st.stopping || (window._discSwitch && window._discSwitch.to === "off"));
+  const starting = !on && window._discSwitch && window._discSwitch.to === "on";
+  $("#discToggle").textContent = stopping ? "Stopping…" : starting ? "Starting…" : on ? "Stop station" : "Start station";
+  $("#discToggle").disabled = !!(stopping || starting);
   $("#discToggle").classList.toggle("primary", !on);
   $("#discToggle").dataset.on = on ? "1" : "";
   const [bcls, btxt, bsub] = discBanner(st, on, d);
@@ -4378,9 +4384,12 @@ document.addEventListener("click", async e => {
 });
 $("#discToggle").onclick = async e => {
   const on = e.target.dataset.on === "1";
-  if (on && !await ask("Stop the disc station? A rip in progress will be stopped and can be redone.")) return;
-  try { await post("/api/disc", { action: on ? "stop" : "start" }); } catch (err) { alert(err.message); }
-  setTimeout(refresh, 800);
+  if (on && !await ask("Stop the disc station?\n\nA disc being read stops part-way and stays in the drive. Everything read so far is kept, and it carries on when you start the station again.")) return;
+  window._discSwitch = { to: on ? "off" : "on", at: Date.now() };
+  e.target.disabled = true; e.target.textContent = on ? "Stopping…" : "Starting…";
+  try { await post("/api/disc", { action: on ? "stop" : "start" }); toast(on ? "Stopping the station — the current read ends first" : "Starting the station"); }
+  catch (err) { window._discSwitch = null; e.target.disabled = false; alert(err.message); }
+  for (const ms of [600, 1500, 3000]) setTimeout(refresh, ms);
 };
 /* Settings › Appearance */
 (function () {
@@ -4433,7 +4442,9 @@ document.addEventListener("click", async e => {
   try { await post("/api/disc", { action: "finish", id }); toast(`${id}: checking and cataloguing what was read — this takes a minute`); setTimeout(refresh, 4000); }
   catch (err) { alert(err.message); b.disabled = false; b.textContent = "List the files that were read"; }
 });
-$("#discEject").onclick = () => post("/api/disc", { action: "eject" }).then(refresh).catch(err => alert(err.message));
+$("#discEject").onclick = e => { const b = e.currentTarget; b.disabled = true; b.textContent = "Ejecting…";
+  post("/api/disc", { action: "eject" }).then(() => toast("Ejecting — a busy drive can take a few seconds")).catch(err => alert(err.message))
+    .finally(() => setTimeout(() => { b.disabled = false; b.textContent = "Eject"; refresh(); }, 4000)); };
 document.addEventListener("change", e => {
   if (e.target.classList.contains("nsfwBox"))
     post("/api/disc", { action: "nsfw", id: e.target.dataset.id, nsfw: e.target.checked }).catch(err => alert(err.message));
@@ -10915,7 +10926,7 @@ function secsSince(t) { const v = t ? (Date.now() - new Date(t).getTime()) / 100
 function elapsed(t) { const s = secsSince(t); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`; }
 function imgProgHtml(im, busy) {
   if (!im) return busy ? `<div class="small muted" style="margin-top:8px">Starting to read the disc…</div>` : "";
-  const mb = n => n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : Math.round(n / 1e6) + " MB";
+  const mb = n => n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : n >= 1e6 ? Math.round(n / 1e6) + " MB" : n > 0 ? Math.max(1, Math.round(n / 1e3)) + " KB" : "0 MB";
   const ago = s => s < 90 ? `${s} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
   const badPct = im.size ? 100 * im.bad / im.size : 0;
   let note = "";
@@ -10923,10 +10934,10 @@ function imgProgHtml(im, busy) {
       <small>Common with older burned discs (DVD±R). The drive's own retries can take several minutes per bad patch; after that, the bad patch is marked and reading carries on past it, then comes back to retry. Nothing is lost by waiting.
       ${window._stuckMin ? `After ${window._stuckMin} min with no new data the station gives up on its own, keeps and catalogues what was read, and ejects (setting at the top). ` : ""}Or now: <b>Stop &amp; eject</b> keeps everything read so far — clean the disc, re-insert it, and only the missing parts are read.</small></div>`;
   return `<div style="margin-top:10px">
-      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap" class="small"><span><b>${esc(im.phase)}</b> · ${mb(im.rescued)} of ${mb(im.size)} read</span><span><b>${im.pct}%</b></span></div>
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap" class="small"><span><b>${busy ? esc(im.phase) : im.pct >= 100 ? "Read" : "Read so far"}</b> · ${mb(im.rescued)} of ${mb(im.size)}${busy ? " read" : ""}</span><span><b>${im.pct}%</b></span></div>
       <div class="bar" role="progressbar" aria-valuenow="${im.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Disc image read" style="margin-top:6px;position:relative">
         <i style="width:${im.pct}%"></i>${badPct ? `<i style="position:absolute;left:${im.pct}%;width:${Math.max(0.6, badPct)}%;background:var(--bad)"></i>` : ""}</div>
-      <div class="small muted" style="margin-top:6px">${im.bad ? `<span style="color:var(--bad)">${mb(im.bad)} unreadable so far in ${im.bad_areas} spot${im.bad_areas === 1 ? "" : "s"}</span> · ` : "No read errors so far · "}${mb(im.untried)} not read yet · reading at ${mb(im.pos)}${busy && im.rate ? ` · <b>${(im.rate / 1e6).toFixed(1)} MB/s</b>${im.eta_s ? `, about ${ago(im.eta_s)} left` : ""}` : ""}${busy ? ` · last new data ${ago(im.stalled_s)} ago` : ""}</div>
+      <div class="small muted" style="margin-top:6px">${im.bad ? `<span style="color:var(--bad)">${mb(im.bad)} unreadable${busy ? " so far" : ""} in ${im.bad_areas} spot${im.bad_areas === 1 ? "" : "s"}</span> · ` : busy ? "No read errors so far · " : ""}${mb(im.untried)} not read yet${busy ? ` · reading at ${mb(im.pos)}` : im.untried ? " · put the disc back in (or start the station with it in the drive) to read the rest" : ""}${busy && im.rate ? ` · <b>${(im.rate / 1e6).toFixed(1)} MB/s</b>${im.eta_s ? `, about ${ago(im.eta_s)} left` : ""}` : ""}${busy ? ` · last new data ${ago(im.stalled_s)} ago` : ""}</div>
       ${note}</div>`;
 }
 // one ⋯ menu per disc, same on Disc station and History: label, NSFW, name, log, image, reject
