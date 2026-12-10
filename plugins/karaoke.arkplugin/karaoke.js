@@ -326,6 +326,7 @@ function scoreNote(g, i) {
   const pts = hit ? Math.round(100 * (1 + Math.min(r.streak, 20) / 20) * (h / cnt)) : 0;
   r.pts += pts;
   r.marks[i] = { hit, h, n: cnt, v, on, pts };
+  if (typeof fxNote === "function" && !r.replaying) fxNote(g, hit, pts, r.streak, h, cnt);
 }
 function scoreFrame() {
   if (!tune || !S.score) return;
@@ -438,7 +439,7 @@ function drawCards() {
       c.stroke();
     }
     const s = stats(g.run.marks);
-    ref.pts.textContent = g.run.pts.toLocaleString();
+    ref.pts.textContent = typeof fxCount === "function" ? fxCount(g, g.run.pts) : g.run.pts.toLocaleString();
     ref.st[0].textContent = pct(s.pitch); ref.st[1].textContent = ms(s.timing);
     ref.sk.className = "sk" + (s.last && !s.last.hit ? " miss" : g.run.streak >= 5 ? " hot" : "");
     ref.sk.textContent = !s.last ? "" : s.last.hit ? `Streak ×${g.run.streak}` : "Missed";
@@ -489,6 +490,7 @@ function showResults(res) {
       <span style="flex:1"></span><span>Every run is kept in Karaoke's own folder (Runs), to practise against later.</span></div>`;
   box.hidden = false;
   requestAnimationFrame(() => res.rows.forEach((r, i) => { drawFull(box.querySelector(`[data-full="${i}"]`), res, r); drawMini(box.querySelector(`[data-mini="${i}"]`), res, r); }));
+  if (typeof fxResults === "function") fxResults(res);
 }
 function spanOf(res) { const a = res.notes[0] ? res.notes[0].a - 1 : 0, b = res.notes.length ? res.notes[res.notes.length - 1].b + 1 : 1; return [a, b]; }
 function drawFull(cv, res, r) {
@@ -743,14 +745,16 @@ async function loadPick() {
     b.append(t, sub); list.append(b);
   });
 }
+let pickHook = null;                     // set while the list picks a song for the guests' queue (party.js)
 $("#pickList").onclick = e => {
   const b = e.target.closest(".row"); if (!b) return;
-  const i = +b.dataset.i, paths = pickRows.slice(i, i + 200).map(s => s.path);     // then carries on down the list
+  if (pickHook) { const h = pickHook; pickHook = null; closePick(); h(pickRows[+b.dataset.i]); return; }
+  const i = +b.dataset.i, paths = pickRows.slice(i, partyWants() ? i + 1 : i + 200).map(s => s.path);     // then carries on down the list (with guests, the queue does)
   holdNext = false;
   ark.player.playSongs(paths, 0).then(closePick).catch(er => ark.toast(er.message));
 };
 function openPick() { closePop(); $("#pick").hidden = false; wake(); loadPick(); setTimeout(() => $("#pickQ").focus(), 30); }
-function closePick() { $("#pick").hidden = true; }
+function closePick() { $("#pick").hidden = true; pickHook = null; }
 $("#pickClose").onclick = closePick;
 $("#pickQ").oninput = () => { clearTimeout(pickT); pickT = setTimeout(loadPick, 220); };
 
@@ -760,6 +764,7 @@ ark.player.onTime(x => { setTime(x.t, x.playing); playIcon(); });
 ark.player.onState(x => {
   setTime(now(), x.playing); playIcon(); wake();
   if (x.ended && scoredAny() && finish(true)) holdNext = true;          // results, and the next song waits
+  if (x.ended) partyEnded();                                             // guests' queue: the next queued song
 });
 (async () => {
   try {

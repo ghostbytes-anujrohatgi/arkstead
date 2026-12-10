@@ -74,6 +74,22 @@
       onFrame: fn => on("mic", fn),            // ~40 a second per open mic: {id, t (song seconds or null), playing, rate, wave: Float32Array, spec: Uint8Array}
       onGone: fn => on("micgone", fn),         // {id}: unplugged or switched off
     },
+    // Show on TV ("tv"): the song that's playing, with its lyrics, on a TV on the home network. Arkstead's own player
+    // keeps going here, muted, following the TV, so ark.player, onTime and the mics stay in step with what the TV plays.
+    tv: {
+      screens: (fresh = false) => call("tv", { do: "screens", fresh }),   // {screens: [{kind: "airplay"|"cast"|"dlna", id, name, model, needs_pair}], notes}
+      start: target => call("tv", { do: "start", target }),            // target {kind, id} or {kind: "browser"} or {kind: "phone"} (this device's AirPlay)
+      stop: () => call("tv", { do: "stop" }),
+      state: () => call("tv", { do: "state" }),                       // {on, target, song, ready, error, ...}
+      pair: (id, pin) => call("tv", { do: "pair", id, pin }),         // Apple TVs that ask: first without pin (the TV shows one), then with it
+      live: data => call("tv", { do: "live", data }),                 // scores for the TV page: {singers: [{name, color, score, streak, level}]}
+      onState: fn => on("tv", fn),                                      // the TV session changed (started, ready, error, stopped)
+    },
+    // Guests' song queue ("guests"): guests join from their phones with a QR code; the host runs the queue here.
+    party: {
+      view: (since, wait) => call("party", { do: "view", since, wait }),   // {on, rev, queue, now, settings, join: {url, short, qr_svg}, guests}
+      act: (action, args) => call("party", { do: "act", action, args }),   // guests-start, guests-end, next, skip, up, down, move, remove, add, settings
+    },
     toast: text => call("toast", { text }),
     confirm: (msg, ok) => call("confirm", { msg, ok }),
     openSearch: q => call("openSearch", { q }),

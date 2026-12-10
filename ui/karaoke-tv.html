@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Karaoke on TV</title>
+<style>
+:root{--bg:#07080c;--gold:#ffd166;--dim:rgba(255,255,255,.4);--mid:rgba(255,255,255,.7);--move:.45s}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:rgba(255,255,255,.94);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#head{position:fixed;left:3vw;top:3vh;font-size:2.2vh;color:rgba(255,255,255,.55)}
+#scores{position:fixed;left:3vw;top:7vh;display:flex;gap:1vw;flex-wrap:wrap}
+.sc{padding:.6vh 1vw;border-radius:1vh;background:#11131a;border:1px solid;font-size:2vh;display:flex;align-items:center;gap:.6vw}
+.sc i{width:1.2vh;height:1.2vh;border-radius:50%}
+.sc b{font-variant-numeric:tabular-nums}
+.sc .lv{width:5vw;height:.8vh;border-radius:.4vh;background:rgba(255,255,255,.12);overflow:hidden}
+.sc .lv u{display:block;height:100%;width:0;transition:width .12s}
+#lyr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.6vh;padding:0 6vw;text-align:center}
+.l{font-size:4.6vh;color:var(--dim);transition:color var(--move),font-size var(--move)}
+.l.cur{font-size:7.4vh;font-weight:700;color:rgba(255,255,255,.94);
+  background:linear-gradient(90deg,var(--gold) var(--w,0%),rgba(255,255,255,.94) var(--w,0%));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.l.n1{font-size:5vh;color:var(--mid)}
+.big{font-size:8vh;font-weight:700}
+#ov{position:fixed;right:2vw;bottom:3vh;width:min(30vw,440px);border-radius:1.6vh;background:rgba(15,17,24,.88);border:1px solid rgba(255,255,255,.12);padding:1.6vh;display:flex;gap:1.4vw;align-items:flex-start}
+#ov .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:.6vh;font-size:1.9vh;color:var(--mid)}
+#ov .t b{font-size:2.3vh;color:#fff}
+#ov .t .k{font-size:1.5vh;color:var(--gold);font-weight:700;letter-spacing:.04em}
+#ov svg{width:12vh;height:12vh;background:#fff;border-radius:1vh;padding:.8vh;flex:none}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:rgba(7,8,12,.92);z-index:5}
+#start button{font:inherit;font-size:3vh;padding:2vh 4vw;border-radius:1.2vh;border:2px solid var(--gold);background:transparent;color:#fff}
+#start p{color:var(--mid);font-size:2.2vh;text-align:center}
+#gone{position:fixed;inset:0;display:none;place-items:center;text-align:center;color:var(--mid);font-size:3vh;padding:6vw}
+@media (prefers-reduced-motion:reduce){:root{--move:0s}}
+.sc.bump{animation:bump .35s cubic-bezier(.2,1.8,.4,1)}
+@keyframes bump{0%{transform:scale(1.12)}100%{transform:none}}
+.sc.hot{box-shadow:0 0 18px var(--c)}
+.mile{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.6vh;pointer-events:none;z-index:9;animation:mile 1.8s cubic-bezier(.2,1.4,.4,1) forwards}
+.mile b{font:900 13vh/1 system-ui;color:var(--c);text-shadow:0 0 4vh var(--c)}
+.mile span{font:800 3.2vh/1 system-ui;color:#fff;text-transform:uppercase;letter-spacing:.12em}
+@keyframes mile{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(-8deg)}22%{opacity:1;transform:translate(-50%,-50%) scale(1.08) rotate(2deg)}35%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%) scale(1.15)}}
+@media (prefers-reduced-motion: reduce){.mile{animation:none;opacity:.95}}
+</style>
+</head>
+<body>
+<div id="head"></div>
+<div id="scores" aria-live="off"></div>
+<div id="lyr" aria-live="polite"></div>
+<div id="ov" hidden></div>
+<div id="start"><div><p>Karaoke from Arkstead. The phone is the remote.</p><button id="go" autofocus>Start the sound</button><p>TVs only play sound after a button press.</p></div></div>
+<div id="gone"></div>
+<audio id="au" preload="auto"></audio>
+<script>
+"use strict";
+const tok = location.pathname.split("/")[2], au = document.getElementById("au");
+let S = null, n = -1, seq = -1, L = [], off = 0, clockSkew = 0, started = false;
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+$("#go").onclick = () => { started = true; $("#start").remove(); au.play().catch(() => {}); au.pause(); apply(true); };
+async function pull() {
+  try {
+    const r = await fetch(`/tv/${tok}/state`, { cache: "no-store" });
+    if (r.status === 410) return gone((await r.json()).error);
+    S = await r.json();
+    clockSkew = S.now * 1000 - Date.now();
+    if (S.n !== n) newSong();
+    if (S.remote && S.remote.seq !== seq) { seq = S.remote.seq; apply(); }
+    live(S.live);
+  } catch (e) {}
+}
+function gone(msg) { const g = $("#gone"); g.style.display = "grid"; g.textContent = msg || "This TV link has ended."; au.pause(); clearInterval(pullT); clearInterval(tickT); }
+function newSong() {
+  n = S.n; L = ((S.lyrics && S.lyrics.lines) || []).filter(x => x[0] != null).map(x => ({ t: x[0], s: x[1] || "", w: x[2] }));
+  off = ((S.lyrics && S.lyrics.offset) || 0) / 1000;
+  $("#head").textContent = S.song ? `${S.song.title}${S.song.artist ? " · " + S.song.artist : ""}` : "";
+  au.src = `/tv/${tok}/audio?n=${n}`; seq = -1;
+  draw(-1, 0, true);
+}
+function apply() {
+  if (!started || !S || !S.remote) return;
+  const r = S.remote, lag = r.playing ? Math.max(0, (Date.now() + clockSkew) / 1000 - r.at) : 0;
+  const want = r.t + lag;
+  if (Math.abs(au.currentTime - want) > 0.4) { try { au.currentTime = want; } catch (e) {} }
+  if (r.playing && au.paused) au.play().catch(() => {}); else if (!r.playing && !au.paused) au.pause();
+}
+let last = "";
+function draw(i, frac, force) {
+  const key = i + "|" + Math.round(frac * 40);
+  if (key === last && !force) return; last = key;
+  const box = $("#lyr");
+  if (i < 0) {
+    box.innerHTML = S && S.song ? `<div class="big">${esc(S.song.title)}</div><div class="l n1">${esc(S.song.artist)}</div>${L[0] ? `<div class="l">${esc(L[0].s)}</div>` : ""}` : `<div class="l n1">Waiting for a song…</div>`;
+    return;
+  }
+  const row = (k, cls) => L[k] ? `<div class="l ${cls}"${cls === "cur" ? ` style="--w:${(frac * 100).toFixed(1)}%"` : ""}>${esc(L[k].s || "♪")}</div>` : "";
+  box.innerHTML = row(i - 1, "") + row(i, "cur") + row(i + 1, "n1") + row(i + 2, "");
+}
+function frame() {
+  if (L.length) {
+    const t = au.currentTime + off;
+    let i = -1; for (let k = 0; k < L.length; k++) { if (L[k].t <= t) i = k; else break; }
+    let frac = 0;
+    if (i >= 0) {
+      const l = L[i], nx = L[i + 1] ? L[i + 1].t : l.t + 8;
+      if (l.w && l.w.length) { let pos = 0, done = 0; for (const [wt, w] of l.w) { const k = l.s.indexOf(w, pos); pos = (k >= 0 ? k : pos) + w.length; if (wt <= t) done = pos; } frac = done / Math.max(1, l.s.length); }
+      else { const wd = Math.max(0.8, Math.min(nx - l.t - 0.15, Math.max(1.5, l.s.length * 0.085))); frac = Math.min(1, (t - l.t) / wd); }
+    }
+    draw(i, frac);
+  }
+  requestAnimationFrame(frame);
+}
+const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches, MILES = [5, 10, 20, 30, 50, 75, 100];
+const shown = new Map(), lastStreak = new Map();
+function callout(g) {                   // a big "×10 Unstoppable!" in the singer's colour
+  const d = document.createElement("div"); d.className = "mile"; d.style.setProperty("--c", g.color);
+  d.innerHTML = `<b>×${g.streak}</b><span>${esc(g.name)} · ${g.streak >= 20 ? "on fire!" : g.streak >= 10 ? "unstoppable!" : "nice streak!"}</span>`;
+  document.body.appendChild(d); setTimeout(() => d.remove(), 1800);
+}
+function live(d) {
+  const sc = $("#scores");
+  const singers = (d && d.singers) || [];
+  singers.forEach(g => {
+    const was = lastStreak.get(g.name) || 0;
+    if (g.streak > was && MILES.includes(g.streak)) callout(g);
+    g.bump = g.streak > was; lastStreak.set(g.name, g.streak || 0);
+    const cur = shown.get(g.name) || 0, real = Number(g.score || 0);
+    g.show = CALM || real < cur ? real : Math.min(real, cur + Math.max(1, Math.ceil((real - cur) * 0.35)));
+    shown.set(g.name, g.show);
+  });
+  sc.innerHTML = singers.map(g => `<div class="sc${g.bump && !CALM ? " bump" : ""}${g.streak >= 10 ? " hot" : ""}" style="border-color:${esc(g.color)}80;--c:${esc(g.color)}"><i style="background:${esc(g.color)}"></i>${esc(g.name)} <b style="color:${esc(g.color)}">${g.show.toLocaleString()}</b>${g.streak > 2 ? ` ×${g.streak}` : ""}<span class="lv"><u style="width:${Math.round(Math.min(1, g.level || 0) * 100)}%;background:${esc(g.color)}"></u></span></div>`).join("");
+  const o = d && d.overlay, ov = $("#ov");
+  if (!o || !(o.next && o.next.length || o.qr)) { ov.hidden = true; return; }
+  ov.hidden = false;
+  const qr = o.qr ? (() => { const m = o.qr.length; let r = ""; o.qr.forEach((row, y) => { for (let x = 0; x < m; x++) if (row[x] === "1") r += `<rect x="${x}" y="${y}" width="1.02" height="1.02"/>`; }); return `<svg viewBox="0 0 ${m} ${m}" aria-label="QR code to join">${r}</svg>`; })() : "";
+  ov.innerHTML = `<div class="t"><span class="k">${o.next && o.next.length ? "UP NEXT" : "SING NEXT"}</span>${(o.next || []).map((x, i) => i ? `<span>${esc(x)}</span>` : `<b>${esc(x)}</b>`).join("") || "<b>Scan to add your song</b>"}${o.join ? `<span style="font-size:1.5vh">${esc(o.join)}</span>` : ""}</div>${qr}`;
+}
+async function tick() {
+  if (!started) return;
+  try { const r = await fetch(`/tv/${tok}/tick`, { method: "POST", headers: { "Content-Type": "application/json", "X-Archive": "1" }, body: JSON.stringify({ t: au.currentTime, playing: !au.paused }) });
+    if (r.status === 410) gone((await r.json()).error); } catch (e) {}
+}
+const pullT = setInterval(pull, 700), tickT = setInterval(tick, 1000);
+pull(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
