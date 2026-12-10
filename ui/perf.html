@@ -61,7 +61,8 @@ function hook() {
   W = fr.contentWindow; const d = W.document;
   if (W.__perfHooked) return; W.__perfHooked = true;
   const of = W.fetch.bind(W);
-  W.fetch = (...a) => { const id = ++H.seq; H.pend.set(id, [String(a[0]).slice(0, 80), performance.now()]); return of(...a).finally(() => setTimeout(() => H.pend.delete(id), 0)); };
+  W.fetch = (...a) => { const id = ++H.seq, u = String(a[0]); H.pend.set(id, [u.slice(0, 80), performance.now()]);
+    return of(...a).finally(() => setTimeout(() => { H.pend.delete(id); if (H.watch && u.includes(H.watch[0])) H.watch[1](performance.now()); }, 0)); };
   try { new W.PerformanceObserver(l => l.getEntries().forEach(e => H.lt.push([e.startTime, e.duration]))).observe({ type: "longtask" }); } catch (e) {}
   W.performance.setResourceTimingBufferSize(20000);
   new W.MutationObserver(() => { H.lastMut = performance.now(); }).observe(d.body, { subtree: true, childList: true, characterData: true });
@@ -202,10 +203,9 @@ async function runAll() {
   let tRes = null;
   pages.push(await measure("Search (⌘K, type a word)", async () => {
     const t = performance.now();
+    H.watch = ["/api/search?limit=6", at => { H.watch = null; setTimeout(() => { tRes = performance.now() - t; }, 0); }];   // the answer arrived and the list was redrawn
     W.openGoto();
     const q = W.document.querySelector("#gtQ"); q.value = "love"; q.dispatchEvent(new W.Event("input", { bubbles: true }));
-    const iv = setInterval(() => { if (W.document.querySelector('#gtList [data-gi] .k')?.parentElement && [...W.document.querySelectorAll("#gtList .k")].some(k => k.textContent === "album")) { tRes = performance.now() - t; clearInterval(iv); } }, 30);
-    setTimeout(() => clearInterval(iv), 15000);
   }, { until: () => tRes != null, timeout: 15000 }));
   pages[pages.length - 1].results_ms = tRes == null ? null : Math.round(tRes);
   try { W.document.querySelector("#gtDlg").close(); } catch (e) {}

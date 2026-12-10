@@ -4462,16 +4462,18 @@ if __name__ == "__main__":
     lan_apply()              # the local network listener, if it's turned on in Settings
     try: media.init()        # new index columns exist before the first search
     except Exception as e: print("index init:", e)
-    media.watcher()          # keeps the search index and auto-updating views current
+    media.watcher(first=90)  # keeps the search index and auto-updating views current (first pass after the pages are warm)
     devices.watcher()        # syncs a device when it's plugged in (if set to)
     mirror.watcher()         # runs a mirror when its drive is plugged in (if set to)
     import mediaservers; mediaservers.watcher()   # asks Jellyfin/Plex to rescan after new rips (if set to)
     import gallery; gallery.warm()                 # makes photo/video previews in the background
     import plugins; plugins.start()                # the server part of every plugin that's turned on
-    def _warm_pages():                             # fill the slow pages' caches right away, so the first visit is quick
-        time.sleep(5)
-        for fn in (lambda: api_overview({}), lambda: uiapi.api_library({}), lambda: uiapi.api_rebuy({}),
-                   lambda: api_review({"fresh": ["1"]}), lambda: api_appdata({})):
+    def _warm_pages():                             # fill the slow pages' caches right away, so the first visit is quick:
+        # open tabs reload themselves after an update and ask for all of these within a second of the restart.
+        # The same cache entries the pages read are filled, one after another (in parallel they fight over the drive).
+        for fn in (lambda: api_overview({}), lambda: GET["/api/library"]({}), lambda: api_review({"fresh": ["1"]}),
+                   lambda: api_jobs({}), lambda: api_discs({}), lambda: api_devices({}), lambda: api_recent({"days": ["30"]}),
+                   lambda: uiapi.api_rebuy({}), lambda: api_appdata({})):
             try: fn()
             except Exception: pass
     threading.Thread(target=_warm_pages, daemon=True).start()
