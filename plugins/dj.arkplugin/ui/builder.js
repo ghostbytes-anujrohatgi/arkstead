@@ -280,7 +280,7 @@ renderVals() {
     const canSz = edit && x.uid === sel && !x.lock && !(inStrip && inStrip.lock);
     m.szShow = canSz ? 'flex' : 'none'; m.szDir = cw <= 2 ? 'column' : 'row';
     m.sizes = [['s', 'S'], ['m', 'M'], ['l', 'L']].map(([id, n]) => ({ n: cw <= 2 ? n : SZ[id], full: SZ[id], cls: id === x.size ? 'ambient amb-surface amb-elevation-1 amb-rounded on' : '', pick: (e) => { if (e && e.stopPropagation) e.stopPropagation(); setLay(mapAll(y => y.uid === x.uid ? Object.assign({}, y, { size: id }) : (inStrip && y.uid === inStrip.uid) || (!inStrip && y.uid === x.uid) ? Object.assign({}, y, { W: undefined, H: undefined }) : null)); } }));
-    if (is.wave) { m.bars = wave(cw * 12, x.deck === 'B' ? 11 : x.deck === 'C' ? 5 : x.deck === 'D' ? 7 : 3, Math.round(cw * (x.deck === 'A' ? 6 : 4)), tn); m.drops = opt(x, 'drops') === 'on' ? [28, 61, 83] : []; m.cap = cw > 3 ? DJ.waveCap(x.deck) : ''; }
+    if (is.wave) { m.bars = DJ.bars(x.deck, cw * 12, tn, T.wb) || wave(cw * 12, x.deck === 'B' ? 11 : x.deck === 'C' ? 5 : x.deck === 'D' ? 7 : 3, Math.round(cw * (x.deck === 'A' ? 6 : 4)), tn); m.drops = opt(x, 'drops') === 'on' ? DJ.drops(x.deck) : []; m.wdeck = x.deck; m.wb = T.wb; m.wtint = tn; m.needle = opt(x, 'needle') !== 'off'; m.cap = cw > 3 ? DJ.waveCap(x.deck) : ''; }
     if (cw <= 1) m.cap = '';
     if (is.keys) { const k = opt(x, 'keys');
       m.btns = (t === 'transport' ? (x.size === 's' && cw <= 2 ? ['CUE', '▶'] : k === '5' ? ['CUE', '▶', 'SYNC', 'KEY', 'SLIP'] : ['CUE', '▶', 'SYNC']) : t === 'loop' ? (cw <= 2 ? ['LOOP', '⇥'] : opt(x, 'roll') === 'on' ? ['◀', 'LOOP', 'ROLL', '▶'] : ['◀', 'LOOP', '▶']) : t === 'autofade' ? ['AUTO-FADE'] : t === 'recorder' ? ['● REC'] : ['TALK']).map(b => ({ t: t === 'transport' && b === '▶' && DJ.deck(x.deck).playing ? '❚❚' : b, ctl: t + ':' + x.deck + ':' + b + ':' + (opt(x, 'len') || ''), c: DJ.lit(t, x.deck, b) ? 'lit' : '' }));
@@ -310,7 +310,7 @@ renderVals() {
       else { const s = opt(x, 'show'), end = { '2300': '23:00', '0000': '00:00', '0100': '01:00' }[opt(x, 'end')];
         m.lines = s === 'clock' ? [{ t: '22:41', cls: 'big mono', fs: fsBig(.62), c: 'var(--dj-ink)' }] : s === 'track' ? [{ t: '2:41', cls: 'big mono', fs: fsBig(.55), c: 'var(--dj-ink)' }, { t: 'left in this song', cls: 'bigs', fs: fsBig(.22), c: 'var(--dj-label)' }] : [{ t: '22:41', cls: 'big mono', fs: fsBig(rh >= 2 ? .5 : .56), c: 'var(--dj-ink)' }, { t: 'set ends ' + end + ' · 1:18 left · song 2:41', cls: 'bigs', fs: fsBig(rh >= 2 ? .18 : .26), c: 'var(--dj-label)' }]; } }
     if (cw <= 1) m.cap = '';
-    if (is.big) m.lines = DJ.bigLines(t, x, opt, rh, fsBig, tint) || m.lines;
+    if (is.big) m.lines = DJ.bigLines(t, x, opt, rh, fsBig, tint, m.lines) || m.lines;
     if (is.xfader) { m.xv = Math.round(DJ.xf() * 100); m.ctl = 'xf:M'; }
     if (t === 'platter') { m.jt1 = DJ.tempoTxt(x.deck); m.jt2 = DJ.remTxt(x.deck); m.ctl = 'jog:' + x.deck; }
     if (is.meter) m.mdeck = x.deck;
