@@ -283,7 +283,7 @@ renderVals() {
     if (is.wave) { m.bars = DJ.bars(x.deck, cw * 12, tn, T.wb) || wave(cw * 12, x.deck === 'B' ? 11 : x.deck === 'C' ? 5 : x.deck === 'D' ? 7 : 3, Math.round(cw * (x.deck === 'A' ? 6 : 4)), tn); m.drops = opt(x, 'drops') === 'on' ? DJ.drops(x.deck) : []; m.wdeck = x.deck; m.wb = T.wb; m.wtint = tn; m.needle = opt(x, 'needle') !== 'off'; m.cap = cw > 3 ? DJ.waveCap(x.deck) : ''; }
     if (cw <= 1) m.cap = '';
     if (is.keys) { const k = opt(x, 'keys');
-      m.btns = (t === 'transport' ? (x.size === 's' && cw <= 2 ? ['CUE', '▶'] : k === '5' ? ['CUE', '▶', 'SYNC', 'KEY', 'SLIP'] : ['CUE', '▶', 'SYNC']) : t === 'loop' ? (cw <= 2 ? ['LOOP', '⇥'] : opt(x, 'roll') === 'on' ? ['◀', 'LOOP', 'ROLL', '▶'] : ['◀', 'LOOP', '▶']) : t === 'autofade' ? ['AUTO-FADE'] : t === 'recorder' ? ['● REC'] : ['TALK']).map(b => ({ t: t === 'transport' && b === '▶' && DJ.deck(x.deck).playing ? '❚❚' : b, ctl: t + ':' + x.deck + ':' + b + ':' + (opt(x, 'len') || ''), c: DJ.lit(t, x.deck, b) ? 'lit' : '' }));
+      m.btns = (t === 'transport' ? (x.size === 's' && cw <= 2 ? ['CUE', '▶'] : k === '5' ? ['CUE', '▶', 'SYNC', 'KEY', 'SLIP'] : ['CUE', '▶', 'SYNC']) : t === 'loop' ? (cw <= 2 ? ['LOOP', '⇥'] : opt(x, 'roll') === 'on' ? ['◀', 'LOOP', 'ROLL', '▶'] : ['◀', 'LOOP', '▶']) : t === 'autofade' ? ['AUTO-FADE'] : t === 'recorder' ? ['● REC'] : ['TALK']).map(b => ({ t: t === 'transport' && b === '▶' && DJ.deck(x.deck).playing ? '❚❚' : b, ctl: t + ':' + x.deck + ':' + b + ':' + (opt(x, 'len') || ''), c: DJ.lit(t, x.deck, b) ? 'lit' : '', bs: t === 'transport' && b === '▶' ? DJ.beat(x.deck) : '' }));
       m.cap = t === 'loop' ? opt(x, 'len') + ' beats' : t === 'autofade' ? (opt(x, 'len') === '10s' ? '10 s' : opt(x, 'len') + ' beats') : t === 'recorder' ? (DJ.rec() ? DJ.recTime() + ' · ' : '') + opt(x, 'fmt').toUpperCase() : t === 'mic' ? (opt(x, 'duck') === 'off' ? 'no duck' : '−' + opt(x, 'duck') + ' dB') : '';
       m.nb = m.btns.length; m.bcls = (cw * 82) / (rh * 72 - (rh === 1 ? 0 : 26)) > 1.6 * m.nb / 1.6 + .2 && m.nb <= 3 || m.nb === 1 ? 'pill bt bv-' + m.bv : 'fitb bt bv-' + m.bv; }
     if (is.pads) { const samp = t === 'sampler', md = samp ? 'samp' : opt(x, 'mode'), cnt = +(samp ? opt(x, 'count') : opt(x, 'count')), named = samp || opt(x, 'names') === 'names';
@@ -422,8 +422,8 @@ renderVals() {
     const dks = ['A', 'B', 'C', 'D'].filter(d => nAll.some(k => k.deck === d));
     const play = dks.every(d => nAll.some(k => k.t === 'transport' && k.deck === d));
     return { name: c.name, ar: (cols * (cols === 4 ? 1.5 : 1.25)) + ' / ' + lr, rects, meta: TH[c.theme].n + ' · ' + dks.length + ' decks · ' + n + ' modules · ' + (c.last === 'never' ? 'not used live yet' : 'live ' + c.last), chk: play ? '✓ ready' : '⚠ check', chkC: play ? '#5fd39a' : '#ffc24a',
-      edit: () => self.setState({ view: 'build', con: c.id, conName: c.name, lay: items, theme: c.theme, text: c.text, pack: c.pack, dcol: c.dcol, decks: c.decks, sel: null, prev: null, msg: null, tidy: false, placing: null }),
-      live: () => self.setState({ con: c.id, conName: c.name, lay: items, theme: c.theme, text: c.text, pack: c.pack, dcol: c.dcol, decks: c.decks, pre: true, from: 'pick' }) }; });
+      edit: () => self.setState({ view: 'build', con: c.id, conName: c.name, lay: items, theme: c.theme, text: c.text, light: c.light, clicks: c.clicks, pack: c.pack, dcol: c.dcol, decks: c.decks, sel: null, prev: null, msg: null, tidy: false, placing: null }),
+      live: () => self.setState({ con: c.id, conName: c.name, lay: items, theme: c.theme, text: c.text, light: c.light, clicks: c.clicks, pack: c.pack, dcol: c.dcol, decks: c.decks, pre: true, from: 'pick' }) }; });
   const otherN = CONS.filter(c => c.form !== form).length;
 
   // ---------- live ----------
@@ -431,7 +431,7 @@ renderVals() {
   const holdPct = Math.round((st.hold || 0) * 100);
   const endHold = () => { self.stopHold(); if ((self.state.hold || 0) < 1) self.setState({ hold: 0 }); };
 
-  self._save = { id: conId || st.con, name: consoleName, form, theme: v, pack: packId, lay: lay0, dcol: st.dcol, decks: st.decks, text: st.text, view };
+  self._save = { id: conId || st.con, name: consoleName, form, theme: v, pack: packId, lay: lay0, dcol: st.dcol, decks: st.decks, text: st.text, light: st.light, clicks: st.clicks, view };
   return {
     W, H, bg: T.bg, lcd: T.lcd, ts: st.text === 'l' ? 1.25 : 1, COLS, LR, rowH, ggap: F.ggap, F,
     amb: T.vars + (st.hc ? ';--dj-label:var(--dj-ink)' : '') + ';--amb-light-x:' + lx.toFixed(2) + ';--amb-light-y:' + ly.toFixed(2),
@@ -443,6 +443,7 @@ renderVals() {
     themes: seg(Object.keys(TH).map(k => [k, TH[k].n]), v, (id) => self.setState({ theme: id })),
     packs: Object.keys(PACKS).map(k => ({ n: PACKS[k].n, d: PACKS[k].d, on: k === packId ? 'on' : '', pick: () => self.setState({ pack: k, theme: PACKS[k].theme || self.state.theme, msg: PACKS[k].n + ' pack on. Modules you styled yourself keep their own look.', msgUndo: false }) })),
     lights: seg([['fixed', 'Fixed'], ['tilt', 'Tilt'], ['pointer', 'Pointer']], light, (id) => { self.setState({ light: id }); if (id === 'tilt') self.startSway(); else self.stopSway(); }),
+    clicksSeg: seg([[true, 'On'], [false, 'Off']], st.clicks ?? true, (id) => self.setState({ clicks: id })),
     textSeg: seg([['n', 'Normal'], ['l', 'Large']], st.text || 'n', (id) => self.setState({ text: id })),
     hcSeg: seg([[false, 'Theme'], [true, 'High contrast']], !!st.hc, (id) => self.setState({ hc: id })),
     deckCountSeg: seg([[2, '2'], [4, '4']], deckCount, (id) => self.setState({ decks: id })),
