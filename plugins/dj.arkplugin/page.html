@@ -94,6 +94,7 @@
       <sc-if value="{{ recOn }}" hint-placeholder-val="{{ false }}"><span class="mono" style="color:#ff6b7a;white-space:nowrap;font-size:12px">● REC</span></sc-if>
       <span style="flex:1"></span>
       <span class="lb" style="display:{{ F.desk }}">Dim</span><div class="seg amb-groove amb-rounded-lg" style="display:{{ F.notPhone }};flex-wrap:nowrap"><sc-for list="{{ dimSeg }}" as="t" hint-placeholder-count="3"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}" style="height:28px">{{ t.n }}</button></sc-for></div>
+      <button class="ambient amb-surface amb-rounded-md btn" onClick="{{ openSpk }}" style="height:34px;padding:0 10px;color:{{ spkColor }}" aria-label="Speakers on your network">{{ spkLabel }}</button>
       <button class="ambient amb-surface amb-rounded-md btn" onClick="{{ toggleLock }}" style="height:34px;padding:0 10px;color:{{ lockColor }}" aria-label="{{ lockAria }}">{{ lockLabel }}</button>
       <button class="ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded-md btn" onClick="{{ askLeave }}" style="height:34px;padding:0 12px">{{ leaveLabel }}</button>
     </div>

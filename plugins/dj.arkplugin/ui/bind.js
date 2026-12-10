@@ -53,6 +53,9 @@ window.DJ = {
   drops(d) { const k = D[d]; return k && k.buf ? k.cues.filter(t => t != null).map(t => Math.round(t / k.buf.duration * 1000) / 10) : []; },   // hot cues, as markers
   waveCap(d) { const k = D[d]; if (!k || !k.song) return "empty"; if (k.loading) return "loading…"; return k.bpm ? k.effBpm.toFixed(1) + " · " + (k.info.camelot || "—") : "—"; },
   beat: d => beatCss(d),
+  spkOn: () => !!getAir(),
+  spkLabel(form) { const n = spkNames(); return !n.length ? (form === "phone" ? "🔈" : "Speakers") : form === "phone" ? "🔊 " + n.length : "🔊 " + (n.length === 1 ? n[0] : n.length + " speakers"); },
+  openSpeakers() { openLib("speakers"); },
   lit(t, d, b) { const k = D[d] || D.A;
     if (t === "transport") return b === "▶" ? k.playing : b === "SYNC" ? !!k.synced : false;
     if (t === "loop") return b === "LOOP" ? !!(k.loop && k.loop.on) : b === "ROLL" ? !!k._roll : false;
@@ -246,7 +249,7 @@ setInterval(() => { if (C && (C.state.view === "live" || DECKS.some(k => D[k].pl
 // ================================================================ library drawer: search, worked out, my mixes, deck tools
 const lib = document.createElement("aside"); lib.id = "djlib"; lib.hidden = true;
 lib.className = "ambient amb-surface amb-chamfer-2 amb-elevation-3 amb-rounded-lg";
-lib.innerHTML = `<header><div class="seg amb-groove amb-rounded-lg ltabs"><button data-tab="search" class="on">Search</button><button data-tab="analysed">Worked out</button><button data-tab="mixes">My mixes</button><button data-tab="decks">Decks</button></div>
+lib.innerHTML = `<header><div class="seg amb-groove amb-rounded-lg ltabs"><button data-tab="search" class="on">Search</button><button data-tab="analysed">Worked out</button><button data-tab="mixes">My mixes</button><button data-tab="decks">Decks</button><button data-tab="speakers">Speakers</button></div>
   <button class="lx" data-close aria-label="Close the library">✕</button></header>
   <div class="lq"><div class="amb-groove amb-rounded-full lqwell"><input type="search" id="libq" placeholder="Title, artist or album" aria-label="Find a song"></div><button id="anBtn" title="Work out BPM and key for the songs in this list">Work out BPM + key</button></div>
   <div class="lwrap" id="liblist"></div><p id="djnote" hidden></p>`;
@@ -262,11 +265,12 @@ function themeLib() {                               // the drawer takes the cons
   for (let i = 0; i < root.style.length; i++) { const k = root.style[i]; if (k.startsWith("--")) lib.style.setProperty(k, root.style.getPropertyValue(k)); }
 }
 function openLib(t, q) { themeLib(); lib.hidden = false; if (t) setTab(t); if (q != null) { $("#libq").value = q; } refreshList(); if (tab === "search") $("#libq").focus(); }
-function setTab(t) { tab = t; lib.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("on", x.dataset.tab === t)); lib.querySelector(".lq").hidden = t === "mixes" || t === "decks"; }
+function setTab(t) { tab = t; lib.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("on", x.dataset.tab === t)); lib.querySelector(".lq").hidden = t === "mixes" || t === "decks" || t === "speakers"; }
 const loadBtns = () => (E.decks === 4 ? ["A", "B", "C", "D"] : ["A", "B"]).map(d => `<button data-load="${d}" title="Load on deck ${d}">${d}</button>`).join("") + `<button data-addnext title="Add to Up next">＋</button>`;
 async function refreshList() {
   const L = $("#liblist");
   if (tab === "decks") return drawDeckTools();
+  if (tab === "speakers") return drawSpeakers();
   if (tab === "mixes") {
     const r = await arkstead.get("mixes"); const ms = r.mixes.filter(m => !m.aside);
     L.innerHTML = ms.length ? ms.map(m => `<div class="lrow" data-mix="${esc(m.id)}"><div class="lt"><b>${esc(m.name)}</b><span>${esc((m.started || "").replace("T", " ").slice(0, 16))} · ${fmt(m.secs)}${m.published ? " · in the library" : ""}${m.missing ? " · file missing" : ""}${!m.file ? " · not finished" : ""}</span></div>
@@ -309,6 +313,41 @@ async function analyseList() {
       songCache.set(s.path, await arkstead.post("analysis", Object.assign({ path: s.path, size: s.size, title: s.title, artist: s.artist, album: s.album }, a))); drawList(); } catch (e) { console.warn(e); } }
   anRunning = false; $("#anBtn").textContent = "Work out BPM + key"; E.note(n ? `Worked out ${n} song${n === 1 ? "" : "s"}` : "");
 }
+// ================================================================ Speakers: where the sound goes
+// This device's own output is whatever the Mac (or phone) plays through: built-in, a USB audio box, or Bluetooth / AirPlay
+// speakers picked in its Sound settings. On top of that the mix can also go to AirPlay speakers, sent by Arkstead's server.
+let spkList = null, spkWant = new Set(), spkBusy = false;
+function spkNames() { const a = getAir(); return a ? a.status.speakers.map(s => s.name) : []; }
+async function drawSpeakers(fresh) {
+  const el = $("#liblist"), a = getAir(), st = a ? Object.fromEntries(a.status.speakers.map(s => [s.id, s])) : {};
+  const head = `<div class="dtool"><b>This device's sound</b><span class="lmuted">The decks play through this Mac's own output: its speakers, a USB audio box, or Bluetooth or AirPlay speakers picked in the Mac's Sound settings (Control Center › Sound).</span></div>
+    <div class="dtool"><b>Also send the mix to</b><span class="lmuted">AirPlay speakers on your network. The room hears it about 2 seconds after you, so listen on headphones or this Mac while you mix. Speakers start at 30% volume; change it on the speaker or in the Home app.</span></div>`;
+  if (!spkList || fresh) { el.innerHTML = head + `<p class="lmuted">Looking for speakers on your network…</p>`;
+    try { spkList = await arkstead.speakers.list(!!fresh); } catch (e) { el.innerHTML = head + `<p class="lmuted">${esc(e.message)}</p>`; return; }
+    if (tab !== "speakers") return; }
+  if (!spkList.ready) { el.innerHTML = head + `<p class="lmuted">AirPlay sending isn't set up on this Mac yet. ${esc(spkList.setup)}</p>`; return; }
+  const rows = spkList.speakers.map(s => { const on = !!st[s.id], x = st[s.id];
+    const state = !x ? (s.computer ? "a Mac" : s.model) : x.state === "playing" ? "playing" : x.state === "connecting" ? "connecting…" : x.state === "error" ? "couldn't play: " + x.msg : x.state;
+    return `<div class="lrow" data-spk="${esc(s.id)}" style="grid-template-columns:minmax(0,1fr) auto"><div class="lt"><b>${esc(s.name)}</b><span>${esc(state)}</span></div>
+      <div class="lb2"><button data-spksend class="${on ? "on" : ""}" ${spkBusy ? "disabled" : ""}>${on ? "Stop" : "Send here"}</button></div></div>`; }).join("");
+  el.innerHTML = head + (rows || `<p class="lmuted">No AirPlay speakers found.</p>`) +
+    `<div class="lb2" style="margin-top:6px"><button data-spkfind>Look again</button>${a ? `<button data-spkstop>Stop sending to all</button>` : ""}</div>`;
+}
+async function spkSet(ids) {
+  spkBusy = true; drawSpeakers();
+  try { if (ids.length) await airStart(ids); else await airStop(); }
+  catch (e) { arkstead.toast("Couldn't send to the speakers: " + e.message); }
+  finally { spkBusy = false; if (tab === "speakers") drawSpeakers(); redraw(); }
+}
+lib.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || tab !== "speakers") return;
+  if (b.matches("[data-spkfind]")) return drawSpeakers(true);
+  if (b.matches("[data-spkstop]")) return spkSet([]);
+  const r = b.closest("[data-spk]");
+  if (r && b.matches("[data-spksend]")) { const a = getAir(), cur = new Set(a ? a.status.speakers.map(s => s.id) : []);
+    cur.has(r.dataset.spk) ? cur.delete(r.dataset.spk) : cur.add(r.dataset.spk); return spkSet([...cur]); }
+});
+E.listeners.add(w => { if (w === "air") { redraw(); if (!lib.hidden && tab === "speakers" && !spkBusy) drawSpeakers(); } });
 let taps = [];
 lib.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;

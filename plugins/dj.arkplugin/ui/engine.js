@@ -352,6 +352,40 @@ function loadNext(i) {           // onto a deck that isn't playing: the one that
   if (!d) return ark.toast("Both decks are playing. Stop one first, or load from search onto a deck.");
   upNext.splice(i, 1); E.changed("next"); return d.load(s);
 }
+// ================================================================ also sending the mix to speakers on the network (AirPlay)
+// The page can't reach AirPlay itself, so it sends the master (after the limiter, like the recorder) to Arkstead,
+// about a third of a second at a time, and Arkstead's server sends it on. The room hears it about 2 s later.
+let air = null;
+async function airStart(ids) {
+  await audio(); if (air) await airStop();
+  const ctx = E.ctx, r = await ark.speakers.start(ids, ctx.sampleRate, 30);     // starts at 30% so nothing blasts; the speaker's own volume takes over from there
+  const node = ctx.createScriptProcessor(4096, 2, 2), sink = ctx.createGain(); sink.gain.value = 0;
+  E.limit.connect(node); node.connect(sink).connect(ctx.destination);
+  air = { id: r.id, node, sink, seq: 0, parts: [], size: 0, status: r, sending: Promise.resolve(), busy: 0 };
+  node.onaudioprocess = e => {
+    const a = air; if (!a) return;
+    const L = e.inputBuffer.getChannelData(0), R = e.inputBuffer.getChannelData(1), out = new Int16Array(L.length * 2);
+    for (let i = 0; i < L.length; i++) { out[2 * i] = Math.max(-32768, Math.min(32767, L[i] * 32767)); out[2 * i + 1] = Math.max(-32768, Math.min(32767, R[i] * 32767)); }
+    a.parts.push(out); a.size += out.length;
+    if (a.size >= ctx.sampleRate * 2 * .33) airFlush();
+  };
+  E.changed("air"); return r;
+}
+function airFlush() {
+  const a = air; if (!a || !a.parts.length) return;
+  const all = new Int16Array(a.size); let o = 0; for (const p of a.parts) { all.set(p, o); o += p.length; }
+  a.parts = []; a.size = 0;
+  if (a.busy > 6) return;                          // the server is behind: drop this piece rather than pile up delay
+  const seq = a.seq++; a.busy++;
+  a.sending = a.sending.then(() => ark.speakers.send(a.id, seq, b64(new Uint8Array(all.buffer))))
+    .then(st => { a.busy--; if (st && air === a) { const was = JSON.stringify(a.status.speakers); a.status = st; if (JSON.stringify(st.speakers) !== was) E.changed("air"); } })
+    .catch(er => { a.busy--; if (air === a) { air = null; try { E.limit.disconnect(a.node); a.node.disconnect(); } catch (x) {} E.changed("air"); E.note && E.note("Stopped sending to speakers: " + er.message); } });
+}
+async function airStop() {
+  const a = air; if (!a) return; air = null;
+  a.node.onaudioprocess = null; try { E.limit.disconnect(a.node); } catch (e) {} try { a.node.disconnect(); } catch (e) {}
+  E.changed("air"); await ark.speakers.stop(a.id).catch(() => {});
+}
 function peak(an) { if (!an) return 0; const a = new Float32Array(an.fftSize); an.getFloatTimeDomainData(a); let m = 0; for (const v of a) { const x = Math.abs(v); if (x > m) m = x; } return m; }
 Object.assign(window, { E, D, DECKS, audio, analyse, peaksOf, camFits, songInfo, songCache, applyXf, setMaster, autoFade, recStart, recStop, finishMix, recSecs, logPlay,
-  upNext, addNext, loadNext, peak, fmt, dbToGain, sleep, getRec: () => rec });
+  upNext, addNext, loadNext, peak, fmt, dbToGain, sleep, getRec: () => rec, airStart, airStop, getAir: () => air });

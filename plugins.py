@@ -38,6 +38,7 @@ PERMISSIONS = {
     "network": "Reach the internet",
     "audio:record": "Record from this Mac's audio inputs into its own folder (only while its page is open and you press record), and mix its recordings",
     "publish": "Ask to add what it made to the library: Arkstead asks you each time and links the file into Music; undo removes the link",
+    "speakers": "Send its sound to speakers on your home network (AirPlay), only while its page is open; Arkstead's server does the sending",
 }
 AUDIO_EXTS = (".flac", ".wav", ".aiff", ".aif", ".mp3", ".m4a")
 PUBLISH_TO = ("recordings", "mixes")          # the shelves plugins may link into (their folders come from the ruleset)
@@ -371,6 +372,11 @@ def _ask(m, fn, a, via="process"):
         else: need("audio:record")
         if via != "page": raise PermissionError("recording is started from the plugin's page, while you're looking at it")
         return _audio(m, fn, a)
+    if str(fn).startswith("speakers_"):
+        need("speakers")
+        if via != "page": raise PermissionError("sending to speakers is started from the plugin's page, while it's open")
+        import speakers
+        return speakers.ask(m["id"], fn, a)
     if fn == "search":
         need("index:read")
         q = dict(a.get("query") or {}); q.pop("nsfw", None); q.pop("nsfw_only", None)
