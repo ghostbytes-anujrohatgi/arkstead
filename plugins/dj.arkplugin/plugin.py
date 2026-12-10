@@ -24,6 +24,7 @@ def register(api):
         c.execute("""CREATE TABLE IF NOT EXISTS songs(path TEXT PRIMARY KEY, size INT, title TEXT, artist TEXT, album TEXT,
                      bpm REAL, beat0 REAL, key TEXT, camelot TEXT, loud REAL, secs REAL, analysed TEXT,
                      user TEXT DEFAULT '{}', cues TEXT DEFAULT '[]', loops TEXT DEFAULT '[]', played INT DEFAULT 0, last_played TEXT)""")
+        c.execute("CREATE TABLE IF NOT EXISTS consoles(id TEXT PRIMARY KEY, form TEXT, data TEXT, saved TEXT)")
         return c
 
     def row(r):
@@ -39,6 +40,7 @@ def register(api):
     def info(a):
         paths = (a or {}).get("path") or []
         if isinstance(paths, str): paths = [paths]
+        paths = [p for x in paths for p in str(x).split("\n") if p]      # one per line: a list in a GET arrives as one string
         c = db()
         try:
             out = {}
@@ -182,6 +184,34 @@ def register(api):
         if changed: save_mixes([{k: v for k, v in m.items() if k != "missing"} for m in ms])
         return {"mixes": ms}
 
+    FORMS = ("desktop", "ipad", "duo", "phone")
+
+    def consoles(a):
+        """Your consoles (the layouts built in the console builder), one list for every screen."""
+        with lock, db() as c:
+            return {"consoles": [json.loads(r["data"]) for r in c.execute("SELECT data FROM consoles ORDER BY saved")]}
+
+    def console_save(b):
+        x = b.get("console") or {}
+        cid = str(x.get("id") or "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", cid): raise ValueError("a console needs an id")
+        if x.get("form") not in FORMS: raise ValueError("unknown screen: pick desktop, ipad, duo or phone")
+        if not isinstance(x.get("lay"), list): raise ValueError("a console needs its modules (lay)")
+        keep = {k: x[k] for k in ("id", "name", "form", "theme", "pack", "lay", "dcol", "decks", "text", "last") if x.get(k) is not None}
+        keep["name"] = str(keep.get("name") or "Console")[:60]
+        data = json.dumps(keep, separators=(",", ":"))
+        if len(data) > 200000: raise ValueError("that console is too big to save")
+        with lock, db() as c:
+            c.execute("INSERT OR REPLACE INTO consoles(id, form, data, saved) VALUES(?,?,?,?)", (cid, keep["form"], data, dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")))
+        return {"ok": True}
+
+    def console_delete(b):
+        with lock, db() as c: c.execute("DELETE FROM consoles WHERE id=?", (str(b.get("id") or ""),))
+        return {"ok": True}
+
+    api.get("consoles", consoles)
+    api.post("console_save", console_save)
+    api.post("console_delete", console_delete)
     api.get("info", info)
     api.get("analysed", analysed)
     api.get("mixes", mixes)

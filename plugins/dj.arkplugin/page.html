@@ -2,691 +2,244 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>DJ</title>
+<link rel="stylesheet" href="ui/light.css">
+<link rel="stylesheet" href="ui/console.css">
 <style>
-  :root { --bg: #0b0d12; --panel: #141821; --panel2: #1a1f2b; --text: #e9ecf3; --muted: #8b93a7; --line: rgba(255,255,255,.11);
-          --accent: #8ab4ff; --a: #5cc8ff; --b: #ff8a5c; --good: #3ecf8e; --warn: #f5b942; --bad: #ff5a5f;
-          --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.35 var(--font); }
-  body { padding: 10px 12px 30px; }
-  button, input, select { font: inherit; color: inherit; }
-  button { background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px; cursor: pointer; font-size: 12px;
-           display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 28px; touch-action: manipulation; }
-  button:hover:not(:disabled) { background: rgba(255,255,255,.12); }
-  button:disabled { opacity: .35; cursor: default; }
-  button.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-  input[type=text], input[type=search], input[type=number], select { background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; }
-  .muted { color: var(--muted); } .small { font-size: 11px; }
-  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
-  /* waveforms */
-  #waves { display: grid; gap: 4px; margin-bottom: 8px; }
-  .zoom { display: block; width: 100%; height: 74px; border-radius: 8px; background: #07090d; }
-  /* decks + mixer */
-  #desk { display: grid; grid-template-columns: minmax(0, 1fr) 270px minmax(0, 1fr); gap: 8px; }
-  .deck { display: grid; gap: 8px; align-content: start; }
-  .deck[data-d="A"] { --dc: var(--a); } .deck[data-d="B"] { --dc: var(--b); }
-  .dhead { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
-  .dletter { font-weight: 800; font-size: 18px; color: var(--dc); text-align: center; }
-  .dtitle { min-width: 0; } .dtitle b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
-  .dtitle span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; }
-  .dnums { text-align: right; font-variant-numeric: tabular-nums; }
-  .dnums .bpm { font: 700 20px/1 ui-monospace, Menlo, monospace; color: var(--dc); }
-  .dnums .key { font-weight: 700; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.08); margin-left: 4px; }
-  .over { display: block; width: 100%; height: 38px; border-radius: 6px; background: #07090d; cursor: pointer; }
-  .dtime { display: flex; justify-content: space-between; font: 600 12px ui-monospace, Menlo, monospace; color: var(--muted); }
-  .dmain { display: grid; grid-template-columns: minmax(0, 1fr) 54px; gap: 8px; }
-  .tport { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-  .tport button { min-height: 44px; font-size: 13px; font-weight: 650; }
-  .play.on { background: var(--good); color: #052; border-color: var(--good); }
-  .pads { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
-  .pads button { min-height: 34px; font-weight: 700; }
-  .pads button.set { background: color-mix(in srgb, var(--dc) 30%, transparent); border-color: color-mix(in srgb, var(--dc) 60%, transparent); }
-  .loops { display: grid; grid-template-columns: repeat(6, 1fr) 1.3fr; gap: 4px; }
-  .tempo { display: grid; justify-items: center; gap: 4px; }
-  .tempo input[type=range] { writing-mode: vertical-lr; direction: rtl; height: 150px; width: 26px; accent-color: var(--dc); }
-  .tempo .tv { font: 600 11px ui-monospace, Menlo, monospace; }
-  .fix { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
-  /* mixer */
-  #mixer { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; align-content: start; }
-  .ch { display: grid; justify-items: center; gap: 6px; }
-  .ch[data-d="A"] { --dc: var(--a); } .ch[data-d="B"] { --dc: var(--b); }
-  .chl { font-weight: 800; color: var(--dc); }
-  .fadrow { display: flex; gap: 8px; align-items: flex-end; }
-  .fader { writing-mode: vertical-lr; direction: rtl; height: 120px; width: 26px; accent-color: var(--dc); }
-  .meter { width: 8px; height: 120px; border-radius: 3px; background: rgba(255,255,255,.07); position: relative; overflow: hidden; }
-  .meter b { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, var(--good) 0 70%, var(--warn) 70% 88%, var(--bad) 88%); background-size: 100% 120px; background-position: bottom; }
-  .xf { grid-column: 1 / -1; display: grid; gap: 4px; }
-  .xf input { width: 100%; accent-color: var(--text); }
-  .mfoot { grid-column: 1 / -1; display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
-  #recBtn.going { background: var(--bad); color: #fff; border-color: var(--bad); }
-  /* knobs */
-  dj-knob { display: grid; justify-items: center; gap: 2px; font-size: 10px; color: var(--muted); user-select: none; touch-action: none; outline: none; }
-  dj-knob .k { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3a4152, #1b1f29 70%); border: 1px solid var(--line);
-               position: relative; transform: rotate(var(--ang, 0deg)); cursor: ns-resize; box-shadow: 0 2px 4px rgba(0,0,0,.4); }
-  dj-knob .k::after { content: ""; position: absolute; left: 50%; top: 3px; width: 2px; height: 11px; margin-left: -1px; border-radius: 1px; background: var(--dc, var(--text)); }
-  dj-knob:focus-visible .k { outline: 2px solid var(--accent); outline-offset: 2px; }
-  dj-knob.off .k::after { background: var(--muted); }
-  /* library */
-  #lib { margin-top: 8px; }
-  .ltabs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th { color: var(--muted); font-weight: 600; font-size: 11px; position: sticky; top: 0; background: var(--panel); }
-  td.t { max-width: 280px; overflow: hidden; text-overflow: ellipsis; } td.n { font-variant-numeric: tabular-nums; }
-  tr.fit td.k { color: var(--good); font-weight: 700; }
-  tr.loaded td { color: var(--accent); }
-  .lwrap { max-height: 360px; overflow: auto; }
-  .chip { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
-  .chip.good { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, transparent); }
-  #msg { min-height: 16px; }
-  @media (max-width: 980px) {
-    #desk { grid-template-columns: 1fr 1fr; } #mixer { grid-column: 1 / -1; order: 3; grid-template-columns: 1fr 1fr; }
-  }
-  @media (max-width: 640px) {
-    #desk { grid-template-columns: 1fr; } .pads { grid-template-columns: repeat(4, 1fr); } .loops { grid-template-columns: repeat(4, 1fr); }
-    td.hide, th.hide { display: none; }
-  }
+  html, body { margin: 0; height: 100%; background: #0b1220; overflow: hidden; }
+  #app { height: 100%; }
+  #app > div { width: 100% !important; height: 100% !important; }
+  canvas.djwave { display: block; width: 100%; height: 100%; }
+  .djq { all: unset; width: 100%; color: var(--dj-ink); font-size: inherit; }
+  .djq::placeholder { color: var(--dj-label); opacity: .8; }
+  section.grid[aria-label="Live console"] [data-ctl] { cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+  section.grid[aria-label="Live console"] .kn[data-ctl] { cursor: ns-resize; }
+  section.grid[aria-label="Live console"] .row[data-ctl] { cursor: pointer; }
+  /* the library drawer: Search, Worked out, My mixes, Decks */
+  #djlib { position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100%); z-index: 60; display: flex; flex-direction: column; gap: 8px; padding: 12px;
+    background: color-mix(in srgb, #0f1626 94%, transparent); backdrop-filter: blur(14px); color: #c9d2e6; box-shadow: -10px 0 30px rgba(0,0,0,.45);
+    font: 13px/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  #djlib[hidden] { display: none; }
+  #djlib header { display: flex; align-items: center; gap: 8px; }
+  #djlib button { font: inherit; color: inherit; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; min-height: 32px; padding: 0 10px; cursor: pointer; }
+  #djlib button.on { border-color: #5cc8ff; color: #5cc8ff; }
+  #djlib .ltabs { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+  #djlib .lq { display: flex; gap: 6px; } #djlib .lq[hidden] { display: none; }
+  #djlib input { flex: 1; font: inherit; color: #eef2f8; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 7px 12px; }
+  #djlib .lwrap { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+  #djlib .lrow { display: grid; grid-template-columns: 14px minmax(0, 1fr) 44px 32px auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.035); }
+  #djlib .lrow[data-mix] { grid-template-columns: minmax(0, 1fr) auto; }
+  #djlib .lrow.loaded b { color: #5cc8ff; }
+  #djlib .lt { min-width: 0; } #djlib .lt b, #djlib .lt span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #djlib .lt b { color: #eef2f8; font-weight: 600; } #djlib .lt span { font-size: 11.5px; opacity: .75; }
+  #djlib .ln { font: 600 12px ui-monospace, Menlo, monospace; text-align: right; }
+  #djlib .lb2 { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; } #djlib .lb2 button { min-width: 34px; padding: 0 8px; }
+  #djlib .lmuted { opacity: .65; font-size: 12px; } #djlib .dtool { padding: 10px; border-radius: 12px; background: rgba(255,255,255,.04); display: grid; gap: 8px; } #djlib .dtool b { color: #eef2f8; }
+  #djnote { margin: 0; font-size: 12px; color: #ffc24a; }
+  @media (max-width: 600px) { #djlib .lrow { grid-template-columns: 12px minmax(0, 1fr) 38px auto; } #djlib .lrow .ln:nth-of-type(3) { display: none; } }
 </style>
 </head>
 <body>
-<div id="waves"><canvas class="zoom" id="zoomA"></canvas><canvas class="zoom" id="zoomB"></canvas></div>
+<div id="app"></div>
+<template id="dj-tpl">
+<div class="amb-light-tl" onPointerMove="{{ move }}" style="position:relative;overflow:hidden;width:{{ W }}px;height:{{ H }}px;display:flex;flex-direction:column;gap:{{ gapMain }}px;padding:{{ padMain }};font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-size:13px;background:{{ bg }};color:var(--dj-label);--bg:{{ bg }};--ts:{{ ts }};{{ amb }}">
 
-<div id="desk">
-  <section class="deck panel" data-d="A"></section>
-  <section class="panel" id="mixer">
-    <div class="ch" data-d="A"></div><div class="ch" data-d="B"></div>
-    <div class="xf"><div class="row" style="justify-content:space-between"><span class="small muted">A</span><span class="small muted">Crossfader</span><span class="small muted">B</span></div>
-      <input type="range" id="xf" min="-1" max="1" step="0.01" value="0" aria-label="Crossfader">
-      <div class="row" style="justify-content:center"><button id="xfCurve" class="small" title="How the crossfader fades">Smooth</button><button id="quant" class="small on" title="Cues and loops snap to the beat">Snap to beat</button></div></div>
-    <div class="mfoot">
-      <div class="row" style="justify-content:space-between"><dj-knob id="master" label="Master" min="-24" max="6" value="0" default="0"></dj-knob>
-        <div class="meter" id="mMeter" style="height:44px"><b></b></div>
-        <div style="display:grid;gap:4px"><button id="recBtn" title="Record what comes out of the mixer">● Record mix</button><span id="recT" class="small muted" style="text-align:center"></span></div></div>
-      <span class="small muted">Sound plays through this Mac's output (not AirPlay).</span>
+  <!-- BUILD: header -->
+  <sc-if value="{{ isBuild }}" hint-placeholder-val="{{ true }}">
+    <header style="display:flex;align-items:center;gap:10px;flex:0 0 auto">
+      <button class="ambient amb-surface amb-chamfer amb-rounded-md btn" onClick="{{ toPick }}" style="height:34px;padding:0 10px" aria-label="Your consoles">‹ {{ F.backN }}</button>
+      <div style="display:flex;flex-direction:column;gap:1px;min-width:0"><h1 style="margin:0;font-size:{{ F.h1 }}px;font-weight:800;color:var(--dj-ink);white-space:nowrap">{{ F.title }}</h1><span style="font-size:12px;white-space:nowrap;display:{{ F.desk }}">{{ consoleName }} · tap a module to change it · the dashed line is the bottom of the live screen</span></div>
+      <span style="flex:1"></span>
+      <span class="lb" style="display:{{ F.desk }}">Start from</span>
+      <div class="seg amb-groove amb-rounded-lg" style="display:{{ F.desk }};flex-wrap:nowrap"><sc-for list="{{ presets }}" as="p" hint-placeholder-count="5"><button class="ambient amb-surface amb-rounded-md {{ p.on }}" onClick="{{ p.pick }}">{{ p.n }}</button></sc-for></div>
+      <button class="ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded-lg btn" onClick="{{ openAdd }}" style="display:{{ F.small }}">＋ Add</button>
+      <button class="ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded-lg btn go" onClick="{{ askLive }}">▶ {{ F.liveN }}</button>
+    </header>
+    <div class="tool ambient amb-surface amb-chamfer amb-rounded-xl" style="flex:0 0 auto;flex-wrap:nowrap;gap:{{ F.tgap }}px">
+      <span class="lb" style="display:{{ F.desk }}">Theme</span><div class="seg amb-groove amb-rounded-lg" style="display:{{ F.desk }};flex-wrap:nowrap"><sc-for list="{{ themes }}" as="t" hint-placeholder-count="5"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}">{{ t.n }}</button></sc-for></div>
+      <span class="lb" style="display:{{ F.notPhone }}">Decks</span><div class="seg amb-groove amb-rounded-lg" style="display:{{ F.notPhone }};flex-wrap:nowrap"><sc-for list="{{ deckCountSeg }}" as="t" hint-placeholder-count="2"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}">{{ t.n }}</button></sc-for></div>
+      <span style="display:{{ F.notPhone }};align-items:center;gap:6px"><sc-for list="{{ deckSw }}" as="d" hint-placeholder-count="2"><button class="sw8" onClick="{{ d.pick }}" style="width:24px;height:24px;background:{{ d.c }};display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#0b1220" aria-label="Colour of deck {{ d.n }}">{{ d.n }}</button></sc-for></span>
+      <div class="seg amb-groove amb-rounded-lg" style="display:{{ F.phoneOnly }};flex-wrap:nowrap" aria-label="Which deck page to edit"><sc-for list="{{ pagesShort }}" as="t" hint-placeholder-count="2"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}" style="--dk:{{ t.tint }}">{{ t.n }}</button></sc-for></div>
+      <button class="ambient amb-surface amb-rounded-md btn" onClick="{{ openLook }}" style="height:32px;padding:0 11px">Look…</button>
+      <span style="flex:1"></span>
+      <button class="ambient amb-surface amb-chamfer amb-rounded-md btn" onClick="{{ openChecks }}" style="height:32px;padding:0 11px;color:{{ chkColor }}">{{ chkLabel }}</button>
+      <button class="ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded-md btn" onClick="{{ startTidy }}" style="height:32px;padding:0 12px" title="Grow modules into the empty cells of the live screen. Shows a preview first.">Tidy</button>
     </div>
-  </section>
-  <section class="deck panel" data-d="B"></section>
+    <sc-if value="{{ tidyOn }}" hint-placeholder-val="{{ false }}">
+      <div class="tool ambient amb-surface amb-chamfer amb-rounded-xl" style="flex:0 0 auto;--amb-albedo:color-mix(in srgb,var(--dj-lume) 22%,var(--bg))"><b style="color:var(--dj-ink);white-space:nowrap">Tidy preview</b><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ tidyText }}</span><button class="ambient amb-surface amb-rounded-md btn" onClick="{{ tidyCancel }}" style="height:32px">Cancel</button><button class="ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded-md btn go" onClick="{{ tidyKeep }}" style="height:32px">Keep</button></div>
+    </sc-if>
+    <sc-if value="{{ placingOn }}" hint-placeholder-val="{{ false }}">
+      <div class="tool ambient amb-surface amb-chamfer amb-rounded-xl" style="flex:0 0 auto;--amb-albedo:color-mix(in srgb,var(--dj-lume) 22%,var(--bg))"><b style="color:var(--dj-ink);white-space:nowrap">Place {{ placingName }}</b><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Tap a cell for its top-left corner. Anything in the way moves aside (locked modules don’t).</span><button class="ambient amb-surface amb-rounded-md btn" onClick="{{ placeCancel }}" style="height:32px">Cancel</button></div>
+    </sc-if>
+  </sc-if>
+
+  <!-- LIVE: bar -->
+  <sc-if value="{{ isLive }}" hint-placeholder-val="{{ false }}">
+    <div class="livebar ambient amb-surface amb-chamfer amb-rounded-xl" style="height:{{ F.barH }}px">
+      <span class="ldot"></span><b style="color:var(--dj-ink);font-size:{{ F.liveFs }}px;letter-spacing:.12em">LIVE</b>
+      <span class="mono" style="color:var(--dj-ink);font-size:{{ F.liveFs }}px">{{ setTime }}</span>
+      <span style="display:{{ F.notPhone }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{ consoleName }}</span><sc-if value="{{ hasTag }}" hint-placeholder-val="{{ false }}"><span class="mono" style="font-size:11.5px;color:var(--dj-lume);white-space:nowrap">{{ screenTag }}</span></sc-if>
+      <sc-if value="{{ recOn }}" hint-placeholder-val="{{ false }}"><span class="mono" style="color:#ff6b7a;white-space:nowrap;font-size:12px">● REC</span></sc-if>
+      <span style="flex:1"></span>
+      <span class="lb" style="display:{{ F.desk }}">Dim</span><div class="seg amb-groove amb-rounded-lg" style="display:{{ F.notPhone }};flex-wrap:nowrap"><sc-for list="{{ dimSeg }}" as="t" hint-placeholder-count="3"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}" style="height:28px">{{ t.n }}</button></sc-for></div>
+      <button class="ambient amb-surface amb-rounded-md btn" onClick="{{ toggleLock }}" style="height:34px;padding:0 10px;color:{{ lockColor }}" aria-label="{{ lockAria }}">{{ lockLabel }}</button>
+      <button class="ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded-md btn" onClick="{{ askLeave }}" style="height:34px;padding:0 12px">{{ leaveLabel }}</button>
+    </div>
+    <sc-if value="{{ F.paged }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;align-items:center;gap:8px;flex:0 0 auto"><div class="seg amb-groove amb-rounded-lg" style="flex:1;flex-wrap:nowrap"><sc-for list="{{ pages }}" as="t" hint-placeholder-count="2"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}" style="flex:1;height:30px;--dk:{{ t.tint }}">{{ t.n }}</button></sc-for></div><span style="font-size:11px;white-space:nowrap">swipe ⇆</span></div>
+    </sc-if>
+  </sc-if>
+
+  <!-- PICK: your consoles -->
+  <sc-if value="{{ isPick }}" hint-placeholder-val="{{ false }}">
+    <header style="display:flex;align-items:center;gap:12px;flex:0 0 auto">
+      <div style="display:flex;flex-direction:column;gap:2px;min-width:0"><h1 style="margin:0;font-size:{{ F.h1 }}px;font-weight:800;color:var(--dj-ink);white-space:nowrap">Your consoles</h1><span style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Saved for {{ F.screenN }}. Pick one to go live, or edit it.</span></div>
+      <span style="flex:1"></span>
+      <button class="ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded-lg btn" onClick="{{ newConsole }}">＋ New</button>
+    </header>
+    <div style="display:grid;grid-template-columns:repeat({{ F.cardCols }},minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:{{ F.ggap }}px;align-content:stretch;overflow-y:auto;min-height:0;flex:1">
+      <sc-for list="{{ cards }}" as="k" hint-placeholder-count="4">
+        <div class="card ambient amb-surface amb-chamfer-2 amb-elevation-1 amb-rounded-xl amb-mat-blasted">
+          <div class="mini" style="flex:1;min-height:110px"><sc-for list="{{ k.rects }}" as="q"><i style="left:{{ q.l }}%;top:{{ q.t }}%;width:{{ q.w }}%;height:{{ q.h }}%;background:{{ q.c }}"></i></sc-for></div>
+          <div style="display:flex;align-items:center;gap:8px;min-width:0"><b style="font-size:15px;color:var(--dj-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ k.name }}</b><span style="flex:1"></span><span class="mono" style="font-size:11px;white-space:nowrap;color:{{ k.chkC }}">{{ k.chk }}</span></div>
+          <span style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ k.meta }}</span>
+          <div style="display:flex;gap:8px"><button class="ambient amb-surface amb-chamfer amb-rounded-md btn" onClick="{{ k.edit }}" style="flex:1;justify-content:center">Edit</button><button class="ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded-md btn go" onClick="{{ k.live }}" style="flex:1.4;justify-content:center">▶ Go live</button></div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:{{ F.flowD }};grid-template-columns:repeat({{ F.flowCols }},minmax(0,1fr));gap:{{ F.ggap }}px;flex:0 0 auto"><sc-for list="{{ flow }}" as="f" hint-placeholder-count="4"><div class="flow ambient amb-surface amb-chamfer amb-rounded-lg"><i>{{ f.k }}</i><b>{{ f.n }}</b><span>{{ f.t }}</span></div></sc-for></div>
+    <span style="font-size:11.5px;flex:0 0 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ otherScreens }}</span>
+  </sc-if>
+
+  <!-- GRID: shared by build and live -->
+  <sc-if value="{{ showGrid }}" hint-placeholder-val="{{ true }}">
+    <section class="grid" aria-label="{{ gridAria }}" style="flex:1;align-content:start;grid-template-columns:repeat({{ COLS }},minmax(0,1fr));grid-template-rows:repeat({{ LR }},{{ rowH }}px);grid-auto-rows:{{ rowH }}px;gap:{{ ggap }}px;overflow-y:{{ gridScroll }};min-height:0;padding:{{ gridPad }};filter:brightness({{ dim }})">
+      <sc-for list="{{ ghosts }}" as="g"><div class="ghost {{ g.cls }}" onClick="{{ g.pick }}" style="grid-column:{{ g.gc }};grid-row:{{ g.gr }}"></div></sc-for>
+      <sc-for list="{{ frames }}" as="f"><div class="frame" style="grid-column:{{ f.gc }};grid-row:{{ f.gr }};--dk:{{ f.tint }}"><span>{{ f.label }}</span></div></sc-for>
+      <sc-for list="{{ mods }}" as="m" hint-placeholder-count="10">
+        <div class="mod ambient amb-surface amb-chamfer-2 amb-elevation-1 amb-rounded-lg {{ m.mat }} {{ m.cls }} {{ m.well }}" role="{{ m.role }}" aria-pressed="{{ m.pressed }}" onClick="{{ m.select }}" style="grid-column:{{ m.gc }};grid-row:{{ m.gr }};--dk:{{ m.tint }};{{ m.alb }}">
+          <div class="mh"><span class="chip" style="display:{{ m.chip }}">{{ m.deck }}</span><span class="nm">{{ m.n }}</span><span class="cap">{{ m.cap }}</span><span class="lk" style="display:{{ m.lk }}">{{ m.lkN }}</span><span class="msz ambient amb-surface amb-chamfer amb-elevation-2 amb-rounded-md" role="group" aria-label="Size of this module" style="display:{{ m.szShow }};flex-direction:{{ m.szDir }}"><sc-for list="{{ m.sizes }}" as="z"><button class="{{ z.cls }}" onClick="{{ z.pick }}" aria-label="{{ z.full }}" title="{{ z.full }}">{{ z.n }}</button></sc-for></span></div>
+          <div class="body">
+            <sc-if value="{{ m.is.wave }}" hint-placeholder-val="{{ false }}"><div class="amb-groove amb-rounded-md" style="position:relative;width:100%;height:100%;padding:4px 6px;--amb-albedo:{{ lcd }}"><canvas class="djwave" data-keep data-wave="{{ m.wdeck }}" data-dk="{{ m.tint }}"></canvas><sc-for list="{{ m.drops }}" as="d"><i class="drop" style="left:{{ d }}%"></i></sc-for></div></sc-if>
+            <sc-if value="{{ m.is.platter }}" hint-placeholder-val="{{ false }}"><div class="plat jv-{{ m.jv }} {{ m.jamb }}" data-ctl="{{ m.ctl }}"><i class="jr"></i><span class="lbl"></span><span class="mk"><b></b></span><span class="jd"><span>{{ m.jt1 }}</span><span style="opacity:.7">{{ m.jt2 }}</span></span></div></sc-if>
+            <sc-if value="{{ m.is.keys }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ m.btns }}" as="b"><span class="rb {{ m.bcls }} {{ b.c }}" data-ctl="{{ b.ctl }}" style="--n:{{ m.nb }}">{{ b.t }}</span></sc-for></sc-if>
+            <sc-if value="{{ m.is.pads }}" hint-placeholder-val="{{ false }}"><div style="display:grid;grid-template-columns:repeat({{ m.pc }},minmax(0,1fr));gap:5px;width:100%;height:100%"><sc-for list="{{ m.pads }}" as="p"><span class="pd bt bv-{{ m.bv }} {{ p.lit }}" data-ctl="{{ p.ctl }}" style="--pc:{{ p.g }}"><i style="background:{{ p.c }};box-shadow:0 0 5px {{ p.c }}"></i>{{ p.n }}<u style="background:{{ p.u }}"></u></span></sc-for></div></sc-if>
+            <sc-if value="{{ m.is.knobs }}" hint-placeholder-val="{{ false }}"><div class="col"><div class="kgrid" style="grid-template-columns:repeat({{ m.kc }},minmax(0,1fr));--kc:{{ m.kc }};--kr:{{ m.kr }}"><sc-for list="{{ m.knobs }}" as="k"><span style="display:flex;flex-direction:column;align-items:center;gap:2px"><span class="kn kfit kv-{{ m.kv }}" data-ctl="{{ k.ctl }}" style="--a:{{ k.a }};--p:{{ k.p }}"><i class="sc"></i><i class="ld"></i><i class="rm"></i><i class="cp"></i><span class="pt"><b></b></span></span><span class="lb" style="font-size:9px">{{ k.n }}</span></span></sc-for></div><sc-if value="{{ m.hasKills }}" hint-placeholder-val="{{ false }}"><div class="kills"><sc-for list="{{ m.kills }}" as="q"><span class="bt pill bv-{{ m.bv }}" data-ctl="kill:{{ m.deck }}:{{ q }}">{{ q }}</span></sc-for></div></sc-if></div></sc-if>
+            <sc-if value="{{ m.is.fader }}" hint-placeholder-val="{{ false }}"><div class="fd fv-{{ m.fv }}" data-ctl="{{ m.ctl }}" style="--v:{{ m.v }}"><i class="ftk"></i><div class="ftr"><b></b></div><span class="fc"></span></div></sc-if>
+            <sc-if value="{{ m.is.meter }}" hint-placeholder-val="{{ false }}"><sc-if value="{{ m.mLed }}" hint-placeholder-val="{{ true }}"><div class="mtr mv-{{ m.mv }}" data-meter="{{ m.mdeck }}"><sc-for list="{{ m.meter }}" as="col"><div class="mc"><sc-for list="{{ col }}" as="c"><i style="background:{{ c }};color:{{ c }}"></i></sc-for></div></sc-for></div></sc-if><sc-if value="{{ m.mVu }}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:4px;width:100%;height:100%"><sc-for list="{{ m.vus }}" as="u"><div class="vu" data-vu="{{ m.mdeck }}"><i class="vs"></i><i class="vr"></i><i class="nd" style="--na:{{ u.a }}"></i><span class="lbl">{{ u.n }}</span></div></sc-for></div></sc-if><sc-if value="{{ m.mTube }}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:5px;height:100%"><sc-for list="{{ m.tubes }}" as="u"><div class="tube" data-tube="{{ m.mdeck }}"><b style="height:{{ u }}%"></b></div></sc-for></div></sc-if></sc-if>
+            <sc-if value="{{ m.is.xfader }}" hint-placeholder-val="{{ false }}"><b class="mono" style="font-size:12px;color:{{ m.xa }}">{{ m.xl }}</b><div class="fd h fv-{{ m.fv }}" data-ctl="{{ m.ctl }}" style="--v:{{ m.xv }};--cw:{{ m.xh }}px;--ch:{{ m.xw }}px;height:{{ m.xbox }}px"><i class="ftk"></i><div class="ftr"><b></b></div><span class="fc"></span></div><b class="mono" style="font-size:12px;color:{{ m.xb }}">{{ m.xr }}</b></sc-if>
+            <sc-if value="{{ m.is.next }}" hint-placeholder-val="{{ false }}"><div class="col" style="gap:5px;justify-content:flex-start;overflow:hidden"><sc-for list="{{ m.rows }}" as="r"><div class="row" data-ctl="{{ r.ctl }}"><span class="mono" style="color:{{ r.fit }}">●</span><b>{{ r.t }}</b><span style="margin-left:auto" class="mono">{{ r.bpm }} · {{ r.k }}</span></div></sc-for></div></sc-if>
+            <sc-if value="{{ m.is.search }}" hint-placeholder-val="{{ false }}"><div class="amb-groove amb-rounded-full" data-keep style="flex:1;height:min(100%,44px);display:flex;align-items:center;padding:0 14px;font-size:calc(12.5px * var(--ts));white-space:nowrap;overflow:hidden"><input class="djq" type="search" placeholder="Search the archive… ( / )" aria-label="Search the archive"></div></sc-if>
+            <sc-if value="{{ m.is.big }}" hint-placeholder-val="{{ false }}"><div class="col" style="justify-content:center;gap:2px"><sc-for list="{{ m.lines }}" as="l"><span class="{{ l.cls }}" style="font-size:{{ l.fs }};color:{{ l.c }}">{{ l.t }}</span></sc-for></div></sc-if>
+            <sc-if value="{{ m.is.xy }}" hint-placeholder-val="{{ false }}"><div class="xy amb-groove" data-ctl="xy:{{ m.deck }}"><b></b></div></sc-if>
+          </div>
+          <sc-if value="{{ m.hOn }}" hint-placeholder-val="{{ false }}"><span class="rbadge">{{ m.szBadge }}</span><span class="rh e" onPointerDown="{{ m.rszE }}" role="slider" aria-label="Drag to change the width"></span><span class="rh s" onPointerDown="{{ m.rszS }}" role="slider" aria-label="Drag to change the height"></span><span class="rh se" onPointerDown="{{ m.rszSE }}" role="slider" aria-label="Drag to resize"></span></sc-if>
+        </div>
+      </sc-for>
+      <sc-if value="{{ showFold }}" hint-placeholder-val="{{ false }}"><div class="fold" style="top:{{ foldY }}px"><span>{{ foldText }}</span></div></sc-if>
+      <sc-if value="{{ showHinge }}" hint-placeholder-val="{{ false }}"><div class="hinge" style="left:50%"></div></sc-if>
+    </section>
+  </sc-if>
+
+  <!-- PANEL: modules / this module / look / checks. Desktop: left column. Small screens: bottom sheet. -->
+  <sc-if value="{{ scrimOn }}" hint-placeholder-val="{{ false }}"><div class="scrim" onClick="{{ closePanel }}"></div></sc-if>
+  <sc-if value="{{ panelOn }}" hint-placeholder-val="{{ true }}">
+    <aside class="panel ambient amb-surface amb-chamfer amb-elevation-1 amb-mat-blasted" aria-label="{{ panelTitle }}" style="{{ F.panelStyle }}">
+      <div style="display:flex;align-items:center;gap:8px;flex:0 0 auto"><b style="font-size:15px;color:var(--dj-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ panelTitle }}</b><span style="flex:1"></span><sc-if value="{{ panelClose }}" hint-placeholder-val="{{ false }}"><button class="ambient amb-surface amb-chamfer amb-rounded-md btn" onClick="{{ closePanel }}" style="height:32px">{{ panelCloseN }}</button></sc-if></div>
+
+      <sc-if value="{{ pk.add }}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;align-items:center;gap:8px"><span class="lb">Add to</span><div class="seg amb-groove amb-rounded-lg" style="flex:1;flex-wrap:nowrap"><sc-for list="{{ addDecks }}" as="d" hint-placeholder-count="3"><button class="ambient amb-surface amb-rounded-md {{ d.on }}" onClick="{{ d.pick }}" style="flex:1;padding:0 6px;--dk:{{ d.tint }}">{{ d.n }}</button></sc-for></div></div>
+        <sc-for list="{{ palette }}" as="g" hint-placeholder-count="4"><div class="prow"><span class="lb">{{ g.n }}</span><div class="pgrid" style="--pc:{{ F.palCols }}"><sc-for list="{{ g.items }}" as="p"><button class="pal2 ambient amb-surface amb-chamfer amb-rounded-md" onClick="{{ p.add }}"><b>{{ p.n }}</b><small>{{ p.sub }}</small></button></sc-for></div></div></sc-for>
+        <div style="display:{{ F.small }};flex-direction:column;gap:6px"><span class="lb">Start from</span><div class="seg amb-groove amb-rounded-lg"><sc-for list="{{ presets }}" as="p" hint-placeholder-count="3"><button class="ambient amb-surface amb-rounded-md {{ p.on }}" onClick="{{ p.pick }}">{{ p.n }}</button></sc-for></div></div>
+        <span style="font-size:11px;line-height:1.45">Shared modules (crossfader, mic, clock, search…) belong to the whole console, not one deck.</span>
+      </sc-if>
+
+      <sc-if value="{{ pk.mod }}" hint-placeholder-val="{{ false }}">
+        <span style="font-size:11.5px;line-height:1.4">{{ selWhere }}</span>
+        <sc-if value="{{ selLocked }}" hint-placeholder-val="{{ false }}"><div class="warn">Locked. Tidy and placing leave it alone, and it can't be taken off. Unlock to change it.</div></sc-if>
+        <sc-if value="{{ selEditable }}" hint-placeholder-val="{{ true }}">
+          <div class="prow"><span class="lb">Size</span><div class="seg amb-groove amb-rounded-lg" style="flex-wrap:nowrap"><sc-for list="{{ selSizes }}" as="t" hint-placeholder-count="3"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}" style="flex:1;height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.1">{{ t.n }}<small class="mono" style="font-size:9.5px;font-weight:500">{{ t.d }}</small></button></sc-for></div><sc-if value="{{ selShrunk }}" hint-placeholder-val="{{ false }}"><div class="warn">{{ selShrunkText }}</div></sc-if></div>
+          <div class="prow"><span class="lb">Any size</span><span style="font-size:11.5px;line-height:1.4">Drag the handles on the module, or step it here. It snaps to whole cells.</span>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><span class="stp"><span style="font-size:11.5px">Wide</span><button class="ambient amb-surface amb-rounded-md btn" onClick="{{ wDn }}" style="height:30px;width:30px;padding:0;justify-content:center" aria-label="Narrower">−</button><b>{{ selW }}</b><button class="ambient amb-surface amb-rounded-md btn" onClick="{{ wUp }}" style="height:30px;width:30px;padding:0;justify-content:center" aria-label="Wider">+</button></span><span class="stp"><span style="font-size:11.5px">Tall</span><button class="ambient amb-surface amb-rounded-md btn" onClick="{{ hDn }}" style="height:30px;width:30px;padding:0;justify-content:center" aria-label="Shorter">−</button><b>{{ selH }}</b><button class="ambient amb-surface amb-rounded-md btn" onClick="{{ hUp }}" style="height:30px;width:30px;padding:0;justify-content:center" aria-label="Taller">+</button></span></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ambient amb-surface amb-chamfer amb-rounded-md btn" onClick="{{ halfScreen }}" style="height:32px">Half the screen</button><button class="ambient amb-surface amb-chamfer amb-rounded-md btn" onClick="{{ wholeScreen }}" style="height:32px">Whole screen</button></div></div>
+          <div class="prow"><span class="lb">Deck</span><div class="seg amb-groove amb-rounded-lg"><sc-for list="{{ selDecks }}" as="t" hint-placeholder-count="3"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}" style="--dk:{{ t.tint }}">{{ t.n }}</button></sc-for></div></div>
+          <div class="prow"><span class="lb">Place</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ambient amb-surface amb-chamfer amb-rounded-md btn" onClick="{{ startPlace }}" style="height:32px">Place on the grid…</button><sc-if value="{{ selPinned }}" hint-placeholder-val="{{ false }}"><button class="ambient amb-surface amb-rounded-md btn" onClick="{{ unpin }}" style="height:32px">Let it flow</button></sc-if></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ambient amb-surface amb-rounded-md btn" onClick="{{ moveUp }}" style="height:32px">{{ upN }}</button><button class="ambient amb-surface amb-rounded-md btn" onClick="{{ moveDn }}" style="height:32px">{{ dnN }}</button><sc-if value="{{ selTop }}" hint-placeholder-val="{{ true }}"><button class="ambient amb-surface amb-rounded-md btn {{ nlOn }}" onClick="{{ toggleNl }}" style="height:32px">Starts a new row</button></sc-if></div></div>
+          <div class="prow"><span class="lb">Deck strip</span><div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ stripActs }}" as="a" hint-placeholder-count="1"><button class="ambient amb-surface amb-chamfer amb-rounded-md btn" onClick="{{ a.go }}" style="height:32px">{{ a.n }}</button></sc-for></div></div>
+          <sc-if value="{{ selHasOpts }}" hint-placeholder-val="{{ false }}"><div class="prow"><span class="lb">Settings</span><sc-for list="{{ selOpts }}" as="o"><span style="font-size:11.5px;color:var(--dj-ink)">{{ o.n }}</span><div class="seg amb-groove amb-rounded-lg"><sc-for list="{{ o.segs }}" as="t"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}">{{ t.n }}</button></sc-for></div></sc-for></div></sc-if>
+          <sc-if value="{{ selHasLabels }}" hint-placeholder-val="{{ false }}"><div class="prow"><span class="lb">Pad names</span><div class="pgrid" style="--pc:2"><sc-for list="{{ selLabels }}" as="l"><input class="lab" value="{{ l.v }}" onInput="{{ l.set }}" aria-label="{{ l.aria }}"></sc-for></div></div></sc-if>
+          <sc-if value="{{ selHasCtl }}" hint-placeholder-val="{{ false }}"><div class="prow"><span class="lb">{{ selCtlN }}</span><div class="seg amb-groove amb-rounded-lg"><sc-for list="{{ selCtls }}" as="t" hint-placeholder-count="6"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}">{{ t.n }}</button></sc-for></div></div></sc-if>
+          <div class="prow"><span class="lb">Finish</span><div class="seg amb-groove amb-rounded-lg"><sc-for list="{{ selStyles }}" as="t" hint-placeholder-count="4"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}"><span class="sty"><i style="background:{{ t.tint }}"></i>{{ t.n }}</span></button></sc-for></div></div>
+          <div class="prow"><span class="lb">Colour</span><div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><button class="ambient amb-surface amb-rounded-md {{ deckColOn }}" onClick="{{ deckCol }}" style="height:30px;padding:0 9px;font-size:11px;font-weight:700;white-space:nowrap">Deck colour</button><sc-for list="{{ swatches }}" as="c" hint-placeholder-count="8"><button class="sw8 {{ c.on }}" onClick="{{ c.pick }}" style="background:{{ c.c }}" aria-label="Colour {{ c.c }}"></button></sc-for><span class="sw8 {{ customOn }}" style="position:relative;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)" title="Any colour"><input class="cin" type="color" value="{{ customVal }}" onInput="{{ pickCustom }}" aria-label="Any colour"></span></div>
+            <div class="seg amb-groove amb-rounded-lg" style="flex-wrap:nowrap"><sc-for list="{{ tintWhere }}" as="t" hint-placeholder-count="2"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}" style="flex:1">{{ t.n }}</button></sc-for></div></div>
+        </sc-if>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="ambient amb-surface amb-chamfer amb-rounded-md btn {{ lockOn }}" onClick="{{ toggleModLock }}" style="height:32px">{{ lockModN }}</button><sc-if value="{{ selEditable }}" hint-placeholder-val="{{ true }}"><button class="ambient amb-surface amb-chamfer amb-rounded-md btn" onClick="{{ remove }}" style="height:32px">Take off the console</button></sc-if></div>
+      </sc-if>
+
+      <sc-if value="{{ pk.look }}" hint-placeholder-val="{{ false }}">
+        <div class="prow"><span class="lb">Control pack</span><span style="font-size:11.5px;line-height:1.4">Knobs, faders, buttons, meters, jog wheels and panels that belong together. Any module can still pick its own.</span><div class="pgrid" style="--pc:1"><sc-for list="{{ packs }}" as="p" hint-placeholder-count="4"><button class="pal2 ambient amb-surface amb-rounded-md {{ p.on }}" onClick="{{ p.pick }}"><b>{{ p.n }}</b><small>{{ p.d }}</small></button></sc-for></div></div>
+        <div class="prow"><span class="lb">Theme</span><div class="seg amb-groove amb-rounded-lg"><sc-for list="{{ themes }}" as="t" hint-placeholder-count="5"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}">{{ t.n }}</button></sc-for></div></div>
+        <div class="prow"><span class="lb">Light</span><div class="seg amb-groove amb-rounded-lg"><sc-for list="{{ lights }}" as="t" hint-placeholder-count="3"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}">{{ t.n }}</button></sc-for></div></div>
+        <div class="prow"><span class="lb">Text</span><div class="seg amb-groove amb-rounded-lg"><sc-for list="{{ textSeg }}" as="t" hint-placeholder-count="2"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}">{{ t.n }}</button></sc-for></div></div>
+        <div class="prow"><span class="lb">Contrast</span><div class="seg amb-groove amb-rounded-lg"><sc-for list="{{ hcSeg }}" as="t" hint-placeholder-count="2"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}">{{ t.n }}</button></sc-for></div></div>
+        <div class="prow"><span class="lb">Decks</span><div class="seg amb-groove amb-rounded-lg"><sc-for list="{{ deckCountSeg }}" as="t" hint-placeholder-count="2"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}">{{ t.n }}</button></sc-for></div></div>
+        <div class="prow"><span class="lb">Deck colours</span><span style="font-size:11.5px;line-height:1.4">One colour per deck. Every module on that deck follows it, unless you colour the module itself.</span>
+          <div style="display:flex;gap:8px"><sc-for list="{{ deckSw }}" as="d" hint-placeholder-count="2"><button class="sw8 {{ d.on }}" onClick="{{ d.pick }}" style="width:34px;height:34px;background:{{ d.c }};font-size:12px;font-weight:800;color:#0b1220">{{ d.n }}</button></sc-for></div>
+          <sc-if value="{{ dpickOn }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span style="font-size:11.5px;color:var(--dj-ink)">Deck {{ dpickN }}:</span><sc-for list="{{ dpickSw }}" as="c"><button class="sw8 {{ c.on }}" onClick="{{ c.pick }}" style="background:{{ c.c }}" aria-label="Colour {{ c.c }}"></button></sc-for><span class="sw8" style="position:relative;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"><input class="cin" type="color" value="{{ dpickVal }}" onInput="{{ dpickAny }}" aria-label="Any colour for this deck"></span><button class="ambient amb-surface amb-rounded-md" onClick="{{ dpickReset }}" style="height:28px;padding:0 9px;font-size:11px;font-weight:700">Theme colour</button></div></sc-if>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ pk.checks }}" hint-placeholder-val="{{ false }}">
+        <span style="font-size:11.5px;line-height:1.4">Things that could go wrong mid-set. They also show before you go live.</span>
+        <sc-for list="{{ checks }}" as="c" hint-placeholder-count="2"><div class="ck ambient amb-surface amb-chamfer amb-rounded-md"><i style="color:{{ c.col }}">{{ c.ic }}</i><span style="flex:1">{{ c.t }}</span><sc-if value="{{ c.hasFix }}"><button class="ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded-md btn" onClick="{{ c.fix }}" style="height:30px;padding:0 10px">{{ c.fixN }}</button></sc-if></div></sc-for>
+      </sc-if>
+    </aside>
+  </sc-if>
+
+  <!-- GO LIVE: pre-flight -->
+  <sc-if value="{{ preOn }}" hint-placeholder-val="{{ false }}">
+    <div class="scrim" style="z-index:28" onClick="{{ preCancel }}"></div>
+    <div class="dlg ambient amb-surface amb-chamfer-2 amb-elevation-3 amb-rounded-xl amb-mat-blasted" role="dialog" aria-label="Go live" style="{{ F.dlgStyle }}">
+      <b style="font-size:19px;color:var(--dj-ink)">Go live with {{ preName }}?</b>
+      <span style="font-size:12.5px;line-height:1.45">Full screen, no sidebar: only the console. Arkstead keeps the screen awake.</span>
+      <sc-for list="{{ preChecks }}" as="c"><div class="ck ambient amb-surface amb-chamfer amb-rounded-md" style="padding:7px 10px"><i style="color:{{ c.col }}">{{ c.ic }}</i><span style="flex:1">{{ c.t }}</span></div></sc-for>
+      <div style="display:flex;align-items:center;gap:10px"><span style="flex:1;color:var(--dj-ink)">Lock the console while live</span><div class="seg amb-groove amb-rounded-lg" style="flex-wrap:nowrap"><sc-for list="{{ preLockSeg }}" as="t"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}">{{ t.n }}</button></sc-for></div></div>
+      <div style="display:flex;align-items:center;gap:10px"><span style="flex:1;color:var(--dj-ink)">Record the set</span><div class="seg amb-groove amb-rounded-lg" style="flex-wrap:nowrap"><sc-for list="{{ preRecSeg }}" as="t"><button class="ambient amb-surface amb-rounded-md {{ t.on }}" onClick="{{ t.pick }}">{{ t.n }}</button></sc-for></div></div>
+      <span style="font-size:11.5px;line-height:1.4">Locked means: leaving needs a press-and-hold, and loading onto a playing deck asks first.</span>
+      <div style="display:flex;gap:10px;justify-content:flex-end"><button class="ambient amb-surface amb-chamfer amb-rounded-md btn" onClick="{{ preCancel }}">Not yet</button><button class="ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded-md btn go" onClick="{{ goLive }}">▶ Go live</button></div>
+    </div>
+  </sc-if>
+
+  <!-- LEAVE LIVE: hold to unlock, then confirm -->
+  <sc-if value="{{ holdOn }}" hint-placeholder-val="{{ false }}">
+    <div class="scrim" style="z-index:28" onClick="{{ exitCancel }}"></div>
+    <div class="dlg ambient amb-surface amb-chamfer-2 amb-elevation-3 amb-rounded-xl amb-mat-blasted" role="dialog" aria-label="Unlock to leave" style="{{ F.dlgStyle }};align-items:center;text-align:center">
+      <b style="font-size:18px;color:var(--dj-ink)">The console is locked</b>
+      <span style="font-size:12.5px;line-height:1.45">Press and hold to unlock. A tap, a bump or a swipe won't do it.</span>
+      <div class="hold" onPointerDown="{{ holdStart }}" onPointerUp="{{ holdEnd }}" onPointerLeave="{{ holdEnd }}" onPointerCancel="{{ holdEnd }}" role="button" aria-label="Press and hold to unlock" style="--p:{{ holdPct }}"><span class="ring"></span><span class="in ambient amb-surface-convex amb-chamfer amb-elevation-2 amb-rounded-full">HOLD<small style="font-size:10.5px;font-weight:600;color:var(--dj-label)">{{ holdText }}</small></span></div>
+      <button class="ambient amb-surface amb-chamfer amb-rounded-md btn" onClick="{{ exitCancel }}">Stay live</button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ confirmOn }}" hint-placeholder-val="{{ false }}">
+    <div class="scrim" style="z-index:28"></div>
+    <div class="dlg ambient amb-surface amb-chamfer-2 amb-elevation-3 amb-rounded-xl amb-mat-blasted" role="dialog" aria-label="Leave live mode" style="{{ F.dlgStyle }}">
+      <b style="font-size:19px;color:var(--dj-ink)">Leave live mode?</b>
+      <span style="font-size:12.5px;line-height:1.45">The music keeps playing. The decks move to the docked player and the set timer keeps running, so you can come straight back.</span>
+      <button class="ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded-md btn go" onClick="{{ exitCancel }}" style="height:46px;justify-content:center;font-size:14px">Stay live</button>
+      <div style="display:flex;gap:10px"><button class="ambient amb-surface amb-chamfer amb-rounded-md btn" onClick="{{ leaveKeep }}" style="flex:1;justify-content:center">Leave, keep playing</button><button class="ambient amb-surface amb-chamfer amb-rounded-md btn" onClick="{{ leaveStop }}" style="flex:1;justify-content:center">Stop the decks and leave</button></div>
+      <span style="font-size:11px;line-height:1.4">Esc, swipe-back and ⌘W do nothing while live. ⌘Q and closing the window bring up this same question.</span>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ msgOn }}" hint-placeholder-val="{{ false }}">
+    <div class="toast ambient amb-surface amb-chamfer amb-elevation-3 amb-rounded-lg"><span>{{ msg }}</span><sc-if value="{{ canUndo }}"><button class="ambient amb-surface amb-chamfer amb-rounded-md btn" onClick="{{ undo }}" style="height:30px">Undo</button></sc-if><sc-if value="{{ backLive }}"><button class="ambient amb-surface amb-chamfer amb-elevation-1 amb-rounded-md btn go" onClick="{{ resumeLive }}" style="height:30px">Back to live</button></sc-if><button class="ambient amb-surface amb-rounded-md" onClick="{{ hideMsg }}" style="width:28px;height:28px;font-weight:700" aria-label="Dismiss">×</button></div>
+  </sc-if>
 </div>
-
-<section class="panel" id="lib">
-  <div class="ltabs">
-    <button data-tab="search" class="on">Search</button><button data-tab="analysed">Worked out</button><button data-tab="mixes">My mixes</button>
-    <input type="search" id="q" placeholder="Find a song: title, artist, album (press /)" size="34">
-    <button id="anBtn" title="Work out BPM and key for the songs in this list">Work out BPM and key</button>
-    <span id="msg" class="small muted"></span>
-  </div>
-  <div class="lwrap" id="list"></div>
-</section>
-
+</template>
 <script src="/plugin-kit.js"></script>
-<script>
-const ark = window.arkstead;
-const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const fmt = t => { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ":" + String(s).padStart(2, "0"); };
-const dbToGain = db => Math.pow(10, db / 20);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const msg = t => { $("#msg").textContent = t || ""; };
-
-// ================================================================ knob element
-class DjKnob extends HTMLElement {
-  connectedCallback() {
-    if (this._k) return;
-    this.min = +(this.getAttribute("min") ?? -1); this.max = +(this.getAttribute("max") ?? 1);
-    this.def = +(this.getAttribute("default") ?? 0); this._v = +(this.getAttribute("value") ?? this.def);
-    this.innerHTML = `<span class="k"></span><span>${esc(this.getAttribute("label") || "")}</span>`;
-    this._k = this.querySelector(".k");
-    this.tabIndex = 0; this.setAttribute("role", "slider"); this.setAttribute("aria-label", this.getAttribute("label") || "");
-    this.setAttribute("aria-valuemin", this.min); this.setAttribute("aria-valuemax", this.max);
-    let y0 = 0, v0 = 0;
-    this._k.addEventListener("pointerdown", e => { this._k.setPointerCapture(e.pointerId); y0 = e.clientY; v0 = this._v; e.preventDefault(); });
-    this._k.addEventListener("pointermove", e => { if (!this._k.hasPointerCapture(e.pointerId)) return;
-      this.value = v0 + (y0 - e.clientY) / (e.shiftKey ? 600 : 150) * (this.max - this.min); this.emit(); });
-    this.addEventListener("wheel", e => { e.preventDefault(); this.value = this._v - Math.sign(e.deltaY) * (this.max - this.min) / 50; this.emit(); }, { passive: false });
-    this.addEventListener("dblclick", () => { this.value = this.def; this.emit(); });
-    this.addEventListener("keydown", e => { const st = (this.max - this.min) / (e.key.startsWith("Page") ? 10 : 50);
-      const d = { ArrowUp: st, ArrowRight: st, PageUp: st, ArrowDown: -st, ArrowLeft: -st, PageDown: -st }[e.key];
-      if (d) { this.value = this._v + d; this.emit(); e.preventDefault(); }
-      else if (e.key === "Home") { this.value = this.def; this.emit(); e.preventDefault(); } });
-    this.value = this._v;
-  }
-  get value() { return this._v; }
-  set value(v) { this._v = Math.max(this.min, Math.min(this.max, +v)); if (!this._k) return;
-    const f = (this._v - this.min) / (this.max - this.min); this.style.setProperty("--ang", (f * 270 - 135) + "deg");
-    this.setAttribute("aria-valuenow", this._v.toFixed(2)); this.classList.toggle("off", Math.abs(this._v - this.def) < 1e-6); }
-  emit() { this.dispatchEvent(new Event("input", { bubbles: true })); }
-}
-customElements.define("dj-knob", DjKnob);
-
-// ================================================================ audio graph
-let ctx = null, master = null, mAnal = null, xfCurve = "smooth";
-async function audio() {
-  if (!ctx) {
-    ctx = new AudioContext({ latencyHint: "interactive" });
-    master = ctx.createGain(); mAnal = ctx.createAnalyser(); mAnal.fftSize = 1024;
-    master.connect(mAnal); mAnal.connect(ctx.destination);
-    for (const d of Object.values(D)) d.build();
-    applyXf();
-  }
-  if (ctx.state !== "running") await ctx.resume();
-  return ctx;
-}
-
-// ================================================================ analysis (BPM, beat grid, key, loudness): in this page
-function fft(re, im) {         // in place, length a power of 2
-  const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
-  for (let len = 2; len <= n; len <<= 1) {
-    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
-    for (let i = 0; i < n; i += len) { let cr = 1, ci = 0;
-      for (let k = 0; k < len / 2; k++) { const a = i + k, b = a + len / 2;
-        const tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
-        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
-        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } }
-  }
-}
-const KEYS = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
-const CAM_MAJ = [8, 3, 10, 5, 12, 7, 2, 9, 4, 11, 6, 1], CAM_MIN = [5, 12, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10];
-const PMAJ = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], PMIN = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
-function corr(a, b) { const n = a.length, ma = a.reduce((x, y) => x + y) / n, mb = b.reduce((x, y) => x + y) / n; let s = 0, sa = 0, sb = 0;
-  for (let i = 0; i < n; i++) { s += (a[i] - ma) * (b[i] - mb); sa += (a[i] - ma) ** 2; sb += (b[i] - mb) ** 2; } return s / Math.sqrt(sa * sb || 1); }
-async function analyse(buf) {
-  const sr = buf.sampleRate, dec = Math.max(1, Math.round(sr / 11025)), r = sr / dec;
-  const chs = [...Array(buf.numberOfChannels).keys()].map(c => buf.getChannelData(c));
-  const n = Math.floor(buf.length / dec), x = new Float32Array(n);
-  let ss = 0;
-  for (let i = 0; i < n; i++) { let v = 0; const o = i * dec; for (const c of chs) for (let k = 0; k < dec; k++) v += c[o + k] || 0; v /= chs.length * dec; x[i] = v; ss += v * v; }
-  const loud = 10 * Math.log10(ss / n + 1e-12);
-  // onsets: spectral flux, 512-sample frames, hop 128 (~86 a second)
-  const W = 512, H = 128, F = Math.floor((n - W) / H), fps = r / H, env = new Float32Array(F);
-  const win = new Float32Array(W).map((_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / W));
-  const re = new Float32Array(W), im = new Float32Array(W), prev = new Float32Array(W / 2), top = Math.floor(5000 / (r / W));
-  for (let f = 0; f < F; f++) {
-    const o = f * H; for (let i = 0; i < W; i++) { re[i] = x[o + i] * win[i]; im[i] = 0; }
-    fft(re, im); let flux = 0;
-    for (let k = 1; k < top; k++) { const m = Math.log1p(100 * Math.hypot(re[k], im[k])); const d = m - prev[k]; if (d > 0) flux += d; prev[k] = m; }
-    env[f] = flux;
-    if (f % 4000 === 0) await sleep(0);
-  }
-  const avgW = Math.round(fps * 0.4), ons = new Float32Array(F); let acc = 0;
-  for (let f = 0; f < F; f++) { acc += env[f] - (f >= avgW ? env[f - avgW] : 0); ons[f] = Math.max(0, env[f] - acc / Math.min(f + 1, avgW)); }
-  const at = (t) => { const i = Math.floor(t), fr = t - i; return i + 1 < F ? ons[i] * (1 - fr) + ons[i + 1] * fr : 0; };
-  const ac = L => { let s = 0; for (let i = 0; i + L < F - 1; i += 2) s += ons[i] * at(i + L); return s; };
-  let best = 0, bestBpm = 120;
-  for (let bpm = 60; bpm <= 200; bpm += 0.5) { const L = fps * 60 / bpm;
-    const w = Math.exp(-0.5 * (Math.log2(bpm / 120) / 0.9) ** 2);
-    const sc = (ac(L) + 0.5 * ac(2 * L) + 0.25 * ac(4 * L)) * w; if (sc > best) { best = sc; bestBpm = bpm; } }
-  await sleep(0);
-  const rough = bestBpm; best = -1;      // finer: long lags (many beats apart) pin the tempo down to a few hundredths
-  for (let bpm = rough - 0.6; bpm <= rough + 0.6; bpm += 0.01) { const L = fps * 60 / bpm; let sc = 0;
-    for (const k of [1, 2, 4, 8, 16, 32]) sc += ac(k * L); if (sc > best) { best = sc; bestBpm = bpm; } }
-  let bpm = bestBpm; while (bpm < 78) bpm *= 2; while (bpm >= 175) bpm /= 2;
-  bpm = Math.abs(bpm - Math.round(bpm)) < 0.12 ? Math.round(bpm) : Math.round(bpm * 100) / 100;   // most music is made at a whole BPM
-  const P = fps * 60 / bpm; let bp = 0, bs = -1;
-  for (let ph = 0; ph < P; ph += 0.25) { let s = 0; for (let t = ph; t < F - 1; t += P) s += at(t); if (s > bs) { bs = s; bp = ph; } }
-  const beat0 = (bp * H + 0.75 * W) / r;   // a frame sees a new hit once it is well inside the window (measured on test clicks)
-  // key: chroma from 8192-point frames once a second
-  const N = 8192, cre = new Float32Array(N), cim = new Float32Array(N), chroma = new Float64Array(12), hw = new Float32Array(N).map((_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
-  const pcOf = new Int8Array(N / 2).fill(-1);
-  for (let k = 1; k < N / 2; k++) { const f = k * r / N; if (f >= 55 && f <= 2000) pcOf[k] = ((Math.round(12 * Math.log2(f / 440)) + 69) % 12 + 12) % 12; }
-  for (let o = 0, c = 0; o + N < n; o += Math.round(r), c++) {
-    for (let i = 0; i < N; i++) { cre[i] = x[o + i] * hw[i]; cim[i] = 0; }
-    fft(cre, cim);
-    for (let k = 1; k < N / 2; k++) if (pcOf[k] >= 0) chroma[pcOf[k]] += Math.sqrt(Math.hypot(cre[k], cim[k]));
-    if (c % 20 === 0) await sleep(0);
-  }
-  let kb = -2, key = "", cam = "";
-  for (let t = 0; t < 12; t++) {
-    const rot = [...Array(12).keys()].map(i => chroma[(i + t) % 12]);
-    const cM = corr(rot, PMAJ), cm = corr(rot, PMIN);
-    if (cM > kb) { kb = cM; key = KEYS[t]; cam = CAM_MAJ[t] + "B"; }
-    if (cm > kb) { kb = cm; key = KEYS[t] + "m"; cam = CAM_MIN[t] + "A"; }
-  }
-  return { bpm, beat0: Math.round(beat0 * 1000) / 1000, key, camelot: cam, loud: Math.round(loud * 10) / 10, secs: Math.round(buf.duration * 100) / 100 };
-}
-function peaksOf(buf, perSec) {     // the loudest of each stretch, for drawing
-  const chs = [...Array(buf.numberOfChannels).keys()].map(c => buf.getChannelData(c)), step = Math.max(1, Math.floor(buf.sampleRate / perSec));
-  const out = new Float32Array(Math.ceil(buf.length / step)), lowOut = new Float32Array(out.length);
-  let lp = 0; const a = 1 - Math.exp(-2 * Math.PI * 200 / buf.sampleRate);
-  for (let p = 0; p < out.length; p++) { let m = 0, ml = 0; const o = p * step;
-    for (let i = o; i < Math.min(o + step, buf.length); i += 2) { let v = 0; for (const c of chs) v += c[i]; v /= chs.length; lp += a * (v - lp); const av = Math.abs(v); if (av > m) m = av; const al = Math.abs(lp); if (al > ml) ml = al; }
-    out[p] = m; lowOut[p] = ml; }
-  return { peaks: out, low: lowOut, step: step / buf.sampleRate };
-}
-const camFits = (a, b) => { if (!a || !b) return false; const na = parseInt(a), nb = parseInt(b), la = a.slice(-1), lb = b.slice(-1);
-  if (la === lb) return na === nb || (na % 12) + 1 === nb || (nb % 12) + 1 === na; return na === nb; };
-
-// ================================================================ decks
-const songCache = new Map();          // path -> analysis row (dj.db)
-async function songInfo(paths) {
-  const need = paths.filter(p => !songCache.has(p));
-  for (let i = 0; i < need.length; i += 150) {
-    const r = await ark.get("info", { path: need.slice(i, i + 150) });
-    for (const p of need.slice(i, i + 150)) songCache.set(p, r.songs[p] || null);
-  }
-  return Object.fromEntries(paths.map(p => [p, songCache.get(p)]));
-}
-class Deck {
-  constructor(id) { this.id = id; this.buf = null; this.song = null; this.info = null; this.playing = false; this.src = null; this.t0 = 0; this.p0 = 0;
-    this.tempo = 0; this.range = 0.08; this.bend = 0; this.cue = 0; this.loop = null; this.cues = Array(8).fill(null); this.wave = null; this.logged = false; }
-  build() {
-    const g = this.g = {};
-    g.trim = ctx.createGain(); g.lo = ctx.createBiquadFilter(); g.mid = ctx.createBiquadFilter(); g.hi = ctx.createBiquadFilter();
-    g.lp = ctx.createBiquadFilter(); g.hp = ctx.createBiquadFilter(); g.fader = ctx.createGain(); g.xf = ctx.createGain(); g.an = ctx.createAnalyser();
-    g.lo.type = "lowshelf"; g.lo.frequency.value = 220; g.mid.type = "peaking"; g.mid.frequency.value = 1000; g.mid.Q.value = 0.7;
-    g.hi.type = "highshelf"; g.hi.frequency.value = 4000; g.lp.type = "lowpass"; g.lp.frequency.value = 22000; g.hp.type = "highpass"; g.hp.frequency.value = 10;
-    g.an.fftSize = 1024;
-    g.trim.connect(g.lo).connect(g.mid).connect(g.hi).connect(g.hp).connect(g.lp).connect(g.fader).connect(g.xf);
-    g.xf.connect(g.an); g.xf.connect(master);
-    this.mixer();
-  }
-  mixer() {                           // knobs and fader -> graph
-    if (!this.g) return;
-    const c = $(`.ch[data-d="${this.id}"]`), v = n => c.querySelector(`[data-k="${n}"]`).value, t = ctx.currentTime;
-    this.g.trim.gain.setTargetAtTime(dbToGain(v("trim")), t, 0.01);
-    for (const b of ["lo", "mid", "hi"]) { const db = v(b); this.g[b].gain.setTargetAtTime(db <= -25.5 ? -60 : db, t, 0.01); }
-    const f = v("filter");                // left: low-pass sweeps down; right: high-pass sweeps up
-    this.g.lp.frequency.setTargetAtTime(f < -0.02 ? 20000 * Math.pow(0.006, -f) : 22000, t, 0.02);
-    this.g.hp.frequency.setTargetAtTime(f > 0.02 ? 10 * Math.pow(800, f) : 10, t, 0.02);
-    const fv = +c.querySelector(".fader").value; this.g.fader.gain.setTargetAtTime(fv * fv, t, 0.01);
-  }
-  get bpm() { return this.info && this.info.bpm || 0; }
-  get beat0() { return this.info && this.info.beat0 || 0; }
-  get rate() { return (1 + this.tempo) * (1 + this.bend); }
-  get effBpm() { return this.bpm * (1 + this.tempo); }
-  posAt(T) {                     // where the song is at audio-clock time T (starts are scheduled a moment ahead)
-    if (!this.buf) return 0;
-    let p = this.playing ? this.p0 + Math.max(0, T - this.t0) * this.rate : this.p0;
-    if (this.loop && this.loop.on && p > this.loop.b) p = this.loop.a + ((p - this.loop.a) % (this.loop.b - this.loop.a));
-    return Math.min(p, this.buf.duration);
-  }
-  pos() { return this.posAt(ctx ? ctx.currentTime : 0); }
-  anchor() { if (!ctx) return; const T = ctx.currentTime; this.p0 = this.posAt(T); this.t0 = this.playing ? Math.max(T, this.t0) : T; }
-  async load(song) {
-    await audio();
-    this.stop(); msg(`Loading ${song.title || song.path.split("/").pop()} on deck ${this.id}…`);
-    this.song = song; this.buf = null; this.info = null; this.wave = null; render(this.id);
-    let data; try { data = await ark.songData(song.path); } catch (e) { msg(e.message); this.song = null; return render(this.id); }
-    try { this.buf = await ctx.decodeAudioData(data); } catch (e) { msg("This song couldn't be read here: " + e.message); this.song = null; return render(this.id); }
-    if (this.song !== song) return;
-    this.wave = peaksOf(this.buf, 150);
-    this.over = peaksOf(this.buf, Math.max(1, 900 / this.buf.duration));
-    this.info = (await songInfo([song.path]))[song.path];
-    if (!this.info || !this.info.bpm || (this.info.size && song.size && this.info.size !== song.size)) {
-      msg(`Working out the beat and key of ${song.title || "the song"}…`);
-      const a = await analyse(this.buf);
-      this.info = await ark.post("analysis", Object.assign({ path: song.path, size: song.size, title: song.title, artist: song.artist, album: song.album }, a));
-      songCache.set(song.path, this.info); refreshList();
-    }
-    this.cues = Array(8).fill(null); (this.info.cues || []).forEach((t, i) => { if (i < 8) this.cues[i] = t; });
-    this.cue = this.cues[0] ?? (this.info.beat0 || 0); this.p0 = this.cue; this.loop = null; this.tempo = 0; this.bend = 0; this.logged = false; this.inRec = false; this.synced = false;
-    const tk = $(`.ch[data-d="${this.id}"] [data-k="trim"]`);         // match loudness: about the same level for every song
-    tk.value = Math.max(-12, Math.min(12, -14 - (this.info.loud ?? -14))); this.mixer();
-    msg(""); render(this.id); refreshList();
-  }
-  start(when) {                  // play from p0, starting at audio-clock time `when` (both decks share that clock)
-    if (!this.buf) return;
-    when = when || ctx.currentTime + AHEAD;
-    const s = this.src = ctx.createBufferSource(); s.buffer = this.buf; s.playbackRate.value = this.rate;
-    if (this.loop && this.loop.on) { s.loop = true; s.loopStart = this.loop.a; s.loopEnd = this.loop.b; }
-    s.connect(this.g.trim); const at = Math.min(this.p0, this.buf.duration - 0.01);
-    s.start(when, Math.max(0, at)); this.t0 = when; this.playing = true;
-    s.onended = () => { if (this.src === s && this.playing && !(this.loop && this.loop.on)) { this.playing = false; this.p0 = this.buf.duration; render(this.id); } };
-  }
-  async play() { await audio(); if (!this.buf) return; if (this.playing) return this.pause();
-    if (this.p0 >= this.buf.duration - 0.05) this.p0 = this.cue;
-    const o = D[this.id === "A" ? "B" : "A"], when = ctx.currentTime + AHEAD;
-    if (this.synced && o.playing) this.p0 = this.inPhase(o, this.p0, when);     // a synced deck starts on the other deck's beat
-    handOff(); this.start(when); render(this.id); }
-  pause() { if (!this.playing) return; this.anchor(); this.playing = false; const s = this.src; this.src = null; try { s.stop(); } catch (e) {} render(this.id); }
-  stop() { if (this.src) { const s = this.src; this.src = null; try { s.stop(); } catch (e) {} } this.playing = false; }
-  seek(t) { if (!this.buf) return; t = Math.max(0, Math.min(this.buf.duration - 0.01, t));
-    if (this.loop && this.loop.on && (t < this.loop.a || t > this.loop.b)) this.loop.on = false;
-    if (this.playing) this.restart(t); else this.p0 = t; render(this.id); }
-  restart(t, when) {             // jump while playing: the old sound stops exactly when the new one starts
-    when = when || ctx.currentTime + AHEAD; const old = this.src; this.p0 = t; this.start(when);
-    if (old) { old.onended = null; try { old.stop(when); } catch (e) {} } }
-  snap(t) { if (!quant || !this.bpm) return t; const b = 60 / this.bpm; return this.beat0 + Math.round((t - this.beat0) / b) * b; }
-  cueBtn() { if (!this.buf) return;
-    if (this.playing) { this.pause(); this.seek(this.cue); } else { this.cue = this.snap(this.pos()); this.seek(this.cue); } }
-  setRate() { if (!this.buf) return; this.anchor(); if (this.src) this.src.playbackRate.setTargetAtTime(this.rate, ctx.currentTime, 0.005); }
-  hot(i, clear) { if (!this.buf) return;
-    if (clear) { this.cues[i] = null; this.saveCues(); return render(this.id); }
-    if (this.cues[i] == null) { this.cues[i] = Math.round(this.snap(this.pos()) * 1000) / 1000; this.saveCues(); return render(this.id); }
-    this.seek(this.cues[i]); if (!this.playing) { handOff(); this.start(); render(this.id); } }
-  saveCues() { if (this.song) ark.post("set", { path: this.song.path, cues: this.cues }).then(r => { this.info.cues = r.cues; songCache.set(this.song.path, Object.assign(this.info, { cues: r.cues })); }).catch(e => msg(e.message)); }
-  beatLoop(n) { if (!this.buf || !this.bpm) return;
-    if (this.loop && this.loop.on && Math.abs(this.loop.beats - n) < 1e-6) return this.loopOff();
-    this.anchor(); const b = 60 / this.bpm, p = this.pos();
-    const a = quant ? this.beat0 + Math.floor((p - this.beat0) / b + 1e-6) * b : p;
-    this.setLoop(Math.max(0, a), Math.max(0, a) + n * b, n); }
-  setLoop(a, b, beats) { this.anchor(); this.loop = { a, b, on: true, beats };
-    if (this.p0 > b || this.p0 < a) this.p0 = a;
-    if (this.src) { this.src.loopStart = a; this.src.loopEnd = b; this.src.loop = true; if (this.pos() > b) this.seek(a); } render(this.id); }
-  loopOff() { if (!this.loop) return; this.anchor(); this.loop.on = false; if (this.src) this.src.loop = false; render(this.id); }
-  loopIn() { this._in = this.snap(this.pos()); render(this.id); }
-  loopOut() { if (this._in == null) return; const b = this.snap(this.pos()); if (b > this._in + 0.05) this.setLoop(this._in, b, this.bpm ? (b - this._in) / (60 / this.bpm) : 0); this._in = null; }
-  jump(beats) { if (!this.bpm) return; this.seek(this.pos() + beats * 60 / this.bpm); }
-  sync() {                      // match the other deck's tempo, then line up the beats
-    const o = D[this.id === "A" ? "B" : "A"];
-    if (!this.bpm || !o.bpm) return msg("Both decks need a BPM to sync");
-    let target = o.effBpm, ratio = target / this.bpm;
-    while (ratio > 1.5) ratio /= 2; while (ratio < 0.75) ratio *= 2;
-    const t = ratio - 1; if (Math.abs(t) > 0.16) return msg("Too far apart to sync (more than 16%)");
-    if (Math.abs(t) > this.range) this.range = 0.16;
-    this.tempo = t; this.setRate(); this.synced = true;
-    if (o.playing && this.playing) { const when = ctx.currentTime + AHEAD; this.restart(this.inPhase(o, this.posAt(when), when), when); }
-    render(this.id);
-  }
-  inPhase(o, p, T) {             // the nearest position to p whose beat lines up with the other deck's at clock time T
-    if (!this.bpm || !o.bpm || !o.playing) return p;
-    const ob = 60 / o.bpm, ph = (((o.posAt(T) - o.beat0) / ob) % 1 + 1) % 1, mb = 60 / this.bpm;
-    let want = this.beat0 + (Math.floor((p - this.beat0) / mb) + ph) * mb;
-    if (want - p > mb / 2) want -= mb; else if (p - want > mb / 2) want += mb;
-    while (want < 0) want += mb;          // before the start of the song: take the next beat instead
-    return want;
-  }
-}
-const D = { A: new Deck("A"), B: new Deck("B") };
-const AHEAD = 0.04;            // seconds: every start is scheduled this far ahead, so both decks start on the same clock tick
-let quant = true;
-async function handOff() { try { const c = await ark.player.current(); if (c && c.playing) await ark.player.pause(); } catch (e) {} }
-
-// ================================================================ drawing the decks
-function deckHtml(id) {
-  return `<div class="dhead"><span class="dletter">${id}</span><div class="dtitle" data-x="title"><b>Empty</b><span>Load a song from the list below</span></div>
-    <div class="dnums"><span class="bpm" data-x="bpm">—</span><span class="key" data-x="key">—</span><div class="small muted" data-x="orig"></div></div></div>
-    <canvas class="over" data-x="over" title="Tap to jump there"></canvas>
-    <div class="dtime"><span data-x="el">0:00</span><span data-x="tempoNote"></span><span data-x="rem">−0:00</span></div>
-    <div class="dmain"><div style="display:grid;gap:6px">
-      <div class="tport"><button data-a="cue" title="Cue: set it while stopped, go back to it while playing">CUE</button><button class="play" data-a="play" title="Play / pause">▶ Play</button><button data-a="sync" title="Match the other deck's tempo and beats">SYNC</button></div>
-      <div class="pads">${[...Array(8)].map((_, i) => `<button data-hot="${i}" title="Hot cue ${i + 1}: tap to set, tap again to jump">${i + 1}</button>`).join("")}</div>
-      <div class="row"><button class="small" data-a="clearmode" title="Then tap a hot cue to delete it">Delete a cue</button>
-        <button class="small" data-a="jump-4" title="Jump back 4 beats">◀ 4</button><button class="small" data-a="jump4" title="Jump forward 4 beats">4 ▶</button>
-        <button class="small" data-a="jump-16">◀ 16</button><button class="small" data-a="jump16">16 ▶</button></div>
-      <div class="loops">${[0.5, 1, 2, 4, 8, 16].map(n => `<button data-loop="${n}" title="Loop ${n} beat${n === 1 ? "" : "s"}">${n === 0.5 ? "½" : n}</button>`).join("")}<button data-a="loopoff">Loop off</button></div>
-      <div class="row"><button class="small" data-a="in">Loop in</button><button class="small" data-a="out">Loop out</button>
-        <span class="fix small muted">BPM <button class="small" data-a="half">÷2</button><button class="small" data-a="double">×2</button><button class="small" data-a="tap" title="Tap along to the beat to set the BPM">Tap</button>
-        Grid <button class="small" data-a="gridL" title="Move the beat grid earlier">◀</button><button class="small" data-a="gridR" title="Move the beat grid later">▶</button><button class="small" data-a="gridHere" title="The first beat is here (at the playhead)">Beat here</button></span></div>
-    </div>
-    <div class="tempo"><span class="small muted">Tempo</span><input type="range" data-x="tempo" min="-1" max="1" step="0.0005" value="0" aria-label="Tempo deck ${id}">
-      <span class="tv" data-x="tv">0.0%</span><button class="small" data-a="range" title="Tempo range">±8%</button>
-      <div class="row" style="gap:3px"><button class="small" data-nudge="-1" title="Hold to slow down a little">−</button><button class="small" data-nudge="1" title="Hold to speed up a little">+</button></div>
-      <button class="small" data-a="reset" title="Back to the song's own tempo">0</button></div></div>`;
-}
-function chHtml(id) {
-  return `<span class="chl">${id}</span>
-    <dj-knob data-k="trim" label="Trim" min="-12" max="12" value="0" default="0"></dj-knob>
-    <dj-knob data-k="hi" label="High" min="-26" max="6" value="0" default="0"></dj-knob>
-    <dj-knob data-k="mid" label="Mid" min="-26" max="6" value="0" default="0"></dj-knob>
-    <dj-knob data-k="lo" label="Low" min="-26" max="6" value="0" default="0"></dj-knob>
-    <dj-knob data-k="filter" label="Filter" min="-1" max="1" value="0" default="0"></dj-knob>
-    <div class="fadrow"><div class="meter" data-x="meter"><b></b></div><input type="range" class="fader" min="0" max="1" step="0.01" value="0.85" aria-label="Volume deck ${id}"></div>`;
-}
-function render(id) {
-  const d = D[id], el = $(`.deck[data-d="${id}"]`), q = n => el.querySelector(`[data-x="${n}"]`);
-  const s = d.song;
-  q("title").innerHTML = s ? `<b>${esc(s.title || s.path.split("/").pop())}</b><span>${esc([s.artist, s.album].filter(Boolean).join(" · "))}</span>` : `<b>Empty</b><span>Load a song from the list below</span>`;
-  q("bpm").textContent = d.bpm ? d.effBpm.toFixed(1) : "—";
-  q("key").textContent = d.info && d.info.camelot ? `${d.info.camelot}` : "—"; q("key").title = d.info && d.info.key ? d.info.key : "";
-  q("orig").textContent = d.bpm && Math.abs(d.tempo) > 1e-4 ? `${d.bpm.toFixed(1)} at 0%` : d.info && d.info.key ? d.info.key : "";
-  const ts = q("tempo"); ts.value = d.tempo / d.range; q("tv").textContent = (d.tempo >= 0 ? "+" : "") + (d.tempo * 100).toFixed(1) + "%";
-  el.querySelector('[data-a="range"]').textContent = `±${Math.round(d.range * 100)}%`;
-  el.querySelector('[data-a="play"]').classList.toggle("on", d.playing); el.querySelector('[data-a="play"]').textContent = d.playing ? "❚❚ Pause" : "▶ Play";
-  el.querySelectorAll("[data-hot]").forEach(b => { const t = d.cues[+b.dataset.hot]; b.classList.toggle("set", t != null); b.title = t != null ? `Hot cue ${+b.dataset.hot + 1} at ${fmt(t)}: tap to jump` : `Hot cue ${+b.dataset.hot + 1}: tap to set it here`; });
-  el.querySelectorAll("[data-loop]").forEach(b => b.classList.toggle("on", !!(d.loop && d.loop.on && Math.abs(d.loop.beats - +b.dataset.loop) < 1e-6)));
-  el.querySelector('[data-a="in"]').classList.toggle("on", d._in != null);
-  el.querySelector('[data-a="clearmode"]').classList.toggle("on", !!d.clearMode);
-  el.querySelector('[data-a="sync"]').classList.toggle("on", !!d.synced);
-  el.querySelectorAll("button").forEach(b => { if (!b.matches('[data-a="clearmode"]')) b.disabled = !d.buf; });
-  drawOver(id);
-}
-function drawOver(id) {
-  const d = D[id], cv = $(`.deck[data-d="${id}"] [data-x="over"]`), W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1;
-  cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
-  if (!d.over) return;
-  const cs = getComputedStyle(document.documentElement), col = cs.getPropertyValue(id === "A" ? "--a" : "--b"), pk = d.over.peaks, n = pk.length;
-  const mx = Math.max(...pk) || 1;
-  for (let x = 0; x < W; x++) { const v = pk[Math.floor(x / W * n)] / mx, lo = d.over.low[Math.floor(x / W * n)] / mx; const h = Math.max(1, v * (H - 4));
-    g.fillStyle = col; g.globalAlpha = .45; g.fillRect(x, (H - h) / 2, 1, h); g.globalAlpha = .9; const hl = Math.max(1, lo * (H - 4)); g.fillRect(x, (H - hl) / 2, 1, hl); }
-  g.globalAlpha = 1; g.fillStyle = "#fff";
-  d.cues.forEach(t => { if (t != null) g.fillRect(t / d.buf.duration * W, 0, 1, 6); });
-  g.fillStyle = "#ffd166"; g.fillRect(d.cue / d.buf.duration * W - 1, H - 5, 3, 5);
-  d._overPlay = Math.round(d.pos() / d.buf.duration * W);
-  g.fillStyle = "#fff"; g.fillRect(d._overPlay, 0, 2, H);
-}
-function drawZoom(id) {
-  const d = D[id], cv = $("#zoom" + id), W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1;
-  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
-  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-  const col = getComputedStyle(document.documentElement).getPropertyValue(id === "A" ? "--a" : "--b");
-  g.fillStyle = col; g.globalAlpha = .9; g.font = "700 12px system-ui"; g.fillText(id, 6, 14); g.globalAlpha = 1;
-  if (!d.wave) return;
-  const p = d.pos(), span = 6, sec = W / (span * 2), x0 = W / 2 - p * sec, pk = d.wave.peaks, lo = d.wave.low, st = d.wave.step;
-  const i0 = Math.max(0, Math.floor((p - span) / st)), i1 = Math.min(pk.length, Math.ceil((p + span) / st));
-  for (let i = i0; i < i1; i++) { const x = x0 + i * st * sec, h = Math.min(1, pk[i] * 1.4) * (H - 6), hl = Math.min(1, lo[i] * 1.6) * (H - 6);
-    g.fillStyle = col; g.globalAlpha = .4; g.fillRect(x, (H - h) / 2, Math.max(1, st * sec), h); g.globalAlpha = .95; g.fillRect(x, (H - hl) / 2, Math.max(1, st * sec), hl); }
-  g.globalAlpha = 1;
-  if (d.bpm) { const b = 60 / d.bpm; let k = Math.ceil((p - span - d.beat0) / b);
-    for (let t = d.beat0 + k * b; t < p + span; t += b, k++) { const x = x0 + t * sec; g.fillStyle = k % 4 === 0 ? "rgba(255,255,255,.75)" : "rgba(255,255,255,.22)"; g.fillRect(x, 0, k % 4 === 0 ? 2 : 1, H); } }
-  if (d.loop && d.loop.on) { g.fillStyle = "rgba(62,207,142,.18)"; g.fillRect(x0 + d.loop.a * sec, 0, (d.loop.b - d.loop.a) * sec, H); }
-  g.fillStyle = "#ffd166"; g.fillRect(x0 + d.cue * sec - 1, 0, 3, 8);
-  d.cues.forEach((t, i) => { if (t == null) return; const x = x0 + t * sec; g.fillStyle = "#fff"; g.fillRect(x, H - 12, 1, 12); g.font = "600 10px system-ui"; g.fillText(String(i + 1), x + 2, H - 3); });
-  g.fillStyle = "#fff"; g.fillRect(W / 2 - 1, 0, 2, H);
-}
-const peak = an => { if (!an) return 0; const a = new Float32Array(an.fftSize); an.getFloatTimeDomainData(a); let m = 0; for (const v of a) { const x = Math.abs(v); if (x > m) m = x; } return m; };
-function frame() {
-  for (const id of ["A", "B"]) {
-    const d = D[id]; drawZoom(id);
-    if (d.buf) { const el = $(`.deck[data-d="${id}"]`), p = d.pos();
-      el.querySelector('[data-x="el"]').textContent = fmt(p); el.querySelector('[data-x="rem"]').textContent = "−" + fmt(d.buf.duration - p);
-      const W = el.querySelector('[data-x="over"]').clientWidth; if (Math.round(p / d.buf.duration * W) !== d._overPlay) drawOver(id);
-      if (d.playing && d.buf.duration - p < 30) el.querySelector('[data-x="tempoNote"]').textContent = "ending"; else el.querySelector('[data-x="tempoNote"]').textContent = d.loop && d.loop.on ? "loop" : "";
-    }
-    if (ctx) { const m = peak(d.g && d.g.an); $(`.ch[data-d="${id}"] [data-x="meter"] b`).style.height = Math.min(100, m * 100) + "%"; }
-    logPlay(d);
-  }
-  if (ctx) $("#mMeter b").style.height = Math.min(100, peak(mAnal) * 100) + "%";
-  if (rec) $("#recT").textContent = "● " + fmt(rec.samples / rec.rate);
-  requestAnimationFrame(frame);
-}
-
-// ================================================================ mixer
-function applyXf() {
-  const v = +$("#xf").value; let a, b;
-  if (xfCurve === "cut") { a = v < 0.9 ? 1 : (1 - v) * 10; b = v > -0.9 ? 1 : (1 + v) * 10; }
-  else { const th = (v + 1) * Math.PI / 4; a = Math.cos(th) * Math.SQRT2; b = Math.sin(th) * Math.SQRT2; a = Math.min(1, a); b = Math.min(1, b); }
-  if (ctx) { D.A.g.xf.gain.setTargetAtTime(a, ctx.currentTime, 0.005); D.B.g.xf.gain.setTargetAtTime(b, ctx.currentTime, 0.005); }
-  D.A.xfg = a; D.B.xfg = b;
-}
-
-// ================================================================ recording the mix
-let rec = null;
-function audibleDeck(d) { const fv = +$(`.ch[data-d="${d.id}"] .fader`).value; return d.playing && fv > 0.05 && (d.xfg ?? 1) > 0.05; }
-function logPlay(d) {              // a song counts once it has been heard for 2 seconds: once per load, and once per recording
-  if (!d.song || !audibleDeck(d) || (d.logged && (!rec || d.inRec))) return;
-  if (!(d.playing && d.pos() > (d.cue || 0) + 2)) return;
-  if (!d.logged) { d.logged = true; ark.post("set", { path: d.song.path, played: true }).catch(() => {}); }
-  if (rec && !d.inRec) { d.inRec = true; rec.cues.push({ t: Math.round(Math.max(0, rec.samples / rec.rate - 2) * 10) / 10, path: d.song.path, title: d.song.title, artist: d.song.artist, deck: d.id }); }
-}
-async function recStart() {
-  await audio();
-  const r = await ark.post("rec_start", { rate: ctx.sampleRate });
-  const node = ctx.createScriptProcessor(4096, 2, 2), sink = ctx.createGain(); sink.gain.value = 0;
-  master.connect(node); node.connect(sink).connect(ctx.destination);
-  rec = { id: r.id, name: r.name, node, sink, rate: ctx.sampleRate, samples: 0, parts: [], size: 0, seq: 0, sending: Promise.resolve(), cues: [] };
-  for (const d of Object.values(D)) d.inRec = false;
-  node.onaudioprocess = e => {
-    if (!rec) return;
-    const L = e.inputBuffer.getChannelData(0), R = e.inputBuffer.getChannelData(1), out = new Int16Array(L.length * 2);
-    for (let i = 0; i < L.length; i++) { out[2 * i] = Math.max(-32768, Math.min(32767, L[i] * 32767)); out[2 * i + 1] = Math.max(-32768, Math.min(32767, R[i] * 32767)); }
-    rec.parts.push(out); rec.size += out.length; rec.samples += L.length;
-    if (rec.size >= rec.rate * 2 * 3) flush();
-  };
-  $("#recBtn").classList.add("going"); $("#recBtn").textContent = "■ Stop recording";
-}
-function b64(u8) { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
-function flush() {
-  if (!rec || !rec.parts.length) return rec && rec.sending;
-  const all = new Int16Array(rec.size); let o = 0; for (const p of rec.parts) { all.set(p, o); o += p.length; }
-  rec.parts = []; rec.size = 0;
-  const r = rec, seq = r.seq++;
-  r.sending = r.sending.then(() => ark.post("rec_chunk", { id: r.id, seq, data: b64(new Uint8Array(all.buffer)) })).catch(e => { msg("Recording problem: " + e.message); });
-  return r.sending;
-}
-async function recStop() {
-  const r = rec; if (!r) return;
-  r.node.onaudioprocess = null; flush(); rec = null;
-  try { master.disconnect(r.node); } catch (e) {} try { r.node.disconnect(); } catch (e) {}
-  $("#recBtn").classList.remove("going"); $("#recBtn").textContent = "● Record mix"; $("#recT").textContent = "Saving…";
-  await r.sending;
-  try {
-    const m = await ark.post("rec_stop", { id: r.id, cues: r.cues });
-    $("#recT").textContent = "Making the FLAC…";
-    await finishMix(m);
-    $("#recT").textContent = `Saved: ${m.name}`; ark.toast(`Mix saved: ${m.name} (${fmt(m.secs)}). Add it to the library from My mixes.`);
-  } catch (e) { $("#recT").textContent = ""; ark.toast("Couldn't save the mix: " + e.message + ". It's kept: press Finish in My mixes."); }
-  if (tab === "mixes") refreshList();
-}
-async function finishMix(m) {      // the recorded WAV -> a FLAC with its cue sheet (Arkstead converts; the WAV then goes)
-  const f = await ark.audio.mixdown({ name: m.name, folder: "Mixes", rate: m.rate, tracks: [{ file: m.wav, channels: 2, gain_db: 0, pan: 0, start: 0 }] });
-  return ark.post("rec_done", { id: m.id, file: f.file });
-}
-
-// ================================================================ library
-let tab = "search", rows = [], searchT = null;
-async function refreshList() {
-  const L = $("#list");
-  if (tab === "mixes") {
-    const r = await ark.get("mixes"); const ms = r.mixes.filter(m => !m.aside);
-    L.innerHTML = ms.length ? `<table><thead><tr><th>Mix</th><th class="n">Length</th><th class="hide">Songs</th><th></th></tr></thead><tbody>${ms.map(m => `<tr data-mix="${esc(m.id)}">
-      <td class="t"><b>${esc(m.name)}</b> <span class="small muted">${esc((m.started || "").replace("T", " ").slice(0, 16))}</span> ${m.published ? `<span class="chip good">In the library</span>` : ""}${m.missing ? `<span class="chip">file missing</span>` : ""}${!m.file ? `<span class="chip">not finished</span>` : ""}</td>
-      <td class="n">${fmt(m.secs)}</td><td class="hide small muted t">${esc(m.cues.map(c => c.title).filter(Boolean).slice(0, 6).join(" · "))}${m.cues.length > 6 ? "…" : ""}</td>
-      <td>${m.file ? `<button class="small" data-mplay>Play</button>${m.published ? "" : ` <button class="small" data-mpub>Add to the library…</button> <button class="small" data-maside>Set aside…</button>`}` : m.wav ? `<button class="small" data-mfinish>Finish</button> <button class="small" data-maside>Set aside…</button>` : ""}</td></tr>`).join("")}</tbody></table>`
-      : `<p class="muted" style="padding:10px">No mixes yet. Press “● Record mix”, play, and press it again to stop.</p>`;
-    $("#anBtn").hidden = true; return;
-  }
-  $("#anBtn").hidden = false;
-  if (tab === "analysed") {
-    const r = await ark.get("analysed", { q: $("#q").value }); rows = r.songs.map(s => ({ path: s.path, title: s.title, artist: s.artist, album: s.album, duration: s.secs, size: s.size }));
-    r.songs.forEach(s => songCache.set(s.path, s));
-  } else {
-    const q = $("#q").value.trim();
-    if (!q) { rows = []; L.innerHTML = `<p class="muted" style="padding:10px">Type to find songs in your library. Private songs never show here.</p>`; return; }
-    const r = await ark.search({ q, group: "song", type: ["music"], sort: "artist" }, 0, 300);
-    rows = r.rows.filter(x => x.path).map(x => ({ path: x.path, title: x.title || x.name, artist: x.artist, album: x.album, duration: x.duration, size: x.size }));
-    await songInfo(rows.map(x => x.path));
-  }
-  drawList();
-}
-function drawList() {
-  const camA = D.A.info && D.A.info.camelot, bpmA = D.A.effBpm;
-  const loaded = new Set([D.A.song && D.A.song.path, D.B.song && D.B.song.path]);
-  $("#list").innerHTML = rows.length ? `<table><thead><tr><th>Title</th><th class="hide">Artist</th><th class="n">BPM</th><th>Key</th><th class="n hide">Time</th><th>Load</th></tr></thead><tbody>${rows.map((s, i) => {
-    const a = songCache.get(s.path), fit = a && camFits(camA, a.camelot) && (!bpmA || !a.bpm || Math.abs(a.bpm / bpmA - 1) < 0.08 || Math.abs(a.bpm * 2 / bpmA - 1) < 0.08 || Math.abs(a.bpm / 2 / bpmA - 1) < 0.08);
-    return `<tr data-i="${i}" class="${fit ? "fit" : ""} ${loaded.has(s.path) ? "loaded" : ""}" title="${fit ? "Fits deck A (key and tempo)" : ""}">
-      <td class="t">${esc(s.title || s.path.split("/").pop())}<span class="small muted">${s.artist ? " · " + esc(s.artist) : ""}</span></td><td class="hide t muted">${esc(s.artist || "")}</td>
-      <td class="n">${a && a.bpm ? a.bpm.toFixed(1) : "<span class='muted'>—</span>"}</td><td class="k">${a && a.camelot ? esc(a.camelot) : "<span class='muted'>—</span>"}</td>
-      <td class="n hide muted">${fmt(s.duration)}</td><td><button class="small" data-load="A">A</button> <button class="small" data-load="B">B</button></td></tr>`; }).join("")}</tbody></table>`
-    : `<p class="muted" style="padding:10px">${tab === "analysed" ? "Songs you load or work out show here with their BPM and key." : "Nothing found."}</p>`;
-}
-let anRunning = false;
-async function analyseList() {
-  if (anRunning) { anRunning = false; return; }
-  const todo = rows.filter(s => { const a = songCache.get(s.path); return !a || !a.bpm; });
-  if (!todo.length) return msg("Everything in this list is worked out");
-  await audio(); anRunning = true; $("#anBtn").textContent = "Stop working out";
-  let n = 0;
-  for (const s of todo) {
-    if (!anRunning) break;
-    msg(`Working out ${++n} of ${todo.length}: ${s.title || ""}`);
-    try { const buf = await ctx.decodeAudioData(await ark.songData(s.path)); const a = await analyse(buf);
-      songCache.set(s.path, await ark.post("analysis", Object.assign({ path: s.path, size: s.size, title: s.title, artist: s.artist, album: s.album }, a))); drawList(); }
-    catch (e) { console.warn(e); }
-  }
-  anRunning = false; $("#anBtn").textContent = "Work out BPM and key"; msg(n ? `Worked out ${n} song${n === 1 ? "" : "s"}` : "");
-}
-
-// ================================================================ events
-for (const id of ["A", "B"]) { $(`.deck[data-d="${id}"]`).innerHTML = deckHtml(id); $(`.ch[data-d="${id}"]`).innerHTML = chHtml(id); }
-let taps = [];
-document.addEventListener("click", async e => {
-  const b = e.target.closest("button, canvas"); if (!b) return;
-  const de = b.closest(".deck"), d = de && D[de.dataset.d];
-  if (b.matches("[data-tab]")) { tab = b.dataset.tab; $$("[data-tab]").forEach(x => x.classList.toggle("on", x === b)); return refreshList(); }
-  if (b.id === "anBtn") return analyseList();
-  if (b.id === "xfCurve") { xfCurve = xfCurve === "smooth" ? "cut" : "smooth"; b.textContent = xfCurve === "smooth" ? "Smooth" : "Fast cut"; return applyXf(); }
-  if (b.id === "quant") { quant = !quant; return b.classList.toggle("on", quant); }
-  if (b.id === "recBtn") return rec ? recStop() : recStart().catch(er => ark.toast(er.message));
-  const ld = b.closest("[data-load]"); if (ld) { const s = rows[+b.closest("tr").dataset.i]; return D[ld.dataset.load].load(s); }
-  const mr = b.closest("[data-mix]");
-  if (mr) { const ms = (await ark.get("mixes")).mixes, m = ms.find(x => x.id === mr.dataset.mix); if (!m) return;
-    if (b.matches("[data-mplay]")) { const a = window._mixAudio = window._mixAudio || new Audio(); if (!a.paused) { a.pause(); b.textContent = "Play"; return; }
-      try { a.src = await ark.audio.url(m.file); await a.play(); b.textContent = "Pause"; a.onended = () => b.textContent = "Play"; } catch (er) { ark.toast(er.message); } return; }
-    if (b.matches("[data-mpub]")) { const r = await ark.publish(m.file, { title: m.name, artist: "Mixed by me", album: "DJ mixes", year: (m.started || "").slice(0, 4) }).catch(er => (ark.toast(er.message), false));
-      if (r) { await ark.post("mix_set", { id: m.id, published: r.link }); refreshList(); } return; }
-    if (b.matches("[data-mfinish]")) { b.disabled = true; b.textContent = "Making the FLAC…";
-      try { await finishMix(m); ark.toast(`Mix saved: ${m.name}`); } catch (er) { ark.toast("Couldn't finish it: " + er.message); } return refreshList(); }
-    if (b.matches("[data-maside]")) { const r = await ark.audio.setAside(m.file || m.wav, `the mix “${m.name}”`).catch(er => (ark.toast(er.message), false));
-      if (r) { if (m.cue) await ark.audio.setAside(m.cue, `its cue sheet`).catch(() => {}); await ark.post("mix_set", { id: m.id, aside: true }); refreshList(); } return; }
-  }
-  if (!d) return;
-  if (b.matches('[data-x="over"]')) { const r = b.getBoundingClientRect(); return d.seek((e.clientX - r.left) / r.width * (d.buf ? d.buf.duration : 0)); }
-  if (b.matches("[data-hot]")) { d.hot(+b.dataset.hot, d.clearMode); if (d.clearMode) { d.clearMode = false; render(d.id); } return; }
-  if (b.matches("[data-loop]")) return d.beatLoop(+b.dataset.loop);
-  const a = b.dataset.a;
-  if (a === "play") return d.play();
-  if (a === "cue") return d.cueBtn();
-  if (a === "sync") return d.sync();
-  if (a === "clearmode") { d.clearMode = !d.clearMode; return render(d.id); }
-  if (a && a.startsWith("jump")) return d.jump(+a.slice(4));
-  if (a === "loopoff") return d.loopOff();
-  if (a === "in") return d.loopIn();
-  if (a === "out") return d.loopOut();
-  if (a === "range") { d.range = d.range === 0.08 ? 0.16 : 0.08; d.tempo = Math.max(-d.range, Math.min(d.range, d.tempo)); d.setRate(); return render(d.id); }
-  if (a === "reset") { d.tempo = 0; d.synced = false; d.setRate(); return render(d.id); }
-  const fix = async patch => { if (!d.song) return; d.info = await ark.post("set", Object.assign({ path: d.song.path }, patch)); songCache.set(d.song.path, d.info); render(d.id); drawList(); };
-  if (a === "half") return fix({ bpm: Math.round(d.bpm / 2 * 100) / 100 });
-  if (a === "double") return fix({ bpm: Math.round(d.bpm * 2 * 100) / 100 });
-  if (a === "gridL" || a === "gridR") return fix({ beat0: Math.round((d.beat0 + (a === "gridL" ? -0.01 : 0.01)) * 1000) / 1000 });
-  if (a === "gridHere") { const b0 = d.pos(), bt = 60 / d.bpm; return fix({ beat0: Math.round((b0 - Math.floor(b0 / bt) * bt) * 1000) / 1000 }); }
-  if (a === "tap") { const now = performance.now(); taps = taps.filter(t => now - t < 3000); taps.push(now);
-    if (taps.length >= 4) { const iv = (taps[taps.length - 1] - taps[0]) / (taps.length - 1); return fix({ bpm: Math.round(60000 / iv * 100) / 100 }); } return msg(`Tap ${4 - taps.length} more…`); }
-});
-document.addEventListener("pointerdown", e => { const b = e.target.closest("[data-nudge]"); if (!b) return; const d = D[b.closest(".deck").dataset.d];
-  d.bend = 0.04 * +b.dataset.nudge; d.setRate();
-  const up = () => { d.bend = 0; d.setRate(); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); };
-  addEventListener("pointerup", up); addEventListener("pointercancel", up); });
-document.addEventListener("input", e => {
-  const t = e.target;
-  if (t.id === "xf") return applyXf();
-  if (t.id === "master") { if (master) master.gain.setTargetAtTime(dbToGain(t.value), ctx.currentTime, 0.01); return; }
-  const ch = t.closest(".ch"); if (ch) return D[ch.dataset.d].mixer();
-  if (t.matches('[data-x="tempo"]')) { const d = D[t.closest(".deck").dataset.d]; d.tempo = +t.value * d.range; d.synced = false; d.setRate(); return render(d.id); }
-  if (t.id === "q") { clearTimeout(searchT); searchT = setTimeout(refreshList, 300); }
-});
-document.addEventListener("dblclick", e => { const t = e.target.closest('[data-x="tempo"]'); if (t) { const d = D[t.closest(".deck").dataset.d]; d.tempo = 0; d.synced = false; d.setRate(); render(d.id); } });
-document.addEventListener("keydown", e => {
-  if (e.target.matches("input[type=search], input[type=text]")) { if (e.key === "Escape") e.target.blur(); return; }
-  const k = e.key.toLowerCase();
-  const map = { q: () => D.A.play(), w: () => D.A.cueBtn(), e: () => D.A.sync(), p: () => D.B.play(), o: () => D.B.cueBtn(), i: () => D.B.sync(),
-    "1": () => D.A.hot(0), "2": () => D.A.hot(1), "3": () => D.A.hot(2), "4": () => D.A.hot(3), "7": () => D.B.hot(0), "8": () => D.B.hot(1), "9": () => D.B.hot(2), "0": () => D.B.hot(3),
-    "/": () => $("#q").focus(), arrowleft: () => { $("#xf").value = Math.max(-1, +$("#xf").value - 0.1); applyXf(); }, arrowright: () => { $("#xf").value = Math.min(1, +$("#xf").value + 0.1); applyXf(); } };
-  if (map[k]) { e.preventDefault(); map[k](); }
-});
-addEventListener("resize", () => { render("A"); render("B"); });
-addEventListener("unhandledrejection", e => ark.toast("Something went wrong: " + ((e.reason && e.reason.message) || e.reason)));
-
-(async () => {
-  try { const th = await ark.theme(), r = document.documentElement.style;
-    for (const [k, v] of [["--bg", th.bg], ["--text", th.text], ["--panel", th.panel], ["--muted", th.muted], ["--accent", th.accent], ["--line", th.line], ["--font", th.font]]) if (v) r.setProperty(k, v);
-  } catch (e) {}
-  render("A"); render("B"); refreshList(); requestAnimationFrame(frame);
-  msg("Keys: Q/P play, W/O cue, E/I sync, 1–4 and 7–0 hot cues, ←/→ crossfader, / search");
-})();
-</script>
+<script src="ui/dc.js"></script>
+<script src="ui/engine.js"></script>
+<script src="ui/builder.js"></script>
+<script src="ui/bind.js"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
 {
   "id": "dj",
   "name": "DJ",
-  "version": "1.0",
+  "version": "1.1",
   "author": "Arkstead",
-  "description": "Two decks and a mixer for your own music: beat grids, BPM and key, sync, hot cues, loops, EQ and filter, and recording the mix into Music/Mixes.",
+  "description": "Build your own DJ console (decks, mixer, pads, FX, meters and more, laid out your way for each screen), then go live: beat grids, BPM and key, sync, hot cues, loops, EQ, filter and FX, and recording the mix.",
   "permissions": ["index:read", "play", "files:own", "publish"],
   "server": "plugin.py",
   "adds": {
