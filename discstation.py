@@ -1748,7 +1748,7 @@ def recover_interrupted(c):
     c.commit()
 
 
-def main_loop(once=False):
+def main_loop(once=False, reload=False):
     global stop
     def _stop(*_):
         global stop
@@ -1766,7 +1766,8 @@ def main_loop(once=False):
     with open(PID, "w") as f: f.write(str(os.getpid()))
     busy_dev = None
     try:
-        set_status(state="starting", note="Opening catalog…", disc=None, step=None, last_result=None, pct=None, running=True, stopping=False)
+        fresh = {} if reload else {"last_result": None}      # an automatic code update keeps the last disc's result on screen
+        set_status(state="starting", note="Opening catalog…", disc=None, step=None, pct=None, running=True, stopping=False, **fresh)
         try:
             cd_autoplay_off()
             if quit_music_if_autolaunched(): print("quit Music (it had just opened for a disc)", flush=True)
@@ -1804,7 +1805,7 @@ def main_loop(once=False):
                     except Exception: pass
                     try: os.remove(PID)
                     except OSError: pass
-                    os.execv(sys.executable, [sys.executable, "-I", "-u", os.path.abspath(__file__), "run"])
+                    os.execv(sys.executable, [sys.executable, "-I", "-u", os.path.abspath(__file__), "run", "--reload"])
             time.sleep(3)
     finally:
         try: cd_autoplay_restore()
@@ -1819,7 +1820,7 @@ if __name__ == "__main__":
     if not _p.CONFIGURED: sys.exit("Arkstead isn't set up yet: start server.py and open http://127.0.0.1:8787 to choose your archive folder.")
     if not _p.available(): sys.exit("Arkstead's data folder isn't available: %s (plug in that drive)" % _p.SYSTEM)
     cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
-    if cmd == "run": main_loop()
+    if cmd == "run": main_loop(reload="--reload" in sys.argv)
     elif cmd == "once": main_loop(once=True)
     elif cmd == "repackage" and len(sys.argv) == 3: cmd_repackage(sys.argv[2])
     elif cmd == "tracks" and len(sys.argv) in (4, 5):
