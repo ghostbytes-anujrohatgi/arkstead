@@ -1512,7 +1512,14 @@ def api_eq(_):
     return _eq_load()
 
 
+_eq_lock = threading.Lock()                 # one change at a time, so two requests can't overwrite each other
+
+
 def api_eq_post(body):
+    with _eq_lock: return _eq_post(body)
+
+
+def _eq_post(body):
     d = _eq_load()
     a = body.get("action")
     name = _clean_name(body.get("name") or "")[:40]
@@ -1534,13 +1541,39 @@ def api_eq_post(body):
         d["removed_presets"] = d["removed_presets"][-20:]       # set aside, not lost
         if d.get("preset") == name: d["preset"] = None
         d.get("tags", {}).pop(name, None)
+    elif a == "assign":                     # a sound profile for an output: used automatically when that output plays
+        key = str(body.get("key") or "")[:200]
+        if not re.match(r"^(mac|airplay):.", key): raise ValueError("that isn't an output Arkstead knows")
+        preset = body.get("preset") or None
+        if preset and preset not in d.get("presets", {}): raise ValueError("no such preset")
+        o = d.setdefault("outputs", {}).setdefault(key, {})
+        before = o.get("preset")
+        o.update({"name": _clean_name(body.get("label") or o.get("name") or key)[:80], "kind": str(body.get("kind") or o.get("kind") or "")[:20], "preset": preset})
+        media.audit("sound-profile", output=o["name"], preset=preset or "(none)", was=before or "(none)")
     else:
         raise ValueError("unknown action")
     _eq_save(d)
     return d
 
 
-GET.update({"/api/player-eq": api_eq})
+def api_sound_output(qs):
+    """What this Mac plays through now, and every output that has been seen or given a profile."""
+    import soundout, features
+    cur = soundout.current()
+    with _eq_lock:
+        d = _eq_load(); outs = d.setdefault("outputs", {})
+        if cur and cur["key"] not in outs:  # remember it, so it can be given a profile later
+            outs[cur["key"]] = {"name": cur["name"], "kind": cur["kind"], "preset": None}; _eq_save(d)
+    spk = []
+    if features.is_on("speakers"):
+        import speakers
+        if speakers.ready(): spk = speakers.find(bool(qs.get("fresh"))) if qs.get("speakers") else list(speakers._found["list"])
+    for s in spk:
+        outs.setdefault("airplay:" + s["id"], {"name": s["name"], "kind": "AirPlay", "preset": None})
+    return {"current": cur, "outputs": outs, "speakers": [s["id"] for s in spk]}
+
+
+GET.update({"/api/player-eq": api_eq, "/api/sound-output": api_sound_output})
 POST.update({"/api/player-eq": api_eq_post})
 GET.update({"/api/search-fit": api_search_fit, "/api/search": api_search, "/api/views": api_views, "/api/export": api_export_get})
 POST.update({"/api/views": api_views_post, "/api/favorite": api_favorite, "/api/pick-resolve": api_pick_resolve, "/api/export": api_export_post,

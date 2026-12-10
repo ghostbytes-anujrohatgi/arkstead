@@ -321,13 +321,14 @@ function spkNames() { const a = getAir(); return a ? a.status.speakers.map(s => 
 async function drawSpeakers(fresh) {
   const el = $("#liblist"), a = getAir(), st = a ? Object.fromEntries(a.status.speakers.map(s => [s.id, s])) : {};
   const head = `<div class="dtool"><b>This device's sound</b><span class="lmuted">The decks play through this Mac's own output: its speakers, a USB audio box, or Bluetooth or AirPlay speakers picked in the Mac's Sound settings (Control Center › Sound).</span></div>
-    <div class="dtool"><b>Also send the mix to</b><span class="lmuted">AirPlay speakers on your network. The room hears it about 2 seconds after you, so listen on headphones or this Mac while you mix. Speakers start at 30% volume; change it on the speaker or in the Home app.</span></div>`;
+    <div class="dtool"><b>Also send the mix to</b><span class="lmuted">AirPlay speakers on your network. The room hears it about 2 seconds after you, so listen on headphones or this Mac while you mix. Speakers start at 30% volume; change it on the speaker or in the Home app. To give a speaker its own sound, pick a preset for it in Arkstead's player › Ear adjustment › Use automatically.</span></div>`;
   if (!spkList || fresh) { el.innerHTML = head + `<p class="lmuted">Looking for speakers on your network…</p>`;
     try { spkList = await arkstead.speakers.list(!!fresh); } catch (e) { el.innerHTML = head + `<p class="lmuted">${esc(e.message)}</p>`; return; }
     if (tab !== "speakers") return; }
   if (!spkList.ready) { el.innerHTML = head + `<p class="lmuted">AirPlay sending isn't set up on this Mac yet. ${esc(spkList.setup)}</p>`; return; }
   const rows = spkList.speakers.map(s => { const on = !!st[s.id], x = st[s.id];
-    const state = !x ? (s.computer ? "a Mac" : s.model) : x.state === "playing" ? "playing" : x.state === "connecting" ? "connecting…" : x.state === "error" ? "couldn't play: " + x.msg : x.state;
+    const state = (!x ? (s.computer ? "a Mac" : s.model) : x.state === "playing" ? "playing" : x.state === "connecting" ? "connecting…" : x.state === "error" ? "couldn't play: " + x.msg : x.state)
+      + (s.profile ? " · sound: " + s.profile.name : "");
     return `<div class="lrow" data-spk="${esc(s.id)}" style="grid-template-columns:minmax(0,1fr) auto"><div class="lt"><b>${esc(s.name)}</b><span>${esc(state)}</span></div>
       <div class="lb2"><button data-spksend class="${on ? "on" : ""}" ${spkBusy ? "disabled" : ""}>${on ? "Stop" : "Send here"}</button></div></div>`; }).join("");
   el.innerHTML = head + (rows || `<p class="lmuted">No AirPlay speakers found.</p>`) +
@@ -335,7 +336,11 @@ async function drawSpeakers(fresh) {
 }
 async function spkSet(ids) {
   spkBusy = true; drawSpeakers();
-  try { if (ids.length) await airStart(ids); else await airStop(); }
+  // the speakers' sound profile, when they all have the same one (one mix goes to every speaker)
+  const profs = ids.map(id => ((spkList && spkList.speakers.find(s => s.id === id)) || {}).profile || null);
+  const same = profs.every(p => (p && p.name) === (profs[0] && profs[0].name));
+  if (ids.length > 1 && !same) arkstead.toast("These speakers have different sound profiles, so they get the mix without one.");
+  try { if (ids.length) await airStart(ids, same ? profs[0] : null); else await airStop(); }
   catch (e) { arkstead.toast("Couldn't send to the speakers: " + e.message); }
   finally { spkBusy = false; if (tab === "speakers") drawSpeakers(); redraw(); }
 }

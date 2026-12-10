@@ -486,6 +486,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{box-shadow:0 0 0
 .player .ib.eqon{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .eqbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 12px}
 .eqbar select{min-width:180px}
+.eqauto{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;display:grid;gap:8px}
+.eqauto .eqo{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.eqauto .eqo span{flex:1;min-width:180px}.eqauto select{min-width:180px}
+.eqauto details summary{cursor:pointer}
 .eqgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media (max-width:680px){.eqgrid{grid-template-columns:1fr}}
 .eqear,.eqmain{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel, transparent)}
@@ -3142,6 +3145,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
     <button id="eqReset" class="small">Reset</button>
     <button id="eqHc" class="primary" title="A one-minute tone test per ear that sets the ear equalizers for you">Hearing check…</button>
   </div>
+  <div class="eqauto" id="eqAuto"></div>
   <div class="eqrow" style="margin-bottom:12px"><span class="small"><b>Balance</b></span><input type="range" id="eqBal" min="-1" max="1" step="0.05" aria-label="Balance left to right"><span class="small muted" id="eqBalV"></span></div>
   <div class="eqgrid" id="eqEars"></div>
   <div class="eqmain"><h3><span>Both ears · general equalizer</span><select id="eqMainPreset" aria-label="General EQ presets" style="min-width:150px"></select></h3>
@@ -10262,8 +10266,65 @@ $("#eqDelete").onclick = async () => {
 };
 $("#eqReset").onclick = () => { const on = eqS.on; eqS = EQ_FLAT(); eqS.on = on; eqDirty(); eqChanged(true); };
 $("#eqClose").onclick = () => $("#eqDlg").close();
-$("#plEq").onclick = () => { eqGraph(); eqRender(); $("#eqDlg").showModal(); };
-get("/api/player-eq").then(d => { eqData = d; if (d.current && d.current.L) { eqS = d.current; eqApply(); } }).catch(() => {});
+$("#plEq").onclick = () => { eqGraph(); eqRender(); eqAutoRender(); $("#eqDlg").showModal(); };
+// ---- sound profiles: a preset per output, used automatically when that output plays
+// On the Mac that runs Arkstead the server can tell which output is in use (its speakers, a USB box, AirPods…), so the
+// preset switches by itself. AirPlay speakers get theirs when Arkstead's server sends to them (the DJ today).
+const eqHere = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname);
+let eqOut = null, eqOutKey = null;
+const eqKindTxt = k => k ? ` (${k})` : "";
+function eqUse(name, why) {
+  const p = (eqData.presets || {})[name]; if (!p) return;
+  if (eqData.preset === name && JSON.stringify(p) === JSON.stringify(eqS)) return;
+  eqS = JSON.parse(JSON.stringify(p)); eqData.preset = eqLast = name; eqChanged($("#eqDlg").open);
+  if (why) toast(why);
+}
+async function eqOutPoll(first) {
+  if (!eqHere || document.hidden) return;
+  try { eqOut = await get("/api/sound-output"); } catch (e) { return; }
+  const c = eqOut.current; if (!c) return;
+  if (c.key !== eqOutKey) {
+    eqOutKey = c.key;
+    const n = (eqOut.outputs[c.key] || {}).preset;
+    if (n) eqUse(n, first ? "" : `Now playing through ${c.name}: using “${n}”`);
+    if ($("#eqDlg").open) eqAutoRender();
+  }
+}
+function eqSel(key, cur) {
+  const names = Object.keys(eqData.presets || {});
+  return `<select data-eqout="${esc(key)}" aria-label="Preset for this output"><option value="">Don't switch</option>${names.map(n => `<option ${n === cur ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
+}
+async function eqAutoRender() {
+  const box = $("#eqAuto"); if (!box) return;
+  if (!eqOut) { try { eqOut = await get("/api/sound-output"); } catch (e) { box.innerHTML = `<span class="small muted">${esc(e.message)}</span>`; return; } }
+  const outs = eqOut.outputs || {}, c = eqHere && eqOut.current, names = Object.keys(eqData.presets || {});
+  const others = Object.entries(outs).filter(([k]) => !c || k !== c.key).sort((a, b) => (a[1].kind === "AirPlay") - (b[1].kind === "AirPlay") || a[1].name.localeCompare(b[1].name));
+  box.innerHTML = `<b class="small">Use automatically</b>
+    ${!names.length ? `<span class="small muted">Save a preset first (Save as preset…), then give it to your headphones, IEMs or speakers here.</span>` : ""}
+    ${c ? `<div class="eqo"><span class="small">This Mac is playing through <b>${esc(c.name)}</b>${esc(eqKindTxt(c.kind))}.</span>${names.length ? eqSel(c.key, (outs[c.key] || {}).preset) : ""}</div>`
+        : `<span class="small muted">${eqHere ? "Can't tell which output this Mac is using." : "On this device, pick a preset above. Switching by itself works on the Mac that runs Arkstead."}</span>`}
+    ${names.length && others.length ? `<details><summary class="small">Other outputs (${others.length})</summary><div style="display:grid;gap:6px;margin-top:6px">${others.map(([k, o]) =>
+      `<div class="eqo"><span class="small">${esc(o.name)}${esc(eqKindTxt(o.kind))}</span>${eqSel(k, o.preset)}</div>`).join("")}</div>
+      <p class="small muted" style="margin:6px 0 0">AirPlay speakers get their preset when Arkstead sends to them (the DJ's Speakers tab). Safari's own AirPlay button plays without adjustment.</p></details>` : ""}
+    ${names.length ? `<div><button type="button" class="small" id="eqFind">Look for AirPlay speakers</button></div>` : ""}`;
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("#eqFind"); if (!b) return;
+  b.disabled = true; b.textContent = "Looking…";
+  try { eqOut = await get("/api/sound-output?speakers=1&fresh=1"); } catch (er) { toast(er.message); }
+  eqAutoRender().then(() => { const dt = $("#eqAuto details"); if (dt) dt.open = true; });
+});
+document.addEventListener("change", async e => {
+  const sel = e.target.closest("[data-eqout]"); if (!sel) return;
+  const key = sel.dataset.eqout, o = (eqOut && eqOut.outputs[key]) || {}, preset = sel.value || null;
+  try { eqData = await post("/api/player-eq", { action: "assign", key, preset, label: o.name, kind: o.kind }); }
+  catch (er) { alert(er.message); return eqAutoRender(); }
+  eqOut.outputs[key] = Object.assign(o, { preset });
+  toast(preset ? `${o.name} will use “${preset}”.` : `${o.name} won't switch presets.`);
+  if (preset && eqHere && eqOut.current && eqOut.current.key === key) eqUse(preset);
+});
+if (eqHere) { setInterval(eqOutPoll, 5000); document.addEventListener("visibilitychange", () => eqOutPoll()); }
+get("/api/player-eq").then(d => { eqData = d; if (d.current && d.current.L) { eqS = d.current; eqApply(); } }).catch(() => {}).then(() => eqHere && eqOutPoll(true));   // then the preset for the output in use
 eqApply();
 
 // ================= Player: Ear tab (quick switch, what's on in words, save with a name and tags) =================
