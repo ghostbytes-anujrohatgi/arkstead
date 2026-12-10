@@ -325,7 +325,17 @@ async function drawSpeakers(fresh) {
   if (!spkList || fresh) { el.innerHTML = head + `<p class="lmuted">Looking for speakers on your network…</p>`;
     try { spkList = await arkstead.speakers.list(!!fresh); } catch (e) { el.innerHTML = head + `<p class="lmuted">${esc(e.message)}</p>`; return; }
     if (tab !== "speakers") return; }
-  if (!spkList.ready) { el.innerHTML = head + `<p class="lmuted">AirPlay sending isn't set up on this Mac yet. ${esc(spkList.setup)}</p>`; return; }
+  if (!spkList.ready) {
+    if (spkList.off || !spkList.needs_setup) { el.innerHTML = head + `<p class="lmuted">${esc(spkList.setup)}</p>`; return; }
+    // the AirPlay parts aren't on this Mac yet: the owner sets them up with one button (never a command to type)
+    let h = {}; try { h = await arkstead.helpers.status(); } catch (e) {}
+    el.innerHTML = head + `<p class="lmuted">Sending to AirPlay speakers needs a few free parts on this Mac first.${h.running ? ` Setting up… ${esc(h.step || "")}` : h.can_setup ? "" : " Ask the owner to set them up."}</p>`
+      + (h.can_setup && !h.running ? `<div class="lb2"><button id="spkSetup">Set up AirPlay &amp; Cast…</button></div>` : "");
+    const b = el.querySelector("#spkSetup");
+    if (b) b.onclick = async () => { const r = await arkstead.helpers.setup().catch(e => ({ message: e.message })); if (r && r.message) el.insertAdjacentHTML("beforeend", `<p class="lmuted">${esc(r.message)}</p>`); if (r && r.started) setTimeout(() => drawSpeakers(true), 1500); };
+    if (h.running) setTimeout(() => { if (tab === "speakers") drawSpeakers(true); }, 3000);
+    return;
+  }
   const rows = spkList.speakers.map(s => { const on = !!st[s.id], x = st[s.id];
     const state = (!x ? (s.computer ? "a Mac" : s.model) : x.state === "playing" ? "playing" : x.state === "connecting" ? "connecting…" : x.state === "error" ? "couldn't play: " + x.msg : x.state)
       + (s.profile ? " · sound: " + s.profile.name : "");

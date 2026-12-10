@@ -13,8 +13,8 @@ from paths import HERE, SYSTEM
 
 ENV_PY = os.path.join(SYSTEM, "speakers-env", "bin", "python")
 HELPER = os.path.join(HERE, "speakers_airplay.py")
-SETUP = ("AirPlay sending needs pyatv in Arkstead's data folder: python3 -m venv \"%s\" then "
-         "\"%s\" -m pip install pyatv \"srptools<2\"" % (os.path.join(SYSTEM, "speakers-env"), ENV_PY))
+# Never a command for people to type: the owner sets the parts up with one button (helperenv.py); docs/TV.md has the by-hand way.
+SETUP = "Sending to AirPlay speakers needs a few free parts set up on this Mac first: the owner can do it with Set up AirPlay & Cast."
 IDLE_STOP = 8.0             # seconds without sound from the page before a send stops itself
 MAX_BEHIND = 2.5            # seconds of sound a speaker may fall behind before the oldest pieces are dropped
 
@@ -26,7 +26,8 @@ _warm_until = [0.0]         # keep one waiting until then (the Speakers list was
 
 
 def ready():
-    return os.path.exists(ENV_PY) and os.path.exists(HELPER)
+    import helperenv
+    return os.path.exists(HELPER) and helperenv.status()["pyatv"]
 
 
 def _env():
@@ -36,6 +37,16 @@ def _env():
 def _spawn_spare():
     return subprocess.Popen([ENV_PY, "-I", HELPER, "wait"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                             env=_env(), start_new_session=True)
+
+
+def drop_spares():
+    """Helpers loaded before the parts changed: let them go (new ones start with the new parts)."""
+    with _lock:
+        for p in _spares:
+            try: p.terminate()
+            except Exception: pass
+        _spares[:] = []
+        _found["t"] = 0
 
 
 def warm():
@@ -239,7 +250,7 @@ def ask(owner, fn, a):
         found = [dict(s) for s in find(bool(a.get("fresh")))]
         import soundout
         for s in found: s["profile"] = soundout.profile_for("airplay:" + s["id"])     # its sound profile, if you gave it one
-        return {"ready": ready(), "setup": "" if ready() else SETUP, "speakers": found}
+        return {"ready": ready(), "setup": "" if ready() else SETUP, "needs_setup": not ready(), "speakers": found}
     if fn == "speakers_start": return start(owner, a.get("ids"), a.get("rate"), a.get("volume"))
     if fn == "speakers_send": return send(owner, a.get("id"), a.get("seq"), a.get("data"))
     if fn == "speakers_stop": return stop(owner, a.get("id"))

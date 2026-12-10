@@ -200,8 +200,8 @@ async def handle(loop, r):
         secs = float(r.get("secs") or 4)
         got = await asyncio.gather(atv_scan(loop, secs), run(cast_scan, secs), return_exceptions=True)
         screens, notes = [], []
-        for g in got:
-            if isinstance(g, Exception): notes.append("%s: %s" % (type(g).__name__, g))
+        for part, g in zip(("airplay", "cast"), got):        # notes say which part and what kind of trouble; Arkstead words them
+            if isinstance(g, Exception): notes.append({"part": part, "type": type(g).__name__, "msg": str(g)[:200]})
             else: screens += g
         return {"screens": screens, "notes": notes}
     if kind == "cast":

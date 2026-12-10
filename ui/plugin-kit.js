@@ -77,7 +77,9 @@
     // Show on TV ("tv"): the song that's playing, with its lyrics, on a TV on the home network. Arkstead's own player
     // keeps going here, muted, following the TV, so ark.player, onTime and the mics stay in step with what the TV plays.
     tv: {
-      screens: (fresh = false) => call("tv", { do: "screens", fresh }),   // {screens: [{kind: "airplay"|"cast"|"dlna", id, name, model, needs_pair}], notes}
+      screens: (fresh = false) => call("tv", { do: "screens", fresh }),   // {screens: [{kind: "airplay"|"cast"|"dlna", id, name, model, needs_pair}], notes,
+                                                                          //  setup: "" | "missing" | "no-cast", can_setup, here_airplay (this browser has
+                                                                          //  Safari's AirPlay picker), phone_link: {url, short, network, qr_svg}}
       start: target => call("tv", { do: "start", target }),            // target {kind, id} or {kind: "browser"} or {kind: "phone"} (this device's AirPlay)
       stop: () => call("tv", { do: "stop" }),
       state: () => call("tv", { do: "state" }),                       // {on, target, song, ready, error, ...}
@@ -89,6 +91,18 @@
     party: {
       view: (since, wait) => call("party", { do: "view", since, wait }),   // {on, rev, queue, now, settings, join: {url, short, qr_svg}, guests}
       act: (action, args) => call("party", { do: "act", action, args }),   // guests-start, guests-end, next, skip, up, down, move, remove, add, settings
+    },
+    // Something failed because a permission isn't approved yet ("… didn't ask for “tv”"): Arkstead shows the owner the
+    // same Approve dialog as Settings › Plugins, right here, and applies it in place (no reload). Anyone else is told to
+    // ask the owner. -> {approved, message}
+    askApproval: perm => call("approve", { perm }),
+    needsApproval: e => /didn't ask for|and approve “/.test((e && e.message) || String(e || "")),
+    onApproved: fn => on("approved", fn),        // the owner approved more for this plugin: {permissions}
+    // The AirPlay & Cast parts on the Mac (for "tv" and "speakers"): the owner sets them up with one button.
+    helpers: {
+      status: () => call("helpers", { do: "status" }),    // {can_setup, needed: "" | "missing" | "no-cast", tv, speakers, running, step, error}
+      setup: () => call("helpers", { do: "setup" }),      // asks the owner, then runs in the background -> {started, message}
+      onDone: fn => on("helpers", fn),                    // {done, error}
     },
     toast: text => call("toast", { text }),
     confirm: (msg, ok) => call("confirm", { msg, ok }),

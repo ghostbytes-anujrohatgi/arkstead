@@ -10,6 +10,12 @@
 | Any TV with a browser | The TV opens a short link (`http://<mac>:<port>/tv/ABC123`); the page plays the song and follows the phone. Wrong codes count towards the same lock-out as sign-ins. | Yes |
 | No setup at all | iPhone Control Centre › Screen Mirroring, then make the karaoke page full screen. | Yes (it's a mirror) |
 
+In a browser without Safari's AirPlay picker (Chrome, Firefox, …) Apple TV rows say "open on your iPhone to send here"
+and show a QR code and short link to the karaoke page on the home network; the iPhone signs in and sends from there.
+
+Looking for TVs: when a scan finds nothing and had trouble (the helper's first scan, while it is still loading, often
+runs out of time) the server looks once more by itself. Notes are always plain words, never exception names.
+
 Why not straight from the Mac to an Apple TV: tested on an Apple TV 4K (December 2026), tvOS accepts the play request
 from pyatv (after pairing) but never loads the video, with an HLS stream or a plain MP4 alike. The code for it is kept
 in `tvcast.py`/`tv_helper.py`, but the picker no longer offers it.
@@ -20,7 +26,16 @@ The lyric pictures are drawn with macOS's own text drawing (JXA), so no font or 
 
 ## Setup
 
-Google Cast (and the unused direct AirPlay path) use a helper that runs in `<data>/speakers-env` (the same environment as AirPlay speakers):
+Google Cast (and the unused direct AirPlay path) use a helper that runs in `<data>/speakers-env` (the same environment as AirPlay speakers).
+
+The owner sets it up from the app with one button, **Set up AirPlay & Cast…**: on Karaoke's card in Settings › Plugins,
+in Karaoke's TV list, in the DJ's Speakers tab and on "Speakers on your network" in Plugins & features. It asks first,
+then runs as a background task (Needs you › In the background shows each step): `helperenv.py` makes the environment
+with the same Python that runs Arkstead and pip-installs the parts. pip's output goes to `<data>/logs/helper-setup.log`;
+people only ever see plain words. It's logged in Decisions, and Undo removes the environment again (or the parts it
+added to one that was already there). An environment that has pyatv but not pychromecast shows the same button.
+
+By hand, if you'd rather (the app never shows these commands):
 
 ```
 python3 -m venv "<data>/speakers-env"

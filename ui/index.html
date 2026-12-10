@@ -1060,7 +1060,7 @@ button,.btnlike{white-space:nowrap}
 .albfav{color:var(--warn);font-size:12px;font-weight:700;margin-left:4px}
 .pglist{display:grid;gap:10px;margin-top:12px}.pgcard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:6px}
 .pgcard.on{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}.pgcard .pghd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.pgsec{margin:18px 0 0;font-size:15px}.pgcard .pgsave{font-variant-numeric:tabular-nums}.pgcard ul{margin:2px 0 0;padding-left:18px}.pgcard li.new{color:var(--warn)}.pgcard .pgact{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pgsec{margin:18px 0 0;font-size:15px}.pgcard .pgsave{font-variant-numeric:tabular-nums}.pgcard ul{margin:2px 0 0;padding-left:18px}.pgcard li.new{color:var(--warn)}.pgsetup{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.pgsetup ul{list-style:none;padding-left:0!important;display:grid;gap:4px;margin-top:4px!important}.pgsetup li{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pgsetup li>span{width:1.1em;text-align:center;font-weight:700}.pgsetup .pgok>span{color:var(--good)}.pgsetup .pgtodo>span{color:var(--warn)}.pgsetup .pgnote{color:var(--muted)}.pgcard .pgact{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .plugpage{padding:0;overflow:hidden}.plugframe{display:block;width:100%;height:calc(100vh - 170px);min-height:420px;border:0;background:transparent}
 .plugpage:fullscreen .plugframe{height:100vh}.plugpage:fullscreen{border-radius:0;background:var(--bg)}.plugpage:-webkit-full-screen .plugframe{height:100vh}.plugpage:-webkit-full-screen{border-radius:0;background:var(--bg)}.side img.plugico{width:20px;height:20px}
 .mkb{display:inline-flex;align-items:center;gap:3px;vertical-align:-2px;margin-left:5px;font-size:12px;font-weight:700;color:var(--bad)}.mkb svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}.mkb.tired{color:#9fb3ff}
@@ -2183,7 +2183,7 @@ html[data-role=guest] .markb,html[data-role=guest] .favb,html[data-role=guest] #
 .phsong{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 2px;color:inherit;font:inherit;cursor:pointer;border-radius:0}
 .phsong:hover{background:var(--sunk)}
 .phsong b{font-weight:600}.phsong small{color:var(--muted);display:block}
-.pecard .perow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--line)}
+.pecard .perow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--line)}.pecard .perow.penudge{border:1.5px solid var(--warn);border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--warn) 9%,transparent)}
 .pecard .perow .pename{flex:1;min-width:160px}
 .pecard .perow .pename small{display:block;color:var(--muted)}
 .peqr{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
@@ -5400,8 +5400,9 @@ async function loadPeople() {
   try { pePlugins = ((await get("/api/plugins")).plugins || []).filter(p => p.status === "on"); } catch (e) { pePlugins = []; }
   const d = peData;
   $("#peBadge").innerHTML = d.owner_set ? `<span class="chip ok">owner sign-in set</span>` : `<span class="chip warn">no owner sign-in yet</span>`;
-  $("#peOwner").innerHTML = `<div class="perow"><div class="pename"><b>You (owner)</b><small>${d.owner_set ? "Your other devices sign in with the owner passphrase." : "Set an owner passphrase before letting other devices in: it's how you sign in from your phone, and network access needs it."}</small></div>
-    <button class="small" data-peowner="1">${d.owner_set ? "Change passphrase…" : "Set owner passphrase…"}</button>${ME.local ? "" : `<button class="small" data-peout="1">Sign out on this device</button>`}</div>`;
+  const peNudge = !d.owner_set && (d.listeners.length || d.network);     // others can sign in, but the owner can't yet
+  $("#peOwner").innerHTML = `<div class="perow${peNudge ? " penudge" : ""}"><div class="pename"><b>You (owner)</b><small>${d.owner_set ? "Your other devices sign in with the owner passphrase." : peNudge ? "No owner passphrase yet, so your phone's sign-in page only offers listeners. Set one to use the whole app from your phone." : "Set an owner passphrase before letting other devices in: it's how you sign in from your phone, and network access needs it."}</small></div>
+    <button class="small${peNudge ? " primary" : ""}" data-peowner="1">${d.owner_set ? "Change passphrase…" : "Set owner passphrase…"}</button>${ME.local ? "" : `<button class="small" data-peout="1">Sign out on this device</button>`}</div>`;
   $("#peList").innerHTML = d.listeners.map(p => `<div class="perow"><div class="pename"><b>${esc(p.name)}</b><small>${p.allow_private ? "May see private items" : "Private items hidden"}${p.plugins.length ? " · plugins: " + esc(p.plugins.join(", ")) : ""}${p.seen ? " · last here " + esc(peWhen(p.seen)) : " · not signed in yet"}</small></div>
     <details class="kmenu"><summary aria-label="More for ${esc(p.name)}" title="More">⋯</summary><div class="kpop" role="menu">
       <button data-peact="rename" data-peid="${p.id}">Rename…</button><button data-peact="pin" data-peid="${p.id}">New PIN…</button>
@@ -5438,12 +5439,15 @@ document.addEventListener("click", async e => {
     await fetch("/api/signin", { method: "POST", headers: { "Content-Type": "application/json", "X-Archive": "1" }, body: JSON.stringify({ action: "signout" }) }).catch(() => {}); location.replace("/"); return;
   }
   if (t.closest("[data-peowner]")) {
+    if (!peData) { try { peData = await get("/api/people"); } catch (er) { return alert(er.message); } }     // from Needs you
     const pw = await pePass(`${peData.owner_set ? "Change" : "Set"} the owner passphrase\n\nAt least 8 characters. You type it on your phone or another computer to get the whole of Arkstead there.${peData.owner_set ? " Devices signed in with the old one are signed out." : ""}`);
     if (pw == null) return;
     if (pw.length < 8) return alert("Use at least 8 characters for the owner passphrase.");
     const again = await pePass("Type the owner passphrase once more"); if (again == null) return;
     if (again !== pw) return alert("The two passphrases aren't the same. Nothing was changed.");
-    return peDo({ action: "owner-pass", pass: pw }, peData.owner_set ? "Owner passphrase changed" : "Owner passphrase set");
+    const r = await peDo({ action: "owner-pass", pass: pw }, peData.owner_set ? "Owner passphrase changed" : "Owner passphrase set. On your phone, pick Owner on the sign-in page");
+    loadReviewBadge(true); if (curPage === "review") loadReview(); if (curPage === "overview") loadOverview();
+    return r;
   }
   if (t.closest("#peAdd")) {
     const name = await askText("Add a listener\n\nTheir name, as they'll see it on the sign-in page.", ""); if (!name || !name.trim()) return;
@@ -11240,6 +11244,9 @@ function rvStep(it, next) {
     if ((it.odd || []).length) txt += " Heard as a different song than its file name: " + it.odd.join("; ") + ". It's filed by what was heard; change it in “See where they go” if that's wrong.";
     acts = `<button data-tidy="${esc(it.disc)}">See where they go…</button><button class="${P}" data-rvfilenamed="${esc(it.id)}">File ${nn ? num(nn) + " " : ""}song${nn === 1 ? "" : "s"}</button>`; }
   else if (k === "songs-wrong") { head = "Check the songs you marked"; txt = it.why; acts = ""; return `<div class="rvstep ${next ? "next" : ""}"><span class="n" aria-hidden="true">${next ? "→" : "·"}</span><div class="txt"><b>${esc(head)}</b><span class="small muted">${esc(txt)}</span>${wsListHtml(it)}</div><div class="acts"></div></div>`; }
+  else if (k === "owner-pass") { head = it.title; txt = it.why; acts = `<button class="${P}" data-peowner="1">Set owner passphrase…</button>`; }
+  else if (k === "plugin-perms") { head = it.title; txt = it.why;          // Approve… or Turn off… finishes it; neither makes a new card
+    acts = `<button data-pgoff="${esc(it.plugin)}">Turn off…</button><button class="${P}" data-pgon="${esc(it.plugin)}">Approve…</button>`; }
   else if (k === "lib-songs") { head = "Identify the songs by their sound"; txt = it.why;
     acts = `<button class="${P}" data-rvopen="${id}">Identify</button>`; }
   else if (k === "disc-songs") { head = "Identify the songs by their sound";
@@ -11259,7 +11266,7 @@ function rvCards(items, max) {
   return cards.slice(0, max || 99).map(([id, its]) => {
     const d = (state.discs || []).find(x => x.id === id), isDisc = /^(CD|DVD|BD)-\d+$/.test(id);
     const KN = { "audio-cd": "Audio CD", "data-cd": "Data CD", "data-dvd": "Data DVD", "video-dvd": "Video DVD", "video-bluray": "Blu-ray" };
-    const what = d ? [d.artist && d.album ? `${d.artist} — ${d.album}` : d.label || d.volume || "", KN[d.kind] || (d.kind || "").replace(/-/g, " ")].filter(Boolean).join(" · ") : isDisc ? "" : "copied-in folder";
+    const what = d ? [d.artist && d.album ? `${d.artist} — ${d.album}` : d.label || d.volume || "", KN[d.kind] || (d.kind || "").replace(/-/g, " ")].filter(Boolean).join(" · ") : isDisc ? "" : its[0].group === "plugins" ? "Plugin" : its[0].group === "people" ? "Settings › People" : "copied-in folder";
     const keys = its.filter(x => x.key).map(x => x.key);
     const n = its.length;
     return `<section class="rvcard ${its.some(x => x.tone === "bad") ? "bad" : ""}" aria-label="${esc(id)}"><div class="rvhead"><h3 class="mono">${esc(id)}</h3><span class="sub">${esc(what)}</span>
@@ -11385,7 +11392,7 @@ function toastUndo(text, ids) {
   const u = document.createElement("button"); u.className = "small tundo"; u.textContent = "Undo";
   u.onclick = async ev => { ev.stopPropagation(); u.disabled = true;
     try { const m = await undoDecisions(ids); toast("Undone" + (m ? ": " + m : "")); } catch (err) { toast(err.message); }
-    refresh(); loadReviewBadge(true); if (curPage === "review") loadReview(); if (curPage === "decisions") loadDecisions(); };
+    refresh(); loadReviewBadge(true); if (curPage === "review") loadReview(); if (curPage === "decisions") loadDecisions(); plugSync().catch(() => {}); if (curPage === "plugins") loadPlugins(); };
   p.append(u);
 }
 const DC_WHEN = at => { if (!at) return "—"; const d = new Date(at), t = new Date(); if (isNaN(d)) return at.slice(0, 10);
@@ -11409,7 +11416,7 @@ document.addEventListener("click", async e => {
     const r = u.dataset.dcundo ? await post("/api/decisions", { action: "undo", id: u.dataset.dcundo }) : await post("/api/decisions", { action: "bring-back", key: u.dataset.dcback });
     toast("Undone: " + r.msg);
   } catch (err) { alert(err.message); }
-  loadDecisions(); refresh(); loadReviewBadge(true);
+  loadDecisions(); refresh(); loadReviewBadge(true); plugSync().catch(() => {});
 });
 // ---- System › Trash (Arkstead's own, 30 days)
 let trData = null;
@@ -11540,9 +11547,9 @@ const RV_GROUP = { discs: "Discs", lost: "Lost & damaged", plan: "Copies to appr
 // ---- Needs you: a list on the left, the chosen one on the right; songs are identified in place
 let rvSel = null, rvKind = "all", rvSubj = [], rvClearedList = [];
 try { rvSel = sessionStorage.getItem("rvSel"); rvKind = sessionStorage.getItem("rvKind") || "all"; } catch (e) {}
-const RV_KN = [["all", "All"], ["songs", "Songs to identify"], ["wrong", "Songs marked wrong"], ["file", "Ready to file"], ["name", "Name a disc"], ["data", "Data discs"], ["copy", "Copies to approve"], ["fix", "Partly read · couldn't be read"], ["lost", "Lost discs"]];
-const RV_GRP = [["archive", "Archive check"], ["discs", "Discs"], ["library", "Songs from data discs"], ["songs", "Songs marked wrong"], ["plan", "Copies"], ["lost", "Lost & damaged"], ["other", "Other"], ["reinsert", "Waiting for the disc to go back in"]];
-const RV_VERB = { "disc-songs": "Identify", "lib-songs": "Identify", "lib-file": "File", "disc-name": "Name", "disc-check": "Check", "disc-titles": "Titles", "disc-fix": "Fix", plan: "Approve", "plan-copy": "Copy", "lost-check": "Check", "lost-accept": "Accept", "lost-unchecked": "Look up", "archive-damaged": "Look", "archive-missing": "Look" };
+const RV_KN = [["all", "All"], ["songs", "Songs to identify"], ["wrong", "Songs marked wrong"], ["file", "Ready to file"], ["name", "Name a disc"], ["data", "Data discs"], ["copy", "Copies to approve"], ["fix", "Partly read · couldn't be read"], ["lost", "Lost discs"], ["plugin", "Plugins"]];
+const RV_GRP = [["archive", "Archive check"], ["discs", "Discs"], ["library", "Songs from data discs"], ["songs", "Songs marked wrong"], ["plan", "Copies"], ["lost", "Lost & damaged"], ["people", "Signing in"], ["plugins", "Plugins"], ["other", "Other"], ["reinsert", "Waiting for the disc to go back in"]];
+const RV_VERB = { "disc-songs": "Identify", "lib-songs": "Identify", "lib-file": "File", "disc-name": "Name", "disc-check": "Check", "disc-titles": "Titles", "disc-fix": "Fix", plan: "Approve", "plan-copy": "Copy", "lost-check": "Check", "lost-accept": "Accept", "lost-unchecked": "Look up", "archive-damaged": "Look", "archive-missing": "Look", "plugin-perms": "Approve", "owner-pass": "Set" };
 const RV_KNAME = { "audio-cd": "Audio CD", "data-cd": "Data CD", "data-dvd": "Data DVD", "video-dvd": "Video DVD", "video-bluray": "Blu-ray" };
 const rvDisc = id => (state.discs || window._discs || []).find(x => x.id === id);
 const rvSet = (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} };
@@ -11550,7 +11557,7 @@ function rvKindsOf(sj) {
   const k = new Set(), d = rvDisc(sj.id), data = d && !/audio/.test(d.kind || "");
   sj.its.forEach(it => { const x = it.kind;
     if (x === "songs-wrong") k.add("wrong"); else if (x === "lib-file") k.add("file"); else if (x === "disc-songs" || x === "lib-songs") k.add("songs"); else if (/^plan/.test(x)) k.add(data ? "data" : "copy");
-    else if (x === "disc-fix") k.add("fix"); else if (it.group === "lost") k.add("lost"); else if (/^disc-/.test(x)) k.add(data ? "data" : "name"); });
+    else if (x === "disc-fix") k.add("fix"); else if (it.group === "lost") k.add("lost"); else if (x === "plugin-perms") k.add("plugin"); else if (/^disc-/.test(x)) k.add(data ? "data" : "name"); });
   return k;
 }
 async function loadReview(retry) {
@@ -11608,7 +11615,7 @@ async function rvRenderDetail() {
   if (!sj) { box.innerHTML = rvSubj.length ? `<p class="muted">Pick something on the left.</p>` : `<div class="rvempty"><b>✓ Nothing is waiting on you.</b><p class="muted small">New discs to name, songs to identify and copies to approve show up here.</p></div>`; return; }
   const id = sj.id, d = rvDisc(id), isDisc = /^(CD|DVD|BD)-\d+$/.test(id), audio = d && /audio/.test(d.kind || ""), keys = sj.its.filter(x => x.key).map(x => x.key);
   const what = d ? [RV_KNAME[d.kind] || (d.kind || "").replace(/-/g, " "), d.tracks ? `${num(d.tracks)} tracks` : "", d.artist && d.album ? `${d.artist} — ${d.album}` : d.volume || ""].filter(Boolean).join(" · ")
-    : sj.group === "library" ? `In the library: ${id}` : sj.group === "plan" ? "Copied-in folder" : sj.group === "lost" ? "Lost or damaged disc" : "";
+    : sj.group === "library" ? `In the library: ${id}` : sj.group === "plan" ? "Copied-in folder" : sj.group === "lost" ? "Lost or damaged disc" : sj.group === "plugins" ? "A plugin that comes with Arkstead" : sj.group === "people" ? "Settings › People" : "";
   const unidAudio = audio && !d.artist && d.dest;
   const chip = sj.kinds.has("songs") || unidAudio ? `<span class="chip warn">unidentified</span>` : sj.kinds.has("data") ? `<span class="chip">${d && d.kind === "video-dvd" ? "video DVD" : "data disc"}</span>` : sj.tone === "bad" ? `<span class="chip bad">needs attention</span>` : "";
   const head = `<div class="rvdh"><div style="min-width:0"><h3 class="rvdt"><span class="${isDisc ? "mono" : ""}">${esc(sj.group === "library" ? id.split("/").pop() : sj.group === "archive" ? sj.its[0].title : id)}</span>${chip}</h3><div class="small muted">${esc(what)}</div></div><span style="flex:1"></span>
@@ -12851,6 +12858,8 @@ async function tkStart(kind, subject, label, body, advance = true) {
 }
 function tkFinished(t) {
   const r = t.result || {}, name = t.subject.includes("/") ? t.subject.split("/").pop() : t.subject;
+  if (t.kind === "helper-env") { t.state === "failed" ? toast(`AirPlay & Cast couldn't be set up: ${t.error}`) : toastUndo("AirPlay & Cast are set up. Apple TVs, AirPlay speakers and Google Cast screens can be found now.", r.decisions || []);
+    if (curPage === "plugins") loadPlugins(); PLUG_FRAMES.forEach((f, w) => { try { w.postMessage({ ark: 1, event: "helpers", data: { done: t.state === "done", error: t.error || "" } }, "*"); } catch (e) {} }); return; }
   if (t.state === "failed") toast(`${t.what} ${name} didn't work: ${t.error}`);
   else if (t.kind === "file-disc" && r.virtual) toastUndo(`${name}: ${num(r.moved || 0)} song${r.moved === 1 ? "" : "s"} filed into their albums${r.floating ? `, ${num(r.floating)} in Unknown album` : ""}${(r.failed || []).length ? `, ${num(r.failed.length)} couldn't be filed` : ""}. Kept as a virtual CD. Audio checked unchanged`, r.decisions || []);
   else if (t.kind === "file-disc") toast(r.disc ? `${name} filed to ${r.disc.dest}. Audio checked unchanged` : `${name} filed`);
@@ -12877,7 +12886,7 @@ function rvRenderTasks() {
   const live = tkList.filter(tkLive), done = tkList.filter(t => !tkLive(t) && Date.now() / 1000 - (t.t2 || 0) < 1800).slice(-4).reverse();
   box.hidden = !live.length && !done.length; if (box.hidden) return;
   const row = t => { const icon = t.state === "running" ? `<span class="rvai spin tki" aria-hidden="true"></span>` : t.state === "queued" ? `<span class="tki wait" aria-hidden="true"></span>` : t.state === "done" ? `<span class="tki ok">✓</span>` : `<span class="tki bad">!</span>`;
-    const sub = t.state === "running" ? `${t.what}…` : t.state === "queued" ? `waiting${t.ahead ? ` · ${num(t.ahead)} ahead` : ""}` : t.state === "done" ? `done at ${new Date(t.t2 * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : (t.error || "failed");
+    const sub = t.state === "running" ? (t.step ? `${t.what}: ${t.step}` : `${t.what}…`) : t.state === "queued" ? `waiting${t.ahead ? ` · ${num(t.ahead)} ahead` : ""}` : t.state === "done" ? `done at ${new Date(t.t2 * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : (t.error || "failed");
     return `<div class="tkr ${t.state}">${icon}<span class="tkt">${esc(t.label)}<br><small>${esc(sub)}</small></span>${t.state === "queued" ? `<button class="small" data-tkcancel="${esc(t.id)}" title="Take it out of the line">Take back</button>` : t.state !== "running" && t.state !== "done" && rvSubj.some(x => x.id === t.subject) ? `<button class="small" data-rvsel="${esc(t.subject)}">Open</button>` : ""}</div>`; };
   box.innerHTML = `<div class="tkh">In the background${live.length ? ` · ${num(live.length)} going` : ""}<span style="flex:1"></span><a class="xs" href="#/jobs">Running now</a></div>` + live.concat(done).map(row).join("");
 }
@@ -13474,7 +13483,7 @@ function tvPhoneSheet(name) {
   sh = document.createElement("div"); sh.id = "tvSheet"; sh.setAttribute("role", "dialog"); sh.setAttribute("aria-label", "AirPlay to a TV");
   sh.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;z-index:9999;background:var(--panel,#1a1d26);border:1px solid var(--line,rgba(255,255,255,.14));border-radius:12px;padding:12px;box-shadow:0 18px 50px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:8px";
   const can = !!(window.WebKitPlaybackTargetAvailabilityEvent);
-  sh.innerHTML = `<b>AirPlay to a TV</b><span class="small muted" id="tvSheetMsg">${can ? (name ? `Getting the video ready… Then tap Choose the TV and pick ${esc(name)}.` : "Getting the video ready…") : "This browser can't AirPlay video. Open Arkstead in Safari on an iPhone, iPad or Mac, or use Screen Mirroring."}</span><div style="display:flex;gap:8px;justify-content:flex-end"><button class="small" id="tvSheetNo">Close</button><button class="primary small" id="tvSheetGo" disabled>Choose the TV</button></div>`;
+  sh.innerHTML = `<b>AirPlay to a TV</b><span class="small muted" id="tvSheetMsg">${can ? (name ? `Getting the video ready… Then tap Choose the TV and pick ${esc(name)}.` : "Getting the video ready…") : "This browser can't send video to an Apple TV. Open Karaoke in Safari on your iPhone, iPad or Mac (the TV list shows a code to scan), or use Screen Mirroring."}</span><div style="display:flex;gap:8px;justify-content:flex-end"><button class="small" id="tvSheetNo">Close</button><button class="primary small" id="tvSheetGo" disabled>Choose the TV</button></div>`;
   document.body.append(sh);
   $("#tvSheetNo").onclick = () => sh.remove();
   $("#tvSheetGo").onclick = () => { const tv = TVL.video; if (!tv) return; try { tv.webkitShowPlaybackTargetPicker(); } catch (e) { toast(e.message); } tv.play().catch(() => {}); };
@@ -13503,22 +13512,62 @@ function tvPhoneLoad(st) {
   };
   go();
 }
-async function plugBoot() {
-  try { plugList = (await get("/api/plugins")).plugins; } catch (e) { return; }
-  plugList.filter(p => p.status === "on" && p.adds.page).forEach(p => {
-    const k = plugKey(p.id), pg = p.adds.page;
-    PAGE[k] = [pg.title, pg.description || ""];
+function plugNavAdd(p) {
+  const k = plugKey(p.id), pg = p.adds.page;
+  PAGE[k] = [pg.title, pg.description || ""];
+  PLUG_PAGES[k] = () => plugPage(p);
+  if (!document.querySelector(`[data-page="${k}"]`)) {
     const sec = document.createElement("section");
     sec.className = "card span12 plugpage"; sec.dataset.page = k; sec.hidden = true;
     document.querySelector('[data-page="plugins"]').before(sec);
-    PLUG_PAGES[k] = () => plugPage(p);
-    const hs = document.querySelector(`.side [data-hubsub="${pg.hub}"]`);
-    if (hs) hs.insertAdjacentHTML("beforeend", `<a href="#/${k}" data-route="${k}">${pg.icon ? `<img class="plugico" src="/plugins/${esc(p.id)}/${esc(pg.icon)}?v=${encodeURIComponent(p.version)}" alt="">` : `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg>`}<span>${esc(pg.title)}</span></a>`);    // the hub tabs and pop-overs were listed before plugins loaded: add the page there too (listeners only have Home and Library)
-    const hub = HUBS.find(h => h.id === pg.hub) || (PEOPLE ? HUBS.find(h => h.id === "library") : null);
-    if (hub && !hub.pages.some(x => x.r === k)) hub.pages.push({ r: k, t: esc(pg.title), svg: hs ? (hs.lastElementChild.querySelector("svg, img")?.outerHTML || "") : "" });
+  }
+  const hs = document.querySelector(`.side [data-hubsub="${pg.hub}"]`);
+  if (hs && !hs.querySelector(`[data-route="${k}"]`)) hs.insertAdjacentHTML("beforeend", `<a href="#/${k}" data-route="${k}">${pg.icon ? `<img class="plugico" src="/plugins/${esc(p.id)}/${esc(pg.icon)}?v=${encodeURIComponent(p.version)}" alt="">` : `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg>`}<span>${esc(pg.title)}</span></a>`);
+  // the hub tabs and pop-overs were listed before plugins loaded: add the page there too (listeners only have Home and Library)
+  const hub = HUBS.find(h => h.id === pg.hub) || (PEOPLE ? HUBS.find(h => h.id === "library") : null);
+  if (hub && !hub.pages.some(x => x.r === k)) { const ic = hs && hs.querySelector(`[data-route="${k}"]`); hub.pages.push({ r: k, t: esc(pg.title), svg: ic ? (ic.querySelector("svg, img")?.outerHTML || "") : "" }); }
+}
+function plugNavDrop(id) {
+  const k = plugKey(id);
+  document.querySelectorAll(`.side [data-route="${k}"]`).forEach(a => a.remove());
+  HUBS.forEach(h => { h.pages = h.pages.filter(x => x.r !== k); });
+  PLUG_FRAMES.forEach((f, w) => { if (f.p.id === id) PLUG_FRAMES.delete(w); });
+  const sec = document.querySelector(`[data-page="${k}"]`); if (sec) sec.remove();
+  delete PLUG_PAGES[k]; delete PAGE[k];
+  if (curPage === k) location.hash = "#/plugins";
+}
+// What's on and what each may use, applied to this page in place (start-up, turning on / off, approving, undo)
+async function plugSync() {
+  const old = new Map((plugList || []).map(p => [p.id, p]));
+  plugList = (await get("/api/plugins")).plugins;
+  plugList.forEach(p => {
+    const was = old.get(p.id), on = p.status === "on" && p.adds.page;
+    if (on) plugNavAdd(p); else if (was && was.status === "on") plugNavDrop(p.id);
+    if (p.status !== "on") return;
+    const sig = x => x ? x.permissions.filter(y => !y.new).map(y => y.id).sort().join() : "";
+    PLUG_FRAMES.forEach((f, w) => {
+      if (f.p.id !== p.id) return;
+      const more = sig(f.p) !== sig(p);
+      f.p = p;                                   // its permissions are checked against this from now on
+      if (more) { try { w.postMessage({ ark: 1, event: "approved", data: { permissions: p.permissions.filter(y => !y.new).map(y => y.id) } }, "*"); } catch (e) {} }
+    });
+    if (on) PLUG_PAGES[plugKey(p.id)] = () => plugPage(p);
   });
-  if (PLUG_PAGES[(location.hash.match(/^#\/(\w+)/) || [])[1]]) route();
+  old.forEach((p, id) => { if (!plugList.some(x => x.id === id)) plugNavDrop(id); });
   plugBtnsRender();
+  return plugList;
+}
+async function plugBoot() {
+  try { await plugSync(); } catch (e) { return; }
+  if (PLUG_PAGES[(location.hash.match(/^#\/(\w+)/) || [])[1]]) route();
+}
+// Inside a plugin's page, an action that needs a permission that isn't approved yet: Arkstead offers to approve it
+// right there. Only the owner can; anyone else is told to ask the owner.
+async function plugApproveFrom(p, perm) {
+  if (ME.role !== "owner") return { approved: false, message: `Ask the owner to approve this for ${p.name} (Settings › Plugins on the Mac).` };
+  const ok = await plugDecide(p.id, true);
+  const now = (plugList || []).find(x => x.id === p.id);
+  return { approved: !!(ok && now && (!perm || plugCan(now, perm))), message: ok ? "" : "Not approved." };
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-plugopen]"); if (!b) return;
   const p = (plugList || []).find(x => x.id === b.dataset.plugopen); if (!p) return;
@@ -13539,9 +13588,18 @@ window.addEventListener("message", async e => {
         if (a.fn === "audio_monitor" || a.fn === "audio_record") plugMon = p.id;      // its meter stops when you leave its page
         return reply((await post("/api/plugins", { action: "ask", id: p.id, fn: a.fn, args: a.args }, { quiet: true })).result);
       case "subscribe": f.subs.add(String(a.event)); return reply(true);
+      case "approve": return reply(await plugApproveFrom(p, a.perm ? String(a.perm).slice(0, 40) : ""));
+      case "helpers": {                   // the AirPlay & Cast parts, for plugins that use a TV or speakers
+        if (!p.permissions.some(x => x.id === "tv" || x.id === "speakers")) throw new Error(`${p.name} doesn't use a TV or speakers`);
+        const owner = ME.role === "owner";
+        if (a.do === "setup") return reply(owner ? { started: await helperSetup() } : { started: false, message: "Ask the owner to set up AirPlay & Cast on the Mac that runs Arkstead." });
+        if (!owner) return reply({ can_setup: false });
+        const st = await get("/api/helper-env"), run = !!(st.task && tkLive(st.task));
+        return reply({ can_setup: true, needed: st.needed, tv: st.tv, speakers: st.speakers, running: run, step: run ? st.task.step || "" : "", error: st.task && st.task.state === "failed" ? st.task.error : "" });
+      }
       case "tv": {
         if (!plugCan(p, "tv")) throw new Error(`${p.name} didn't ask for “tv”`);
-        if (a.do === "screens") return reply(await tvPost({ action: "tv-screens", fresh: !!a.fresh }));
+        if (a.do === "screens") return reply(Object.assign(await tvPost({ action: "tv-screens", fresh: !!a.fresh }), { here_airplay: !!window.WebKitPlaybackTargetAvailabilityEvent }));
         if (a.do === "start") { const t = a.target || {}; return reply(await tvStart(p, e.source, { kind: String(t.kind || ""), id: t.id ? String(t.id) : undefined, name: t.name ? String(t.name).slice(0, 60) : undefined })); }
         if (a.do === "stop") return reply(await tvStop());
         if (a.do === "state") { TVL.frame = TVL.on ? e.source : TVL.frame; return reply((await get("/api/party?tv=1")).state); }
@@ -13647,7 +13705,7 @@ async function loadFeatures() {
     <div class="small">${esc(f.what)}</div>
     ${!f.ready && f.setup ? `<div class="small muted">${esc(f.setup)}</div>` : ""}
     ${f.switch && f.since ? `<div class="small muted">Turned ${f.on ? "on" : "off"} ${esc(f.since)}.</div>` : ""}
-    <div class="pgact">${f.route ? `<button class="small" data-ftgo="${esc(f.route)}">Open</button>` : ""}${f.switch ? `<button class="small" data-fton="${esc(f.id)}" data-ftto="${f.on ? "" : "1"}">${f.on ? "Turn off…" : "Turn on…"}</button>` : ""}</div>
+    <div class="pgact">${!f.ready && f.id === "speakers" && ME.role === "owner" ? `<button class="small primary" data-helpersetup="1">Set up AirPlay &amp; Cast…</button>` : ""}${f.route ? `<button class="small" data-ftgo="${esc(f.route)}">Open</button>` : ""}${f.switch ? `<button class="small" data-fton="${esc(f.id)}" data-ftto="${f.on ? "" : "1"}">${f.on ? "Turn off…" : "Turn on…"}</button>` : ""}</div>
   </div>`; }).join("");
 }
 document.addEventListener("click", async e => {
@@ -13659,6 +13717,20 @@ document.addEventListener("click", async e => {
   toast(`${f.name} is ${on ? "on" : "off"}. It's in the Audit log.`);
   loadFeatures();
 });
+// A plugin's setup list: permissions approved, helper parts installed (only for TV / speakers), and where mics work
+function plugSetupHtml(p) {
+  const su = p.setup; if (!su || p.status !== "on") return "";
+  const ok = t => `<li class="pgok"><span aria-hidden="true">✓</span> ${t}</li>`;
+  const todo = (t, btn) => `<li class="pgtodo"><span aria-hidden="true">○</span> ${t} ${btn}</li>`;
+  const rows = [];
+  rows.push(su.approved ? ok("Everything it asks for is approved") : todo(`It also asks to ${esc(su.new.join(", "))}`, `<button class="small primary" data-pgon="${esc(p.id)}">Approve…</button>`));
+  const h = su.helpers;
+  if (h) rows.push(h.ready ? ok(`AirPlay & Cast parts are set up${h.for.includes("tv") ? " (Apple TV, Google Cast)" : " (AirPlay speakers)"}`)
+    : h.running ? todo(`Setting up AirPlay & Cast… ${esc(h.step || "")}`, "")
+    : todo(h.needed === "no-cast" ? "Google Cast needs one more part" : `${h.for.includes("tv") ? "Apple TV and Google Cast" : "AirPlay speakers"} need a few free parts on this Mac`, `<button class="small" data-helpersetup="1">Set up AirPlay &amp; Cast…</button>`));
+  if (su.mic) rows.push(`<li class="pgnote"><span aria-hidden="true">i</span> Microphones work on this Mac (or over https): phone browsers only allow mics on https, so plug the mics into the Mac.</li>`);
+  return `<div class="small pgsetup"><b>Setup</b><ul>${rows.join("")}</ul></div>`;
+}
 async function loadPlugins() {
   loadFeatures();
   let r; try { r = await get("/api/plugins"); } catch (e) { $("#pgSum").textContent = e.message; return; }
@@ -13668,6 +13740,7 @@ async function loadPlugins() {
   $("#pgList").innerHTML = r.plugins.map(p => `<div class="pgcard ${p.status === "on" ? "on" : ""}">
     <div class="pghd"><b>${esc(p.name)}</b>${p.version ? `<span class="small muted">${esc(p.version)}</span>` : ""}<span class="chip">${p.from === "arkstead" ? "Comes with Arkstead" : "Added by you"}</span><span class="chip ${p.status === "on" ? "good" : p.status === "off" ? "" : "warn"}">${ST[p.status] || p.status}</span>${p.asks_more ? `<span class="chip warn">Asks for more</span>` : ""}</div>
     ${p.description ? `<div class="small">${esc(p.description)}</div>` : ""}
+    ${plugSetupHtml(p)}
     ${p.permissions.length ? `<div class="small muted">It can:<ul>${p.permissions.map(x => `<li class="${x.new ? "new" : ""}">${esc(x.text)}${x.new ? " (asks for this now: not allowed until you approve)" : ""}</li>`).join("")}</ul></div>` : `<div class="small muted">It asks for no permissions.</div>`}
     ${p.network.length ? `<div class="small muted">Sites it reaches: ${p.network.map(esc).join(", ")}</div>` : ""}
     ${p.server ? `<div class="small muted">Part of it runs on this Mac in its own walled-off process${p.status === "on" ? p.running ? (p.sandboxed ? " (running, sandboxed)" : " (running)") : " (not running)" : ""}.</div>` : ""}
@@ -13675,18 +13748,56 @@ async function loadPlugins() {
     ${p.problem ? `<div class="small" style="color:var(--bad)">${esc(p.problem)}</div>` : ""}${p.error ? `<div class="small" style="color:var(--bad)">${esc(p.error)}</div>` : ""}
     <div class="pgact">${p.status === "on" ? `${p.adds.page ? `<button class="small" data-plugopen="${esc(p.id)}" data-plugnofs="1">Open</button>` : ""}${p.asks_more ? `<button class="small primary" data-pgon="${esc(p.id)}">Approve…</button>` : ""}<button class="small" data-pgoff="${esc(p.id)}">Turn off</button>` : p.status === "off" ? `<button class="small primary" data-pgon="${esc(p.id)}">Turn on…</button>` : ""}${p.since && p.status === "on" ? `<span class="small muted">On since ${esc(p.since.slice(0, 10))}</span>` : ""}</div></div>`).join("")
     || `<p class="muted small">No plugins yet.</p>`;
+  if (r.plugins.some(p => p.setup && p.setup.helpers && p.setup.helpers.running)) { clearTimeout(loadPlugins.t); loadPlugins.t = setTimeout(() => { if (curPage === "plugins") loadPlugins(); }, 2500); }
+}
+// The same words wherever a plugin is turned on or asks for more: Settings › Plugins, Needs you, and the plugin's own page
+function plugOnText(p) {
+  return `${p.asks_more ? "Let" : "Turn on"} ${p.name}${p.asks_more ? " use more" : ""}?\n\n${p.permissions.length ? "It will be able to:\n" + p.permissions.map(x => "• " + x.text + (x.new ? " (new)" : "")).join("\n") : "It asks for no permissions."}${p.server ? "\n\nPart of it runs on this Mac, in its own walled-off process." : ""}\n\nIt never sees your private folder and can't change the archive. You can turn it off here at any time.`;
+}
+// Turn a plugin on, approve what it asks for now, or turn it off. Asks first, logs an undoable decision, then applies
+// it in place: the nav, the player buttons and any open plugin page follow without reloading. → true when it was done.
+async function plugDecide(id, on) {
+  if (ME.role !== "owner") { toast("Only the owner can change plugins."); return false; }
+  const r = await get("/api/plugins"), p = r.plugins.find(x => x.id === id); if (!p) return false;
+  if (on && p.status === "on" && !p.asks_more) { await plugSync(); return true; }     // already done (from another tab, or Needs you)
+  if (on && !(await ask(plugOnText(p), { ok: p.asks_more ? "Approve" : "Turn on" }))) return false;
+  if (!on && !(await ask(`Turn off ${p.name}?\n\nIts page and buttons go away and anything of it that runs stops. What it saved stays, for when you turn it on again.`, { ok: "Turn off" }))) return false;
+  let res; try { res = await post("/api/plugins", { action: on ? "on" : "off", id }); } catch (er) { alert(er.message); return false; }
+  try { await plugSync(); } catch (er) { location.reload(); return true; }
+  const np = (plugList || []).find(x => x.id === id);
+  toastUndo(on ? (p.asks_more ? `${p.name} can now use what it asks for.` : `${p.name} is on.${np && np.adds.page ? ` It's in the side menu under ${np.adds.page.title}.` : ""}`) : `${p.name} is off.`, [res.decision]);
+  if (curPage === "plugins") loadPlugins();
+  loadReviewBadge(true); if (curPage === "review") loadReview(); if (curPage === "overview") loadOverview();
+  return true;
 }
 document.addEventListener("click", async e => {
   const on = e.target.closest("[data-pgon]"), off = e.target.closest("[data-pgoff]");
   if (!on && !off) return;
-  const id = (on || off).dataset[on ? "pgon" : "pgoff"];
-  const r = await get("/api/plugins"), p = r.plugins.find(x => x.id === id); if (!p) return;
-  if (on && !(await ask(`${p.asks_more ? "Let" : "Turn on"} ${p.name}${p.asks_more ? " use more" : ""}?\n\n${p.permissions.length ? "It will be able to:\n" + p.permissions.map(x => "• " + x.text + (x.new ? " (new)" : "")).join("\n") : "It asks for no permissions."}${p.server ? "\n\nPart of it runs on this Mac, in its own walled-off process." : ""}\n\nIt never sees your private folder and can't change the archive. You can turn it off here at any time.`, { ok: p.asks_more ? "Approve" : "Turn on" }))) return;
-  if (off && !(await ask(`Turn off ${p.name}?\n\nIts page and buttons go away and anything of it that runs stops. What it saved stays, for when you turn it on again.`, { ok: "Turn off" }))) return;
-  try { await post("/api/plugins", { action: on ? "on" : "off", id }); } catch (er) { return alert(er.message); }
-  await loadPlugins();
-  if (await ask(on ? `${p.name} is on. Reload Arkstead now to add it to the page?` : `${p.name} is off. Reload Arkstead now to take it out of the page?`, { ok: "Reload", cancel: "Later" })) location.reload();
+  const b = on || off; if (b.disabled) return;
+  b.disabled = true;
+  try { await plugDecide(b.dataset[on ? "pgon" : "pgoff"], !!on); } finally { b.disabled = false; }
 });
+// The AirPlay & Cast parts (pyatv, pychromecast): one button, the owner only, set up in the background
+let helperT = 0;
+async function helperSetup() {
+  if (ME.role !== "owner") { toast("Ask the owner to set up AirPlay & Cast on the Mac that runs Arkstead."); return false; }
+  let st; try { st = await get("/api/helper-env"); } catch (e) { toast(e.message); return false; }
+  if (st.task && tkLive(st.task)) { toast("AirPlay & Cast are being set up already."); helperWatch(); return true; }
+  if (!st.needed) { toast("AirPlay & Cast are set up already."); return true; }
+  if (!(await ask(`Set up AirPlay & Cast?\n\nArkstead downloads three free, open-source parts (pyatv, srptools and pychromecast, from the Python Package Index) into its own data folder. They let it find Apple TVs, AirPlay speakers and Google Cast screens on your home network. Arkstead itself doesn't change.\n\nIt takes a minute or two and runs in the background. Undo in Decisions removes them again.`, { ok: "Set up" }))) return false;
+  try { await tkStart("helper-env", "AirPlay & Cast", "Set up AirPlay & Cast", { action: "install" }, false); } catch (e) { return false; }
+  helperWatch();
+  return true;
+}
+function helperWatch() {         // keeps Settings › Plugins and the features list up to date while it runs
+  clearTimeout(helperT);
+  helperT = setTimeout(async () => {
+    let st; try { st = await get("/api/helper-env"); } catch (e) { return; }
+    if (curPage === "plugins") loadPlugins();
+    if (st.task && tkLive(st.task)) helperWatch();
+  }, 2000);
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-helpersetup]"); if (b) helperSetup(); });
 $("#pgAgain").onclick = () => loadPlugins();
 $("#pgReveal").onclick = () => post("/api/plugins", { action: "reveal" }).catch(e => alert(e.message));
 plugBoot();

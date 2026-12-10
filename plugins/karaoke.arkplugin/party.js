@@ -11,33 +11,84 @@ const TVI = {
 };
 const KIND = { airplay: "AirPlay", cast: "Google Cast", dlna: "DLNA" };
 let tvDrawn = 0, tvPressOn = -1;
-let tvSt = { on: false }, tvList = null, tvNotes = [], tvLooking = false, tvErr = "";
-let Q = null, qRev = null, qPoll = false, qErr = "";
-const permMsg = (e, what) => /didn't ask for/.test(e.message || "") ? `Approve “${what}” for Karaoke in Settings › Plugins first.` : (e.message || String(e));
+let tvSt = { on: false }, tvList = null, tvNotes = [], tvLooking = false, tvErr = "", tvNeedOk = false;
+let tvSetup = "", tvCanSetup = false, tvHelp = null, tvHelpT = 0, tvPhone = null, tvQR = false;
+let tvHere = !!window.WebKitPlaybackTargetAvailabilityEvent;      // Safari (iPhone, iPad, Mac): its own AirPlay picker can reach Apple TVs
+let Q = null, qRev = null, qPoll = false, qErr = "", qNeedOk = false;
+// When something needs a permission that isn't approved yet, Arkstead offers to approve it right here (only the owner can).
+const PERM_WORDS = { tv: "show songs on a TV", guests: "let guests queue songs from their phones", mic: "listen to microphones", "files:own": "keep its own files" };
+const permMsg = (e, what) => ark.needsApproval(e) ? `Karaoke needs your OK to ${PERM_WORDS[what] || "do this"}.` : (e.message || String(e));
+async function approveFor(what, after) {
+  const r = await ark.askApproval(what).catch(e => ({ approved: false, message: e.message }));
+  if (r && r.approved) { if (after) after(); return true; }
+  if (r && r.message && r.message !== "Not approved.") ark.toast(r.message);
+  return false;
+}
+ark.onApproved(() => {                    // approved here or in Settings: whatever was waiting for it starts again
+  if (tvNeedOk) { tvNeedOk = false; tvErr = ""; tvLook(true); }
+  if (qNeedOk) { qNeedOk = false; qErr = ""; qNow(); }
+});
 
 // ---------------------------------------------------------------- Show on TV
 async function tvLook(fresh) {
-  tvLooking = true; tvErr = ""; if (popFor === $("#bTV")) { reopen(); tvMenu(); }
-  try { const r = await ark.tv.screens(fresh); tvList = r.screens || []; tvNotes = r.notes || []; }
-  catch (e) { tvErr = permMsg(e, "tv"); }
+  tvLooking = true; tvErr = ""; tvNeedOk = false; if (popFor === $("#bTV")) { reopen(); tvMenu(); }
+  try {
+    const r = await ark.tv.screens(fresh);
+    tvList = r.screens || []; tvNotes = r.notes || []; tvSetup = r.setup || ""; tvCanSetup = !!r.can_setup; tvPhone = r.phone_link || null;
+    if (r.here_airplay != null) tvHere = !!r.here_airplay;
+    if (tvSetup && tvCanSetup) helpWatch();
+  } catch (e) { tvErr = permMsg(e, "tv"); tvNeedOk = ark.needsApproval(e); }
   tvLooking = false;
   if (popFor === $("#bTV")) { reopen(); tvMenu(); }
 }
+// The AirPlay & Cast parts: the owner sets them up from here with one button; it runs in the background
+async function helpWatch() {
+  clearTimeout(tvHelpT);
+  try { tvHelp = await ark.helpers.status(); } catch (e) { tvHelp = null; return; }
+  if (popFor === $("#bTV") && !tvQR) { reopen(); tvMenu(); }
+  if (tvHelp && tvHelp.running) tvHelpT = setTimeout(helpWatch, 2000);
+}
+ark.helpers.onDone(d => { tvHelp = null; if (d && d.done) { tvSetup = ""; tvLook(true); } else helpWatch(); });
+function tvSetupHtml() {
+  if (!tvSetup) return "";
+  const what = tvSetup === "no-cast" ? "Google Cast needs one more free part on this Mac." : "Apple TVs and Google Cast screens need a few free parts on this Mac.";
+  if (!tvCanSetup) return `<div class="note">${what} Ask the owner to set them up (Settings › Plugins on the Mac).</div>`;
+  if (tvHelp && tvHelp.running) return `<div class="note">Setting up AirPlay &amp; Cast… ${esc(tvHelp.step || "")}<br>It runs in the background; the list looks again when it's done.</div>`;
+  return `<div class="note">${what}${tvHelp && tvHelp.error ? ` Last time: ${esc(tvHelp.error)}` : ""}</div><button class="it" data-tdo="setup">Set up AirPlay &amp; Cast…<span class="r">›</span></button>`;
+}
+// Apple TVs only take Arkstead's video from Safari's AirPlay picker. In other browsers: open this page on an iPhone.
+function tvPhoneMenu(name) {
+  tvQR = true;
+  const l = tvPhone;
+  reopen();
+  openPop($("#bTV"), `<div class="lab tvhd"><span>Send to ${esc(name || "your Apple TV")} from your iPhone</span><span></span></div>
+    ${l ? `<div class="tvqr">${l.network ? `<div class="qr">${l.qr_svg}</div>` : ""}<div class="note">Scan this with the iPhone or iPad camera (or open it in Safari)${l.network ? "" : " once network access is on"}:<br><b class="url">${esc(l.short)}</b><br>Sign in, open Show on TV there and pick ${esc(name || "your Apple TV")}. That phone becomes the remote.</div></div>
+      ${l.network ? "" : `<div class="note hi">Phones reach this Mac over your home network: turn on network access in Arkstead's Settings › Network first.</div>`}`
+      : `<div class="note">Getting the link…</div>`}
+    <div class="note">Why: Apple TVs only take Karaoke's video from Safari's AirPlay picker, on an iPhone, iPad or Mac. This browser doesn't have it.</div>
+    <button class="it" data-tdo="back">‹ Back to the TV list</button>`, p => p.onclick = e => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.tdo === "back") { tvQR = false; reopen(); tvMenu(); }
+    });
+}
 function tvMenu() {
+  tvQR = false;
   const cur = tvSt.on && tvSt.target || {};
   const row = (kind, id, name, sub, extra) => `<button class="it tvit${cur.kind === kind && (cur.id || kind) === (id || kind) ? " sel" : ""}" data-tk="${kind}" data-tid="${esc(id || "")}"${extra || ""}>
       <span class="ic">${TVI[kind]}</span><span class="tvw"><b>${esc(name)}</b><small>${esc(sub)}</small></span><span class="r">${cur.kind === kind && (cur.id || kind) === (id || kind) ? "✓" : ""}</span></button>`;
   const list = tvList || [];
   openPop($("#bTV"), `<div class="lab tvhd"><span>Show on TV</span><span>${tvLooking ? "Looking on your network…" : ""}</span></div>
-    ${tvErr ? `<div class="note">${esc(tvErr)}</div>` : ""}
-    ${row("phone", "", "AirPlay from this device", "iPhone, iPad or Mac Safari: pick your Apple TV")}
+    ${tvErr ? `<div class="note">${esc(tvErr)}</div>${tvNeedOk ? `<button class="it" data-tdo="approve">Approve…<span class="r">›</span></button>` : ""}` : ""}
+    ${tvHere ? row("phone", "", "AirPlay from this device", "Pick your Apple TV in this device's AirPlay list")
+      : row("phone", "", "Apple TV: send from your iPhone", "This browser can't AirPlay video. Open Karaoke on an iPhone or iPad")}
     ${row("browser", "", "Any TV with a browser", "Open a link on the TV · shows scores too")}
     <div class="sep"></div>
     ${list.map(g => g.kind === "airplay"
-        ? row("airplay", g.id, g.name, `${/apple ?tv/i.test(g.model || "") ? "Apple TV" : "AirPlay screen"} · through this device's AirPlay (Safari on iPhone, iPad or Mac)`)
+        ? row("airplay", g.id, g.name, `${/apple ?tv/i.test(g.model || "") ? "Apple TV" : "AirPlay screen"} · ${tvHere ? "through this device's AirPlay" : "open on your iPhone to send here"}`)
         : row(g.kind, g.id, g.name, `${KIND[g.kind]} · video with lyrics`)).join("")}
-    ${tvList && !list.length && !tvLooking ? `<div class="note">No TVs found on your network. Check that the TV is on and on the same Wi-Fi.</div>` : ""}
+    ${tvList && !list.length && !tvLooking && !tvNotes.length && tvSetup !== "missing" ? `<div class="note">No TVs found on your network. Check that the TV is on and on the same Wi-Fi.</div>` : ""}
     ${tvNotes.length && !tvLooking ? `<div class="note">${tvNotes.map(esc).join("<br>")}</div>` : ""}
+    ${tvLooking ? "" : tvSetupHtml()}
     <div class="sep"></div>
     <div class="it tvit" style="cursor:default"><span class="ic">${TVI.mirror}</span><span class="tvw"><small>No setup at all: iPhone Control Centre › Screen Mirroring, then make this page full screen.</small></span></div>
     <div class="note hi">Live scores and mic waves show on the TV only with “Any TV with a browser”. With AirPlay, Cast or DLNA the TV gets the song with its lyrics; scores stay on this screen.</div>
@@ -50,21 +101,25 @@ function tvMenu() {
       if (tvPressOn !== drawn) return;          // the list changed under the finger: nothing is picked
       if (tvLooking && b.dataset.tk && b.dataset.tid) return;
       if (b.dataset.tdo === "look") return tvLook(true);
+      if (b.dataset.tdo === "approve") { closePop(); return approveFor("tv"); }
+      if (b.dataset.tdo === "setup") { closePop(); return ark.helpers.setup().then(r => { if (r && r.started) helpWatch(); else if (r && r.message) ark.toast(r.message); }).catch(er => ark.toast(er.message)); }
       if (b.dataset.tdo === "stop") { closePop(); ark.tv.stop().then(st => { tvSt = st || { on: false }; tvRender(); }).catch(er => ark.toast(er.message)); return; }
       if (!b.dataset.tk) return;
       const g = list.find(x => x.kind === b.dataset.tk && x.id === b.dataset.tid);
-      closePop();
       // Apple TVs don't take a video sent straight from Arkstead (tested: tvOS accepts the request, then never loads
-      // it), so they go through this device's own AirPlay picker, with the TV's name as a hint.
+      // it), so they go through this device's own AirPlay picker, with the TV's name as a hint. A browser without
+      // that picker hands over to an iPhone instead (a QR code to this page).
+      if ((b.dataset.tk === "airplay" || b.dataset.tk === "phone") && !tvHere) { tvPressOn = -1; return tvPhoneMenu(g ? g.name : ""); }
+      closePop();
       if (b.dataset.tk === "airplay") return tvGo({ kind: "phone", name: g ? g.name : "" });
       tvGo({ kind: b.dataset.tk, id: b.dataset.tid || undefined });
     }; });
-  if (!tvList && !tvLooking) tvLook(false);
+  if (!tvList && !tvLooking && !tvErr) tvLook(false);      // not again after a failure: Look again (or Approve…) does that
 }
 async function tvGo(target) {
   tvSt = { on: true, target: { kind: target.kind, name: "…" }, ready: false }; tvRender();
   try { tvSt = await ark.tv.start(target); }
-  catch (e) { tvSt = { on: false }; ark.toast(permMsg(e, "tv")); }
+  catch (e) { tvSt = { on: false }; tvRender(); if (ark.needsApproval(e)) return approveFor("tv", () => tvGo(target)); ark.toast(permMsg(e, "tv")); }
   tvRender();
 }
 function tvRender() {
@@ -97,7 +152,7 @@ async function qLoop() {
       const d = await ark.party.view(qRev == null ? undefined : qRev, qRev == null ? 0 : 15);
       qErr = "";
       if (d.rev !== qRev || !Q) { Q = d; qRev = d.rev; qRender(); }
-    } catch (e) { qErr = permMsg(e, "guests"); Q = Q || null; qRender(); await new Promise(r => setTimeout(r, 8000)); }
+    } catch (e) { qErr = permMsg(e, "guests"); qNeedOk = ark.needsApproval(e); Q = Q || null; qRender(); await new Promise(r => setTimeout(r, qNeedOk ? 3000 : 8000)); }
   }
 }
 const qNow = () => ark.party.view().then(d => { Q = d; qRev = d.rev; qRender(); }).catch(() => {});
@@ -117,14 +172,15 @@ function qRender() {
 function qPanel() {
   const box = $("#qBody"), on = !!(Q && Q.on);
   $("#qSet").hidden = !on; $("#qSkip").hidden = !(on && (Q.now || Q.queue.length));
-  if (qErr && !Q) { box.innerHTML = `<div class="note">${esc(qErr)}</div>`; return; }
+  if (qErr && !Q) { box.innerHTML = `<div class="note">${esc(qErr)}</div>${qNeedOk ? `<button id="qOk" class="it">Approve…<span class="r">›</span></button>` : ""}`;
+    const ok = $("#qOk"); if (ok) ok.onclick = () => approveFor("guests"); return; }
   if (!Q) { box.innerHTML = `<div class="note">Loading…</div>`; return; }
   if (!on) {
     box.innerHTML = `<div class="qintro"><b>Let guests add songs from their phones</b><p>They scan a QR code (no app), type their name once, search songs that have timed lyrics and tap Queue it. They see where they are in the queue. Private songs never show.</p>
       <p>You can reorder, skip, take off and lock everything; guests move or take off only their own songs. Ending karaoke signs every guest out.</p>
       ${Q.network ? "" : `<p class="warn">Guests' phones reach this Mac over your home network: turn on network access in Arkstead's Settings › Network first.</p>`}
       <button id="qStart" class="primary"${Q.network ? "" : " disabled"}>Let guests join</button></div>`;
-    const b = $("#qStart"); if (b) b.onclick = () => ark.party.act("guests-start").then(qNow).catch(e => ark.toast(permMsg(e, "guests")));
+    const b = $("#qStart"); if (b) b.onclick = () => ark.party.act("guests-start").then(qNow).catch(e => ark.needsApproval(e) ? approveFor("guests", () => b.click()) : ark.toast(permMsg(e, "guests")));
     return;
   }
   const j = Q.join || {}, s = Q.settings;

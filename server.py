@@ -2463,6 +2463,15 @@ def _review(qs):
                                  + ("" if nsfw else "In " + "/".join(pr["rel"].split("/")[:-1]) + ". ") + "See System › Archive check."})
     except Exception:
         pass
+    try:                                     # network access on, but no owner passphrase: phones can't sign in as the owner
+        if _net_settings()["enabled"] and not people.owner_set():
+            items.append({"id": "Owner passphrase", "group": "people", "kind": "owner-pass", "tone": "warn", "action": "owner-pass", "when": None,
+                          "title": "Set your owner passphrase to use the whole app from your phone",
+                          "why": "Network access is on, but there's no owner passphrase yet, so your phone's sign-in page only offers listeners. "
+                                 "Set one here, then pick Owner on the phone."})
+    except Exception: pass
+    try: items += _plugins_asking()            # a plugin that's on asks for more since an update
+    except Exception: pass
     try: items += _songs_marked_wrong()         # songs the owner said "Not sure" about, one card
     except Exception: pass
     try:                                     # Arkstead's Trash: say so 3 days before anything is deleted for good
@@ -2494,6 +2503,22 @@ def _review(qs):
          "urgent": sum(1 for it in items if it["tone"] in ("bad", "warn"))}
     _review_cache.update(t=time.time(), v=v)
     return v
+
+
+def _plugins_asking():
+    """One card per plugin that's on and asks for more than was approved (a new version). Approve… or Turn off finishes
+    it, and neither makes another card: approving gives exactly what it asks for now, off asks for nothing."""
+    import plugins
+    out = []
+    for p in plugins.listing()["plugins"]:
+        if p["status"] != "on" or not p.get("asks_more"): continue
+        new = p["setup"]["new"]
+        out.append({"id": p["name"], "group": "plugins", "kind": "plugin-perms", "tone": "warn", "action": "plugin", "plugin": p["id"],
+                    "when": None, "title": "%s wants to use more" % p["name"],
+                    "why": "Since its update it also asks to %s. Until you approve, those parts of %s don't work." % (
+                        ", ".join(new[:-1]) + " and " + new[-1] if len(new) > 1 else (new[0] if new else "do more"), p["name"]),
+                    "perms": new})
+    return out
 
 
 REVIEW_DISMISSED = os.path.join(SYSTEM, "review-cleared.json")
@@ -4126,7 +4151,21 @@ def api_plugins(qs):
 def api_plugins_post(body):
     import plugins
     a = body.get("action")
-    if a in ("on", "off"): return plugins.set_on(str(body.get("id") or ""), a == "on")
+    if a in ("on", "off"):
+        pid = str(body.get("id") or "")
+        before = next((p for p in plugins.listing()["plugins"] if p["id"] == pid), None)
+        r = plugins.set_on(pid, a == "on")
+        was = plugins._last_change.get(pid)
+        name = (before or {}).get("name") or pid
+        import decisions as D
+        if a == "on" and was:
+            new = [x["text"] for x in (before or {}).get("permissions") or [] if x.get("new")]
+            title, did = "Let %s use more" % name, ("approved: " + "; ".join(plugins.PERM_SHORT.get(x["id"], x["id"]) for x in (before or {}).get("permissions") or [] if x.get("new"))) if new else "approved what it asks for"
+        elif a == "on": title, did = "Turned on %s" % name, "it can use what it asks for"
+        else: title, did = "Turned off %s" % name, "its page and buttons went away; what it saved stays"
+        r["decision"] = D.log("plugin-perms", pid, title, did, {"was": was})["id"]
+        _review_cache["v"] = None
+        return r
     if a == "ask":                          # a plugin's page asking through the bridge (the page knows which frame asked)
         return {"result": plugins.ask_from_page(str(body.get("id") or ""), str(body.get("fn") or ""), body.get("args") or {})}
     if a == "publish":                      # Arkstead's own page asked you first; a plugin's frame can't send requests
@@ -4139,6 +4178,30 @@ def api_plugins_post(body):
     raise ValueError("on, off or reveal")
 
 
+# ---- the AirPlay & Cast parts (helperenv.py): owner only, set up as a background task from the page
+def api_helper_env(qs):
+    import helperenv
+    st = helperenv.status()
+    with _task_lock:
+        t = next((x for x in reversed(_TASKS) if x["kind"] == "helper-env"), None)
+    st["task"] = _task_view(t) if t else None
+    return st
+
+
+def api_helper_env_post(b):
+    """Runs from the task queue (TASK_KINDS "helper-env"): the page starts it with POST /api/task."""
+    import helperenv, decisions as D
+    if b.get("action") != "install": raise ValueError("unknown action")
+    r = helperenv.install(b)
+    media.audit("helper-env", reason="set up the AirPlay & Cast parts (pyatv, srptools<2, pychromecast)%s" % (" in a new environment" if r["fresh"] else ""))
+    r["decisions"] = [D.log("helper-env", "AirPlay & Cast", "Set up AirPlay & Cast",
+                            ("downloaded pyatv and pychromecast into a new helper environment" if r["fresh"] else "added %s to the helper environment" % (" and ".join(r["added"]) or "nothing new")),
+                            {"fresh": r["fresh"], "added": r["added"]})["id"]]
+    return r
+
+
+GET.update({"/api/helper-env": api_helper_env})
+POST.update({"/api/helper-env": api_helper_env_post})
 GET.update({"/api/plugins": api_plugins})
 POST.update({"/api/plugins": api_plugins_post})
 
@@ -4282,6 +4345,7 @@ def api_decisions(qs):
         elif e["kind"] == "plugin-publish":
             if os.path.islink(os.path.join(ARCHIVE, ruleset.current_path(e["undo"].get("link") or "-"))): r["way"] = "undo"
             else: r["note"] = "the link isn't there any more"
+        elif e["kind"] in ("plugin-perms", "helper-env"): r["way"] = "undo"
         elif e["kind"] == "plugin-trash":
             if D.trash_has(e["undo"].get("trash_id")): r["way"] = "undo"
             else: g = D.trash_gone(e["undo"].get("trash_id")); r["note"] = "deleted for good (%s)" % (g["why"] if g else "restored from the Trash")
@@ -4395,6 +4459,13 @@ def api_decisions_post(b):
     elif e["kind"] == "plugin-publish":
         import plugins
         msg = plugins.undo_publish(e)
+    elif e["kind"] == "plugin-perms":
+        import plugins
+        plugins.put_back(e["item"], e["undo"].get("was"))
+        msg = "Back to what was approved before" if e["undo"].get("was") else "Turned off again"
+    elif e["kind"] == "helper-env":
+        import helperenv
+        msg = helperenv.undo(e["undo"]); media.audit("helper-env", reason="undo: " + msg)
     elif e["kind"] == "plugin-trash":
         D.trash_restore(e["undo"]["trash_id"])
         msg = "Put back in the plugin's folder"
@@ -4699,6 +4770,7 @@ TASK_KINDS = {   # kind -> (POST path, what it's called on Running now)
     "save-names": ("/api/identify", "Saving names and filing"),
     "finish-disc": ("/api/disc", "Listing what was read"),
     "file-named": ("/api/identify", "Filing songs"),
+    "helper-env": ("/api/helper-env", "Setting up AirPlay & Cast"),
 }
 
 
@@ -4724,7 +4796,16 @@ def _task_view(t):
     pos = [x for x in _TASKS if x["state"] == "queued"]
     return {k: t.get(k) for k in ("id", "kind", "subject", "label", "state", "error", "t0", "t1", "t2")} | {
         "what": TASK_KINDS[t["kind"]][1], "result": t.get("result") if t["state"] == "done" else None,
+        "step": _task_step(t),
         "ahead": pos.index(t) + (1 if any(x["state"] == "running" for x in _TASKS) else 0) if t in pos else None}
+
+
+def _task_step(t):
+    """What a running task is doing right now, for the ones that can say (setting up the AirPlay & Cast parts)."""
+    if t["kind"] == "helper-env" and t["state"] == "running":
+        import helperenv
+        return helperenv._job.get("step") or None
+    return None
 
 
 def api_tasks(qs):
@@ -5140,6 +5221,17 @@ def _join_link():
             "qr_rows": ["".join("1" if c else "0" for c in r) for r in m]}
 
 
+def _phone_link():
+    """This karaoke page on the home network, for a phone: Apple TVs take the video only from Safari's own AirPlay
+    picker, so a browser without it hands over to an iPhone with this link (and its QR code)."""
+    import qr
+    base, on = _lan_base()
+    url = (base or "http://localhost:%d" % PORT) + "/#/x_" + PARTY_PLUGIN.replace("-", "_")
+    m = qr.encode(url)
+    return {"url": url, "short": url.replace("http://", ""), "network": bool(on and base),
+            "qr_svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' + qr.svg_rects(m, 0, 0, 200) + "</svg>"}
+
+
 def _tv_overlay():
     import party
     o = party.overlay()
@@ -5178,7 +5270,11 @@ def api_party_post(b, w=OWNER_HERE):
         return {"ok": True}
     if a.startswith("tv-"):
         _party_need("tv")
-        if a == "tv-screens": return tvcast.screens(fresh=bool(b.get("fresh")), own_ips=set(_lan_ips()))
+        if a == "tv-screens":
+            r = dict(tvcast.screens(fresh=bool(b.get("fresh")), own_ips=set(_lan_ips())))
+            r["phone_link"] = _phone_link()
+            r["can_setup"] = (w or {}).get("role") == "owner"
+            return r
         if a == "tv-pair": return tvcast.pair(str(b.get("id") or ""), b.get("pin"))
         if a == "tv-start":
             kind = (b.get("target") or {}).get("kind")
