@@ -4640,7 +4640,7 @@ function route() {
   const p = (location.hash.match(/^#\/(\w+)/) || [])[1];
   curPage = PAGE[p] ? p : PEOPLE ? "overview" : "disc";
   if (curPage === "private" && !showNsfw()) curPage = "library";
-  if (PEOPLE && !PEOPLE_PAGES.has(curPage)) curPage = "overview";
+  if (PEOPLE && !PEOPLE_PAGES.has(curPage) && !PLUG_PAGES[curPage]) curPage = "overview";     // plugin pages a listener may use are let through (plugBoot only adds those)
   const la = LIB_ALIAS[curPage];
   if (la) { libTab = la.tab; if (la.shelf !== undefined) { libShelf = la.shelf; libNeed = ""; }
   }
@@ -13512,7 +13512,9 @@ async function plugBoot() {
     document.querySelector('[data-page="plugins"]').before(sec);
     PLUG_PAGES[k] = () => plugPage(p);
     const hs = document.querySelector(`.side [data-hubsub="${pg.hub}"]`);
-    if (hs) hs.insertAdjacentHTML("beforeend", `<a href="#/${k}" data-route="${k}">${pg.icon ? `<img class="plugico" src="/plugins/${esc(p.id)}/${esc(pg.icon)}?v=${encodeURIComponent(p.version)}" alt="">` : `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg>`}<span>${esc(pg.title)}</span></a>`);
+    if (hs) hs.insertAdjacentHTML("beforeend", `<a href="#/${k}" data-route="${k}">${pg.icon ? `<img class="plugico" src="/plugins/${esc(p.id)}/${esc(pg.icon)}?v=${encodeURIComponent(p.version)}" alt="">` : `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/></svg>`}<span>${esc(pg.title)}</span></a>`);    // the hub tabs and pop-overs were listed before plugins loaded: add the page there too (listeners only have Home and Library)
+    const hub = HUBS.find(h => h.id === pg.hub) || (PEOPLE ? HUBS.find(h => h.id === "library") : null);
+    if (hub && !hub.pages.some(x => x.r === k)) hub.pages.push({ r: k, t: esc(pg.title), svg: hs ? (hs.lastElementChild.querySelector("svg, img")?.outerHTML || "") : "" });
   });
   if (PLUG_PAGES[(location.hash.match(/^#\/(\w+)/) || [])[1]]) route();
   plugBtnsRender();
