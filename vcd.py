@@ -98,6 +98,30 @@ def all_summaries():
     return out
 
 
+def edit(did, name=None, artist=None, year=None):
+    """Change a virtual CD's own name, its artist line (e.g. Various Artists, or who made the mix) and year. Only this
+    record and its folder of links change; the songs stay where they are. Returns (record, what it was before)."""
+    rec = load(did)
+    if not rec: raise ValueError("no virtual CD for %s" % did)
+    before = {"name": rec.get("name") or "", "artist": rec.get("artist") or "", "year": rec.get("year") or ""}
+    old = folder(rec)
+    if name is not None:
+        name = _clean(name)
+        if not name: raise ValueError("give it a name")
+        rec["name"] = name
+    if artist is not None: rec["artist"] = _clean(artist) or "Various Artists"
+    if year is not None: rec["year"] = re.sub(r"\D", "", str(year))[:4]
+    rec["updated"] = dt.datetime.now().isoformat(timespec="seconds")
+    save(rec)
+    if os.path.isdir(old) and old != folder(rec):        # only our links and files leave the old folder
+        for fn in os.listdir(old):
+            full = os.path.join(old, fn)
+            if os.path.islink(full) or fn in OURS: os.unlink(full)
+        try: os.rmdir(old)
+        except OSError: pass
+    return rec, before
+
+
 # ---------- links for other players ----------
 def folder(rec):
     return os.path.join(VIRTUAL_ROOT, "%s - %s [%s]" % (_clean(rec.get("artist") or "Various Artists", 60), _clean(rec["name"], 90), rec["id"]))

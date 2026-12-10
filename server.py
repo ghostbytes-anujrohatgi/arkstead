@@ -229,6 +229,9 @@ def api_plan_edit(body):
     return {"ok": True}
 
 
+LOOSE_DIRS = ("Unknown album", "Floating songs", "Loose songs")   # Music/CD/<this>/<disc id>: a disc's songs that have no album
+
+
 def api_recent(qs):
     """What came into the archive lately, newest first: each finished disc rip and each copy run
     (one group per source per day). NSFW items are only counted, never named or previewed."""
@@ -254,8 +257,11 @@ def api_recent(qs):
                     n += 1; b += e.stat().st_size
         except OSError:
             pass
-        albums = [{"path": d["dest"], "cover": cover_of(d["dest"]), "artist": d["artist"] or "", "album": d["album"] or "",
-                   "year": d["year"] or "", "songs": n}] if n else []
+        # a disc of songs with no album (Music/CD/Unknown album/<disc>) is not an album: its songs show as Unknown album
+        loose = os.path.basename(os.path.dirname(d["dest"])) in LOOSE_DIRS
+        albums = [{"path": d["dest"], "cover": "" if loose else cover_of(d["dest"]), "artist": "" if loose else d["artist"] or "",
+                   "album": "Unknown album" if loose else d["album"] or "", "year": "" if loose else d["year"] or "", "songs": n,
+                   "unknown": loose}] if n else []
         # a mix filed song by song: its songs now live in their own albums (the virtual CD knows where)
         rec = vcd.load(d["id"]) if os.path.isfile(os.path.join(SYSTEM, "discs", d["id"], "virtual-cd.json")) else None
         if rec:
@@ -267,11 +273,15 @@ def api_recent(qs):
                 n += 1; f = os.path.dirname(t["path"]); per[f] = per.get(f, 0) + 1
             for f, k in sorted(per.items(), key=lambda x: -x[1]):
                 parts = f.split("/")
+                try: yr, an = ruleset.parse_album_folder(parts[-1])[:2]
+                except Exception: yr, an = "", ""
                 albums.insert(len(albums) - (1 if albums and albums[-1]["path"] == d["dest"] else 0), {"path": f, "cover": cover_of(f), "artist": parts[-2] if len(parts) > 1 else "",
-                               "album": parts[-1], "year": "", "songs": k})
+                               "album": an or parts[-1], "year": yr or "", "songs": k})
         if not n: continue  # folder gone or drive away: nothing to show
+        title = ("Mix CD · " + rec["name"]) if rec else ("%s · songs with no album yet" % d["id"]) if loose else \
+            " — ".join(x for x in (d["artist"], d["album"]) if x) or d["id"]
         groups.append({"when": d["finished"], "source": d["id"], "how": "ripped", "partial": d["state"] != "done",
-                       "title": ("Mix CD · " + rec["name"]) if rec else " — ".join(x for x in (d["artist"], d["album"]) if x) or d["id"],
+                       "title": title, "vcd": d["id"] if rec else "", "mix": bool(rec or loose),
                        "counts": {"songs": n}, "bytes": b, "albums": albums, "items": []})
 
     rows = q("SELECT s.name AS source, p.done_at, p.dest, p.category, f.kind, f.size, f.relpath FROM plan p "
@@ -694,6 +704,14 @@ def _discs():
                        "dest, image, notes, mb_discid, nsfw FROM discs ORDER BY inserted DESC LIMIT 200")
         except sqlite3.OperationalError:
             discs = []
+    try:
+        import vcd as _V
+        for x in discs:
+            if x.get("kind") == "audio-cd" and os.path.isfile(os.path.join(SYSTEM, "discs", x["id"], "virtual-cd.json")):
+                rec = _V.load(x["id"])
+                if rec: x["vcd"] = {"name": rec.get("name") or x["id"], "artist": rec.get("artist") or "", "tracks": len(rec.get("tracks") or [])}
+    except Exception:
+        pass
     try:
         import partialdisc
         imgs = os.listdir(os.path.join(ARCHIVE, "_Disc Images"))
@@ -2055,7 +2073,7 @@ def api_disc_name(body):
         try:
             with sqlite3.connect(DISCS_DB) as dc:
                 dc.execute("UPDATE discs SET label=?, notes=? WHERE id=?", ("%s - %s" % (vcd_spec["artist"], vcd_spec["name"]),
-                           "Virtual CD “%s”: %d songs filed under their albums, %d floating" % (vcd_spec["name"], len(r["moved"]), len(r["floating"])), did))
+                           "Virtual CD “%s”: %d songs filed under their albums, %d in Unknown album" % (vcd_spec["name"], len(r["moved"]), len(r["floating"])), did))
         except sqlite3.Error: pass
         uiapi.library_forget(); _review_cache["v"] = None
         decs = []
@@ -3754,6 +3772,11 @@ def api_decisions(qs):
         elif e["kind"] == "disc-file":
             import vcd as _V
             if _V.load(e["item"]): r["way"] = "undo"
+        elif e["kind"] == "vcd-edit":
+            import vcd as _V
+            cur = _V.load(e["item"]) or {}
+            if cur and {k: cur.get(k) or "" for k in ("name", "artist", "year")} == e["undo"].get("after"): r["way"] = "undo"
+            else: r["note"] = "changed again since" if cur else "the virtual CD isn't there any more"
         elif e["kind"] == "plugin-publish":
             if os.path.islink(os.path.join(ARCHIVE, ruleset.current_path(e["undo"].get("link") or "-"))): r["way"] = "undo"
             else: r["note"] = "the link isn't there any more"
@@ -3856,6 +3879,8 @@ def api_decisions_post(b):
         msg = recorder.undo_file(e)
     elif e["kind"] == "disc-file":
         msg = _undo_disc_file(e)
+    elif e["kind"] == "vcd-edit":
+        msg = _undo_vcd_edit(e)
     elif e["kind"] == "plugin-publish":
         import plugins
         msg = plugins.undo_publish(e)
@@ -4275,21 +4300,40 @@ def api_virtualcds(qs):
 
 
 def api_virtualcds_post(body):
-    import vcd
+    """Refresh a virtual CD's folder of links, or edit its name / artist line / year (logged in Decisions, undoable)."""
+    import vcd, decisions as D
     did = body.get("id", ""); rec = vcd.load(did)
     if not rec: raise ValueError("no virtual CD for %s" % did)
-    if body.get("action") == "rename":
-        name = _clean_name(body.get("name"))
-        if not name: raise ValueError("give it a name")
-        old = vcd.folder(rec); rec["name"] = name; rec["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S"); vcd.save(rec)
-        if os.path.isdir(old) and old != vcd.folder(rec):
-            for fn in os.listdir(old):
-                full = os.path.join(old, fn)
-                if os.path.islink(full) or fn in vcd.OURS: os.unlink(full)
-            try: os.rmdir(old)
-            except OSError: pass
-        media.audit("virtual-cd-renamed", id=did, reason=name)
-    return {"ok": True, "folder": vcd.build_links(rec), "virtual": vcd.summary(rec)}
+    dec = None
+    if body.get("action") in ("rename", "edit"):
+        rec, before = vcd.edit(did, body.get("name"), body.get("artist"), body.get("year"))
+        after = {k: rec.get(k) or "" for k in ("name", "artist", "year")}
+        if after != before:
+            _vcd_label(did, rec)
+            what = " · ".join("%s “%s” → “%s”" % (k, before[k], after[k]) for k in after if after[k] != before[k])
+            media.audit("virtual-cd-renamed", id=did, reason=what)
+            dec = D.log("vcd-edit", did, "%s · virtual CD %s" % (did, what), "the disc's own name changed; no song moved",
+                        undo={"before": before, "after": after})["id"]
+            uiapi.library_forget()
+    return {"ok": True, "folder": vcd.build_links(rec), "virtual": vcd.summary(rec), "decision": dec}
+
+
+def _vcd_label(did, rec):
+    """The disc's row carries the mix's name, so Recent discs and Disc history show it."""
+    try:
+        with sqlite3.connect(DISCS_DB) as dc:
+            dc.execute("UPDATE discs SET label=? WHERE id=?", ("%s - %s" % (rec.get("artist") or "Various Artists", rec["name"]), did))
+        _cache.pop("discs", None)
+    except sqlite3.Error: pass
+
+
+def _undo_vcd_edit(e):
+    import vcd
+    b = e["undo"].get("before") or {}
+    rec, _ = vcd.edit(e["item"], b.get("name"), b.get("artist"), b.get("year"))
+    _vcd_label(e["item"], rec); vcd.build_links(rec); uiapi.library_forget()
+    media.audit("virtual-cd-renamed", id=e["item"], reason="undo: back to “%s”" % rec["name"])
+    return "Virtual CD %s is “%s” again" % (e["item"], rec["name"])
 
 
 GET.update({"/api/virtualcds": api_virtualcds})
