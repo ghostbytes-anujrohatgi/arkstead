@@ -2000,6 +2000,7 @@ def api_disc_name(body):
     st = os.path.join(HERE, "discstation.py")
     py = "/opt/homebrew/bin/python3.12"
     out = []
+    before = _disc_file_snapshot(d) if vcd_spec else None   # what Undo puts back: where each song was and its tags
     r = subprocess.run([py, "-I", st, "name", did, artist, album, year, conductor], capture_output=True, text=True, timeout=300)
     out.append((r.stdout + r.stderr).strip())
     if r.returncode: raise ValueError(out[-1][-400:] or "naming failed")
@@ -2057,10 +2058,105 @@ def api_disc_name(body):
                            "Virtual CD “%s”: %d songs filed under their albums, %d floating" % (vcd_spec["name"], len(r["moved"]), len(r["floating"])), did))
         except sqlite3.Error: pass
         uiapi.library_forget(); _review_cache["v"] = None
-        out.append("virtual CD %s: %d songs filed under their albums, %d floating songs, %d failed" % (vcd_spec["name"], len(r["moved"]), len(r["floating"]), len(r["failed"])))
+        decs = []
+        if before:
+            import decisions as D
+            moves = [{"n": t["n"], "old": before["files"][str(t["n"])]["rel"], "new": t["path"], "tags": before["files"][str(t["n"])]["tags"]}
+                     for t in r["record"]["tracks"] if t.get("path") and str(t["n"]) in before["files"]]
+            decs.append(D.log("disc-file", did, "%s · virtual CD “%s”" % (did, vcd_spec["name"]),
+                              "%d song%s filed into their albums, %d kept in Unknown album/%s; the disc kept as a virtual CD" % (
+                                  len(r["moved"]), "" if len(r["moved"]) == 1 else "s", len(r["floating"]), did),
+                              undo={"row": before["row"], "src": src, "moves": moves})["id"])
+        out.append("virtual CD %s: %d songs filed under their albums, %d in Unknown album, %d failed" % (vcd_spec["name"], len(r["moved"]), len(r["floating"]), len(r["failed"])))
         return {"ok": True, "disc": _disc_row(did), "virtual": r["record"], "moved": len(r["moved"]), "floating": len(r["floating"]),
-                "failed": r["failed"], "log": "\n".join(x for x in out if x)}
+                "failed": r["failed"], "decisions": decs, "log": "\n".join(x for x in out if x)}
     return {"ok": True, "disc": nd, "log": "\n".join(x for x in out if x)}
+
+
+DISC_ROW_KEEP = ("artist", "album", "year", "dest", "label", "notes", "state", "mb_release")
+
+
+def _disc_file_snapshot(d):
+    """Before a disc's songs are filed: the disc's row, and each song's place and tags, so Undo can put them back."""
+    files, rel = {}, d.get("dest") or ""
+    full = os.path.join(ARCHIVE, rel)
+    if rel and os.path.isdir(full):
+        for f in sorted(os.listdir(full)):
+            if not re.match(r"^\d\d - .*\.flac$", f): continue
+            tags = subprocess.run(["/opt/homebrew/bin/metaflac", "--export-tags-to=-", os.path.join(full, f)],
+                                  capture_output=True, text=True, timeout=60).stdout
+            files[str(int(f[:2]))] = {"rel": os.path.join(rel, f), "tags": tags}
+    return {"row": {k: d.get(k) for k in DISC_ROW_KEEP}, "files": files}
+
+
+def _rmdir_empty(rel, stop):
+    """Remove folders we emptied, upwards, never past the shelf folder `stop` (only .DS_Store may be in them)."""
+    while rel and rel.startswith(stop + "/"):
+        full = os.path.join(ARCHIVE, rel)
+        try:
+            left = [x for x in os.listdir(full) if x != ".DS_Store"]
+            if left: return
+            if os.path.exists(os.path.join(full, ".DS_Store")): os.unlink(os.path.join(full, ".DS_Store"))
+            os.rmdir(full)
+        except OSError: return
+        rel = os.path.dirname(rel)
+
+
+def _undo_disc_file(e):
+    """Put a filed mix disc back as it was before: each song back in the disc's own folder with its earlier tags
+    (the audio is checked unchanged), the virtual CD retired, the disc back in Needs you. Nothing is deleted."""
+    import vcd
+    u, did = e["undo"], e["item"]
+    metaflac = "/opt/homebrew/bin/metaflac"
+    back, missing, failed, pairs = 0, 0, [], []
+    for m in u.get("moves") or []:
+        new, old = os.path.join(ARCHIVE, m["new"]), os.path.join(ARCHIVE, m["old"])
+        if not os.path.isfile(new) or os.path.exists(old): missing += 1; continue
+        try:
+            md5 = subprocess.run([metaflac, "--show-md5sum", new], capture_output=True, text=True).stdout.strip()
+            os.makedirs(os.path.dirname(old), exist_ok=True)
+            os.rename(new, old)                                       # our own archive copy, same drive
+            tf = os.path.join(SYSTEM, "discs", did, "undo-tags.txt")
+            with open(tf, "w") as f: f.write(m.get("tags") or "")
+            subprocess.run([metaflac, "--remove-all-tags", "--import-tags-from=" + tf, old], capture_output=True, timeout=60)
+            os.unlink(tf)
+            if subprocess.run([metaflac, "--show-md5sum", old], capture_output=True, text=True).stdout.strip() != md5:
+                raise ValueError("audio check failed")
+            media.audit("moved", source=did, src_abs=new, dest_abs=old, reason="undo: mix disc song put back in the disc's folder")
+            pairs.append((m["new"], m["old"])); back += 1
+            if m["new"] != m["old"]: _rmdir_empty(os.path.dirname(m["new"]), ruleset.folder("cd"))
+        except Exception as ex:
+            failed.append("track %s: %s" % (m.get("n"), str(ex)[:120]))
+    src, orig = u.get("src") or "", (u.get("row") or {}).get("dest") or ""
+    if src and orig and src != orig and os.path.isdir(os.path.join(ARCHIVE, src)):   # a cover or note left behind goes back too
+        for f in os.listdir(os.path.join(ARCHIVE, src)):
+            a, b = os.path.join(ARCHIVE, src, f), os.path.join(ARCHIVE, orig, f)
+            if f != ".DS_Store" and os.path.isfile(a) and not os.path.exists(b): os.rename(a, b)
+        _rmdir_empty(src, ruleset.folder("cd"))
+    rec = vcd.load(did)
+    if rec:
+        lk = vcd.folder(rec)
+        if os.path.isdir(lk):                                         # only the links and files the virtual CD made
+            for f in os.listdir(lk):
+                p = os.path.join(lk, f)
+                if os.path.islink(p) or f in ("Virtual CD.m3u8", "READ ME - virtual CD.txt", "virtual-cd.json", ".DS_Store"): os.unlink(p)
+            try: os.rmdir(lk)
+            except OSError: pass
+        os.replace(vcd._path(did), vcd._path(did)[:-5] + ".undone-%s.json" % time.strftime("%Y%m%d-%H%M%S"))
+    if pairs:
+        media.repath(pairs); _reindex([o for _, o in pairs])
+    try:
+        with sqlite3.connect(DISCS_DB) as dc:
+            row = u.get("row") or {}
+            dc.execute("UPDATE discs SET %s WHERE id=?" % ", ".join("%s=?" % k for k in DISC_ROW_KEEP), [row.get(k) for k in DISC_ROW_KEEP] + [did])
+            for n, o in pairs: dc.execute("UPDATE ripped SET dest=? WHERE dest=?", (o, n))
+        _cache.pop("discs", None)
+    except sqlite3.Error: pass
+    uiapi.library_forget()
+    media.audit("virtual-cd-undone", id=did, reason="%d songs put back%s" % (back, ", %d failed" % len(failed) if failed else ""))
+    if failed: raise ValueError("%d put back, but %s" % (back, "; ".join(failed[:3])))
+    return "%d song%s back in %s's own folder%s; it's back in Needs you" % (back, "" if back == 1 else "s", did,
+                                                                           " (%d had moved again, left where they are)" % missing if missing else "")
 
 
 def api_disc_search(qs):
@@ -3655,6 +3751,9 @@ def api_decisions(qs):
         elif e["kind"] == "archive-move": r["way"] = "undo"
         elif e["kind"] == "genres": r["way"] = "undo"
         elif e["kind"] == "recorder-file": r["way"] = "undo"
+        elif e["kind"] == "disc-file":
+            import vcd as _V
+            if _V.load(e["item"]): r["way"] = "undo"
         elif e["kind"] == "plugin-publish":
             if os.path.islink(os.path.join(ARCHIVE, ruleset.current_path(e["undo"].get("link") or "-"))): r["way"] = "undo"
             else: r["note"] = "the link isn't there any more"
@@ -3755,6 +3854,8 @@ def api_decisions_post(b):
     elif e["kind"] == "recorder-file":
         import recorder
         msg = recorder.undo_file(e)
+    elif e["kind"] == "disc-file":
+        msg = _undo_disc_file(e)
     elif e["kind"] == "plugin-publish":
         import plugins
         msg = plugins.undo_publish(e)
