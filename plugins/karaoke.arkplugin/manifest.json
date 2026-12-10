@@ -1,13 +1,14 @@
 {
   "id": "karaoke",
   "name": "Karaoke",
-  "version": "1.1",
+  "version": "2.0",
   "author": "Arkstead",
-  "description": "Sing along: big lyrics in time with the song, a word at a time, on the whole screen.",
-  "permissions": ["index:read", "play"],
+  "description": "Sing along: big lyrics in time with the song. Add singers with their own mics for live pitch scores, results after each song, and practice against a ghost of an earlier run.",
+  "permissions": ["index:read", "play", "mic", "files:own"],
+  "server": "plugin.py",
   "adds": {
     "page": {"title": "Karaoke", "html": "page.html", "hub": "library", "icon": "icon.svg",
-             "description": "Sing along with songs that have lyrics"},
+             "description": "Sing along with songs that have lyrics, score singers, practise against a ghost"},
     "playerButton": {"title": "Karaoke", "icon": "icon.svg", "fullscreen": true}
   },
   "network": []

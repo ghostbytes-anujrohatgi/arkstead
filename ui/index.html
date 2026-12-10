@@ -1965,6 +1965,7 @@ html.remote [data-trshow],html.remote [data-openfile],html.remote [data-loopenm]
   .side a.on::before,.side a.hub.on::before{bottom:-4px!important}
   .wrap{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
   .player{bottom:calc(80px + env(safe-area-inset-bottom))!important}
+  .plugframe{height:calc(100dvh - 222px - env(safe-area-inset-bottom));min-height:360px}   /* a plugin's page ends above the bottom bar */
   .lyrsheet{bottom:calc(80px + env(safe-area-inset-bottom))!important}
   .uiupd{bottom:calc(84px + env(safe-area-inset-bottom))}
   body.h1vis .abcrumb{display:none}
@@ -4661,6 +4662,7 @@ function route() {
      history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, decisions: loadDecisions, trash: loadTrash, check: loadCheck, plugins: loadPlugins, recorder: () => loadRecorder(), sources: () => state.overview && renderDest(state.overview) }[curPage] || PLUG_PAGES[curPage] || (() => {}))();
   try { plDockApply(); } catch (e) {}
   try { if (curPage !== "recorder") rcLeave(); } catch (e) {}
+  try { plugMicLeave(); } catch (e) {}
   try { if (plugMon && curPage !== plugKey(plugMon)) { post("/api/plugins", { action: "ask", id: plugMon, fn: "audio_monitor", args: { on: false } }, { quiet: true }).catch(() => {}); plugMon = null; } } catch (e) {}
   window.scrollTo(0, 0);
   if (/^#\/disc\/lookup/.test(location.hash)) setTimeout(() => {
@@ -13318,6 +13320,82 @@ async function plugPage(p) {    // the plugin's page: made the first time it's o
   PLUG_FRAMES.set(fr.contentWindow, { p, subs: new Set(), fr });
   fr.srcdoc = r.html;
 }
+// Microphones for plugins ("mic"). The plugin's frame can't ask the browser for a mic (it has no origin of its own),
+// so this page listens and hands it short slices of sound, only while its page is the one showing. Nothing is kept.
+// Browsers give pages mics only on https or on this Mac itself (localhost).
+const PLUG_MIC = { ctx: null, devs: new Map(), taps: new Map(), timer: 0, n: 0 };
+const plugMicKind = l => /bluetooth|airpods|buds|beats|bose|jabra|sony wh|wf-|headset|hands-?free|\bbt\b/i.test(l) ? "bluetooth"
+  : /built-?in|macbook|imac|internal|iphone|ipad|continuity/i.test(l) ? "builtin"
+  : /usb|scarlett|focusrite|shure|r[oø]de|yeti|blue |audio-?technica|behringer|zoom|tascam|motu|presonus|apogee|universal audio|interface|ssl|maono|fifine|samson/i.test(l) ? "usb" : "other";
+function plugMicNo() {
+  return window.isSecureContext ? "This browser doesn't offer microphones to web pages."
+    : "Browsers only let a page use microphones on this Mac itself (open Arkstead as localhost:" + (location.port || 80) + ") or over https. On plain http from another device they stay off.";
+}
+async function plugMicList() {
+  const md = navigator.mediaDevices;
+  if (!md || !md.getUserMedia) throw new Error(plugMicNo());
+  const ins = async () => (await md.enumerateDevices()).filter(d => d.kind === "audioinput");
+  let ds = await ins();
+  if (!ds.some(d => d.label)) {            // names show only once the browser has said yes to a mic
+    const s = await md.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); ds = await ins();
+  }
+  const real = ds.filter(d => d.deviceId !== "default" && d.deviceId !== "communications");
+  return (real.length ? real : ds).map(d => { const name = (d.label || "Microphone").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, "");
+    return { id: d.deviceId, name, kind: plugMicKind(name) }; });
+}
+async function plugMicOpen(w, pid, device, channel) {
+  const md = navigator.mediaDevices;
+  if (!md || !md.getUserMedia) throw new Error(plugMicNo());
+  const ctx = PLUG_MIC.ctx || (PLUG_MIC.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" }));
+  if (ctx.state !== "running") { try { await ctx.resume(); } catch (e) {} }
+  device = String(device || "");
+  let d = PLUG_MIC.devs.get(device);
+  if (!d) {
+    let stream;
+    try {
+      stream = await md.getUserMedia({ audio: { deviceId: device ? { exact: device } : undefined, channelCount: { ideal: 2 },
+        echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch (e) {
+      const n = e && e.name;
+      throw new Error(n === "OverconstrainedError" || n === "NotFoundError" ? "That microphone isn't connected now. Tap to pick one."
+        : n === "NotAllowedError" || n === "SecurityError" ? "The browser said no to the microphone. Allow it for this page in the browser's settings, then try again."
+        : n === "NotReadableError" ? "That microphone is busy: another app may be using it." : (e && e.message) || "That microphone wouldn't open.");
+    }
+    const tr = stream.getAudioTracks()[0], st = (tr.getSettings && tr.getSettings()) || {};
+    const src = ctx.createMediaStreamSource(stream), chs = Math.max(1, Math.min(8, st.channelCount || src.channelCount || 1));
+    const split = ctx.createChannelSplitter(Math.max(2, chs)); src.connect(split);
+    d = { stream, src, split, chs, latency: +st.latency || 0, users: 0, name: tr.label || "Microphone" };
+    PLUG_MIC.devs.set(device, d);
+    tr.addEventListener("ended", () => PLUG_MIC.taps.forEach((t, id) => { if (t.dev === d) { try { t.w.postMessage({ ark: 1, event: "micgone", data: { id } }, "*"); } catch (e) {} plugMicClose(id); } }));
+  }
+  const an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.55;
+  const ch = Number.isInteger(+channel) && +channel >= 0 && +channel < d.chs ? +channel : -1;
+  if (ch >= 0) d.split.connect(an, ch); else d.src.connect(an);
+  const sink = ctx.createGain(); sink.gain.value = 0; an.connect(sink); sink.connect(ctx.destination);    // keeps it running, silently
+  d.users++;
+  const id = "m" + (++PLUG_MIC.n);
+  PLUG_MIC.taps.set(id, { w, pid, dev: d, device, an, sink });
+  if (!PLUG_MIC.timer) PLUG_MIC.timer = setInterval(plugMicPump, 25);
+  return { id, name: d.name.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, ""), kind: plugMicKind(d.name), channels: d.chs, channel: ch,
+           latencyMs: Math.round((d.latency + (ctx.baseLatency || 0)) * 1000), rate: ctx.sampleRate };
+}
+function plugMicClose(id) {
+  const t = PLUG_MIC.taps.get(id); if (!t) return false;
+  PLUG_MIC.taps.delete(id);
+  try { t.an.disconnect(); t.sink.disconnect(); } catch (e) {}
+  if (--t.dev.users <= 0) { t.dev.stream.getTracks().forEach(x => x.stop()); try { t.dev.src.disconnect(); } catch (e) {} PLUG_MIC.devs.delete(t.device); }
+  if (!PLUG_MIC.taps.size) { clearInterval(PLUG_MIC.timer); PLUG_MIC.timer = 0; }
+  return true;
+}
+function plugMicLeave() { PLUG_MIC.taps.forEach((t, id) => { if (curPage !== plugKey(t.pid)) plugMicClose(id); }); }
+function plugMicPump() {
+  const it = plugSafeItem(plQ[plI]), v = plEl(), t = it ? v.currentTime : null, playing = !!it && !v.paused, rate = PLUG_MIC.ctx ? PLUG_MIC.ctx.sampleRate : 48000;
+  PLUG_MIC.taps.forEach((tp, id) => {
+    const wave = new Float32Array(tp.an.fftSize), spec = new Uint8Array(256);
+    tp.an.getFloatTimeDomainData(wave); tp.an.getByteFrequencyData(spec);
+    try { tp.w.postMessage({ ark: 1, event: "mic", data: { id, t, playing, rate, wave, spec } }, "*", [wave.buffer, spec.buffer]); } catch (e) { plugMicClose(id); }
+  });
+}
 async function plugBoot() {
   try { plugList = (await get("/api/plugins")).plugins; } catch (e) { return; }
   plugList.filter(p => p.status === "on" && p.adds.page).forEach(p => {
@@ -13352,6 +13430,13 @@ window.addEventListener("message", async e => {
         if (a.fn === "audio_monitor" || a.fn === "audio_record") plugMon = p.id;      // its meter stops when you leave its page
         return reply((await post("/api/plugins", { action: "ask", id: p.id, fn: a.fn, args: a.args }, { quiet: true })).result);
       case "subscribe": f.subs.add(String(a.event)); return reply(true);
+      case "mic": {
+        if (!plugCan(p, "mic")) throw new Error(`${p.name} didn't ask for “mic”`);
+        if (a.do === "list") return reply(await plugMicList());
+        if (a.do === "close") return reply(plugMicClose(String(a.id || "")));
+        if (a.do === "open") { if (curPage !== plugKey(p.id)) throw new Error("mics are only for the page that's showing"); return reply(await plugMicOpen(e.source, p.id, a.device, a.channel)); }
+        throw new Error("unknown mic request");
+      }
       case "player": {
         need("play");
         if (a.do === "playSongs") {          // exactly these songs (never private ones), not a "better copy": its lyrics belong to this file

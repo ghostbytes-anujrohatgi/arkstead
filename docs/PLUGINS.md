@@ -36,6 +36,7 @@ Permissions:
 | `play` | follow the player (song, time, play/pause), control it, get a URL to stream a song |
 | `files:own` | keep files in `<archive>/_Plugin Files/<id>/` |
 | `network` | reach the internet (list the sites in `"network"`) |
+| `mic` | listen to the microphones the user picks, only while the plugin's page is showing (nothing is recorded or kept) |
 
 There's no permission to change, move or delete media. A new version that asks for more keeps the
 permissions it had until the owner approves the rest.
@@ -62,6 +63,21 @@ Also: `search(query, offset, limit)`, `track(path)`, `lyricSongs(q)` (songs that
 of the song for an `<audio>`; needs `play` and `index:read`),
 `player.current/play/pause/seek`, `player.playSongs(paths, start)` (replaces the queue; private songs are refused),
 `toast(text)`, `confirm(msg, okLabel)`, `openSearch(q)`, `openLyrics()`, `exitFullscreen()`, `close()`, `theme()`.
+
+Microphones (`mic`): the frame can't ask the browser for a mic itself, so Arkstead's page opens it and hands the
+plugin short slices of sound, about 40 a second per mic, only while the plugin's page is the one showing:
+
+```js
+const mics = await arkstead.mic.list();               // [{id, name, kind: "usb"|"bluetooth"|"builtin"|"other"}]
+const m = await arkstead.mic.open(mics[0].id, -1);    // channel -1 = all inputs mixed, 0/1… = one input of an interface
+// m: {id, name, channels, latencyMs, rate}
+arkstead.mic.onFrame(f => …);   // {id, t: the song's time or null, playing, rate, wave: Float32Array(2048), spec: Uint8Array(256)}
+arkstead.mic.onGone(({id}) => …);
+arkstead.mic.close(m.id);
+```
+
+Browsers offer mics only on https or on the Mac itself (`localhost`); on plain http from another device `list()`
+explains that instead.
 
 ## The part that runs on the Mac
 

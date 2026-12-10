@@ -5,50 +5,132 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Karaoke</title>
 <style>
-  :root { --hi: #ffd166; --lo: rgba(255,255,255,.94); --dim: rgba(255,255,255,.38); --bg: #07080c; --panel: #12141b; --line: rgba(255,255,255,.12);
-          --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; --size: 1; }
+  :root { --hi: #ffd166; --lo: rgba(255,255,255,.94); --dim: rgba(255,255,255,.62); --faint: rgba(255,255,255,.36); --bg: #07080c; --panel: #12141b;
+          --pop: #1a1d26; --line: rgba(255,255,255,.12); --good: #4fd18b; --bad: #ff8a8a;
+          --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; --size: 1; --move: .5s; }
+  @media (prefers-reduced-motion: reduce) { :root { --move: 0s; } }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--lo); font-family: var(--font); overflow: hidden; }
-  body { background: radial-gradient(120% 90% at 50% 110%, color-mix(in srgb, var(--hi) 16%, transparent), transparent 60%), var(--bg); }
+  body { background: radial-gradient(120% 90% at 50% 110%, color-mix(in srgb, var(--hi) 14%, transparent), transparent 60%), var(--bg); }
   button { font: inherit; color: inherit; background: rgba(255,255,255,.07); border: 1px solid var(--line); border-radius: 8px;
-           padding: 6px 11px; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+           padding: 6px 11px; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
   button:hover { background: rgba(255,255,255,.13); }
   button:disabled { opacity: .4; cursor: default; }
+  button.on { border-color: var(--hi); color: var(--hi); background: color-mix(in srgb, var(--hi) 14%, transparent); }
   button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  #stage { position: absolute; inset: 0 0 56px 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-           padding: 4vh 6vw; text-align: center; }
-  #card { display: flex; flex-direction: column; align-items: center; gap: 1.2vh; }
+  [hidden] { display: none !important; }
+
+  #stage { position: absolute; inset: 0 0 56px 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 14px 8px; }
+  #hwBox { position: relative; flex: 0 0 auto; height: clamp(90px, 20vh, 190px); border-radius: 12px; background: #0d0f15; border: 1px solid rgba(255,255,255,.08); overflow: hidden; }
+  body.practice #hwBox { height: clamp(150px, 36vh, 340px); }
+  #hw { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #hwNote { position: absolute; left: 10px; top: 6px; font-size: 11px; color: var(--dim); pointer-events: none; }
+  #view { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+
+  /* the lyric lines: drawn once per song, then the column slides; only colours and opacity change */
+  #track { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: calc(2.2vh * var(--size));
+           text-align: center; padding: 0 4vw; transition: transform var(--move) cubic-bezier(.2,.7,.2,1); will-change: transform; }
+  .ln { max-width: 100%; font-size: calc(6vmin * var(--size)); font-weight: 720; letter-spacing: -.01em; line-height: 1.2; color: var(--faint);
+        opacity: .5; transition: opacity var(--move), color var(--move); }
+  .ln.focus { opacity: 1; color: rgba(255,255,255,.8); }
+  .ln.cur { opacity: 1; color: var(--lo); }
+  .ln.past { opacity: .28; }
+  .ln.far { opacity: 0; }
+  #track.rest .ln { opacity: .18; }
+  .w { --p: 0%; }
+  .ln.cur .w { background: linear-gradient(90deg, var(--hi) var(--p), var(--lo) var(--p)); -webkit-background-clip: text; background-clip: text;
+               color: transparent; -webkit-box-decoration-break: clone; }
+  #gap { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+  #gap .brk { font-size: calc(7vmin * var(--size)); color: var(--hi); opacity: .85; }
+  #card, #msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1.2vh; padding: 0 5vw; }
   #card .t { font-size: calc(5.4vmin * var(--size)); font-weight: 750; letter-spacing: -.01em; line-height: 1.15; }
   #card .a { font-size: calc(3vmin * var(--size)); color: var(--dim); }
   .dots { display: flex; gap: 2.2vmin; height: 4vmin; align-items: center; justify-content: center; margin-top: 2vh; }
   .dots i { width: 2.6vmin; height: 2.6vmin; border-radius: 50%; background: var(--hi); transition: opacity .25s, transform .25s; }
   .dots i.off { opacity: 0; transform: scale(.4); }
-  #lines { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3.2vh; }
-  .ln { max-width: 100%; line-height: 1.22; transition: opacity .35s, transform .35s; }
-  .ln.prev { font-size: calc(3.6vmin * var(--size)); color: var(--dim); min-height: 1.2em; }
-  .ln.cur { font-size: calc(7.4vmin * var(--size)); font-weight: 760; letter-spacing: -.01em; min-height: 1.25em; }
-  .ln.next { font-size: calc(4.6vmin * var(--size)); color: rgba(255,255,255,.62); font-weight: 600; min-height: 1.2em; }
-  .ln.cur.in { animation: rise .32s ease-out; }
-  @keyframes rise { from { opacity: .2; transform: translateY(2.5vh) scale(.94); } }
-  .w { --p: 0%; background: linear-gradient(90deg, var(--hi) var(--p), var(--lo) var(--p)); -webkit-background-clip: text; background-clip: text;
-       color: transparent; -webkit-box-decoration-break: clone; }
-  .ln.cur.done .w { --p: 100%; }
-  .brk { font-size: calc(8vmin * var(--size)); color: var(--hi); opacity: .85; }
-  #plain { position: absolute; inset: 0 0 56px 0; overflow-y: auto; padding: 40vh 8vw; white-space: pre-line; font-size: calc(4.6vmin * var(--size));
+  #msg { gap: 14px; }
+  #msg .big { font-size: calc(4vmin * var(--size)); font-weight: 700; }
+  #msg .small { color: var(--dim); font-size: 15px; line-height: 1.45; max-width: 520px; }
+  #plain { position: absolute; inset: 0; overflow-y: auto; padding: 30vh 8vw; white-space: pre-line; font-size: calc(4.6vmin * var(--size));
            line-height: 1.5; font-weight: 600; text-align: center; scrollbar-width: none; }
   #plain::-webkit-scrollbar { display: none; }
   #plain .note { display: block; font-size: 14px; font-weight: 400; color: var(--dim); margin-bottom: 4vh; }
-  #msg { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 520px; }
-  #msg .big { font-size: calc(4vmin * var(--size)); font-weight: 700; }
-  #msg .small { color: var(--dim); font-size: 15px; line-height: 1.45; }
-  #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 14px;
+
+  /* singers */
+  #singers { flex: 0 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+  .sg { border-radius: 12px; background: #11131a; border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); padding: 8px 10px; display: flex;
+        flex-direction: column; gap: 5px; text-align: left; min-height: 0; color: inherit; font: inherit; cursor: pointer; align-items: stretch; }
+  .sg:hover { background: #161924; }
+  .sg .hd { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .sg .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--c); flex: 0 0 auto; }
+  .sg .nm { font-weight: 650; font-size: 14px; white-space: nowrap; }
+  .sg .mic { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  .sg .pts { font-weight: 800; font-size: 17px; color: var(--c); font-variant-numeric: tabular-nums; }
+  .sg canvas { width: 100%; height: 30px; display: block; }
+  .sg .st { display: flex; gap: 10px; font-size: 11.5px; color: rgba(255,255,255,.75); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+  .sg .st b { color: #fff; font-weight: 650; }
+  .sg .st .hot { color: var(--hi); }
+  .sg .st .miss { color: var(--bad); }
+  .sg.off { border-style: dashed; }
+  .pc { border-radius: 12px; background: #11131a; border: 1px solid var(--line); padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: rgba(255,255,255,.75); }
+  .pc .k { color: var(--dim); font-size: 11.5px; }
+  .pc .v { font-size: 24px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+  .pc .v small { font-size: 13px; font-weight: 600; margin-left: 6px; }
+  .pc.ghost { border-style: dashed; border-color: rgba(255,255,255,.35); }
+  .pc canvas { width: 100%; height: 40px; display: block; }
+
+  /* the bar */
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center; gap: 6px; padding: 0 12px;
          background: linear-gradient(transparent, rgba(0,0,0,.55)); transition: opacity .4s; }
   #bar .sp { flex: 1; }
-  #bar .lab { font-size: 12px; color: var(--dim); min-width: 4.8em; text-align: center; font-variant-numeric: tabular-nums; }
-  #bar .np { font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32vw; }
+  #bar .np { font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
+  #bar .tag { font-size: 10px; font-weight: 750; letter-spacing: .08em; color: var(--bg); background: var(--hi); border-radius: 5px; padding: 3px 6px; }
   body.idle #bar { opacity: 0; }
   body.idle { cursor: none; }
-  #pick { position: absolute; top: 0; right: 0; bottom: 56px; width: min(440px, 100%); background: var(--panel); border-left: 1px solid var(--line);
+  @media (max-width: 600px) { #bar .np, #bar .tx, #bFull { display: none; } #bar { gap: 4px; padding: 0 6px; } #bar button { padding: 6px 8px; } #stage { padding: 8px 8px 6px; } }
+
+  /* pop-overs: tap to open, tap outside to close */
+  #pop { position: absolute; z-index: 20; width: min(300px, calc(100vw - 16px)); max-height: calc(100vh - 72px); overflow-y: auto; border-radius: 12px; background: var(--pop);
+         border: 1px solid rgba(255,255,255,.14); box-shadow: 0 18px 50px rgba(0,0,0,.6); padding: 6px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+  #pop .lab { padding: 8px 10px 4px; font-size: 12px; color: var(--dim); }
+  #pop .it { border: 0; background: transparent; border-radius: 8px; min-height: 44px; padding: 0 10px; justify-content: space-between; text-align: left; width: 100%; font-size: 14px; }
+  #pop .it:hover, #pop .it.sel { background: rgba(255,255,255,.08); }
+  #pop .it .r { color: var(--dim); font-size: 13px; white-space: nowrap; }
+  #pop .it.warn { color: var(--bad); }
+  #pop .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 0 6px 6px; }
+  #pop .seg button { justify-content: center; min-height: 40px; }
+  #pop .row3 { display: flex; align-items: center; gap: 6px; padding: 0 6px 6px; }
+  #pop .row3 span { flex: 1; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; }
+  #pop .row3 button { min-width: 52px; justify-content: center; }
+  #pop .sw { display: flex; gap: 8px; padding: 2px 10px 8px; flex-wrap: wrap; }
+  #pop .sw button { width: 32px; height: 32px; min-height: 32px; border-radius: 50%; padding: 0; background: var(--c); border: 2px solid transparent; }
+  #pop .sw button.on { border-color: #fff; }
+  #pop input { margin: 2px 6px 6px; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: 14px; }
+  #pop .note { padding: 6px 10px 10px; font-size: 12.5px; color: var(--dim); line-height: 1.45; }
+  #pop .kind { font-size: 11px; color: var(--dim); margin-left: 6px; }
+
+  /* results */
+  #res { position: absolute; inset: 0 0 56px 0; z-index: 10; background: rgba(7,8,12,.97); overflow-y: auto; padding: 18px clamp(10px, 3vw, 28px); display: flex; flex-direction: column; gap: 12px; }
+  #res .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  #res .top .tt { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
+  #res h1 { margin: 0; font-size: clamp(19px, 3vw, 26px); font-weight: 800; }
+  #res .sub { font-size: 13px; color: var(--dim); }
+  .rc { border-radius: 14px; background: #0d0f15; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto; }
+  .rc .hd { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .rc .hd .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+  .rc .hd b { font-size: 17px; }
+  .rc .hd .pl { font-size: 12px; color: var(--hi); }
+  .rc .hd .acc { margin-left: auto; font-size: 28px; font-weight: 800; color: var(--c); font-variant-numeric: tabular-nums; }
+  .rc canvas.mini { width: min(220px, 34vw); height: 28px; }
+  .rc canvas.full { width: 100%; height: 130px; display: block; }
+  .rc .st { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13px; color: rgba(255,255,255,.75); }
+  .rc .st b { color: #fff; }
+  .rc .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--dim); align-items: center; }
+  .legend i { display: inline-block; width: 22px; height: 6px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+
+  /* songs */
+  #pick { position: absolute; top: 0; right: 0; bottom: 56px; width: min(440px, 100%); background: var(--panel); border-left: 1px solid var(--line); z-index: 15;
           display: flex; flex-direction: column; box-shadow: -20px 0 50px rgba(0,0,0,.4); }
   #pick header { display: flex; gap: 8px; align-items: center; padding: 12px; border-bottom: 1px solid var(--line); }
   #pick header b { flex: 1; font-size: 15px; }
@@ -61,251 +143,44 @@
   .row b { display: block; font-size: 14px; font-weight: 600; }
   .row span { display: block; font-size: 12px; color: var(--dim); margin-top: 2px; }
   .row em { font-style: normal; font-size: 11px; color: var(--hi); margin-left: 6px; }
-  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <div id="stage">
-  <div id="card" hidden><div class="t"></div><div class="a"></div><div class="dots" id="cardDots"></div></div>
-  <div id="lines" hidden>
-    <div class="ln prev"></div>
-    <div class="ln cur"></div>
-    <div class="dots" id="gapDots" hidden></div>
-    <div class="ln next"></div>
+  <div id="hwBox" hidden><canvas id="hw"></canvas><span id="hwNote"></span></div>
+  <div id="view">
+    <div id="track" hidden></div>
+    <div id="gap" hidden><span class="brk">♪</span><div class="dots" id="gapDots"></div></div>
+    <div id="card" hidden><div class="t"></div><div class="a"></div><div class="dots" id="cardDots"></div></div>
+    <div id="msg" hidden><div class="big"></div><div class="small"></div><div style="display:flex;gap:8px"><button id="msgFind" hidden>Find lyrics…</button><button id="msgPick">Choose a song with lyrics</button></div></div>
+    <div id="plain" hidden></div>
   </div>
-  <div id="msg" hidden><div class="big"></div><div class="small"></div><div style="display:flex;gap:8px"><button id="msgFind" hidden>Find lyrics…</button><button id="msgPick">Choose a song with lyrics</button></div></div>
+  <div id="singers" hidden></div>
 </div>
-<div id="plain" hidden></div>
 <div id="bar">
-  <button id="bSongs" title="Choose a song with lyrics"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="17" r="3"/></svg>Songs</button>
+  <button id="bSongs" title="Choose a song with lyrics"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="17" r="3"/></svg><span class="tx">Songs</span></button>
   <button id="bBack" title="Back 10 seconds" aria-label="Back 10 seconds"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
   <button id="bPlay" title="Play or pause (space)" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
+  <span class="tag" id="pTag" hidden>PRACTICE</span>
   <span class="np" id="np"></span>
   <span class="sp"></span>
-  <button id="bLater" title="Show the words later" aria-label="Show the words later">Later</button>
-  <span class="lab" id="offLab" title="Only while this page is open. To keep a timing for good, use the Lyrics panel in the player.">On time</span>
-  <button id="bSooner" title="Show the words sooner" aria-label="Show the words sooner">Sooner</button>
-  <button id="bSmall" title="Smaller words" aria-label="Smaller words">A−</button>
-  <button id="bBig" title="Bigger words" aria-label="Bigger words">A+</button>
+  <button id="bGhost" hidden title="Which earlier run to sing against">Ghost</button>
+  <button id="bLoop" hidden title="Sing the same line again and again">Loop line</button>
+  <button id="bAdd" title="Add a singer with a microphone"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="tx">Singer</span></button>
+  <button id="bMore" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
   <button id="bFull" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <button id="bClose" title="Close Karaoke" aria-label="Close Karaoke"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
+<div id="res" hidden></div>
 <div id="pick" hidden>
   <header><b>Songs with lyrics</b><button id="pickClose" aria-label="Close the list">Close</button></header>
   <input id="pickQ" type="search" placeholder="Find a song, artist or album" autocomplete="off">
   <div id="pickSum"></div>
   <div id="pickList"></div>
 </div>
+<div id="pop" hidden role="dialog"></div>
 <script src="/plugin-kit.js"></script>
-<script>
-"use strict";
-const $ = s => document.querySelector(s);
-const ark = window.arkstead;
-const LEAD = 0.08;                 // the same small lead Arkstead's own lyrics use
-let song = null, lyr = null, L = [], secs = 0;
-let t0 = 0, at = performance.now(), playing = false;
-let nudge = 0, size = 1, shown = -99, plainUser = 0, pickRows = [];
-
-// ---------------------------------------------------------------- time
-const now = () => playing ? t0 + (performance.now() - at) / 1000 : t0;
-const lyrTime = () => now() + LEAD + (((lyr && lyr.offset) || 0) + nudge) / 1000;
-function setTime(t, p) { t0 = +t || 0; at = performance.now(); if (p != null) playing = !!p; }
-
-// ---------------------------------------------------------------- lines
-// Arkstead gives [[seconds, text, words?], ...]; words are [[seconds, word], ...] when the file times each word.
-function prep(lines) {
-  const out = lines.filter(x => x[0] != null).map(x => ({ t: +x[0], text: String(x[1] || "").trim(), words: Array.isArray(x[2]) && x[2].length ? x[2] : null }));
-  out.forEach((l, i) => {
-    const nx = out[i + 1] ? out[i + 1].t : l.t + 12, gap = Math.max(0.3, nx - l.t), chars = l.text.length;
-    l.next = nx;
-    l.end = l.words ? Math.min(nx, +l.words[l.words.length - 1][0] + Math.max(0.5, Math.min(1.6, l.words[l.words.length - 1][1].length * 0.12)))
-                    : l.t + Math.min(gap * 0.92, Math.max(1.4, chars * 0.105 + 1));
-  });
-  return out;
-}
-const idxAt = t => { let i = -1; for (let k = 0; k < L.length; k++) { if (L[k].t <= t) i = k; else break; } return i; };
-const sungNear = (i, d) => { for (let k = i + d; k >= 0 && k < L.length; k += d) if (L[k].text) return k; return -1; };
-
-function wordsOf(l) {
-  const box = document.createDocumentFragment(), ws = l.words ? l.words.map(w => String(w[1])) : l.text.split(/\s+/).filter(Boolean);
-  ws.forEach((w, j) => { const s = document.createElement("span"); s.className = "w"; s.textContent = w; box.append(s); if (j < ws.length - 1) box.append(" "); });
-  return box;
-}
-function showLine(i) {
-  const cur = $(".ln.cur"), prev = $(".ln.prev"), next = $(".ln.next");
-  const l = L[i], pi = sungNear(i, -1), ni = sungNear(i, +1);
-  prev.textContent = pi >= 0 ? L[pi].text : "";
-  cur.className = "ln cur"; cur.textContent = "";
-  if (l && l.text) { cur.append(wordsOf(l)); void cur.offsetWidth; cur.classList.add("in"); }
-  next.textContent = ni >= 0 ? L[ni].text : "";
-}
-function paintWords(l, t) {
-  const spans = document.querySelectorAll(".ln.cur .w");
-  if (!spans.length) return;
-  if (l.words) {
-    spans.forEach((s, j) => {
-      const a = +l.words[j][0], b = j + 1 < l.words.length ? +l.words[j + 1][0] : l.end;
-      s.style.setProperty("--p", (Math.max(0, Math.min(1, (t - a) / Math.max(0.05, b - a))) * 100).toFixed(1) + "%");
-    });
-    return;
-  }
-  const total = l.text.replace(/\s+/g, "").length || 1, done = Math.max(0, Math.min(1, (t - l.t) / Math.max(0.2, l.end - l.t))) * total;
-  let c = 0;
-  spans.forEach(s => { const n = s.textContent.length; s.style.setProperty("--p", (Math.max(0, Math.min(1, (done - c) / n)) * 100).toFixed(1) + "%"); c += n; });
-}
-function dots(el, left) {           // three dots that go out one a second before the singing starts
-  const n = Math.max(0, Math.min(3, Math.ceil(left)));
-  if (el.childElementCount !== 3) el.innerHTML = "<i></i><i></i><i></i>";
-  [...el.children].forEach((d, k) => d.classList.toggle("off", k >= n));
-}
-
-// ---------------------------------------------------------------- what's on screen
-function view(which) {
-  $("#card").hidden = which !== "card"; $("#lines").hidden = which !== "lines";
-  $("#msg").hidden = which !== "msg"; $("#plain").hidden = which !== "plain";
-}
-function message(big, small, find = false) {
-  view("msg"); $("#msg .big").textContent = big; $("#msg .small").textContent = small || ""; $("#msgFind").hidden = !find;
-}
-function frame() {
-  requestAnimationFrame(frame);
-  if (!song || !lyr) return;
-  if (lyr.synced && L.length) {
-    const t = lyrTime(), i = idxAt(t);
-    if (i < 0) {                                    // before the first words: the song's name and a count-in
-      if (shown !== -1) { view("card"); shown = -1; }
-      const left = L[0].t - t; $("#cardDots").style.visibility = left <= 3.2 ? "visible" : "hidden"; dots($("#cardDots"), left);
-      return;
-    }
-    const l = L[i];
-    if (i !== shown) { view("lines"); showLine(i); shown = i; }
-    paintWords(l, t);
-    const ni = sungNear(i, +1), wait = ni >= 0 ? L[ni].t - t : Infinity, inBreak = !l.text || (t > l.end + 1.2 && wait > 4);
-    const cur = $(".ln.cur");
-    if (inBreak && !cur.querySelector(".brk")) { cur.className = "ln cur"; cur.innerHTML = '<span class="brk">♪</span>'; }
-    const gd = $("#gapDots"); gd.hidden = !(inBreak && wait <= 3.2); if (!gd.hidden) dots(gd, wait);
-    return;
-  }
-  if (!$("#plain").hidden && secs > 0 && playing && performance.now() - plainUser > 8000) {    // words without timing: roll along with the song
-    const p = $("#plain"), max = p.scrollHeight - p.clientHeight, want = Math.max(0, Math.min(1, (now() - 8) / Math.max(30, secs - 25))) * max;
-    if (Math.abs(p.scrollTop - want) > 1) p.scrollTop += (want - p.scrollTop) * 0.06;
-  }
-}
-requestAnimationFrame(frame);
-
-async function setSong(s) {
-  const same = s && song && s.path === song.path;
-  song = s; $("#np").textContent = s ? [s.title, s.artist].filter(Boolean).join(" · ") : "";
-  if (same && lyr) return;
-  lyr = null; L = []; shown = -99; secs = (s && s.secs) || 0;
-  if (!s) return message("Play a song to sing along", "Karaoke follows what Arkstead is playing. Private songs and videos stay out of it.");
-  $("#card .t").textContent = s.title || "Untitled"; $("#card .a").textContent = [s.artist, s.album].filter(Boolean).join(" · ");
-  view("card"); $("#cardDots").style.visibility = "hidden";
-  try { lyr = await ark.lyrics(s.path); } catch (e) { if (song === s) message("Can't sing along with this one", e.message); return; }
-  if (song !== s) return;
-  if (!secs) { try { const tr = await ark.track(s.path); secs = (tr && tr.duration) || 0; } catch (e) {} }
-  if (!lyr.has || !lyr.lines.length) {
-    message(`No lyrics for “${s.title || "this song"}” yet`, "Find lyrics opens Arkstead's Lyrics panel. As soon as lyrics are saved there, they show up here.", true);
-    const again = setInterval(async () => {           // pick them up when they're found or written
-      if (song !== s) return clearInterval(again);
-      try { const x = await ark.lyrics(s.path); if (x.has && x.lines.length && song === s) { clearInterval(again); lyr = null; song = null; setSong(s); } } catch (e) {}
-    }, 4000);
-    return;
-  }
-  if (lyr.synced) { L = prep(lyr.lines); if (!L.length) lyr.synced = false; }
-  if (!lyr.synced) {
-    const p = $("#plain"); p.textContent = "";
-    const note = document.createElement("span"); note.className = "note"; note.textContent = "These lyrics have no timing, so they roll along with the song.";
-    p.append(note, lyr.lines.map(x => x[1]).join("\n")); p.scrollTop = 0; view("plain");
-  }
-}
-
-// ---------------------------------------------------------------- the bar
-function playIcon() {
-  $("#bPlay").innerHTML = playing ? '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>';
-  $("#bPlay").setAttribute("aria-label", playing ? "Pause" : "Play");
-}
-function offShow() {
-  const o = Math.round(nudge / 100) / 10;
-  $("#offLab").textContent = o === 0 ? "On time" : (o > 0 ? `${o.toFixed(1)} s sooner` : `${(-o).toFixed(1)} s later`);
-}
-const toggle = () => (playing ? ark.player.pause() : ark.player.play()).catch(e => ark.toast(e.message));
-const seekBy = d => ark.player.seek(Math.max(0, now() + d)).then(() => setTime(Math.max(0, now() + d))).catch(e => ark.toast(e.message));
-const isFull = () => ark.isFullscreen() || (innerHeight >= screen.height - 4 && innerWidth >= screen.width - 4);   // or Arkstead made the whole page full screen
-const fullToggle = () => (isFull() ? ark.exitFullscreen() : ark.fullscreen());
-function setSize(d) { size = Math.max(0.6, Math.min(1.8, Math.round((size + d) * 10) / 10)); document.documentElement.style.setProperty("--size", size); }
-
-$("#bPlay").onclick = toggle;
-$("#bBack").onclick = () => seekBy(-10);
-$("#bSooner").onclick = () => { nudge = Math.min(5000, nudge + 100); offShow(); };
-$("#bLater").onclick = () => { nudge = Math.max(-5000, nudge - 100); offShow(); };
-$("#bSmall").onclick = () => setSize(-0.1);
-$("#bBig").onclick = () => setSize(+0.1);
-$("#bFull").onclick = fullToggle;
-$("#bClose").onclick = () => ark.close();
-$("#bSongs").onclick = $("#msgPick").onclick = () => openPick();
-$("#msgFind").onclick = () => ark.openLyrics().catch(e => ark.toast(e.message));
-$("#plain").addEventListener("wheel", () => { plainUser = performance.now(); }, { passive: true });
-$("#plain").addEventListener("touchmove", () => { plainUser = performance.now(); }, { passive: true });
-
-let idleT = 0;
-function wake() { document.body.classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(() => { if (playing && $("#pick").hidden) document.body.classList.add("idle"); }, 3000); }
-["mousemove", "mousedown", "touchstart", "keydown"].forEach(ev => addEventListener(ev, wake, { passive: true }));
-addEventListener("keydown", e => {
-  if (e.target.closest && e.target.closest("input")) { if (e.key === "Escape") closePick(); return; }
-  if (e.key === " ") { e.preventDefault(); toggle(); }
-  else if (e.key === "ArrowLeft") seekBy(-5);
-  else if (e.key === "ArrowRight") seekBy(5);
-  else if (e.key === "f" || e.key === "F") fullToggle();
-  else if (e.key === "+" || e.key === "=") setSize(0.1);
-  else if (e.key === "-") setSize(-0.1);
-  else if (e.key === "Escape" && !$("#pick").hidden) closePick();
-});
-
-// ---------------------------------------------------------------- choosing a song
-let pickT = 0, pickSeq = 0;
-async function loadPick() {
-  const seq = ++pickSeq, q = $("#pickQ").value.trim();
-  let r; try { r = await ark.lyricSongs(q, 500); } catch (e) { $("#pickSum").textContent = e.message; return; }
-  if (seq !== pickSeq) return;
-  pickRows = r.songs;
-  $("#pickSum").textContent = r.total ? `${r.total} song${r.total === 1 ? "" : "s"}${q ? " found" : " have lyrics"}${r.total > r.songs.length ? `, first ${r.songs.length} shown` : ""}`
-    : q ? "No song with lyrics matches that." : "No songs have lyrics yet. Look them up from the Lyrics button in the player, or for every song at once on Bring in › Identify.";
-  const list = $("#pickList"); list.textContent = "";
-  pickRows.forEach((s, i) => {
-    const b = document.createElement("button"); b.className = "row" + (song && song.path === s.path ? " now" : ""); b.dataset.i = i;
-    const t = document.createElement("b"); t.textContent = s.title;
-    if (!s.synced) { const em = document.createElement("em"); em.textContent = "words only, no timing"; t.append(em); }
-    const sub = document.createElement("span"); sub.textContent = [s.artist, s.album, s.year].filter(Boolean).join(" · ");
-    b.append(t, sub); list.append(b);
-  });
-}
-$("#pickList").onclick = e => {
-  const b = e.target.closest(".row"); if (!b) return;
-  const i = +b.dataset.i, paths = pickRows.slice(i, i + 200).map(s => s.path);     // then carries on down the list
-  ark.player.playSongs(paths, 0).then(closePick).catch(er => ark.toast(er.message));
-};
-function openPick() { $("#pick").hidden = false; wake(); loadPick(); setTimeout(() => $("#pickQ").focus(), 30); }
-function closePick() { $("#pick").hidden = true; }
-$("#pickClose").onclick = closePick;
-$("#pickQ").oninput = () => { clearTimeout(pickT); pickT = setTimeout(loadPick, 220); };
-
-// ---------------------------------------------------------------- following Arkstead's player
-ark.player.onTrack(s => { setSong(s); if (!s) { playing = false; playIcon(); } });
-ark.player.onTime(x => { setTime(x.t, x.playing); playIcon(); });
-ark.player.onState(x => { setTime(now(), x.playing); playIcon(); wake(); });
-(async () => {
-  try {
-    const th = await ark.theme(), r = document.documentElement.style;
-    if (th.accent) r.setProperty("--hi", th.accent);
-    if (th.font) r.setProperty("--font", th.font);
-  } catch (e) {}
-  offShow(); playIcon(); wake();
-  let cur = null; try { cur = await ark.player.current(); } catch (e) {}
-  if (cur) { setTime(cur.t, cur.playing); playIcon(); }
-  await setSong(cur);
-  if (!cur) openPick();
-})();
-</script>
+<script src="pitch.js"></script>
+<script src="karaoke.js"></script>
 </body>
 </html>
