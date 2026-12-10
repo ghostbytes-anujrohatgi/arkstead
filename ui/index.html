@@ -3761,15 +3761,29 @@ function discBanner(st, on, d) {
   if (on && st.state === "identifying") return ["busy", "⏳ Identifying the disc you just put in…", st.note || "If it's one that stopped part-way before, it picks up where it left off."];
   const pct = st.pct != null ? ` · ${st.pct.toFixed(0)}%` : "";
   if (!on) return ["", "Station is off.", "Press Start station, then insert a disc."];
+  if (st.state === "starting") return ["busy", "⏳ Starting the station…", st.note || ""];
   if (st.state === "no-drive") return ["fail", "Drive not available.", st.note || "Check the optical drive's USB cable."];
   if (busy) return ["busy", `⏳ Busy with ${st.disc || "a disc"}${pct} — don't insert the next disc yet.`, st.note || ""];
-  if (st.last && /finished/.test(st.note || "")) {
-    const r = st.last_result;
-    if (r === "error") return ["fail", `✗ ${st.last} failed — disc ejected.`, "See its notes below. Re-insert it to retry, or insert the next disc."];
-    const extra = r === "partial" ? (st.kind === "data" ? " (partly read — what was read is catalogued; re-insert later to read the rest)" : " (some tracks unreadable — clean it and re-insert later)") : r === "already archived" ? " — already copied, nothing to do" : r === "review" ? " (check the name below)" : "";
-    return ["ready", `✓ ${st.last} finished${extra}. Insert the next disc.`, `Write ${st.last} on the sleeve. The disc has been ejected.`];
-  }
-  return ["ready", "✓ Ready — insert a disc.", d.drive && d.drive.media ? `Drive: ${d.drive.media}` : ""];
+  return discResultBanner(st, d);
+}
+// What the last disc came to, from the station's own result (not from the wording of its message).
+function discResultBanner(st, d) {
+  const r = st.last_result, id = st.last, out = st.ejected === false ? "Take the disc out" : "The disc has been ejected";
+  const next = st.ejected === false ? "Take the disc out, then insert the next disc." : "The disc has been ejected — insert the next disc.";
+  const kind = (((d.discs || []).find(x => x.id === id) || {}).kind) || "";
+  const audio = kind === "audio-cd", sleeve = `Write ${id} on the sleeve.`;
+  const ready = ["ready", "✓ Ready — insert a disc.", d.drive && d.drive.media ? `Drive: ${d.drive.media}` : ""];
+  if (r === "no-toc") return ["fail", "Couldn't read this CD's track list.", "Nothing was copied and no number was used. Take it out and put it back in to try again (clean it if it keeps happening)."];
+  if (!r || (!id && r !== "void")) return ready;
+  if (r === "void") return ["ready", "Stopped before the disc was read — nothing copied.", "No number was used. It's read when the station starts again, or insert another disc."];
+  if (r === "error") return ["fail", `✗ ${id} couldn't be read.`, `See its notes below. ${out}; put it back in to retry, or insert the next disc.`];
+  if (r === "already archived") return ["ready", `✓ ${id} is already copied — nothing to do.`, next];
+  if (r === "rechecked" || r === "renamed") return ["ready", `✓ ${id} is already copied — ${r === "renamed" ? "its name was corrected" : "its name was checked"}.`, next];
+  if (r === "partial" && st.ejected === false) return ["ready", `${id} stopped part-way — what was read is kept.`, "It carries on when the station starts again, or put the disc back in later."];
+  const extra = r === "partial" ? (audio ? " (some tracks unreadable — clean it and put it back in later)" : " (partly read — the files read completely are listed; put it back in later for the rest)")
+    : r === "review" ? (audio ? " — check the name below" : " — have a look at it in Needs you")
+    : r === "needs-makemkv" ? " — catalogued only (Blu-ray needs MakeMKV)" : "";
+  return ["ready", `✓ ${id} finished${extra}. Insert the next disc.`, `${sleeve} ${out}.`];
 }
 function renderDiscs(d) {
   const st = d.status || {}, on = st.running;
@@ -3805,7 +3819,7 @@ function renderDiscs(d) {
   if ($("#discBanner").innerHTML !== bhtml) $("#discBanner").innerHTML = bhtml;   // only re-animate on change
   $("#discBar").parentElement.classList.toggle("busy", bcls === "busy");
   $("#navDot").className = "dot" + (on ? " live" : "");
-  $("#navState").textContent = !on ? "Station off" : bcls === "busy" ? `Busy · ${st.disc || ""}` : "Ready for a disc";
+  $("#navState").textContent = !on ? "Station off" : st.state === "no-drive" ? "Drive not available" : st.state === "starting" ? "Starting…" : bcls === "busy" ? `Busy · ${st.disc || ""}` : "Ready for a disc";
   const media = d.drive.busy ? `in use by the station${st.kind && st.kind !== "data" ? " (" + st.kind + ")" : ""}` : d.drive.present ? (d.drive.media || "no disc") : "no drive";
   let line = on ? (st.note || "Waiting for a disc") : "Station is off. Start it, then insert a disc.";
   if (on && st.state === "identifying") line = `${st.step || st.note || "Identifying the disc…"} (${elapsed(st.since)})`;
@@ -3815,12 +3829,12 @@ function renderDiscs(d) {
   $("#discPct").textContent = pct != null && on ? pct.toFixed(1) + "%" : "";
   $("#discBar").style.width = (pct != null && on ? pct : 0) + "%";
   if (curPage === "disc") renderNow(d);
-  const fin = on && st.last && /finished/.test(st.note || "") ? st.last + "|" + st.updated : "";
+  const fin = on && st.state === "idle" && st.last && st.last_result ? st.last + "|" + st.last_result + "|" + st.since : "";
   if (fin && window._lastFin !== undefined && window._lastFin !== fin) chime(st.last_result !== "error");
   window._lastFin = fin;
   $("#discLog").hidden = true;
   { const busyNow = on && ["ripping", "imaging", "working", "scanning", "identifying"].includes(st.state);
-    const lid = (busyNow ? st.disc : st.last || st.disc) || ((d.discs || [])[0] || {}).id;
+    const lid = (busyNow ? st.disc : st.last || st.disc) || ((d.discs || []).find(x => x.state !== "void") || {}).id;
     if (curPage === "disc" && lid) dlTick(lid, busyNow); else if (!lid) $("#discLive").hidden = true; }
   const active = document.activeElement;
   if (active && active.classList.contains("labelInput")) return;   // don't clobber typing
@@ -10885,8 +10899,8 @@ function renderNow(d) {
   const st = d.status || {}, on = st.running;
   { const m = $("#discMusic"); if (m) m.hidden = !(on && st.state === "ripping" && !/dvd|data|video/i.test(st.kind || "")); }
   const busy = on && ["ripping", "imaging", "working", "scanning"].includes(st.state);
-  const id = (busy ? st.disc : st.last || st.disc) || (d.discs[0] || {}).id;
-  if (st.state === "identifying") {
+  const id = (busy ? st.disc : st.last || st.disc) || ((d.discs || []).find(x => x.state !== "void") || {}).id;
+  if (on && st.state === "identifying") {
     nowId = null; nowData = null;
     const s = secsSince(st.since);
     const h = `<div class="nowmain"><div style="font-size:17px"><b>Working out what this disc is</b> <span class="muted small">· ${elapsed(st.since)}</span></div>
