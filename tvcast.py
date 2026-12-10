@@ -1,9 +1,10 @@
 """Show on TV: a karaoke song with its lyrics on a TV, while the phone (or Mac) that started it stays the remote.
 
 Four ways, all on the home network only (nothing is hosted anywhere, nothing goes outside the house):
-  airplay   Apple TVs and Macs that take AirPlay video. Either the phone's own AirPlay picker plays Arkstead's video
-            (iPhone or Mac Safari: no pairing), or Arkstead's server tells the Apple TV to play it (pyatv; tvOS asks to
-            pair once and shows a 4-digit code).
+  airplay   Apple TVs and Macs that take AirPlay video. The picker sends these through the phone's own AirPlay
+            picker (iPhone or Mac Safari plays Arkstead's video; no pairing). Telling the Apple TV straight from the
+            server (pyatv play_url, after pairing) is kept here, but tested on tvOS it accepts the request and never
+            loads the video, so the picker doesn't offer it.
   cast      Google Cast screens (Chromecast, Google TV, TVs with Cast built in), told by the server with pychromecast to
             play the video in Google's Default Media Receiver. No Cast web SDK, no Google account.
   dlna      Smart TVs that are DLNA/UPnP media renderers (Samsung, LG, Sony, Philips...): found with SSDP, told with
@@ -212,7 +213,7 @@ def screens(fresh=False, own_ips=()):
     box = {}
     th = threading.Thread(target=lambda: box.update(d=dlna_scan()), daemon=True); th.start()
     try:
-        r = HELP.ask(timeout=25, op="scan", secs=4)
+        r = HELP.ask(timeout=45, op="scan", secs=4)        # the first one also loads pyatv and starts Cast discovery
         got += r.get("screens") or []; notes += r.get("notes") or []
     except Exception as e: notes.append(str(e))
     th.join(8)
@@ -222,6 +223,7 @@ def screens(fresh=False, own_ips=()):
     for g in got:
         if g.get("address") in own_ips: continue           # this Mac itself
         if (g["kind"], g["id"]) in seen: continue
+        if g["kind"] == "cast" and g.get("audio_only") is not False: continue   # speakers and streamers with Cast, or not sure yet
         seen.add((g["kind"], g["id"]))
         if g["kind"] == "airplay": g["paired"] = g["id"] in pairs; g["needs_pair"] = g.get("pairing") == "Mandatory" and not g["paired"]
         out.append(g)
@@ -400,6 +402,8 @@ def start(pid, target, base):
         g = _screen(kind, target.get("id"))
         if not g: raise LookupError("That screen isn't on the list any more: look again.")
         tg.update(g)
+    if kind == "phone" and target.get("name"):          # an Apple TV picked from the list: its name, for the banner
+        tg["name"] = str(target["name"])[:60]
     stop()
     with _lock:
         # the TV-browser way: a short code, because it's typed with a TV remote (wrong tries lock out, see server.py)

@@ -13419,7 +13419,7 @@ async function tvStart(p, frame, target) {
   const st = await tvPost({ action: "tv-start", target, path: it ? it.path : undefined });
   Object.assign(TVL, { on: true, kind: target.kind, pid: p.id, frame, path: it ? it.path : null, hold: 0, wasMuted: plEl().muted });
   plEl().muted = true;
-  if (target.kind === "phone") tvPhoneSheet();
+  if (target.kind === "phone") tvPhoneSheet(target.name);
   clearInterval(TVL.timer); TVL.timer = setInterval(tvFollow, 1000);
   tvEmit(st);
   if (target.kind === "browser" && it && !plEl().paused) tvPost({ action: "tv-control", do: "play" }).catch(() => {});
@@ -13469,12 +13469,12 @@ async function tvFollow() {           // once a second: where is the TV? This pl
 }
 // AirPlay from this iPhone / Mac (Safari): the TV plays Arkstead's video through this page's own <video>. Safari only opens
 // its AirPlay picker from a tap on this page, so a small sheet here carries the button.
-function tvPhoneSheet() {
+function tvPhoneSheet(name) {
   let sh = $("#tvSheet"); if (sh) sh.remove();
   sh = document.createElement("div"); sh.id = "tvSheet"; sh.setAttribute("role", "dialog"); sh.setAttribute("aria-label", "AirPlay to a TV");
   sh.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;z-index:9999;background:var(--panel,#1a1d26);border:1px solid var(--line,rgba(255,255,255,.14));border-radius:12px;padding:12px;box-shadow:0 18px 50px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:8px";
   const can = !!(window.WebKitPlaybackTargetAvailabilityEvent);
-  sh.innerHTML = `<b>AirPlay to a TV</b><span class="small muted" id="tvSheetMsg">${can ? "Getting the video ready…" : "This browser can't AirPlay video. Use Safari on an iPhone, iPad or Mac, or pick the TV from the list instead."}</span><div style="display:flex;gap:8px;justify-content:flex-end"><button class="small" id="tvSheetNo">Close</button><button class="primary small" id="tvSheetGo" disabled>Choose the TV</button></div>`;
+  sh.innerHTML = `<b>AirPlay to a TV</b><span class="small muted" id="tvSheetMsg">${can ? (name ? `Getting the video ready… Then tap Choose the TV and pick ${esc(name)}.` : "Getting the video ready…") : "This browser can't AirPlay video. Open Arkstead in Safari on an iPhone, iPad or Mac, or use Screen Mirroring."}</span><div style="display:flex;gap:8px;justify-content:flex-end"><button class="small" id="tvSheetNo">Close</button><button class="primary small" id="tvSheetGo" disabled>Choose the TV</button></div>`;
   document.body.append(sh);
   $("#tvSheetNo").onclick = () => sh.remove();
   $("#tvSheetGo").onclick = () => { const tv = TVL.video; if (!tv) return; try { tv.webkitShowPlaybackTargetPicker(); } catch (e) { toast(e.message); } tv.play().catch(() => {}); };
@@ -13539,7 +13539,7 @@ window.addEventListener("message", async e => {
       case "tv": {
         if (!plugCan(p, "tv")) throw new Error(`${p.name} didn't ask for “tv”`);
         if (a.do === "screens") return reply(await tvPost({ action: "tv-screens", fresh: !!a.fresh }));
-        if (a.do === "start") { const t = a.target || {}; return reply(await tvStart(p, e.source, { kind: String(t.kind || ""), id: t.id ? String(t.id) : undefined })); }
+        if (a.do === "start") { const t = a.target || {}; return reply(await tvStart(p, e.source, { kind: String(t.kind || ""), id: t.id ? String(t.id) : undefined, name: t.name ? String(t.name).slice(0, 60) : undefined })); }
         if (a.do === "stop") return reply(await tvStop());
         if (a.do === "state") { TVL.frame = TVL.on ? e.source : TVL.frame; return reply((await get("/api/party?tv=1")).state); }
         if (a.do === "pair") return reply(await tvPost({ action: "tv-pair", id: String(a.id || ""), pin: a.pin == null ? undefined : String(a.pin) }));

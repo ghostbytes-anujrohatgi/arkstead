@@ -4,12 +4,15 @@
 
 | Kind | How | Live scores on the TV |
 |---|---|---|
-| AirPlay (Apple TV) | Arkstead makes an HLS video of the song with its lyrics drawn in and tells the Apple TV to play it (pyatv `play_url`). Apple TVs that ask for pairing show a 4-digit code once; the pairing is kept in the data folder (`tv-pairings.json`, owner-only), never in the repo. | No |
-| AirPlay from this device | iPhone, iPad or Mac Safari: the same video plays in the page, and Safari's own AirPlay picker sends it to the TV. | No |
+| Apple TV (AirPlay) | Through the AirPlay picker of the device you're on: Safari on an iPhone, iPad or Mac plays Arkstead's video of the song with its lyrics, and AirPlay sends it to the Apple TV. No pairing; the phone stays the remote. Apple TVs found on the network are listed, and picking one opens this way with its name as a hint. | No |
 | Google Cast (Chromecast, Google TV) | pychromecast tells the Default Media Receiver to play the HLS video. No Cast sender SDK and no hosted receiver. | No |
 | DLNA (many Samsung, LG, Sony TVs) | SSDP finds MediaRenderers that take video; Arkstead sends `SetAVTransportURI` and `Play` with an MPEG-TS file made once the song is ready. | No |
 | Any TV with a browser | The TV opens a short link (`http://<mac>:<port>/tv/ABC123`); the page plays the song and follows the phone. Wrong codes count towards the same lock-out as sign-ins. | Yes |
 | No setup at all | iPhone Control Centre › Screen Mirroring, then make the karaoke page full screen. | Yes (it's a mirror) |
+
+Why not straight from the Mac to an Apple TV: tested on an Apple TV 4K (December 2026), tvOS accepts the play request
+from pyatv (after pairing) but never loads the video, with an HLS stream or a plain MP4 alike. The code for it is kept
+in `tvcast.py`/`tv_helper.py`, but the picker no longer offers it.
 
 Everything stays on the local network: discovery is mDNS/SSDP, and videos are served by Arkstead to the TV.
 Videos are made in `_Plugin Files/karaoke/TV/` and deleted when the song changes or the TV stops (and at start-up).
@@ -17,7 +20,7 @@ The lyric pictures are drawn with macOS's own text drawing (JXA), so no font or 
 
 ## Setup
 
-AirPlay and Google Cast use a helper that runs in `<data>/speakers-env` (the same environment as AirPlay speakers):
+Google Cast (and the unused direct AirPlay path) use a helper that runs in `<data>/speakers-env` (the same environment as AirPlay speakers):
 
 ```
 python3 -m venv "<data>/speakers-env"
