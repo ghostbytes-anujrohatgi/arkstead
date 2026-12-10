@@ -347,9 +347,8 @@ def api_library(_):
     rebuy = {(r["artist"], r["album"]) for r in _rebuy_rows() if r.get("rebuy_candidate") == "yes"}
     favs = {}
     try:
-        c = sqlite3.connect("file:%s?mode=ro" % INDEX_DB, uri=True, timeout=5)
-        for folder, n in c.execute("SELECT i.folder, COUNT(*) FROM favorites f JOIN items i ON i.path=f.path GROUP BY i.folder"): favs[folder] = n
-        c.close()
+        import rodb
+        for folder, n in rodb.tuples(INDEX_DB, "SELECT i.folder, COUNT(*) FROM favorites f JOIN items i ON i.path=f.path GROUP BY i.folder", (), 5): favs[folder] = n
     except Exception: pass
     try:
         import albums as _albums; comp = _albums.counts(); burnt = _albums.burned_albums()
@@ -392,11 +391,10 @@ def _rebuy_rows():
     (the old CSV report was written once at import time and missed albums and later imports)."""
     def load():
         try:
-            c = sqlite3.connect("file:%s?mode=ro" % INDEX_DB, uri=True, timeout=10)
-            q = c.execute("""SELECT folder, MAX(artist), MAX(album), MAX(year), GROUP_CONCAT(DISTINCT ext), COUNT(*),
+            import rodb
+            q = rodb.tuples(INDEX_DB, """SELECT folder, MAX(artist), MAX(album), MAX(year), GROUP_CONCAT(DISTINCT ext), COUNT(*),
                                     AVG(kbps), MIN(kbps), MAX(kbps), MAX(bits), MAX(quality='hires'), MIN(quality IN ('hires','lossless')), MAX(nsfw)
-                             FROM items WHERE type='music' GROUP BY folder""").fetchall()
-            c.close()
+                             FROM items WHERE type='music' GROUP BY folder""", (), 10)
         except Exception:
             q = None
         if q is None:
