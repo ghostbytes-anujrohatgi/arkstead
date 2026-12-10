@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speed test · Arkstead</title>
+<style>
+  :root { color-scheme: dark; --bg: #0b1220; --card: #121b2e; --line: #24324d; --text: #eef3fa; --muted: #93a3bd; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --accent: #7dd3fc; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  header { padding: 18px 22px 8px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0 12px 0 0; }
+  p.lead { margin: 0 22px 12px; color: var(--muted); max-width: 900px; }
+  button { font: inherit; color: var(--text); background: #1d2a44; border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+  button.primary { background: #1e4f7a; border-color: #2c6ea5; }
+  button:disabled { opacity: .5; cursor: default; }
+  input { font: inherit; color: var(--text); background: #0f1729; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; width: 220px; }
+  #status { color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 520px; gap: 16px; padding: 0 22px 22px; }
+  @media (max-width: 1200px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; overflow: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--card); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.api { white-space: normal; color: var(--muted); font-size: 12px; min-width: 260px; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); } .muted { color: var(--muted); }
+  iframe { width: 100%; height: 760px; border: 1px solid var(--line); border-radius: 12px; background: #000; }
+  h2 { font-size: 15px; margin: 4px 0 10px; }
+  .runs button { padding: 3px 8px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Speed test</h1>
+  <button class="primary" id="go">Run the speed test</button>
+  <input id="label" placeholder="Label for this run (optional)">
+  <span id="status">Opens every page of Arkstead in the frame, one after another, and times it. Only reads; nothing in the archive changes.</span>
+</header>
+<p class="lead">Each page is timed from the click until its loading text is gone and nothing has changed on screen for 0.4 s. “Server” is how long Arkstead took to answer; “waiting” is the part of that it spent not working (the drive, a lock, or other requests). A song is started muted and paused at once, so it never counts as played. Runs are saved in the data folder under <code>perf/</code> and compared with the run before.</p>
+<main>
+  <div class="card">
+    <h2 id="resTitle">Results</h2>
+    <table id="res"><thead><tr><th>Page</th><th class="num">First content</th><th class="num">Ready</th><th class="num">vs last</th><th class="num">Calls</th><th class="num">Data</th><th class="num">Busy screen</th><th class="num">Page size</th><th>Slowest answers (server ms · waiting · size)</th></tr></thead><tbody></tbody></table>
+    <h2 style="margin-top:18px">Earlier runs</h2>
+    <div class="runs" id="runs"></div>
+  </div>
+  <div><iframe id="app" title="Arkstead under test"></iframe></div>
+</main>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fr = $("#app");
+let W = null, last = null, prevRun = null;
+const H = { pend: new Map(), seq: 0, lt: [], lastMut: 0 };
+
+// hook the app in the frame: count requests in flight, long tasks, screen changes, and mute any media it plays
+function hook() {
+  W = fr.contentWindow; const d = W.document;
+  if (W.__perfHooked) return; W.__perfHooked = true;
+  const of = W.fetch.bind(W);
+  W.fetch = (...a) => { const id = ++H.seq; H.pend.set(id, [String(a[0]).slice(0, 80), performance.now()]); return of(...a).finally(() => setTimeout(() => H.pend.delete(id), 0)); };
+  try { new W.PerformanceObserver(l => l.getEntries().forEach(e => H.lt.push([e.startTime, e.duration]))).observe({ type: "longtask" }); } catch (e) {}
+  W.performance.setResourceTimingBufferSize(20000);
+  new W.MutationObserver(() => { H.lastMut = performance.now(); }).observe(d.body, { subtree: true, childList: true, characterData: true });
+  const play = W.HTMLMediaElement.prototype.play;
+  W.HTMLMediaElement.prototype.play = function () { this.muted = true; this.volume = 0; return play.call(this); };
+  try { const c = d.querySelector("#hidensfw"); if (c && !c.checked) c.click(); } catch (e) {}   // NSFW names stay hidden while testing
+}
+fr.addEventListener("load", () => { try { hook(); } catch (e) {} });
+
+const busy = () => [...H.pend.values()].filter(([, t]) => performance.now() - t < 20000).length;
+const visText = () => { try { return [...W.document.querySelectorAll("main [data-page]")].filter(e => !e.hidden && e.offsetParent !== null).map(e => e.innerText).join("\n"); } catch (e) { return ""; } };
+const loadingRe = /(^|\s)loading\b/i;
+
+// one measurement: do something, then wait until the screen settles
+async function measure(name, act, opts = {}) {
+  const wp = () => W.performance;
+  wp().clearResourceTimings(); H.lt = [];
+  const t0 = performance.now(), wt0 = wp().now();
+  const base = visText().replace(/loading…?/gi, "").trim().length;
+  let first = null, extra = {};
+  H.lastMut = t0;
+  try { extra = (await act()) || {}; } catch (e) { extra = { error: String(e.message || e) }; }
+  const limit = opts.timeout || 45000;
+  while (performance.now() - t0 < limit) {
+    await sleep(60);
+    const t = visText(), n = t.replace(/loading…?/gi, "").trim().length;
+    if (first === null && n > 40 && (n !== base || performance.now() - t0 > 400)) first = performance.now() - t0;
+    const done = opts.until ? opts.until() : (busy() === 0 && !loadingRe.test(t));
+    if (done && performance.now() - H.lastMut > 400 && performance.now() - t0 > 300) break;
+  }
+  const took = performance.now() - t0;
+  const ready = Math.min(took, Math.max(H.lastMut - t0, 0));
+  const res = wp().getEntriesByType("resource").filter(r => r.startTime >= wt0 - 1).map(r => {
+    const st = {}; (r.serverTiming || []).forEach(x => st[x.name] = x.duration);
+    return { url: r.name.replace(location.origin, "").slice(0, 140), start: Math.round(r.startTime - wt0), queued: Math.round(r.requestStart - r.startTime),
+      server: Math.round(st.app ?? (r.responseStart - r.requestStart)), cpu: st.cpu != null ? Math.round(st.cpu) : null,
+      total: Math.round(r.responseEnd - r.startTime), kb: +(r.transferSize / 1024).toFixed(1), raw_kb: +(r.decodedBodySize / 1024).toFixed(1) };
+  });
+  const isImg = r => /\/api\/(cover|thumb|cassette-image)|\.(svg|png|jpe?g|woff2?)(\?|$)/.test(r.url);
+  const api = res.filter(r => r.url.startsWith("/api/") && !isImg(r) && !r.url.startsWith("/api/play"));
+  const img = res.filter(isImg);
+  const lt = H.lt.filter(([s]) => s >= wt0);
+  const row = Object.assign({ page: name, first_content_ms: first == null ? null : Math.round(first), ready_ms: Math.round(ready), timed_out: took >= limit,
+    busy_ms: Math.round(lt.reduce((a, [, d]) => a + d, 0)), longest_task_ms: Math.round(Math.max(0, ...lt.map(x => x[1]))),
+    dom_nodes: W.document.getElementsByTagName("*").length, api_calls: api.length, api_kb: +api.reduce((a, r) => a + r.kb, 0).toFixed(1),
+    api_raw_kb: +api.reduce((a, r) => a + r.raw_kb, 0).toFixed(1), images: img.length, images_kb: +img.reduce((a, r) => a + r.kb, 0).toFixed(1),
+    still_waiting: [...H.pend.values()].map(x => x[0]), api }, extra);
+  addRow(row); return row;
+}
+
+function addRow(r) {
+  const o = prevRun && (prevRun.pages || []).find(p => p.page === r.page);
+  let vs = "";
+  if (o) { const d = r.ready_ms - o.ready_ms; const cls = d > 300 && r.ready_ms > o.ready_ms * 1.25 ? "bad" : -d > 300 && o.ready_ms > r.ready_ms * 1.25 ? "ok" : "muted"; vs = `<span class="${cls}">${d > 0 ? "+" : ""}${(d / 1000).toFixed(1)} s</span>`; }
+  const tone = ms => ms == null ? "muted" : ms < 1000 ? "ok" : ms < 3000 ? "warn" : "bad";
+  const s = ms => ms == null ? "—" : (ms / 1000).toFixed(1) + " s";
+  const slow = r.api.slice().sort((a, b) => b.server - a.server).slice(0, 3).filter(a => a.server > 50)
+    .map(a => `${esc(a.url.split("?")[0])} ${a.server}${a.cpu != null ? " · " + Math.max(0, a.server - a.cpu) : ""} · ${a.raw_kb}k`).join("<br>");
+  const extra = r.audio_ms != null ? `first sound ${s(r.audio_ms)}` : r.fps != null ? `${r.fps} fps, ${r.janky} stutters, ${r.rows_before}→${r.rows_after} rows` : r.results_ms != null ? `results ${s(r.results_ms)}` : "";
+  $("#res tbody").insertAdjacentHTML("beforeend", `<tr><td>${esc(r.page)}${r.timed_out ? ' <span class="bad">timed out</span>' : ""}${r.error ? ` <span class="bad">${esc(r.error)}</span>` : ""}</td>
+    <td class="num ${tone(r.first_content_ms)}">${s(r.first_content_ms)}</td><td class="num ${tone(r.ready_ms)}">${s(r.ready_ms)}</td><td class="num">${vs}</td>
+    <td class="num">${r.api_calls}</td><td class="num">${r.api_kb} KB<br><span class="muted">${r.api_raw_kb} KB raw</span></td><td class="num">${r.busy_ms} ms</td><td class="num">${r.dom_nodes}</td>
+    <td class="api">${extra ? esc(extra) + "<br>" : ""}${slow}</td></tr>`);
+}
+
+async function lastRun() {
+  try { const r = await (await fetch("/api/perf-runs")).json(); return r.runs || []; } catch (e) { return []; }
+}
+async function showRuns() {
+  const runs = await lastRun();
+  $("#runs").innerHTML = runs.length ? `<table><thead><tr><th>When</th><th>Label</th><th class="num">Pages</th><th class="num">Total ready</th><th class="num">Slowest page</th><th></th></tr></thead><tbody>${runs.slice().reverse().map(r =>
+    `<tr><td>${esc((r.when || "").replace("T", " "))}</td><td>${esc(r.label)}</td><td class="num">${r.summary.pages || ""}</td><td class="num">${((r.summary.total_ready_ms || 0) / 1000).toFixed(1)} s</td><td class="num">${esc(r.summary.slowest || "")}</td><td><button data-f="${esc(r.file)}">Show</button></td></tr>`).join("")}</tbody></table>`
+    : `<span class="muted">No runs yet.</span>`;
+  return runs;
+}
+$("#runs").addEventListener("click", async e => {
+  const b = e.target.closest("[data-f]"); if (!b) return;
+  const r = await (await fetch("/api/perf-run?file=" + encodeURIComponent(b.dataset.f))).json();
+  $("#res tbody").innerHTML = ""; prevRun = null; $("#resTitle").textContent = "Run of " + (r.when || "").replace("T", " ") + (r.label ? " · " + r.label : "");
+  (r.pages || []).forEach(addRow);
+});
+
+async function waitLoaded() { for (let i = 0; i < 300 && !(W && W.document.readyState === "complete" && W.route); i++) await sleep(100); }
+
+async function runAll() {
+  $("#go").disabled = true; $("#res tbody").innerHTML = ""; $("#resTitle").textContent = "This run";
+  const runs = await lastRun();
+  prevRun = null;
+  if (runs.length) try { prevRun = await (await fetch("/api/perf-run?file=" + encodeURIComponent(runs[runs.length - 1].file))).json(); } catch (e) {}
+  const t0 = performance.now(), pages = [];
+  const st = t => $("#status").textContent = t;
+
+  // 1. opening Arkstead from scratch (the page itself plus everything Home asks for)
+  st("Opening Arkstead…");
+  pages.push(await measure("Open Arkstead (Home)", async () => {
+    fr.src = "about:blank"; await sleep(200);
+    fr.src = "/#/overview"; await sleep(50); await waitLoaded(); hook();
+  }));
+  const nav = W.performance.getEntriesByType("navigation")[0];
+  if (nav) Object.assign(pages[0], { page_kb: Math.round(nav.transferSize / 1024), page_raw_kb: Math.round(nav.decodedBodySize / 1024), page_parsed_ms: Math.round(nav.domContentLoadedEventEnd) });
+
+  // 2. every page in every place, in menu order (private/NSFW pages are skipped)
+  const D = W.document;   // the menus as the app builds them (same as its HUBS list)
+  const hubs = [...D.querySelectorAll(".side .hub")].map(h => ({ name: h.querySelector("span").textContent.trim(),
+    pages: [...D.querySelectorAll(`.side [data-hubsub="${h.dataset.hub}"] a`)].map(a => a.dataset.route).filter(Boolean) }));
+  for (const h of hubs) for (const r of h.pages) {
+    if (r === "private") continue;
+    st(`${h.name} › ${r}…`);
+    pages.push(await measure(`${h.name} › ${r}`, () => { W.location.hash = "#/" + r; }));
+    await sleep(250);
+  }
+
+  // 3. an album page, then starting a song on it (muted, paused at once)
+  let album = null;
+  try { const lib = await (await fetch("/api/library")).json(); album = (lib.albums || []).find(a => a.path && /^Music\//.test(a.path) && !a.nsfw && (a.tracks || a.songs || 1)); } catch (e) {}
+  if (album) {
+    st("Album page…");
+    pages.push(await measure("Album page", () => { W.location.hash = "#/album/" + encodeURIComponent(album.path); }));
+    st("Starting a song…");
+    let tPlay = null;
+    pages.push(await measure("Start a song", () => {
+      const t = performance.now();
+      const onPlay = e => { if (tPlay == null) tPlay = performance.now() - t; };
+      W.document.addEventListener("playing", onPlay, true);
+      const b = W.document.querySelector("#alPlay"); if (!b) throw new Error("no Play button");
+      b.click();
+      return {};
+    }, { until: () => tPlay != null, timeout: 20000 }));
+    pages[pages.length - 1].audio_ms = tPlay == null ? null : Math.round(tPlay);
+    try { W.document.querySelectorAll("audio,video").forEach(m => m.pause()); } catch (e) {}
+  }
+
+  // 4. Go to / search: open the box and type a word, until album results show
+  st("Search…");
+  let tRes = null;
+  pages.push(await measure("Search (⌘K, type a word)", async () => {
+    const t = performance.now();
+    W.openGoto();
+    const q = W.document.querySelector("#gtQ"); q.value = "love"; q.dispatchEvent(new W.Event("input", { bubbles: true }));
+    const iv = setInterval(() => { if (W.document.querySelector('#gtList [data-gi] .k')?.parentElement && [...W.document.querySelectorAll("#gtList .k")].some(k => k.textContent === "album")) { tRes = performance.now() - t; clearInterval(iv); } }, 30);
+    setTimeout(() => clearInterval(iv), 15000);
+  }, { until: () => tRes != null, timeout: 15000 }));
+  pages[pages.length - 1].results_ms = tRes == null ? null : Math.round(tRes);
+  try { W.document.querySelector("#gtDlg").close(); } catch (e) {}
+
+  // 5. scrolling the long Songs list for 4 seconds
+  st("Scrolling Songs…");
+  W.location.hash = "#/songs"; await sleep(300);
+  await measure("Songs (again, for scrolling)", () => {});
+  const rowsNow = () => W.document.querySelectorAll("main [data-page]:not([hidden]) tr, main [data-page]:not([hidden]) .album").length;
+  const sc = { rows_before: rowsNow() };
+  pages.push(await measure("Scroll Songs for 4 s", async () => {
+    const frames = []; let prev = performance.now(); const end = prev + 4000;
+    await new Promise(res => { const step = () => { const n = performance.now(); frames.push(n - prev); prev = n; W.scrollBy(0, 900); if (n < end) W.requestAnimationFrame(step); else res(); }; W.requestAnimationFrame(step); });
+    sc.fps = Math.round(frames.length / 4); sc.janky = frames.filter(f => f > 50).length; sc.worst_frame_ms = Math.round(Math.max(...frames));
+  }));
+  sc.rows_after = rowsNow(); Object.assign(pages[pages.length - 1], sc);
+  W.scrollTo(0, 0);
+
+  // save, and compare with the last run
+  const took_s = Math.round((performance.now() - t0) / 1000);
+  const real = pages.filter(p => !/again/.test(p.page));
+  const slowest = real.slice().sort((a, b) => b.ready_ms - a.ready_ms)[0];
+  const summary = { pages: real.length, total_ready_ms: real.reduce((a, p) => a + p.ready_ms, 0), slowest: slowest ? `${slowest.page} ${(slowest.ready_ms / 1000).toFixed(1)} s` : "",
+    over_3s: real.filter(p => p.ready_ms > 3000).length, api_kb: Math.round(real.reduce((a, p) => a + p.api_kb, 0)) };
+  st("Saving…");
+  try {
+    const r = await (await fetch("/api/perf", { method: "POST", headers: { "Content-Type": "application/json", "X-Archive": "1" },
+      body: JSON.stringify({ label: $("#label").value.trim(), took_s, summary, user_agent: navigator.userAgent, pages }) })).json();
+    if (r.error) throw new Error(r.error);
+    const c = r.compare;
+    st(`Done in ${took_s} s. ${summary.over_3s} page(s) took over 3 s. Saved as ${r.file}.` + (c ? ` Against the last run: ${c.slower} slower, ${c.faster} faster.` : ""));
+  } catch (e) { st("Finished, but saving failed: " + e.message); }
+  window.__perfDone = { summary, pages };
+  $("#go").disabled = false; showRuns();
+}
+$("#go").onclick = runAll;
+showRuns();
+const qs = new URLSearchParams(location.search);
+if (qs.get("label")) $("#label").value = qs.get("label");
+if (qs.get("auto") === "1") runAll(); else fr.src = "/#/overview";
+</script>
+</body>
+</html>

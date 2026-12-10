@@ -12,6 +12,7 @@ from urllib.parse import urlparse, parse_qs
 HERE = os.path.dirname(os.path.abspath(__file__))
 import sys as _sys; _h = os.path.dirname(os.path.abspath(__file__)); _sys.path.insert(0, _h) if _h not in _sys.path else None
 from paths import SYSTEM, ARCHIVE  # noqa: E402  (one setting for every module)
+import perfstats  # noqa: E402  (speed check: per-request timing, saved speed-test runs)
 import outcalls; outcalls.install()  # noqa: E402  (recent outside calls, for Integrations)
 import ruleset  # noqa: E402  (your ruleset: album folder names, date folders, cut-offs)
 DB = os.path.join(SYSTEM, "catalog.db")
@@ -2639,6 +2640,8 @@ def api_unknown_songs(qs):
     return {"groups": out, "count": sum(len(g["songs"]) for g in out), "key_set": _acoustid_key_set()}
 
 
+GET.update({"/api/perf-stats": perfstats.stats, "/api/perf-runs": perfstats.runs, "/api/perf-run": perfstats.run})
+POST.update({"/api/perf": perfstats.save})
 GET.update({"/api/discinfo": api_discinfo, "/api/disc-search": api_disc_search, "/api/review": api_review, "/api/unknown-songs": api_unknown_songs})
 POST.update({"/api/review": api_review_post, "/api/identify": api_identify})
 POST.update({"/api/disc-name": api_disc_name})
@@ -2708,6 +2711,7 @@ class H(BaseHTTPRequestHandler):
             etag = '"j%s"' % hashlib.blake2b(data, digest_size=10).hexdigest()
             if self.headers.get("If-None-Match") == etag:
                 self.send_response(304); self.send_header("ETag", etag); self.send_header("Cache-Control", "no-cache")
+                if getattr(self, "_timing", None): self.send_header("Server-Timing", self._timing); self._timing = None
                 self.send_header("Content-Length", "0"); self.end_headers(); return
         gz = len(data) > 1400 and self._gz_ok()
         if gz:
@@ -2720,11 +2724,13 @@ class H(BaseHTTPRequestHandler):
             data = z
         self.send_response(code)
         self.send_header("Content-Type", ctype)
+        if getattr(self, "_timing", None): self.send_header("Server-Timing", self._timing); self._timing = None
         self.send_header("Cache-Control", "no-cache" if etag else "no-store")
         if etag: self.send_header("ETag", etag)
         if gz: self.send_header("Content-Encoding", "gzip"); self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers(); self.wfile.write(data)
+        return len(data)
 
     def _send_file_cached(self, path, ctype, max_age=86400, revalidate=False, headers=None):
         """Static-ish files (page, covers, previews): the browser keeps them and only asks "changed?" (304)."""
@@ -2801,6 +2807,8 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path in ("/", "/index.html"):          # re-checked on every load (304 when unchanged), so updates show at once
             return self._send_file_cached(os.path.join(HERE, "ui", "index.html"), "text/html; charset=utf-8", revalidate=True)
+        if u.path in ("/perf", "/perf.html"):        # the speed test: walks every page in a frame and saves the run
+            return self._send_file_cached(os.path.join(HERE, "ui", "perf.html"), "text/html; charset=utf-8", revalidate=True)
         if u.path == "/api/cover":                 # album art for the Library page (Music/ only)
             try:
                 full = uiapi.cover_file(parse_qs(u.query))
@@ -2862,12 +2870,18 @@ class H(BaseHTTPRequestHandler):
             except (ValueError, OSError) as e: return self._send(404, {"error": str(e)})
         fn = GET.get(u.path)
         if not fn: return self._send(404, {"error": "not found"})
+        t0, c0 = time.perf_counter(), time.thread_time()      # speed check: wall time vs this thread's own CPU time
+        code, body = 200, None
         try:
-            self._send(200, fn(parse_qs(u.query)), tag=True)
+            body = fn(parse_qs(u.query))
         except LookupError as e:
-            self._send(404 if u.path == "/api/plugins" else 500, {"error": str(e)})     # a plugin page that isn't there (or is off)
+            code, body = (404 if u.path == "/api/plugins" else 500), {"error": str(e)}     # a plugin page that isn't there (or is off)
         except Exception as e:
-            self._send(500, {"error": str(e)})
+            code, body = 500, {"error": str(e)}
+        wall, cpu = (time.perf_counter() - t0) * 1000, (time.thread_time() - c0) * 1000
+        self._timing = "app;dur=%.1f, cpu;dur=%.1f" % (wall, cpu)
+        n = self._send(code, body, tag=code == 200)
+        perfstats.record(u.path, wall, cpu, n or 0, code)
 
     def do_POST(self):
         # custom header forces a CORS preflight, so other websites can't trigger jobs
