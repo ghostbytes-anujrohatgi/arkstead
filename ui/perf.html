@@ -77,23 +77,26 @@ const loadingRe = /(^|\s)loading\b/i;
 
 // one measurement: do something, then wait until the screen settles
 async function measure(name, act, opts = {}) {
-  const wp = () => W.performance;
-  wp().clearResourceTimings(); H.lt = [];
-  const t0 = performance.now(), wt0 = wp().now();
+  W = W || fr.contentWindow;
+  const before = W, wp = () => W.performance;
+  try { wp().clearResourceTimings(); } catch (e) {}
+  H.lt = [];
+  const t0 = performance.now(); let wt0 = wp().now();
   const base = visText().replace(/loading…?/gi, "").trim().length;
   let first = null, extra = {};
   H.lastMut = t0;
   try { extra = (await act()) || {}; } catch (e) { extra = { error: String(e.message || e) }; }
+  if (W !== before) wt0 = 0;        // a fresh page in the frame: its clock starts at its own opening
   const limit = opts.timeout || 45000;
   while (performance.now() - t0 < limit) {
     await sleep(60);
     const t = visText(), n = t.replace(/loading…?/gi, "").trim().length;
     if (first === null && n > 40 && (n !== base || performance.now() - t0 > 400)) first = performance.now() - t0;
-    const done = opts.until ? opts.until() : (busy() === 0 && !loadingRe.test(t));
-    if (done && performance.now() - H.lastMut > 400 && performance.now() - t0 > 300) break;
+    if (opts.until) { if (opts.until()) break; continue; }        // timed by its own event (first sound, first results)
+    if (busy() === 0 && !loadingRe.test(t) && performance.now() - H.lastMut > 400 && performance.now() - t0 > 300) break;
   }
   const took = performance.now() - t0;
-  const ready = Math.min(took, Math.max(H.lastMut - t0, 0));
+  const ready = opts.until ? took : Math.min(took, Math.max(H.lastMut - t0, 0));
   const res = wp().getEntriesByType("resource").filter(r => r.startTime >= wt0 - 1).map(r => {
     const st = {}; (r.serverTiming || []).forEach(x => st[x.name] = x.duration);
     return { url: r.name.replace(location.origin, "").slice(0, 140), start: Math.round(r.startTime - wt0), queued: Math.round(r.requestStart - r.startTime),
@@ -120,7 +123,7 @@ function addRow(r) {
   const s = ms => ms == null ? "—" : (ms / 1000).toFixed(1) + " s";
   const slow = r.api.slice().sort((a, b) => b.server - a.server).slice(0, 3).filter(a => a.server > 50)
     .map(a => `${esc(a.url.split("?")[0])} ${a.server}${a.cpu != null ? " · " + Math.max(0, a.server - a.cpu) : ""} · ${a.raw_kb}k`).join("<br>");
-  const extra = r.audio_ms != null ? `first sound ${s(r.audio_ms)}` : r.fps != null ? `${r.fps} fps, ${r.janky} stutters, ${r.rows_before}→${r.rows_after} rows` : r.results_ms != null ? `results ${s(r.results_ms)}` : "";
+  const extra = r.audio_ms != null ? `first sound ${s(r.audio_ms)}` : r.fps_note ? r.fps_note : r.fps != null ? `${r.fps} fps, ${r.janky} stutters, ${r.rows_before}→${r.rows_after} rows` : r.results_ms != null ? `results ${s(r.results_ms)}` : "";
   $("#res tbody").insertAdjacentHTML("beforeend", `<tr><td>${esc(r.page)}${r.timed_out ? ' <span class="bad">timed out</span>' : ""}${r.error ? ` <span class="bad">${esc(r.error)}</span>` : ""}</td>
     <td class="num ${tone(r.first_content_ms)}">${s(r.first_content_ms)}</td><td class="num ${tone(r.ready_ms)}">${s(r.ready_ms)}</td><td class="num">${vs}</td>
     <td class="num">${r.api_calls}</td><td class="num">${r.api_kb} KB<br><span class="muted">${r.api_raw_kb} KB raw</span></td><td class="num">${r.busy_ms} ms</td><td class="num">${r.dom_nodes}</td>
@@ -219,6 +222,8 @@ async function runAll() {
     sc.fps = Math.round(frames.length / 4); sc.janky = frames.filter(f => f > 50).length; sc.worst_frame_ms = Math.round(Math.max(...frames));
   }));
   sc.rows_after = rowsNow(); Object.assign(pages[pages.length - 1], sc);
+  // a window that isn't on screen gets about one frame a second from the browser, with no work to show for it
+  if (sc.fps < 10 && !pages[pages.length - 1].busy_ms) { pages[pages.length - 1].fps_note = "window not on screen: frames not measured"; sc.fps = null; pages[pages.length - 1].fps = null; }
   W.scrollTo(0, 0);
 
   // save, and compare with the last run

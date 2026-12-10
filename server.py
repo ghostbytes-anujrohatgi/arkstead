@@ -30,22 +30,31 @@ _cache_guard = threading.Lock()
 
 
 def cached(key, ttl, fn):
-    """Return a recent result; only one thread recomputes at a time, others get the last value."""
+    """Return a recent result. When it's older than ttl, answer with it at once and rebuild it in the background
+    (one rebuild per key at a time), so a slow rebuild never makes a page or a poll wait. Only the very first ask
+    (or the first after a change cleared it with _cache.pop) waits for the work."""
     import time as _t
-    now = _t.time()
     hit = _cache.get(key)
-    if hit and now - hit[0] < ttl:
+    if hit and _t.time() - hit[0] < ttl:
         return hit[1]
     with _cache_guard:
         lock = _cache_locks.setdefault(key, threading.Lock())
-    if not lock.acquire(blocking=hit is None):   # someone is already computing: serve stale value
+    if hit is not None:
+        if lock.acquire(blocking=False):
+            def rebuild():
+                try: _cache[key] = (_t.time(), fn())
+                except Exception: pass
+                finally: lock.release()
+            threading.Thread(target=rebuild, daemon=True, name="rebuild " + key).start()
         return hit[1]
-    try:
+    with lock:
+        hit = _cache.get(key)                    # someone else just built it while we waited
+        if hit and _t.time() - hit[0] < ttl: return hit[1]
         val = fn()
         _cache[key] = (_t.time(), val)
         return val
-    finally:
-        lock.release()
+
+
 jobs_lock = threading.Lock()
 
 
@@ -120,20 +129,46 @@ def api_overview(_):
     return cached("overview", 4, _overview)
 
 
-def _overview():
-    sources = []
+_ov_sql = {"sig": None, "v": None}
+
+
+def _catalog_sig():
+    """Changes whenever the catalog is written (the main file or its write-ahead log)."""
+    out = []
+    for suffix in ("", "-wal"):
+        try: st = os.stat(DB + suffix); out.append((st.st_mtime_ns, st.st_size))
+        except OSError: out.append(None)
+    return tuple(out)
+
+
+def _overview_counts():
+    """Per-source file and plan counts. Only re-read when the catalog changed: on the archive drive these
+    queries take a second or more, and every open tab asks for the overview every 3 s."""
+    sig = _catalog_sig()
+    if _ov_sql["sig"] == sig and _ov_sql["v"] is not None: return _ov_sql["v"]
+    rows, archived = [], 0
     if os.path.exists(DB):
-        for s in q("SELECT * FROM sources ORDER BY id"):
-            if json.loads(s["config"] or "{}").get("removed"): continue     # taken off the list; its records stay
-            sid = s["id"]
-            f = q("SELECT COUNT(*) n, COALESCE(SUM(size),0) bytes, SUM(sha256 IS NOT NULL) hashed, "
-                  "SUM(meta IS NOT NULL) meta, SUM(kind IN ('audio','image','video')) media FROM files WHERE source_id=?", sid)[0]
-            p = q("SELECT status, action, COUNT(*) n, COALESCE(SUM(f.size),0) bytes FROM plan JOIN files f ON f.id=plan.file_id "
-                  "WHERE plan.source_id=? GROUP BY 1,2", sid)
-            sources.append({"name": s["name"], "root": s["root"], "config": json.loads(s["config"] or "{}"),
-                            "files": f, "plan": p, "status": read_status(s["name"]),
-                            "report": os.path.exists(os.path.join(SYSTEM, "plans", s["name"] + ".md"))})
-    archived = q("SELECT COUNT(*) n FROM archive")[0]["n"] if os.path.exists(DB) else 0
+        c = sqlite3.connect("file:%s?mode=ro" % DB, uri=True, timeout=15); c.row_factory = sqlite3.Row
+        try:
+            for s in [dict(r) for r in c.execute("SELECT * FROM sources ORDER BY id")]:
+                if json.loads(s["config"] or "{}").get("removed"): continue     # taken off the list; its records stay
+                sid = s["id"]
+                f = dict(c.execute("SELECT COUNT(*) n, COALESCE(SUM(size),0) bytes, SUM(sha256 IS NOT NULL) hashed, "
+                                   "SUM(meta IS NOT NULL) meta, SUM(kind IN ('audio','image','video')) media FROM files WHERE source_id=?", (sid,)).fetchone())
+                p = [dict(r) for r in c.execute("SELECT status, action, COUNT(*) n, COALESCE(SUM(f.size),0) bytes FROM plan JOIN files f ON f.id=plan.file_id "
+                                                "WHERE plan.source_id=? GROUP BY 1,2", (sid,))]
+                rows.append((s, f, p))
+            archived = c.execute("SELECT COUNT(*) FROM archive").fetchone()[0]
+        finally: c.close()
+    _ov_sql.update(sig=sig, v=(rows, archived))
+    return rows, archived
+
+
+def _overview():
+    rows, archived = _overview_counts()
+    sources = [{"name": s["name"], "root": s["root"], "config": json.loads(s["config"] or "{}"),
+                "files": f, "plan": p, "status": read_status(s["name"]),
+                "report": os.path.exists(os.path.join(SYSTEM, "plans", s["name"] + ".md"))} for s, f, p in rows]
     return {"sources": sources, "archived": archived, "drives": drives(), "disc": disc_status(),
             "tools": {t: bool(shutil.which(t, path=ENV["PATH"])) for t in TOOLS}}
 
@@ -2246,10 +2281,19 @@ _review_cache = {"t": 0, "v": None}
 def api_review(qs):
     """Everything waiting on the owner, one list: discs to name or fix, untitled tracks, look-alikes to pick,
     lost-disc tracks to check, copies waiting for approval. Cached for 10 s (the sidebar badge polls it)."""
-    if _review_cache["v"] is not None and time.time() - _review_cache["t"] < 10 and not qs.get("fresh"):
-        return _review_cache["v"]
-    if not _review_lock.acquire(blocking=_review_cache["v"] is None):     # someone is already working it out: the last list
-        return _review_cache["v"]
+    v = _review_cache["v"]
+    if v is not None and time.time() - _review_cache["t"] < 10 and not qs.get("fresh"):
+        return v
+    if v is not None and not qs.get("fresh"):        # older than 10 s: answer with it now, rebuild it in the background
+        if _review_lock.acquire(blocking=False):
+            def rebuild():
+                try: _review(qs)
+                except Exception: pass
+                finally: _review_lock.release()
+            threading.Thread(target=rebuild, daemon=True, name="rebuild review").start()
+        return v
+    if not _review_lock.acquire(blocking=v is None):     # someone is already working it out: the last list
+        return v
     try: return _review(qs)
     finally: _review_lock.release()
 
@@ -2673,7 +2717,7 @@ def api_unknown_songs(qs):
     return {"groups": out, "count": sum(len(g["songs"]) for g in out), "key_set": _acoustid_key_set()}
 
 
-GET.update({"/api/perf-stats": perfstats.stats, "/api/perf-runs": perfstats.runs, "/api/perf-run": perfstats.run})
+GET.update({"/api/perf-stats": perfstats.stats, "/api/perf-runs": perfstats.runs, "/api/perf-run": perfstats.run, "/api/perf-profile": perfstats.profile})
 POST.update({"/api/perf": perfstats.save})
 GET.update({"/api/discinfo": api_discinfo, "/api/disc-search": api_disc_search, "/api/review": api_review, "/api/unknown-songs": api_unknown_songs})
 POST.update({"/api/review": api_review_post, "/api/identify": api_identify})
