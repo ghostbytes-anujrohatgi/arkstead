@@ -40,8 +40,21 @@ def _save(d):
     os.replace(tmp, STATE)
 
 
+_du_cache = {}
+
+
 def _du(p):
+    """Size of a file or folder. Folders are remembered for 5 minutes: walking the data folder on the archive
+    drive (disc records, backups, cover work) took seconds every time Settings opened."""
     if os.path.isfile(p): return os.path.getsize(p)
+    hit = _du_cache.get(p)
+    if hit and time.time() - hit[0] < 300: return hit[1]
+    n = _du_walk(p)
+    _du_cache[p] = (time.time(), n)
+    return n
+
+
+def _du_walk(p):
     n = 0
     for d, _, fs in os.walk(p):
         for f in fs:

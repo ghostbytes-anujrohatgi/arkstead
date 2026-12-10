@@ -95,3 +95,38 @@ def save(body):
     with open(tmp, "w") as f: json.dump(body, f, indent=1)
     os.replace(tmp, os.path.join(PERF_DIR, name))
     return {"ok": True, "file": name, "path": os.path.join(PERF_DIR, name), "compare": body["compare"]}
+
+
+_IDLE = re.compile(r"\b(sleep|wait|select|accept|recv|recv_into|readline|poll|serve_forever|get_request|communicate|_wait_for_tstate_lock|kqueue|control)\b")
+
+
+def profile(qs):
+    """Sample every thread's Python stack for a few seconds (default 5, at most 30) and count where each one is.
+    A line that sleeps or waits on a socket counts as idle; the rest is work or waiting on the drive.
+    Shows the busiest places first. Read-only: it only looks at the stacks."""
+    import sys, linecache
+    try: secs = max(1.0, min(30.0, float(((qs or {}).get("seconds") or ["5"])[0])))
+    except ValueError: secs = 5.0
+    me = threading.get_ident()
+    names = lambda: {t.ident: t.name for t in threading.enumerate()}
+    hits, leafs, n, end = {}, {}, 0, time.time() + secs
+    while time.time() < end:
+        tn = names()
+        for tid, fr in sys._current_frames().items():
+            if tid == me: continue
+            st, f = [], fr
+            while f is not None and len(st) < 40:
+                st.append((f.f_code.co_filename, f.f_code.co_name, f.f_lineno or 0)); f = f.f_back
+            if not st: continue
+            fn, name, ln = st[0]; line = (linecache.getline(fn, ln) if ln else "").strip()
+            if _IDLE.search(name) or _IDLE.search(line): continue
+            here = [f"{os.path.basename(a)}:{b}:{c}" for a, b, c in st if "/lib/python" not in a][:6] or [f"{os.path.basename(fn)}:{name}"]
+            k = (tn.get(tid, "?").split(" ")[0], " < ".join(here), line[:120])
+            hits[k] = hits.get(k, 0) + 1
+            lk = f"{os.path.basename(fn)}:{name}:{ln} {line[:100]}"
+            leafs[lk] = leafs.get(lk, 0) + 1
+        n += 1
+        time.sleep(0.005)
+    top = sorted(hits.items(), key=lambda x: -x[1])[:40]
+    return {"seconds": secs, "samples": n, "busy": [{"thread": k[0], "where": k[1], "line": k[2], "share": round(v / n, 3)} for k, v in top],
+            "leaf": [{"at": k, "share": round(v / n, 3)} for k, v in sorted(leafs.items(), key=lambda x: -x[1])[:25]]}

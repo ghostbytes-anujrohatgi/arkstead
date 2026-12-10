@@ -4384,12 +4384,25 @@ $("#more").onclick = () => loadPlan(true);
 // infinite scroll: a "Load more" / "Show more" button that comes near the bottom of the screen presses itself.
 // The buttons stay as a fallback; one load at a time per list.
 const MORE_IDS = ["sMore", "more", "auMore", "lsMore", "galMore"];
+// a list that scrolls inside its own box (the audit log's table) keeps its button on screen all the time:
+// there the button only presses itself once that box is scrolled near its end, not on every check
+const MORE_BOX = { auMore: "#auRows" };
+function moreBoxFar(id) {
+  let el = MORE_BOX[id] && document.querySelector(MORE_BOX[id]);
+  while (el && el !== document.body) {
+    const oy = getComputedStyle(el).overflowY;
+    if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 4) return el.scrollTop + el.clientHeight < el.scrollHeight - 700;
+    el = el.parentElement;
+  }
+  return false;
+}
 function moreCheck() {
   for (const id of MORE_IDS) {
     const b = document.getElementById(id);
     if (!b || b.hidden || b.disabled || !b.offsetParent || b.dataset.busy) continue;
     const r = b.getBoundingClientRect();
     if (r.top > innerHeight + 700 || r.bottom < -50) continue;
+    if (moreBoxFar(id)) continue;
     b.dataset.busy = "1";
     let p; try { p = b.onclick ? b.onclick() : b.click(); } catch (_) {}
     Promise.resolve(p).catch(() => {}).finally(() => setTimeout(() => { delete b.dataset.busy; moreSoon(); }, 150));
@@ -6702,7 +6715,8 @@ async function loadAudit(append) {
     return `<tr><td class="mono muted" style="white-space:nowrap">${when(r.ts)}</td><td>${eventChip(r)}</td><td><b>${esc(r.source || "")}</b></td>
       <td><div class="small">${esc(w.text)}${r.size ? ` · ${fmt(r.size)}` : ""}</div>${w.path ? `<div class="path dest">${showPath(w.path)}</div>` : ""}${w.from ? `<div class="path muted">from ${showPath(w.from)}</div>` : ""}</td>
       <td class="small muted">${esc(r.dest_drive || r.src_drive || "")}</td><td class="mono muted" title="${esc(r.sha256 || "")}">${short(r.sha256)}</td></tr>`; }).join("");
-  $("#auRows").innerHTML = append ? $("#auRows").innerHTML + html : (html || `<tr><td colspan="6" class="muted">No entries match.</td></tr>`);
+  if (append) $("#auRows").insertAdjacentHTML("beforeend", html);       // add the next rows; never re-parse the ones already shown
+  else $("#auRows").innerHTML = html || `<tr><td colspan="6" class="muted">No entries match.</td></tr>`;
   auOff += d.rows.length;
   $("#auCount").textContent = `${num(d.matched)} entries`;
   $("#auMore").hidden = auOff >= d.matched;
