@@ -734,7 +734,7 @@ async function loadPick() {
   let r; try { r = await ark.lyricSongs(q, 500); } catch (e) { $("#pickSum").textContent = e.message; return; }
   if (seq !== pickSeq) return;
   pickRows = r.songs;
-  $("#pickSum").textContent = r.total ? `${r.total} song${r.total === 1 ? "" : "s"}${q ? " found" : " have lyrics"}${r.total > r.songs.length ? `, first ${r.songs.length} shown` : ""}`
+  $("#pickSum").textContent = r.total ? `${r.total} song${r.total === 1 ? "" : "s"}${q ? " found" : r.total === 1 ? " has lyrics" : " have lyrics"}${r.total > r.songs.length ? `, first ${r.songs.length} shown` : ""}`
     : q ? "No song with lyrics matches that." : "No songs have lyrics yet. Look them up from the Lyrics button in the player, or for every song at once on Bring in › Identify.";
   const list = $("#pickList"); list.textContent = "";
   pickRows.forEach((s, i) => {

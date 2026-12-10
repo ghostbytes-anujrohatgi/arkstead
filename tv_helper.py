@@ -40,10 +40,12 @@ def _cast_browser():
 def cast_scan(secs):
     b = _cast_browser()
     time.sleep(min(secs, 4))
+    end = time.time() + 4                     # a device says whether it has a screen a moment after it's found
+    while time.time() < end and any(i.cast_type is None for i in list(b.devices.values())): time.sleep(0.25)
     out = []
     for u, info in list(b.devices.items()):
         out.append({"kind": "cast", "id": str(u), "name": info.friendly_name, "model": info.model_name or "",
-                    "address": str(info.host), "audio_only": (info.cast_type == "audio")})
+                    "address": str(info.host), "audio_only": None if info.cast_type is None else info.cast_type == "audio"})
     return out
 
 

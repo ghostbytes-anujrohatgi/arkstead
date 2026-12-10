@@ -33,7 +33,9 @@ function tvMenu() {
     ${row("phone", "", "AirPlay from this device", "iPhone, iPad or Mac Safari: pick your Apple TV")}
     ${row("browser", "", "Any TV with a browser", "Open a link on the TV · shows scores too")}
     <div class="sep"></div>
-    ${list.map(g => row(g.kind, g.id, g.name, `${KIND[g.kind]} · video with lyrics${g.needs_pair ? " · pairs once (the TV shows a code)" : ""}`)).join("")}
+    ${list.map(g => g.kind === "airplay"
+        ? row("airplay", g.id, g.name, `${/apple ?tv/i.test(g.model || "") ? "Apple TV" : "AirPlay screen"} · through this device's AirPlay (Safari on iPhone, iPad or Mac)`)
+        : row(g.kind, g.id, g.name, `${KIND[g.kind]} · video with lyrics`)).join("")}
     ${tvList && !list.length && !tvLooking ? `<div class="note">No TVs found on your network. Check that the TV is on and on the same Wi-Fi.</div>` : ""}
     ${tvNotes.length && !tvLooking ? `<div class="note">${tvNotes.map(esc).join("<br>")}</div>` : ""}
     <div class="sep"></div>
@@ -52,7 +54,9 @@ function tvMenu() {
       if (!b.dataset.tk) return;
       const g = list.find(x => x.kind === b.dataset.tk && x.id === b.dataset.tid);
       closePop();
-      if (g && g.needs_pair) return tvPair(g);
+      // Apple TVs don't take a video sent straight from Arkstead (tested: tvOS accepts the request, then never loads
+      // it), so they go through this device's own AirPlay picker, with the TV's name as a hint.
+      if (b.dataset.tk === "airplay") return tvGo({ kind: "phone", name: g ? g.name : "" });
       tvGo({ kind: b.dataset.tk, id: b.dataset.tid || undefined });
     }; });
   if (!tvList && !tvLooking) tvLook(false);
@@ -63,22 +67,6 @@ async function tvGo(target) {
   catch (e) { tvSt = { on: false }; ark.toast(permMsg(e, "tv")); }
   tvRender();
 }
-async function tvPair(g) {
-  if (!(await ark.confirm(`Pair Arkstead with ${g.name}? The TV shows a 4-digit code; type it here. It's asked only once.`, "Show the code"))) return;
-  try { await ark.tv.pair(g.id); } catch (e) { return ark.toast(e.message); }
-  openPop($("#bTV"), `<div class="lab">The code on ${esc(g.name)}</div><input id="tvPin" inputmode="numeric" maxlength="4" autocomplete="one-time-code" aria-label="The code on the TV">
-    <button class="it" data-pin="1">Pair<span class="r">›</span></button>`, p => {
-      const go = async () => {
-        const pin = p.querySelector("#tvPin").value.trim(); if (!/^\d{4}$/.test(pin)) return;
-        closePop();
-        try { await ark.tv.pair(g.id, pin); g.needs_pair = false; g.paired = true; tvGo({ kind: g.kind, id: g.id }); }
-        catch (e) { ark.toast(e.message); }
-      };
-      p.querySelector("[data-pin]").onclick = go;
-      p.querySelector("#tvPin").onkeydown = e => { if (e.key === "Enter") go(); };
-      setTimeout(() => p.querySelector("#tvPin").focus(), 30);
-    });
-}
 function tvRender() {
   const on = !!tvSt.on, b = $("#tvBan");
   $("#bTV").classList.toggle("on", on);
@@ -88,7 +76,7 @@ function tvRender() {
   let msg = "";
   if (tvSt.error) msg = /^PAIR:/.test(tvSt.error) ? "This Apple TV wants pairing: open the TV list and pick it again." : tvSt.error;
   else if (k === "browser") msg = tvSt.page ? `On the TV's web browser, open <b class="url">${esc(tvSt.page.replace(/^https?:\/\//, ""))}</b>, then press Start the sound.` : "";
-  else if (k === "phone") msg = tvSt.ready ? "Tap Choose the TV in the box below, then pick your Apple TV." : "Getting the video ready…";
+  else if (k === "phone") msg = tvSt.ready ? `Tap Choose the TV in the box below, then pick ${t.name && t.name !== "AirPlay from this device" ? esc(t.name) : "your Apple TV"}.` : "Getting the video ready…";
   else if (!song) msg = "Pick a song: it plays on the TV.";
   else msg = !tvSt.ready ? "Getting the video ready…" : !tvSt.playing_on_tv ? "Sending it to the TV…" : "This screen is the remote.";
   b.innerHTML = `<span class="ic">${TVI[k] || TVI.browser}</span><span class="tvw">Showing on <b>${esc(t.name || KIND[k] || "the TV")}</b>${msg ? ` · <span class="m">${msg}</span>` : ""}</span><button id="tvStop">Stop</button>`;
