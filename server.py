@@ -12,6 +12,7 @@ from urllib.parse import urlparse, parse_qs
 HERE = os.path.dirname(os.path.abspath(__file__))
 import sys as _sys; _h = os.path.dirname(os.path.abspath(__file__)); _sys.path.insert(0, _h) if _h not in _sys.path else None
 from paths import SYSTEM, ARCHIVE  # noqa: E402  (one setting for every module)
+import rodb  # noqa: E402  (shared read connections to our own databases, pages kept in memory)
 import perfstats  # noqa: E402  (speed check: per-request timing, saved speed-test runs)
 import outcalls; outcalls.install()  # noqa: E402  (recent outside calls, for Integrations)
 import ruleset  # noqa: E402  (your ruleset: album folder names, date folders, cut-offs)
@@ -59,12 +60,7 @@ jobs_lock = threading.Lock()
 
 
 def q(sql, *p):
-    c = sqlite3.connect("file:%s?mode=ro" % DB, uri=True, timeout=15)
-    c.row_factory = sqlite3.Row
-    try:
-        return [dict(r) for r in c.execute(sql, p)]
-    finally:
-        c.close()
+    return rodb.rows(DB, sql, p, 15)        # one shared read connection that keeps the catalog's pages in memory
 
 
 def read_status(name):
@@ -148,18 +144,15 @@ def _overview_counts():
     if _ov_sql["sig"] == sig and _ov_sql["v"] is not None: return _ov_sql["v"]
     rows, archived = [], 0
     if os.path.exists(DB):
-        c = sqlite3.connect("file:%s?mode=ro" % DB, uri=True, timeout=15); c.row_factory = sqlite3.Row
-        try:
-            for s in [dict(r) for r in c.execute("SELECT * FROM sources ORDER BY id")]:
-                if json.loads(s["config"] or "{}").get("removed"): continue     # taken off the list; its records stay
-                sid = s["id"]
-                f = dict(c.execute("SELECT COUNT(*) n, COALESCE(SUM(size),0) bytes, SUM(sha256 IS NOT NULL) hashed, "
-                                   "SUM(meta IS NOT NULL) meta, SUM(kind IN ('audio','image','video')) media FROM files WHERE source_id=?", (sid,)).fetchone())
-                p = [dict(r) for r in c.execute("SELECT status, action, COUNT(*) n, COALESCE(SUM(f.size),0) bytes FROM plan JOIN files f ON f.id=plan.file_id "
-                                                "WHERE plan.source_id=? GROUP BY 1,2", (sid,))]
-                rows.append((s, f, p))
-            archived = c.execute("SELECT COUNT(*) FROM archive").fetchone()[0]
-        finally: c.close()
+        for s in q("SELECT * FROM sources ORDER BY id"):
+            if json.loads(s["config"] or "{}").get("removed"): continue     # taken off the list; its records stay
+            sid = s["id"]
+            f = q("SELECT COUNT(*) n, COALESCE(SUM(size),0) bytes, SUM(sha256 IS NOT NULL) hashed, "
+                  "SUM(meta IS NOT NULL) meta, SUM(kind IN ('audio','image','video')) media FROM files WHERE source_id=?", sid)[0]
+            p = q("SELECT status, action, COUNT(*) n, COALESCE(SUM(f.size),0) bytes FROM plan JOIN files f ON f.id=plan.file_id "
+                  "WHERE plan.source_id=? GROUP BY 1,2", sid)
+            rows.append((s, f, p))
+        archived = q("SELECT COUNT(*) n FROM archive")[0]["n"]
     _ov_sql.update(sig=sig, v=(rows, archived))
     return rows, archived
 
@@ -269,10 +262,16 @@ LOOSE_DIRS = ("Unknown album", "Floating songs", "Loose songs")   # Music/CD/<th
 
 
 def api_recent(qs):
+    """What came into the archive lately (see _recent). Kept for 15 s and rebuilt in the background after that:
+    it reads every recent disc's folder on the archive drive."""
+    days = max(1, min(int((qs.get("days") or ["30"])[0] or 30), 3650))
+    return cached("recent:%d" % days, 15, lambda: _recent(days))
+
+
+def _recent(days):
     """What came into the archive lately, newest first: each finished disc rip and each copy run
     (one group per source per day). NSFW items are only counted, never named or previewed."""
     import uiapi as _u, vcd
-    days = max(1, min(int((qs.get("days") or ["30"])[0] or 30), 3650))
     since = (dt.datetime.now() - dt.timedelta(days=days)).isoformat()
     groups, nsfw = [], {"files": 0, "bytes": 0}
     discs = {d["id"]: d for d in dq("SELECT id, kind, state, finished, artist, album, year, dest, label, volume FROM discs")}
@@ -652,12 +651,7 @@ DISCS_DB = os.path.join(SYSTEM, "discs.db")
 
 
 def dq(sql, *p):
-    c = sqlite3.connect("file:%s?mode=ro" % DISCS_DB, uri=True, timeout=5)
-    c.row_factory = sqlite3.Row
-    try:
-        return [dict(r) for r in c.execute(sql, p)]
-    finally:
-        c.close()
+    return rodb.rows(DISCS_DB, sql, p, 5)
 disc_proc = {"p": None}
 
 
@@ -2993,7 +2987,7 @@ class H(BaseHTTPRequestHandler):
                 return self._send(400, {"error": "That opens on the Mac that runs Arkstead, so it only works there."})
             try: r = fn(body)
             finally:
-                for k in ("library", "devices", "jobs"): _cache.pop(k, None)      # a change shows on the very next read
+                for k in [k for k in list(_cache) if k in ("library", "devices", "jobs") or k.startswith("recent:")]: _cache.pop(k, None)      # a change shows on the very next read
             self._send(200, r)
         except ValueError as e:
             self._send(400, {"error": str(e)})

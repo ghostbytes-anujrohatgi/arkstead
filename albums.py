@@ -46,9 +46,8 @@ def _db():
 
 
 def have_in(folder):
-    c = _db()
-    rows = [dict(r) for r in c.execute("SELECT path, name, title, track, duration FROM items WHERE type='music' AND folder=? ORDER BY track, path", (folder,))]
-    c.close()
+    import rodb
+    rows = rodb.rows(IDX, "SELECT path, name, title, track, duration FROM items WHERE type='music' AND folder=? ORDER BY track, path", (folder,), 10)
     for r in rows:
         if not r["track"]:
             m = re.match(r"^(\d{1,3})\s*-", r["name"] or "")
