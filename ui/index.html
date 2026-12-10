@@ -562,6 +562,24 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{box-shadow:0 0 0
 .abico .nb{position:absolute;top:1px;right:0;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--warn);color:#1a1200;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
 .abico .nb.info{background:var(--accent);color:#04202e}.abico .nb[hidden]{display:none}
 header{padding-top:16px}
+/* Docked items share the top bar: each shrinks (search first, then the status pills, the player and the deck last),
+   truncates its text, and folds to its icon at its floor. Nothing is allowed to slide under its neighbour. */
+@media (min-width:641px){
+.abcrumb{flex:0 3 auto}
+.abgo{flex:0 8 auto;overflow:hidden;container-type:inline-size}
+@container (max-width:210px){.abgo kbd{display:none}}
+@container (max-width:110px){.abgo span{display:none}}.abgo span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.abflex{flex:1 1 0;min-width:0}
+.abar .tbar{flex:0 1 auto;min-width:0}
+.abar .tbar>*{flex-shrink:0}
+.abar .tbar>.actpill,.abar .tbar>.jobpill{flex:0 4 auto;min-width:42px}
+.abar .tbar>.devpill{flex:0 3 auto;min-width:42px}
+.abar .tbar>.abpl{flex:0 3 auto;min-width:118px;container-type:inline-size}
+.abar .tbar>.deck{flex:0 1 auto;min-width:56px;overflow:hidden}.deck .deckpill{flex:0 1 auto}
+@container (max-width:340px){.abpl .abplx,.abpl .abcov{display:none!important}}
+@container (max-width:260px){.abpl #abPlUndock{display:none!important}}
+@container (max-width:170px){.abpl .abplt{display:none!important}}
+}
 @media (max-width:1400px){.abgo{width:40px;padding:0;justify-content:center}.abgo span,.abgo kbd{display:none}.actpill{max-width:250px}}
 @media (max-width:900px){.abhub{display:none}.deckpill .dt{display:none}.actpill #actTxt{max-width:120px}}
 @media (max-width:640px){.abar{padding:6px 10px;gap:6px;min-height:54px}.abcrumb svg{display:none}.actpill #actTxt{display:none}.actpill{padding:5px}.absep{display:none}.abar .tbar{gap:4px}}
@@ -2559,7 +2577,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
           <button class="small" id="dlFull">Full log</button></div>
         <div class="row" id="dlChips" style="gap:6px;flex-wrap:wrap;margin:6px 0"></div>
         <pre class="log loglines" id="dlLines" tabindex="0" aria-live="off"></pre></div>
-      <aside class="dtrail"><b>What happened to this disc</b><ol id="dlTrail"></ol><a class="small" id="dlHist" href="#/history">Disc history →</a></aside>
+      <aside class="dtrail"><b>What happened to this disc</b><ol id="dlTrail"></ol><a class="small" id="dlHist" href="#/history">Disc history →</a><a class="small" id="dlVcd" href="#" hidden>Virtual CD →</a></aside>
     </div></details>
     <div class="row dsrecent"><h3 class="h2" style="margin:0">Recent discs</h3><span id="discNeed" class="small"></span><span style="flex:1"></span>
       <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="discNeedOnly"> Show only discs that need you</label><a class="small" href="#/history">All history →</a></div>
@@ -3420,7 +3438,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
     <h2 id="vcdTitle" style="margin:10px 0 0;font-size:22px;font-weight:800;text-transform:none;letter-spacing:-.01em;color:var(--ink)"></h2>
     <div class="small muted" id="vcdSub"></div></div>
   <div class="bd" id="vcdBody"></div>
-  <div class="ft"><div class="actions" style="justify-content:space-between;width:100%;margin:0"><button id="vcdRename">Rename</button><span style="display:flex;gap:10px"><button id="vcdLinks">Refresh the folder</button><button class="primary" id="vcdPlay">Play the disc</button></span></div></div>
+  <div class="ft"><div class="actions" style="justify-content:space-between;width:100%;margin:0"><button id="vcdRename">Edit name…</button><span style="display:flex;gap:10px"><button id="vcdLinks">Refresh the folder</button><button class="primary" id="vcdPlay">Play the disc</button></span></div></div>
 </dialog>
 <dialog class="panel" id="vCopyDlg" aria-labelledby="vcTitle" style="width:min(600px,94vw)">
   <div class="row"><h2 id="vcTitle" style="margin:0;color:var(--accent)">Make a copy?</h2><button id="vcClose" aria-label="Close">Close</button></div>
@@ -3747,7 +3765,9 @@ function renderDiscs(d) {
   const shown = $("#discNeedOnly").checked ? need : d.discs;
   $("#discRows").innerHTML = shown.length ? shown.map(x => {
     const [cls, txt] = RESULT[x.state] || ["", x.state];
-    const what = x.kind === "audio-cd"
+    const what = x.kind === "audio-cd" && x.vcd
+      ? `<span class="chip vcd" style="margin-right:6px">Mix CD</span>${esc(x.vcd.name)} · ${num(x.vcd.tracks)} songs <button class="small" data-vcd="${esc(x.id)}" style="margin-left:6px">Virtual CD</button>`
+      : x.kind === "audio-cd"
       ? (x.artist ? `${esc(x.artist)} — ${esc(x.album)}${x.year ? " (" + esc(x.year) + ")" : ""} · ${num(x.tracks)} tracks` : `${num(x.tracks || 0)} tracks, unidentified`)
       : x.image ? `<span class="path">${esc(x.image)}</span>` : esc(x.volume || "");
     const hide = x.nsfw && !showNsfw();
@@ -5048,7 +5068,7 @@ function renderLibrary() {
       <b>Unknown songs</b><div class="small muted">${num(a.tracks)} songs whose album isn't known</div></div>`;
     if (a._vc && a._vc.kind === "mix") { const d = a._vc; return `<div class="album virt" data-vcd="${esc(d.id)}" tabindex="0" role="button" title="A mix disc kept as it was burned: its songs live under their own albums" style="cursor:pointer">
       <div class="art"><svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2.4"/><circle cx="12" cy="12" r="2.5"/></svg></div>
-      <b>${esc(d.title)}</b><div class="small muted">${esc(d.artist)} · ${d.tracks.length} songs from ${num(d.albums)} album${d.albums === 1 ? "" : "s"}${d.floating ? ` + ${num(d.floating)} floating` : ""}</div>
+      <b>${esc(d.title)}</b><div class="small muted">${esc(d.artist)} · ${d.tracks.length} songs from ${num(d.albums)} album${d.albums === 1 ? "" : "s"}${d.floating ? ` + ${num(d.floating)} in Unknown album` : ""}</div>
       <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip vcd">Virtual CD · ${esc(d.id)}</span></div></div>`; }
     if (a._vc) { const d = a._vc; return `<div class="album virt" title="Virtual CD rebuilt from a ${esc(d.condition)} disc — open Lost &amp; damaged" onclick="location.hash='#/lost'" style="cursor:pointer">
       <div class="art"><svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2.4"/><circle cx="12" cy="12" r="2.5"/></svg></div>
@@ -5634,10 +5654,10 @@ async function renderRecent() {
   window._recent = gs;
   const body = gs.map((g, gi) => {
     const open = recentOpen.has(g.source + g.when), more = g.albums.length - RALB_N;
-    const albs = g.albums.length ? `<div class="ralbs">${(open ? g.albums : g.albums.slice(0, RALB_N)).map(a => `<button class="ralb" data-ralb="${esc(a.path)}" title="Open album: play it, or show it in Finder"><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`}</span><b class="small">${esc(/^(Unknown album|Floating songs)$/.test(a.album) ? "Unknown album" : a.album || a.path.split("/").pop())}</b><span class="small muted">${esc(/^_/.test(a.artist || "") || /\/_Unidentified\//.test(a.path) ? "not named yet" : a.artist || "")}${a.year ? " · " + esc(a.year) : ""}${a.songs ? ` · ${num(a.songs)} song${a.songs === 1 ? "" : "s"}` : ""}</span></button>`).join("")}</div>${more > 0 ? `<button class="small" data-rmore="${esc(g.source + g.when)}" aria-expanded="${open}">${open ? "Show fewer" : `Show all ${num(g.albums.length)} albums`}</button>` : ""}` : "";
+    const albs = g.albums.length ? `<div class="ralbs">${(open ? g.albums : g.albums.slice(0, RALB_N)).map(a => `<button class="ralb" ${a.unknown ? `data-runk="1" title="Songs from this disc that aren't on an album yet: open Unknown songs"` : `data-ralb="${esc(a.path)}" title="Open album: play it, or show it in Finder"`}><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`}</span><b class="small">${esc(/^(Unknown album|Floating songs)$/.test(a.album) ? "Unknown album" : a.album || a.path.split("/").pop())}</b><span class="small muted">${esc(a.unknown ? "not on an album yet" : /^_/.test(a.artist || "") || /\/_Unidentified\//.test(a.path) ? "not named yet" : a.artist || "")}${a.year ? " · " + esc(a.year) : ""}${a.songs ? ` · ${num(a.songs)} song${a.songs === 1 ? "" : "s"}` : ""}</span></button>`).join("")}</div>${more > 0 ? `<button class="small" data-rmore="${esc(g.source + g.when)}" aria-expanded="${open}">${open ? "Show fewer" : `Show all ${num(g.albums.length)} albums`}</button>` : ""}` : "";
     const tiles = g.items.length ? `<div class="rtiles">${g.items.map((x, i) => `<button class="gtile" data-rlb="${gi}:${i}" aria-label="${esc(x.name)}"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}">${x.kind === "video" ? `<span class="gdur">▶</span>` : ""}</button>`).join("")}</div>` : "";
     const total = Object.values(g.counts).reduce((a, b) => a + b, 0), shown = g.items.length + g.albums.length;
-    return `<div class="rgrp"><div class="rhead"><b>${esc(g.title)}</b><span class="chip">${g.how === "ripped" ? "ripped from CD" : "copied in"}</span>${g.partial ? `<a class="chip warn" href="#/history/${esc(g.source)}" data-dhgo="${esc(g.source)}" title="Some tracks couldn't be read yet">partly read</a>` : ""}<span class="small muted">${esc(ago(g.when))} · ${cnt(g.counts)}${recentKind ? "" : " · " + fmt(g.bytes)}</span></div>${albs}${tiles}
+    return `<div class="rgrp"><div class="rhead"><b>${esc(g.title)}</b><span class="chip">${g.how === "ripped" ? "ripped from CD" : "copied in"}</span>${g.vcd ? `<button class="small" data-vcd="${esc(g.vcd)}" title="The disc itself, kept as a list in burned order: its name and track list">Virtual CD</button>` : ""}${g.partial ? `<a class="chip warn" href="#/history/${esc(g.source)}" data-dhgo="${esc(g.source)}" title="Some tracks couldn't be read yet">partly read</a>` : ""}<span class="small muted">${esc(ago(g.when))} · ${cnt(g.counts)}${recentKind ? "" : " · " + fmt(g.bytes)}</span></div>${albs}${tiles}
       ${g.items.length >= 48 ? `<span class="small muted">Showing the first 48 photos and videos of ${num(total)} items.</span>` : ""}</div>`;
   }).join("");
   const n = recent.nsfw.files ? `<p class="small" style="color:#c9a3ff">Plus ${num(recent.nsfw.files)} NSFW item${recent.nsfw.files === 1 ? "" : "s"}${recent.nsfw.bytes ? " (" + fmt(recent.nsfw.bytes) + ")" : ""}, not shown here. They're in the NSFW tab.</p>` : "";
@@ -5649,6 +5669,7 @@ document.addEventListener("click", e => {
   const rm = e.target.closest("[data-rmore]"); if (rm) { const k = rm.dataset.rmore; recentOpen.has(k) ? recentOpen.delete(k) : recentOpen.add(k); return renderRecent(); }
   const t = e.target.closest("[data-rlb]"); if (t) { const [gi, i] = t.dataset.rlb.split(":").map(Number); return openLightbox(window._recent[gi].items, i); }
   const a = e.target.closest("[data-ralb]"); if (a) return openAlbum(a.dataset.ralb);
+  if (e.target.closest("[data-runk]")) { e.preventDefault(); if ($("#vcdSheet").open) $("#vcdSheet").close(); libTab = "music"; libShelf = "unknown"; libNeed = ""; location.hash = "#/library"; if (curPage === "library") loadLibrary(); }
 });
 // ---------- Library · Photos & home videos ----------
 let gal = { year: "", month: "", ext: "", sort: "new" }, galRows = [], galNext = 0, galRes = null, galSeq = 0, galKind = "";
@@ -6709,6 +6730,7 @@ async function dlTick(id, live) {
   $("#discLive").hidden = false;
   $("#dlId").textContent = `${id}${live ? " · live" : " · last disc"}`;
   $("#dlHist").href = "#/history/" + id; $("#dlHist").dataset.dhgo = id;
+  { const vx = (state.discs || []).find(y => y.id === id); $("#dlVcd").hidden = !(vx && vx.vcd); if (vx && vx.vcd) { $("#dlVcd").dataset.vcd = id; $("#dlVcd").textContent = `Virtual CD “${vx.vcd.name}” →`; } }
   dlRender(fresh);
   if (fresh || now - dl.trailAt > 15000) { dl.trailAt = now;
     try { const a = await get(`/api/audit?source=${encodeURIComponent(id)}&limit=40`);
@@ -7204,7 +7226,7 @@ function dhKind(x) {
   if (x.state === "error") return "failed";
   return x.state === "review" ? "retry" : "done";
 }
-function dhTitle(x) { return x.nsfw ? "NSFW disc" : x.album || (x.volume && !/^(Audio CD|untitled)$/i.test(x.volume) ? x.volume : (x.kind || "disc").replace("-", " ")); }
+function dhTitle(x) { return x.nsfw ? "NSFW disc" : x.vcd ? "Mix CD · " + x.vcd.name : x.album || (x.volume && !/^(Audio CD|untitled)$/i.test(x.volume) ? x.volume : (x.kind || "disc").replace("-", " ")); }
 function dhChip(x, st) {
   const k = dhKind(x);
   if (k === "live") return `<span class="chip live">${st && st.disc === x.id && st.tracks ? `ripping ${st.track || 0}/${st.tracks}` : "working"}</span>`;
@@ -7236,7 +7258,7 @@ function renderHistory() {
   }
   const html = list.map(x => `<button class="dhrow ${x.id === dhSel ? "on" : ""}" data-dh="${esc(x.id)}">
     <span class="dhdisc">${!x.nsfw && x.kind === "audio-cd" && x.dest && !DH_NOCOVER.has(x.dest) ? `<img alt="" loading="lazy" src="/api/thumb?path=${encodeURIComponent(x.dest + "/cover.jpg")}" data-dhnc="${esc(x.dest)}" onerror="DH_NOCOVER.add(this.dataset.dhnc);this.remove()">` : ""}</span>
-    <span style="min-width:0"><b>${esc(dhTitle(x))}</b><span class="small muted">${esc(x.id)}${x.artist && !x.nsfw ? " · " + esc(x.artist) : x.kind ? " · " + esc(x.kind.replace("-", " ")) : ""}</span></span>${dhChip(x, st)}</button>`).join("") || `<p class="muted">No discs here.</p>`;
+    <span style="min-width:0"><b>${esc(dhTitle(x))}</b><span class="small muted">${esc(x.id)}${x.vcd && !x.nsfw ? " · " + esc(x.vcd.artist) : x.artist && !x.nsfw ? " · " + esc(x.artist) : x.kind ? " · " + esc(x.kind.replace("-", " ")) : ""}</span></span>${dhChip(x, st)}</button>`).join("") || `<p class="muted">No discs here.</p>`;
   if (html !== dhListHtml) { dhListHtml = html; $("#dhList").innerHTML = html; }     // the station refreshes every 5 s: only redraw what changed
   if (dhSel) dhDetail(dhSel);
 }
@@ -7251,8 +7273,8 @@ async function dhDetail(id) {
   const head = (bar, line) => `<section class="card" style="display:grid;grid-template-columns:${d.kind === "audio-cd" && r.cover ? "140px " : ""}minmax(0,1fr) auto;gap:20px;align-items:center">
     ${d.kind === "audio-cd" && r.cover ? `<img alt="Cover" src="/api/thumb?path=${encodeURIComponent(d.dest + "/cover.jpg")}" style="width:140px;height:140px;border-radius:12px;object-fit:cover">` : ""}
     <div style="display:flex;flex-direction:column;gap:8px;min-width:0"><div class="small muted">${esc(d.id)} · ${esc((d.kind || "").replace("-", " "))}${d.inserted ? " · " + when2(d.inserted) + (d.finished ? " – " + esc(String(d.finished).slice(11, 16)) : "") : ""}</div>
-      <h2 style="margin:0;font-size:24px">${d.nsfw ? "NSFW disc" : esc([d.artist, d.album].filter(Boolean).join(" · ") || dhTitle(x))}${d.year && !d.nsfw ? ` <span class="muted" style="font-weight:500">(${esc(d.year)})</span>` : ""}</h2>${bar}${line}</div>
-    <div style="display:flex;flex-direction:column;gap:8px">${d.dest && !d.nsfw ? (d.kind === "audio-cd" ? playBtn(d.dest, d.album) : "") + `<button class="small" data-reveal="${esc(d.dest)}">Show in Finder</button>` : ""}<span style="align-self:flex-end">${discMenu({ ...x, ...d, image: d.image || x.image }, { history: true, dhlog: !!r.log })}</span></div></section>`;
+      <h2 style="margin:0;font-size:24px">${d.nsfw ? "NSFW disc" : x.vcd ? "Mix CD · " + esc(x.vcd.name) : esc([d.artist, d.album].filter(Boolean).join(" · ") || dhTitle(x))}${d.year && !d.nsfw && !x.vcd ? ` <span class="muted" style="font-weight:500">(${esc(d.year)})</span>` : ""}</h2>${bar}${line}</div>
+    <div style="display:flex;flex-direction:column;gap:8px">${x.vcd ? `<button class="small primary" data-vcd="${esc(d.id)}">Virtual CD</button>` : ""}${d.dest && !d.nsfw ? (d.kind === "audio-cd" && !x.vcd ? playBtn(d.dest, d.album) : "") + `<button class="small" data-reveal="${esc(d.dest)}">Show in Finder</button>` : ""}<span style="align-self:flex-end">${discMenu({ ...x, ...d, image: d.image || x.image }, { history: true, dhlog: !!r.log })}</span></div></section>`;
   let body = "";
   if (d.kind === "audio-cd" && r.tracks) {
     const live = st.running && st.disc === d.id && st.track;
@@ -8121,9 +8143,9 @@ async function openVcd(id) {
   try { vcdCur = await get("/api/virtualcds?id=" + encodeURIComponent(id)); } catch (e) { return alert(e.message); }
   const d = vcdCur;
   $("#vcdTitle").textContent = d.title;
-  $("#vcdSub").textContent = `${d.artist} · ${d.id} · ${d.tracks.length} songs from ${d.albums} album${d.albums === 1 ? "" : "s"}${d.floating ? `, ${d.floating} floating` : ""}`;
+  $("#vcdSub").textContent = `${d.artist} · ${d.id} · ${d.tracks.length} songs from ${d.albums} album${d.albums === 1 ? "" : "s"}${d.floating ? `, ${d.floating} in Unknown album` : ""}${d.year ? " · " + d.year : ""}`;
   $("#vcdBody").innerHTML = `<p class="small muted" style="margin:0">A mix disc kept as it was burned. Each song lives once in the archive, under its own album (or in Unknown album); this is just the list, so nothing is duplicated.</p>
-    <div class="vcdl">${d.tracks.map(t => `<div class="tr${t.path ? "" : " gone"}"><span class="n">${t.n}</span><span class="tt"><b>${esc(t.title || "Track " + t.n)}</b><span class="small muted">${esc(t.artist || "Unknown")} · ${t.album ? `<a href="#/album/${encodeURIComponent(t.path ? t.path.split("/").slice(0, -1).join("/") : "")}">${esc(t.album)}${t.year ? " (" + esc(t.year) + ")" : ""}</a>` : "floating song"}${t.path ? "" : " · not in the archive now"}${t.found_again ? " · found again" : ""}</span></span>
+    <div class="vcdl">${d.tracks.map(t => `<div class="tr${t.path ? "" : " gone"}"><span class="n">${t.n}</span><span class="tt"><b>${esc(t.title || "Track " + t.n)}</b><span class="small muted">${esc(t.artist || "Unknown")} · ${t.album ? `<a href="#/album/${encodeURIComponent(t.path ? t.path.split("/").slice(0, -1).join("/") : "")}">${esc(t.album)}${t.year ? " (" + esc(t.year) + ")" : ""}</a>` : `<a href="#/floating" data-runk="1">Unknown album</a>`}${t.path ? "" : " · not in the archive now"}${t.found_again ? " · found again" : ""}</span></span>
       ${t.path ? `<button class="small" data-vcdplay="${t.n}" aria-label="Play ${esc(t.title || "")}">Play</button>` : "<span></span>"}</div>`).join("")}</div>
     <div class="small"><span class="muted">For other players: a folder of links with a playlist</span>${vPath(d.folder)}</div>`;
   $("#vcdPlay").disabled = !d.have;
@@ -8138,8 +8160,25 @@ async function vcdPlayFrom(n) {
 $("#vcdClose").onclick = () => $("#vcdSheet").close();
 $("#vcdPlay").onclick = () => vcdPlayFrom(-1);
 $("#vcdLinks").onclick = async () => { try { const r = await post("/api/virtualcds", { id: vcdCur.id }); toast("Folder refreshed"); openVcd(vcdCur.id); } catch (e) { alert(e.message); } };
-$("#vcdRename").onclick = async () => { const nm = await askText("Name for this virtual CD", vcdCur.title); if (!nm || nm.trim() === vcdCur.title) return;
-  try { await post("/api/virtualcds", { id: vcdCur.id, action: "rename", name: nm.trim() }); toast("Renamed"); openVcd(vcdCur.id); lib = null; if (curPage === "library") loadLibrary(); } catch (e) { alert(e.message); } };
+$("#vcdRename").onclick = () => {          // the mix's own name, who it's by (Various Artists, or who made it) and year
+  const d = vcdCur, f = $("#vcdEdit");
+  if (f) { f.remove(); return; }
+  $("#vcdBody").insertAdjacentHTML("afterbegin", `<form id="vcdEdit" class="vcdedit" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 90px auto;gap:8px;align-items:end;margin-bottom:12px">
+    <label class="small" style="display:flex;flex-direction:column;gap:4px">Mix name<input id="vcdEN" value="${esc(d.title)}" required maxlength="120"></label>
+    <label class="small" style="display:flex;flex-direction:column;gap:4px">By<input id="vcdEA" value="${esc(d.artist)}" placeholder="Various Artists" maxlength="120"></label>
+    <label class="small" style="display:flex;flex-direction:column;gap:4px">Year<input id="vcdEY" value="${esc(d.year || "")}" inputmode="numeric" maxlength="4"></label>
+    <span style="display:flex;gap:6px"><button type="button" class="small" id="vcdECancel">Cancel</button><button class="small primary">Save</button></span></form>`);
+  $("#vcdEN").focus(); $("#vcdEN").select();
+  $("#vcdECancel").onclick = () => $("#vcdEdit").remove();
+  $("#vcdEdit").onsubmit = async ev => { ev.preventDefault();
+    const name = $("#vcdEN").value.trim(), artist = $("#vcdEA").value.trim(), year = $("#vcdEY").value.trim();
+    if (!name) return;
+    if (name === d.title && (artist || "Various Artists") === d.artist && year === (d.year || "")) return $("#vcdEdit").remove();
+    try { const r = await post("/api/virtualcds", { id: d.id, action: "edit", name, artist, year });
+      toastUndo(`${d.id} is now “${r.virtual.title}”. Only the disc's name changed; no song moved.`, [r.decision]);
+      openVcd(d.id); lib = null; recent = null; ovAdd = null; refresh();
+      if (curPage === "library" || LIB_ALIAS[curPage]) libTab === "recent" ? renderRecent() : loadLibrary(); } catch (e) { alert(e.message); } };
+};
 document.addEventListener("click", e => {
   const p = e.target.closest("[data-vcdplay]"); if (p) return vcdPlayFrom(+p.dataset.vcdplay);
   const v = e.target.closest("[data-vcd]"); if (v) { e.preventDefault(); return openVcd(v.dataset.vcd); }
