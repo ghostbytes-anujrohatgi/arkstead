@@ -643,7 +643,13 @@ async function addMenu() {
   openPop($("#bAdd"), `<div class="lab">Pick a microphone</div><div class="note">Looking for microphones…</div>`);
   let list;
   try { list = await ark.mic.list(); }
-  catch (e) { if (popFor === $("#bAdd")) openPop((reopen(), $("#bAdd")), `<div class="lab">Microphones</div><div class="note">${esc(e.message)}</div>`); return; }
+  catch (e) {
+    if (popFor !== $("#bAdd")) return;
+    const ok = ark.needsApproval(e);         // not approved yet: offer it right here (only the owner can)
+    openPop((reopen(), $("#bAdd")), `<div class="lab">Microphones</div><div class="note">${esc(ok ? "Karaoke needs your OK to listen to microphones." : e.message)}</div>${ok ? `<button class="it" data-ok="1">Approve…<span class="r">›</span></button>` : ""}`,
+      p => p.onclick = ev => { if (!ev.target.closest("[data-ok]")) return; closePop(); ark.askApproval("mic").then(r => r && r.approved ? addMenu() : r && r.message && r.message !== "Not approved." && ark.toast(r.message)).catch(er => ark.toast(er.message)); });
+    return;
+  }
   if (popFor !== $("#bAdd")) return;
   const kind = k => ({ usb: "USB", bluetooth: "Bluetooth", builtin: "Built-in" }[k] || "");
   const html = singers.length >= MAX_SINGERS ? `<div class="note">That's ${MAX_SINGERS} singers, as many as fit.</div>`

@@ -29,8 +29,9 @@ FRAMES_JS = os.path.join(HERE, "tvframes.js")
 PAIRS = os.path.join(SYSTEM, "tv-pairings.json")
 FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
 W, H, STEP, SEG = 1280, 720, 0.2, 4         # picture size, wipe step (s), HLS segment length (s)
-SETUP = ("Apple TV and Google Cast need pyatv and pychromecast in Arkstead's data folder: python3 -m venv \"%s\" then "
-         "\"%s\" -m pip install pyatv \"srptools<2\" pychromecast" % (os.path.join(SYSTEM, "speakers-env"), ENV_PY))
+# Never a command for people to type: the owner sets the parts up with one button (helperenv.py); docs/TV.md has the by-hand way.
+SETUP = "Apple TV and Google Cast need a few free parts set up on this Mac first: the owner can do it with Set up AirPlay & Cast."
+LOOK_AGAIN = "Couldn't finish looking for TVs. Look again."
 
 _lock = threading.RLock()
 S = {"s": None}                             # the one TV session: see start()
@@ -47,7 +48,8 @@ class _Helper:
 
     def _up(self):
         if self.p and self.p.poll() is None: return
-        if not os.path.exists(ENV_PY): raise RuntimeError(SETUP)
+        import helperenv
+        if not helperenv.status()["pyatv"]: raise RuntimeError(SETUP)
         env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": os.environ.get("HOME", "/tmp"), "LANG": "en_US.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
         self.p = subprocess.Popen([ENV_PY, "-I", HELPER], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                   env=env, start_new_session=True, text=True, bufsize=1)
@@ -73,7 +75,7 @@ class _Helper:
         try:
             if not ev.wait(timeout): raise TimeoutError("the TV didn't answer")
         finally: self.wait.pop(n, None)
-        if box.get("error"): raise RuntimeError(box["error"])
+        if box.get("error"): raise RuntimeError(_plain_err(box["error"]))
         return box
 
     def stop(self):
@@ -83,6 +85,14 @@ class _Helper:
 
 
 HELP = _Helper()
+
+
+def _plain_err(msg):
+    """The helper's error without a Python class name in front ("TimeoutError: " alone says nothing to people)."""
+    m = re.match(r"^\s*[A-Za-z_.]*(?:Error|Exception|Timeout|Exit)\w*:\s*(.*)$", str(msg or ""), re.S)
+    if not m: return str(msg or "") or "The TV didn't answer. Try again."
+    rest = m.group(1).strip()
+    return rest if rest and len(rest) > 3 else "The TV didn't answer in time. Try again."
 
 
 def _pairs():
@@ -205,19 +215,47 @@ def dlna_status(tg):
 
 
 # ---------------------------------------------------------------- finding screens
+def _note(n):
+    """A helper's note in everyday words, or None when it needs no words of its own (never an exception's class name)."""
+    if isinstance(n, dict):
+        part, typ, msg = n.get("part"), str(n.get("type") or ""), str(n.get("msg") or "")
+    else:
+        part, typ, msg = "", "", str(n or "")
+    if "pychromecast" in msg or (part == "cast" and typ in ("ModuleNotFoundError", "ImportError")): return None     # shown as "set up" instead
+    if part == "cast": return "Couldn't finish looking for Google Cast screens. Look again."
+    if part == "airplay": return "Couldn't finish looking for Apple TVs. Look again."
+    if msg == SETUP: return None
+    return LOOK_AGAIN
+
+
 def screens(fresh=False, own_ips=()):
-    """Every screen on the home network that can show the karaoke video, from every protocol at once (cached 30 s)."""
+    """Every screen on the home network that can show the karaoke video, from every protocol at once (cached 30 s).
+    setup: "" | "missing" (no AirPlay & Cast parts on this Mac) | "no-cast" (Google Cast's part is missing).
+    A scan that found nothing and had trouble is tried once more: the helper's first scan, while it is still
+    loading pyatv and starting Cast discovery, often runs out of time."""
+    import helperenv
     with _lock:
-        if not fresh and _now() - _found["t"] < 30: return {"screens": _found["list"], "notes": _found["notes"]}
-    got, notes = [], []
-    box = {}
-    th = threading.Thread(target=lambda: box.update(d=dlna_scan()), daemon=True); th.start()
-    try:
-        r = HELP.ask(timeout=45, op="scan", secs=4)        # the first one also loads pyatv and starts Cast discovery
-        got += r.get("screens") or []; notes += r.get("notes") or []
-    except Exception as e: notes.append(str(e))
-    th.join(8)
-    got += box.get("d") or []
+        if not fresh and _now() - _found["t"] < 30: return {"screens": _found["list"], "notes": _found["notes"], "setup": _found.get("setup", "")}
+    hs = helperenv.status()
+    setup = hs["needed"]
+    got, raw = [], []
+    for attempt in (1, 2):
+        got, raw = [], []
+        box = {}
+        th = threading.Thread(target=lambda: box.update(d=dlna_scan()), daemon=True); th.start()
+        if hs["pyatv"]:
+            try:
+                r = HELP.ask(timeout=45, op="scan", secs=4)        # the first one also loads pyatv and starts Cast discovery
+                got += r.get("screens") or []; raw += r.get("notes") or []
+            except Exception as e: raw.append({"part": "", "type": type(e).__name__, "msg": str(e)})
+        th.join(8)
+        got += box.get("d") or []
+        if got or not raw or attempt == 2: break
+        if all(_note(n) is None for n in raw): break                 # only "set it up": looking again won't help
+    notes = []
+    for n in raw:
+        t = _note(n)
+        if t and t not in notes: notes.append(t)
     pairs = _pairs()
     seen, out = set(), []
     for g in got:
@@ -228,8 +266,8 @@ def screens(fresh=False, own_ips=()):
         if g["kind"] == "airplay": g["paired"] = g["id"] in pairs; g["needs_pair"] = g.get("pairing") == "Mandatory" and not g["paired"]
         out.append(g)
     out.sort(key=lambda g: ({"airplay": 0, "cast": 1, "dlna": 2}.get(g["kind"], 3), g["name"].lower()))
-    with _lock: _found.update(t=_now(), list=out, notes=notes)
-    return {"screens": out, "notes": notes}
+    with _lock: _found.update(t=_now(), list=out, notes=notes, setup=setup)
+    return {"screens": out, "notes": notes, "setup": setup}
 
 
 def _screen(kind, ident):

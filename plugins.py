@@ -43,6 +43,13 @@ PERMISSIONS = {
     "mic": "Listen to the microphones you pick, only while its page is open, to show and score singing (the sound isn't recorded or kept)",
     "speakers": "Send its sound to speakers on your home network (AirPlay), only while its page is open; Arkstead's server does the sending",
 }
+# The same, in a few words, for Needs you and the setup list ("Karaoke now asks to: show songs on a TV, …")
+PERM_SHORT = {
+    "index:read": "read the library", "play": "play songs", "tv": "show songs on a TV", "guests": "let guests queue songs from their phones",
+    "files:own": "keep its own files", "network": "reach the internet", "audio:record": "record from this Mac's inputs",
+    "publish": "ask to add what it made to the library", "mic": "listen to the microphones you pick", "speakers": "send sound to AirPlay speakers",
+}
+HELPER_PERMS = ("tv", "speakers")             # these need the AirPlay & Cast parts (helperenv.py)
 AUDIO_EXTS = (".flac", ".wav", ".aiff", ".aif", ".mp3", ".m4a")
 PUBLISH_TO = ("recordings", "mixes")          # the shelves plugins may link into (their folders come from the ruleset)
 
@@ -66,6 +73,7 @@ HOST = os.path.join(HERE, "plugin_host.py")
 _lock = threading.RLock()
 _procs = {}           # id -> Proc
 _errors = {}          # id -> what went wrong last (shown on the Plugins page)
+_last_change = {}     # id -> what was approved before the last on / off / approve (for undo)
 
 
 # ---------------------------------------------------------------- finding plugins
@@ -160,13 +168,25 @@ def listing():
         asked = list(m.get("permissions") or [])
         more = s == "on" and not set(asked) <= set(e.get("permissions") or [])
         p = _procs.get(pid)
-        out.append({"id": pid, "name": m.get("name") or pid, "version": str(m.get("version") or ""), "description": m.get("description") or "",
+        newp = [x for x in asked if more and x not in (e.get("permissions") or [])]
+        setup = {"approved": not more, "new": [PERM_SHORT.get(x, x) for x in newp], "helpers": None, "mic": "mic" in asked}
+        need_h = [x for x in asked if x in HELPER_PERMS]
+        if need_h:
+            hs = helper_status()
+            setup["helpers"] = {"for": need_h, "ready": hs["tv"] if "tv" in need_h else hs["speakers"], "needed": hs["needed"],
+                                "running": hs["job"]["state"] == "running", "step": hs["job"]["step"]}
+        out.append({"id": pid, "name": m.get("name") or pid, "setup": setup, "version": str(m.get("version") or ""), "description": m.get("description") or "",
                     "author": m.get("author") or "", "from": m["_from"], "status": s, "asks_more": more, "problem": m.get("_problem"),
                     "permissions": [{"id": x, "text": PERMISSIONS.get(x, x).replace("<id>", pid), "new": more and x not in (e.get("permissions") or [])} for x in asked],
                     "network": [str(h) for h in m.get("network") or []][:20],
                     "server": bool(m.get("server")), "running": bool(p and p.alive()), "sandboxed": bool(p and p.sandboxed),
                     "error": _errors.get(pid), "adds": _adds(m) if s == "on" else {}, "since": e.get("at"), "saved": _saved(pid)})
     return {"plugins": out, "folder": os.path.join(SYSTEM, "plugins"), "permissions": PERMISSIONS}
+
+
+def helper_status():
+    import helperenv
+    return helperenv.status()
 
 
 def _adds(m):
@@ -203,12 +223,30 @@ def set_on(pid, on):
                           "permissions": list(m.get("permissions") or [])}
         else: en.pop(pid, None)
         _save_state(st)
+    _last_change[pid] = was
     media.audit("plugin-" + ("approved" if on and was else "on" if on else "off"), plugin=pid, version=str(m.get("version") or ""),
                 permissions=list(m.get("permissions") or []) if on else [], by="owner (web UI)")
     stop(pid)
     if on:
         if "files:own" in (m.get("permissions") or []) or m.get("server"): os.makedirs(own_dir(pid), exist_ok=True)
         _start(m)
+    return listing()
+
+
+def put_back(pid, was):
+    """Undo of an on / off / approve: what was approved before comes back exactly (None: off)."""
+    import media
+    m = discover().get(pid)
+    if not m: raise ValueError("there's no plugin called %s any more" % pid)
+    with _lock:
+        st = _state(); en = st.setdefault("enabled", {})
+        if was: en[pid] = was
+        else: en.pop(pid, None)
+        _save_state(st)
+    media.audit("plugin-" + ("approved" if was else "off"), plugin=pid, version=str(m.get("version") or ""),
+                permissions=list((was or {}).get("permissions") or []), by="owner (undo)")
+    stop(pid)
+    if was and not m.get("_problem") and m["_from"] == "arkstead": _start(m)
     return listing()
 
 

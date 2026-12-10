@@ -45,7 +45,7 @@ def _ready(fid):
     """(ready, what to do if not)."""
     if fid == "speakers":
         import speakers
-        return (True, "") if speakers.ready() else (False, speakers.SETUP)
+        return (True, "") if speakers.ready() else (False, "It needs a few free parts set up on this Mac first (pyatv, from the internet).")
     return True, ""
 
 

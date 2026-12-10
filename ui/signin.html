@@ -29,6 +29,7 @@ button.go{flex:1;font:inherit;font-weight:600;padding:11px;border-radius:8px;bor
 button.back{font:inherit;padding:11px 14px;border-radius:8px;border:1.5px solid var(--line);background:none;color:var(--ink);cursor:pointer}
 .err{color:var(--bad);min-height:1.4em;margin:10px 0 0;font-size:14px}
 .note{font-size:13.5px}
+.ownernote{font-size:13.5px;opacity:.8;margin:14px 2px 0;line-height:1.45}
 .why{background:var(--panel);border:1.5px solid var(--bad);border-radius:10px;padding:10px 14px;margin:0 0 18px}
 </style>
 </head>
@@ -76,6 +77,7 @@ fetch("/api/signin").then(r => r.json()).then(d => {
   const items = d.people.map(p => `<button class="who" data-id="${p.id}" data-name="${esc(p.name)}"><span class="av">${esc(p.name.slice(0, 1).toUpperCase())}</span><span>${esc(p.name)}<small>Listener</small></span></button>`);
   if (d.owner) items.push(`<button class="who" data-owner="1"><span class="av">★</span><span>Owner<small>Everything, with the owner passphrase</small></span></button>`);
   $("#list").innerHTML = items.join("") || `<p>Nobody can sign in here yet. Ask the owner for a guest pass, or to add you in Arkstead's Settings › People.</p>`;
+  if (!d.owner) $("#list").insertAdjacentHTML("beforeend", `<p class="ownernote">Are you the owner? On the Mac, open Settings › People › Set owner passphrase, then come back and pick Owner.</p>`);
   $("#list").onclick = e => { const b = e.target.closest(".who"); if (!b) return; pick(b.dataset.owner ? { kind: "owner" } : { kind: "listener", id: +b.dataset.id, name: b.dataset.name }); };
   if (d.me) location.replace("/");
 }).catch(() => { $("#note").textContent = "Arkstead isn't answering. Try again in a moment."; });
