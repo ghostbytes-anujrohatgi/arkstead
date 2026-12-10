@@ -13419,7 +13419,7 @@ async function tvStart(p, frame, target) {
   const st = await tvPost({ action: "tv-start", target, path: it ? it.path : undefined });
   Object.assign(TVL, { on: true, kind: target.kind, pid: p.id, frame, path: it ? it.path : null, hold: 0, wasMuted: plEl().muted });
   plEl().muted = true;
-  if (target.kind === "phone") tvPhoneSheet(target.name);
+  if (target.kind === "phone") { tvPhoneSheet(target.name); tvPhoneLoad(st); }     // wait here for the video, then give the page its source
   clearInterval(TVL.timer); TVL.timer = setInterval(tvFollow, 1000);
   tvEmit(st);
   if (target.kind === "browser" && it && !plEl().paused) tvPost({ action: "tv-control", do: "play" }).catch(() => {});
@@ -13486,6 +13486,7 @@ function tvPhoneLoad(st) {
     get("/api/party?tv=1").then(r => {
       const s = r.state || {}; if (!s.on || s.n !== st.n) return;
       if (!s.ready) { setTimeout(go, 700); return; }
+      tvEmit(s);                                   // the plugin's banner moves on from "Getting the video ready…"
       let tv = TVL.video;
       if (!tv) {
         tv = TVL.video = document.createElement("video");
