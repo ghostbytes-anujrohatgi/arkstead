@@ -2153,6 +2153,33 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
 @keyframes plSheetIn{from{transform:translateY(40%);opacity:0}}
 @media (prefers-reduced-motion:reduce){#player.sheet{animation:none}}
 </style>
+<style id="people-v1">
+/* Listeners and guests (Settings › People): a smaller app with only listening places. The server refuses the rest anyway. */
+html.people .side .hub:not([data-hub=home]):not([data-hub=library]),html.people .side .hsub:not([data-hubsub=home]):not([data-hubsub=library]),
+html.people .side .hsub a:not([data-route=overview]):not([data-route=search]):not([data-route=library]):not([data-route=songs]):not([data-route=artists]):not([data-route=played]),
+html[data-role=guest] .side .hsub a[data-route=played],
+html.people #gotoBtn,html.people #abGo,html.people .side .foot,html.people #jobPill,html.people #actPill,html.people #devPill,html.people #deck,html.people .nsfwt,html.people #abBell,
+html.people #pageActs,html.people #rvBadge,html.people #abPlCass,html.people .pp-own,
+html.people [data-finder],html.people [data-ocfind],html.people #libMore,html.people #libUnidBar,
+html.people #sType,html.people #sRules,html.people #sSaveView,html.people #sNotYet,html.people #sCass,html.people #sIdx,html.people #sHint,html.people #sPick,html.people #sSel,html.people #sFit,
+html.people label:has(>#sFav),html.people label:has(>#sMarkDis),html.people label:has(>#sMarkTired),html.people label:has(>#sNsfw),
+html.people [data-page=search] input[type=checkbox],html.people [data-page=search] th:first-child,html.people [data-page=search] td:first-child:has(input[type=checkbox]),
+html.people #libNsfw,html.people #alShare,html.people #alFinder,html.people #alIdent,html.people #alTrash,html.people [data-alqc],html.people #alCover,html.people #alGhost,html.people [data-share],html.people #plShare,html.people [data-ghfind]{display:none!important}
+html[data-role=guest] .markb,html[data-role=guest] .favb,html[data-role=guest] #psFavWrap{display:none!important}
+.phome{display:flex;flex-direction:column;gap:18px}
+.phhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.phhead h2{margin:0;font-size:22px}
+.phsongs{display:flex;flex-direction:column}
+.phsong{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 2px;color:inherit;font:inherit;cursor:pointer;border-radius:0}
+.phsong:hover{background:var(--sunk)}
+.phsong b{font-weight:600}.phsong small{color:var(--muted);display:block}
+.pecard .perow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--line)}
+.pecard .perow .pename{flex:1;min-width:160px}
+.pecard .perow .pename small{display:block;color:var(--muted)}
+.peqr{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.peqr svg{width:200px;height:200px;background:#fff;border-radius:8px;padding:8px;flex:none}
+.peqr .mono{word-break:break-all}
+</style>
 </head>
 <body>
 <nav class="side" aria-label="Sections">
@@ -2444,6 +2471,17 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
     </div>
     <p class="small muted" style="margin:12px 0 0">Your phone and each computer can have their own look. The accent is adjusted, if needed, so text in it stays easy to read on the chosen theme.</p>
   </section>
+  <section class="card span12 pecard" data-page="settings" id="peCard">
+    <div class="row"><h2 style="margin:0">People</h2><span id="peBadge"></span></div>
+    <p class="small muted" style="margin:6px 0 12px">Who may open Arkstead from another device on your network, and as whom. <b>Listeners</b> sign in with their name and a PIN and keep their own likes, dislikes and plays. <b>Guests</b> get a pass (a QR code or a link) that runs out. Neither can change the archive, and private items stay hidden unless you allow them for a listener. On this Mac nothing changes. Every change here is in the Audit log and can be undone.</p>
+    <div id="peOwner"></div>
+    <h3 style="margin:14px 0 4px">Listeners</h3><div id="peList"></div>
+    <div class="row" style="margin-top:8px"><button class="small" id="peAdd">Add a listener…</button></div>
+    <h3 style="margin:16px 0 4px">Guest passes</h3><div id="pePasses"></div>
+    <div class="row" style="margin-top:8px;gap:8px"><details class="kmenu kmtext"><summary>Make a guest pass ▾</summary><div class="kpop" role="menu"><button data-pepass="tonight">Tonight (until 4 am)</button><button data-pepass="weekend">This weekend (until Monday)</button><button data-pepass="week">A week</button></div></details></div>
+    <div id="peQr" style="margin-top:12px" hidden></div>
+    <h3 style="margin:16px 0 4px">Signed in lately</h3><div id="peNow" class="small"></div>
+  </section>
   <section class="card span12" data-page="settings" id="netCard">
     <div class="row"><h2 style="margin:0">Local network access</h2><span id="netBadge"></span></div>
     <p class="small muted" style="margin:6px 0 12px">Open Arkstead from your phone or another computer on the same Wi-Fi — play music, browse the library and watch videos. It stays off the internet: only devices on your own network can reach it.</p>
@@ -2453,7 +2491,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
         <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><label class="small muted" for="netPort">Port</label><input id="netPort" type="number" min="1024" max="65535" style="width:100px"><button class="small" id="netSave">Save</button><span class="small muted" id="netPortHelp"></span></div>
         <div id="netErr" class="small" style="color:var(--bad,#e5484d);margin-top:8px"></div>
         <div id="netUrls" style="margin-top:12px"></div>
-        <p class="small" style="margin:12px 0 0;color:var(--warn,#f2b544)">No password yet: anyone on this Wi-Fi who knows the address can open Arkstead, including private items. Turn it off on networks you don't trust.</p>
+        <p class="small muted" style="margin:12px 0 0" id="netPeople">Every other device signs in first: you with the owner passphrase, listeners with their PIN, guests with a pass (Settings › People). Private items never reach guests.</p>
       </div>
       <div id="netQr" class="netqr"></div>
     </div>
@@ -2700,6 +2738,15 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
     <div class="hsec"><div class="hh"><h2>Recent activity</h2><a href="#/audit">Open audit log</a></div><div id="ovRecent" class="small"></div></div>
   </section>
 
+
+  <!-- ======== Home for listeners and guests ======== -->
+  <section class="span12 phome" data-page="phome" hidden>
+    <div class="phhead"><h2 id="phHi">Welcome</h2><span style="flex:1"></span><button class="small" id="phOut">Sign out</button></div>
+    <p class="small muted" id="phNote" style="margin:-8px 0 0"></p>
+    <div class="hsec"><div class="hh"><h2>Albums</h2><a href="#/library">All albums</a></div><div class="hadded" id="phAlbums"><p class="muted small">Loading…</p></div></div>
+    <div class="hsec" id="phPlayedSec" hidden><div class="hh"><h2>You played lately</h2><a href="#/played">Listening</a></div><div class="phsongs" id="phPlayed"></div></div>
+    <div class="hsec" id="phLikedSec" hidden><div class="hh"><h2>Songs you like</h2></div><div class="phsongs" id="phLiked"></div></div>
+  </section>
 
   <!-- ======== Artists / Movies / Tags (step 3b) ======== -->
   <section class="span12 lpage" data-page="played">
@@ -3515,13 +3562,21 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Who is using this page: the owner (on the Mac, or signed in elsewhere), a listener or a guest (Settings › People).
+const ME = window.ARK_ME || { role: "owner", local: true, name: "Owner" };
+const PEOPLE = ME.role !== "owner";
+const PEOPLE_PAGES = new Set(["overview", "search", "library", "songs", "artists", "album"].concat(ME.role === "listener" ? ["played"] : []));
+document.documentElement.dataset.role = ME.role; if (PEOPLE) document.documentElement.classList.add("people");
 const fmt = n => { n = +n || 0; const u = ["B","KB","MB","GB","TB"]; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + " " + u[i]; };
 const num = n => (+n || 0).toLocaleString();
 let state = { overview: null, source: localStorage.getItem("src") || "", offset: 0, rows: [] };
 try { $("#hidensfw").checked = localStorage.getItem("hidensfw") === "1"; } catch (e) {}
 const showNsfw = () => !$("#hidensfw").checked;
 
-async function get(path) { const r = await fetch(path); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; }
+// Listeners and guests: only the listening routes are asked for (the server refuses the rest; this just keeps it quiet)
+const PEOPLE_GET = new RegExp("^/api/(me|layout|ui-version|search|library|album|playlist|lyrics(?!\\?status)|marks|favorites|plays" + ((ME.plugins || []).length ? "|plugins" : "") + "|player-eq)(?![\\w-])");
+const PEOPLE_POST = ME.role === "listener" ? /^\/api\/(marks|favorite|plays|plugins)$/ : /^\/api\/plays$/;
+async function get(path) { if (PEOPLE && !PEOPLE_GET.test(path)) throw new Error("That part of Arkstead is for the owner."); const r = await fetch(path); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; }
 // ---------- Long jobs: shown in the top bar from every page. "lane" = what they touch: two jobs in one lane wait for each other.
 // server: true runs on the Mac by itself (you can close the tab); otherwise it runs from this page (switch pages freely, keep Arkstead open).
 const JOBS = new Map(); let jobSeq = 0;
@@ -3572,6 +3627,7 @@ function busyLabel(path, btn) {
   return t && t.length < 50 ? `${t}… still working` : "Working on it…";
 }
 async function post(path, body, opts) {
+  if (PEOPLE && !PEOPLE_POST.test(path)) throw new Error(ME.role === "guest" ? "Guests can listen, but can't change anything." : "That part of Arkstead is for the owner.");
   const btn = (opts && opts.btn) || (lastBtn && document.contains(lastBtn) ? lastBtn : null); lastBtn = null;
   const quiet = opts && opts.quiet, label = (opts && opts.label) || busyLabel(path, btn);
   let shown = false;
@@ -3790,7 +3846,7 @@ $("#discNeedOnly").onchange = () => refresh();
 
 let refreshing = false;
 async function refresh() {
-  if (refreshing || document.hidden) return;   // never stack requests; idle when tab not visible
+  if (PEOPLE || refreshing || document.hidden) return;   // listeners and guests: none of the archive's status   // never stack requests; idle when tab not visible
   refreshing = true;
   try {
     const [o, jobs, discs] = await Promise.all([get("/api/overview"), get("/api/jobs"), get("/api/discs")]);
@@ -4518,26 +4574,27 @@ const shFill = () => document.querySelectorAll("[data-shf]").forEach(el => { el.
 get("/api/layout").then(l => { const was = JSON.stringify(LAYOUT); LAYOUT = l; shFill(); if (JSON.stringify(l) !== was) route(); }).catch(() => {});
 function route() {
   const p = (location.hash.match(/^#\/(\w+)/) || [])[1];
-  curPage = PAGE[p] ? p : "disc";
+  curPage = PAGE[p] ? p : PEOPLE ? "overview" : "disc";
   if (curPage === "private" && !showNsfw()) curPage = "library";
+  if (PEOPLE && !PEOPLE_PAGES.has(curPage)) curPage = "overview";
   const la = LIB_ALIAS[curPage];
   if (la) { libTab = la.tab; if (la.shelf !== undefined) { libShelf = la.shelf; libNeed = ""; }
   }
   document.querySelectorAll("details.kmenu[open]").forEach(d => d.open = false);
   if ($("#logSheet").open) $("#logSheet").close();
   closePlanSheet();
-  const secPage = LIB_ALIAS[curPage] ? "library" : curPage;
+  const secPage = LIB_ALIAS[curPage] ? "library" : PEOPLE && curPage === "overview" ? "phome" : curPage;
   document.querySelectorAll("[data-page]").forEach(el => el.hidden = el.dataset.page !== secPage);
   document.querySelectorAll(".side a[data-route]").forEach(a => a.classList.toggle("on", a.dataset.route === curPage));
   shellRoute();
   $("#pageTitle").textContent = PAGE[curPage][0];
-  $("#pageDesc").textContent = PAGE[curPage][1];
+  $("#pageDesc").textContent = PEOPLE && curPage === "overview" ? "Browse, search and play the music library." : PAGE[curPage][1];
   $("#pageDesc").hidden = true; $("#pageInfo").hidden = !PAGE[curPage][1]; $("#pageInfo").setAttribute("aria-expanded", "false");
-  $("#sub").hidden = !["overview", "sources"].includes(curPage);
+  $("#sub").hidden = PEOPLE || !["overview", "sources"].includes(curPage);
   const acts = PAGE_ACTS[curPage]; $("#pageActs").hidden = !acts; $("#pageActs").innerHTML = acts ? acts() : "";   // the archive stats line lives on Home, not on every page
   galPickOff();
   document.title = PAGE[curPage][0] + " · Arkstead";
-  ({ overview: loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, artists: loadArtists, played: loadPlayed, movies: loadMovies, tags: loadTagsPage, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: () => { loadFp(); loadLyricsCard(); loadRgCard(); }, rebuy: loadRebuy,
+  ({ overview: PEOPLE ? loadPHome : loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, artists: loadArtists, played: loadPlayed, movies: loadMovies, tags: loadTagsPage, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: () => { loadFp(); loadLyricsCard(); loadRgCard(); }, rebuy: loadRebuy,
      history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, decisions: loadDecisions, trash: loadTrash, check: loadCheck, plugins: loadPlugins, recorder: () => loadRecorder(), sources: () => state.overview && renderDest(state.overview) }[curPage] || PLUG_PAGES[curPage] || (() => {}))();
   try { plDockApply(); } catch (e) {}
   try { if (curPage !== "recorder") rcLeave(); } catch (e) {}
@@ -4552,8 +4609,8 @@ function route() {
 window.addEventListener("hashchange", route);
 window.addEventListener("hashchange", () => ["#alDlg", "#ghDlg", "#tdDlg"].forEach(id => { const d = $(id); if (d && d.open && !(id === "#tdDlg" && tdJob)) d.close(); }));   // a pop-over never stays over another page
 // ---------------- app shell: 5 places, tabs, pop-over peek, Go to… (⌘K)
-const HUBS = [...document.querySelectorAll(".side .hub")].map(h => ({ id: h.dataset.hub, name: h.querySelector("span").textContent, el: h,
-  pages: [...document.querySelectorAll(`.side [data-hubsub="${h.dataset.hub}"] a`)].map(a => ({ r: a.dataset.route, t: a.textContent.trim(), svg: a.querySelector("svg")?.outerHTML || "" })) }));
+const HUBS = [...document.querySelectorAll(".side .hub")].filter(h => !PEOPLE || ["home", "library"].includes(h.dataset.hub)).map(h => ({ id: h.dataset.hub, name: h.querySelector("span").textContent, el: h,
+  pages: [...document.querySelectorAll(`.side [data-hubsub="${h.dataset.hub}"] a`)].filter(a => !PEOPLE || PEOPLE_PAGES.has(a.dataset.route)).map(a => ({ r: a.dataset.route, t: a.textContent.trim(), svg: a.querySelector("svg")?.outerHTML || "" })) }));
 const hubOf = r => HUBS.find(h => h.pages.some(p => p.r === r));
 const sideMini = () => document.documentElement.classList.contains("sb-min") || (innerWidth <= 1024 && !document.documentElement.classList.contains("sb-max"));
 function shellRoute() {
@@ -4886,6 +4943,36 @@ document.addEventListener("click", e => {
   const k = e.target.closest("[data-ovk]"); if (k) { ovKind = k.dataset.ovk; $("#ovAddK").querySelectorAll("button").forEach(b => b.classList.toggle("on", b === k)); return loadHomeAdded(); }
   if (e.target.closest("[data-ovrecent],#ovAddAll")) { libTab = "recent"; }
   if (e.target.closest("[data-ovfloat]")) { libTab = "music"; libShelf = "unknown"; libNeed = ""; }
+});
+// ---------- Home for listeners and guests (Settings › People): their albums, plays and likes; no archive status
+async function loadPHome() {
+  const g = new Date().getHours(), hi = g < 5 ? "Good evening" : g < 12 ? "Good morning" : g < 18 ? "Good afternoon" : "Good evening";
+  $("#phHi").textContent = `${hi}, ${ME.name}`;
+  const ends = ME.expires && ME.role === "guest" ? new Date(ME.expires) : null;
+  $("#phNote").textContent = ME.role === "guest" ? `Guest pass${ends ? " · works until " + ends.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : ""} · you can listen; nothing you do changes the library.`
+    : "Your likes, dislikes and plays are your own.";
+  $("#phOut").hidden = !!ME.local;
+  let L; try { L = await get("/api/library"); lib = L; } catch (e) { $("#phAlbums").innerHTML = `<p class="muted small">${esc(e.message)}</p>`; return; }
+  const al = L.albums.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 12);
+  $("#phAlbums").innerHTML = al.map(a => `<button class="hadd" data-ralb="${esc(a.path)}" title="Open album"><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<i>${esc((a.album || "?").slice(0, 2))}</i>`}<em>♪ Album</em></span><b>${esc(a.album || "Untitled")}</b><small>${esc(a.artist || "")}${a.year ? " · " + esc(a.year) : ""}</small></button>`).join("")
+    || `<p class="muted small" style="margin:0">No albums yet.</p>`;
+  const song = x => `<button class="phsong" data-phplay="${esc(x.path)}"><span style="flex:1;min-width:0"><b>${esc(x.title || x.name || x.path.split("/").pop())}</b><small>${esc([x.artist, x.album].filter(Boolean).join(" — "))}</small></span><span class="small muted">${x.n ? x.n + "×" : ""}</span></button>`;
+  if (ME.role !== "listener") return;
+  get("/api/plays?v=2").then(p => { $("#phPlayedSec").hidden = !p.recent.length; $("#phPlayed").innerHTML = p.recent.slice(0, 8).map(song).join(""); }).catch(() => {});
+  get("/api/favorites").then(async f => {
+    $("#phLikedSec").hidden = !f.paths.length; if (!f.paths.length) return;
+    const q = encodeURIComponent(JSON.stringify({ group: "track" }));
+    let info = {}; try { const r = await get(`/api/search?p=${q}&limit=500`); r.rows.forEach(x => info[x.path] = x); } catch (e) {}
+    $("#phLiked").innerHTML = f.paths.slice(0, 20).map(p => song(Object.assign({ path: p }, info[p] || {}, { n: 0 }))).join("");
+  }).catch(() => {});
+}
+document.addEventListener("click", async e => {
+  if (e.target.closest("#phOut")) {
+    if (!await ask(`Sign out of Arkstead on this device?\n\n${ME.role === "guest" ? "Open the pass link again to come back while it still works." : "Sign in again with your PIN to come back."}`, { ok: "Sign out" })) return;
+    await fetch("/api/signin", { method: "POST", headers: { "Content-Type": "application/json", "X-Archive": "1" }, body: JSON.stringify({ action: "signout" }) }).catch(() => {});
+    location.replace("/"); return;
+  }
+  const s = e.target.closest("[data-phplay]"); if (s) playPath(s.dataset.phplay, true);
 });
 // ---------- Library ----------
 let lib = null, libTab = "music", libShelf = "", libNeed = "";   // libShelf = where (All, My CDs, MP3…); libNeed = a "needs attention" filter on top of it
@@ -5239,6 +5326,105 @@ function adDest(key, def) {
   }
   $(`#adQ_${key}`).innerHTML = [...ad.volumes.filter(v => !ad.data.startsWith(v.path + "/") || key === "rs"), ...ad.places].map(v => `<button class="chip" data-adpick="adP_${key}" data-path="${esc(v.path)}">${esc(v.name)}${v.free != null ? " · " + fmt(v.free) + " free" : ""}</button>`).join("");
 }
+// ---------- Settings › People: owner passphrase, listeners (PIN), guest passes (QR + link). Each change asks first,
+// is logged (Audit log, Decisions) and comes with Undo.
+let peData = null, pePlugins = [];
+const peWhen = t => { if (!t) return ""; const d = new Date(t); return isNaN(d) ? t : d.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); };
+async function loadPeople() {
+  try { peData = await get("/api/people"); } catch (e) { $("#peOwner").textContent = e.message; return; }
+  try { pePlugins = ((await get("/api/plugins")).plugins || []).filter(p => p.status === "on"); } catch (e) { pePlugins = []; }
+  const d = peData;
+  $("#peBadge").innerHTML = d.owner_set ? `<span class="chip ok">owner sign-in set</span>` : `<span class="chip warn">no owner sign-in yet</span>`;
+  $("#peOwner").innerHTML = `<div class="perow"><div class="pename"><b>You (owner)</b><small>${d.owner_set ? "Your other devices sign in with the owner passphrase." : "Set an owner passphrase before letting other devices in: it's how you sign in from your phone, and network access needs it."}</small></div>
+    <button class="small" data-peowner="1">${d.owner_set ? "Change passphrase…" : "Set owner passphrase…"}</button>${ME.local ? "" : `<button class="small" data-peout="1">Sign out on this device</button>`}</div>`;
+  $("#peList").innerHTML = d.listeners.map(p => `<div class="perow"><div class="pename"><b>${esc(p.name)}</b><small>${p.allow_private ? "May see private items" : "Private items hidden"}${p.plugins.length ? " · plugins: " + esc(p.plugins.join(", ")) : ""}${p.seen ? " · last here " + esc(peWhen(p.seen)) : " · not signed in yet"}</small></div>
+    <details class="kmenu"><summary aria-label="More for ${esc(p.name)}" title="More">⋯</summary><div class="kpop" role="menu">
+      <button data-peact="rename" data-peid="${p.id}">Rename…</button><button data-peact="pin" data-peid="${p.id}">New PIN…</button>
+      <button data-peact="private" data-peid="${p.id}" data-peon="${p.allow_private ? 0 : 1}">${p.allow_private ? "Hide private items" : "Let them see private items…"}</button>
+      ${pePlugins.map(g => { const on = p.plugins.includes(g.id); return `<button data-peact="plugin" data-peid="${p.id}" data-peplug="${esc(g.id)}" data-peon="${on ? 0 : 1}">${on ? "Take away" : "Allow"} ${esc(g.name)}</button>`; }).join("")}
+      <button data-peact="remove" data-peid="${p.id}" class="trashb">Remove…</button></div></details></div>`).join("") || `<p class="small muted" style="margin:4px 0">No listeners yet.</p>`;
+  const live = d.passes.filter(x => x.state === "active"), old = d.passes.filter(x => x.state !== "active").slice(0, 5);
+  $("#pePasses").innerHTML = live.map(x => `<div class="perow"><div class="pename"><b>${esc(x.label)}</b><small>${esc(d.kinds[x.kind] || x.kind)} · works until ${esc(peWhen(x.expires))}${x.devices ? ` · on ${x.devices} device${x.devices === 1 ? "" : "s"}` : ""}</small></div>
+    <button class="small" data-peshow="${x.id}">Show QR code</button><button class="small trashb" data-perevoke="${x.id}" data-pelabel="${esc(x.label)}">Take back…</button></div>`).join("")
+    + old.map(x => `<div class="perow"><div class="pename"><span class="muted">${esc(x.label)}</span><small>${x.state === "revoked" ? "taken back" : "ran out"} · ${esc(peWhen(x.revoked || x.expires))}</small></div></div>`).join("")
+    || `<p class="small muted" style="margin:4px 0">No guest passes.</p>`;
+  $("#peNow").innerHTML = d.now.map(x => `<div>${esc(x.name)} <span class="muted">· ${esc(x.role)} · ${esc(peWhen(x.seen))}</span></div>`).join("") || `<span class="muted">Nobody from another device in the last two hours.</span>`;
+  if (!d.network) $("#peQr").dataset.warn = "1";
+}
+function peQr(r, label) {
+  const q = $("#peQr"); q.hidden = false;
+  q.innerHTML = `<div class="peqr">${r.qr_svg}<div style="flex:1;min-width:200px"><b>${esc(label || "Guest pass")}</b>
+    <p class="small muted" style="margin:6px 0">Point the guest's phone camera at the code, or send them the link.${r.network ? "" : " <b>Network access is off</b>, so the link only works once you turn it on below."}</p>
+    <div class="small mono">${esc(r.url)}</div><div class="row" style="gap:8px;margin-top:8px"><button class="small" data-netcopy="${esc(r.url)}">Copy link</button><button class="small" data-peqrclose="1">Hide</button></div></div></div>`;
+}
+async function peDo(body, okText) {
+  try { const r = await post("/api/people", body); toastUndo(okText, [r.decision]); await loadPeople(); return r; }
+  catch (err) { alert(err.message); return null; }
+}
+async function pePass(prompt) {
+  const inp = $("#askIn"), t = inp.type; inp.type = "password"; inp.autocomplete = "new-password";
+  try { return await askText(prompt, ""); } finally { inp.type = t; inp.removeAttribute("autocomplete"); }
+}
+document.addEventListener("click", async e => {
+  const t = e.target;
+  if (t.closest("[data-peqrclose]")) { $("#peQr").hidden = true; return; }
+  if (t.closest("[data-peout]")) {
+    if (!await ask("Sign out on this device?\n\nSign in again with the owner passphrase to come back.", { ok: "Sign out" })) return;
+    await fetch("/api/signin", { method: "POST", headers: { "Content-Type": "application/json", "X-Archive": "1" }, body: JSON.stringify({ action: "signout" }) }).catch(() => {}); location.replace("/"); return;
+  }
+  if (t.closest("[data-peowner]")) {
+    const pw = await pePass(`${peData.owner_set ? "Change" : "Set"} the owner passphrase\n\nAt least 8 characters. You type it on your phone or another computer to get the whole of Arkstead there.${peData.owner_set ? " Devices signed in with the old one are signed out." : ""}`);
+    if (pw == null) return;
+    if (pw.length < 8) return alert("Use at least 8 characters for the owner passphrase.");
+    const again = await pePass("Type the owner passphrase once more"); if (again == null) return;
+    if (again !== pw) return alert("The two passphrases aren't the same. Nothing was changed.");
+    return peDo({ action: "owner-pass", pass: pw }, peData.owner_set ? "Owner passphrase changed" : "Owner passphrase set");
+  }
+  if (t.closest("#peAdd")) {
+    const name = await askText("Add a listener\n\nTheir name, as they'll see it on the sign-in page.", ""); if (!name || !name.trim()) return;
+    const pin = await askText(`A PIN for ${name.trim()}\n\n4 to 8 digits. Tell it to them; it's saved only as a fingerprint, so write it down if you need to.`, ""); if (pin == null) return;
+    return peDo({ action: "add", name, pin: pin.trim() }, `${name.trim()} can now sign in with their PIN`);
+  }
+  const a = t.closest("[data-peact]");
+  if (a) {
+    a.closest("details")?.removeAttribute("open");
+    const id = +a.dataset.peid, p = peData.listeners.find(x => x.id === id); if (!p) return;
+    if (a.dataset.peact === "rename") { const n = await askText(`Rename ${p.name}`, p.name); if (!n || n.trim() === p.name) return; return peDo({ action: "rename", id, name: n }, `${p.name} is now ${n.trim()}`); }
+    if (a.dataset.peact === "pin") { const pin = await askText(`New PIN for ${p.name}\n\n4 to 8 digits. They're signed out everywhere and sign in again with it.`, ""); if (pin == null) return; return peDo({ action: "pin", id, pin: pin.trim() }, `New PIN for ${p.name}`); }
+    if (a.dataset.peact === "private") {
+      const on = a.dataset.peon === "1";
+      if (!await ask(on ? `Let ${p.name} see private items?\n\nYour NSFW folder will show up in their search and albums, and they can play it. Guests never see it.` : `Hide private items from ${p.name}?`, { ok: on ? "Let them see it" : "Hide it" })) return;
+      return peDo({ action: "private", id, on }, on ? `${p.name} may see private items` : `Private items hidden from ${p.name}`);
+    }
+    if (a.dataset.peact === "plugin") {
+      const on = a.dataset.peon === "1", g = pePlugins.find(x => x.id === a.dataset.peplug) || { name: a.dataset.peplug };
+      if (!await ask(on ? `Let ${p.name} use ${g.name}?` : `Take ${g.name} away from ${p.name}?`, { ok: on ? "Allow" : "Take away" })) return;
+      const list = on ? p.plugins.concat(a.dataset.peplug) : p.plugins.filter(x => x !== a.dataset.peplug);
+      return peDo({ action: "plugins", id, plugins: list }, `${p.name}: ${g.name} ${on ? "allowed" : "taken away"}`);
+    }
+    if (a.dataset.peact === "remove") {
+      if (!await ask(`Remove ${p.name}?\n\nThey're signed out at once and can't sign in again. Their likes and plays are kept, so Undo brings them back as they were.`)) return;
+      return peDo({ action: "remove", id }, `${p.name} removed`);
+    }
+  }
+  const k = t.closest("[data-pepass]");
+  if (k) {
+    k.closest("details")?.removeAttribute("open");
+    const kind = k.dataset.pepass, label = await askText(`Make a guest pass: ${k.textContent.trim().toLowerCase()}\n\nWho is it for? (Shown on their Home page and in this list.)`, "Guest", { ok: "Make the pass" });
+    if (label == null) return;
+    const r = await peDo({ action: "pass", kind, label }, `Guest pass made for ${label.trim() || "Guest"}`);
+    if (r) peQr(r, r.label);
+    return;
+  }
+  const sh = t.closest("[data-peshow]");
+  if (sh) { try { const r = await post("/api/people", { action: "pass-show", id: +sh.dataset.peshow }); peQr(r, peData.passes.find(x => x.id === +sh.dataset.peshow)?.label); } catch (err) { alert(err.message); } return; }
+  const rv = t.closest("[data-perevoke]");
+  if (rv) {
+    if (!await ask(`Take back the pass for ${rv.dataset.pelabel}?\n\nEvery device using it is signed out at once.`)) return;
+    $("#peQr").hidden = true;
+    return peDo({ action: "pass-revoke", id: +rv.dataset.perevoke }, `Pass for ${rv.dataset.pelabel} taken back`);
+  }
+});
 async function loadNetwork() {
   let n; try { n = await get("/api/network"); } catch (e) { $("#netErr").textContent = e.message; return; }
   $("#netOn").checked = n.enabled;
@@ -5262,6 +5448,7 @@ document.addEventListener("click", e => {
   const c = e.target.closest("[data-netcopy]"); if (c) navigator.clipboard?.writeText(c.dataset.netcopy).then(() => toast("Address copied"), () => {});
 });
 async function loadSettings() {
+  loadPeople();
   clearTimeout(adPoll);
   loadNetwork();
   try { ad = await get("/api/appdata"); } catch (e) { $("#adData").textContent = e.message; return; }
@@ -8709,7 +8896,7 @@ function cxPlSave(c, pls) {        // show the change at once; save a moment lat
   return new Promise(res => { cxPlTimer = setTimeout(() => { cxPlBusy = cxPlBusy.then(() => post("/api/devices", { action: "cassette-playlists", id: c.id, playlists: c.playlists })
     .catch(e => { alert(e.message); return loadCassettes(); })).then(res); }, 350); });
 }
-const cxCur = () => (dev.cassettes || []).find(x => x.id === cxSel);
+const cxCur = () => ((dev && dev.cassettes) || []).find(x => x.id === cxSel);
 const cxPlClone = c => (c.playlists || []).map(p => ({ id: p.id, name: p.name, paths: p.paths.slice() }));
 document.addEventListener("submit", e => {
   if (!e.target.matches("[data-cxplnew]")) return; e.preventDefault();

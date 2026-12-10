@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Sign in · Arkstead</title>
+<style>
+:root{--bg:#0b1220;--panel:#162033;--sunk:#0f182a;--ink:#eef3fa;--muted:#a3b3c9;--line:#2a3850;--accent:#5cc8ff;--accent-ink:#04202e;--bad:#ff7a66;color-scheme:dark}
+@media (prefers-color-scheme: light){:root{--bg:#edf1f6;--panel:#fff;--sunk:#e7ecf3;--ink:#0c1626;--muted:#44546a;--line:#cfd8e3;--accent:#0a5c9e;--accent-ink:#fff;--bad:#b3261e;color-scheme:light}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:max(24px,env(safe-area-inset-top)) 16px 32px}
+main{width:100%;max-width:420px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin:8px 0 22px}
+.brand svg{width:30px;height:30px}
+h1{font-size:24px;margin:0 0 6px}
+p{margin:0 0 16px;color:var(--muted)}
+.list{display:flex;flex-direction:column;gap:8px;margin:0 0 18px}
+.who{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;background:var(--panel);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;min-height:52px}
+.who:hover,.who:focus-visible{border-color:var(--accent);outline:none}
+.av{width:34px;height:34px;border-radius:50%;background:var(--sunk);display:grid;place-items:center;font-weight:700;color:var(--accent);flex:none}
+.who small{display:block;color:var(--muted);font-size:13px}
+form{background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:16px;margin:0 0 18px}
+label{display:block;font-weight:600;margin:0 0 8px}
+input{width:100%;font:inherit;font-size:22px;letter-spacing:.2em;padding:10px 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--sunk);color:var(--ink)}
+input[type=password].pw{letter-spacing:normal;font-size:17px}
+.row{display:flex;gap:8px;margin-top:12px}
+button.go{flex:1;font:inherit;font-weight:600;padding:11px;border-radius:8px;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+button.back{font:inherit;padding:11px 14px;border-radius:8px;border:1.5px solid var(--line);background:none;color:var(--ink);cursor:pointer}
+.err{color:var(--bad);min-height:1.4em;margin:10px 0 0;font-size:14px}
+.note{font-size:13.5px}
+.why{background:var(--panel);border:1.5px solid var(--bad);border-radius:10px;padding:10px 14px;margin:0 0 18px}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 L32 36 L13 36 Z" fill="var(--accent)"/><path d="M32 10 L32 36 L51 36 Z" fill="var(--accent)" fill-opacity="0.6"/><path d="M6 36 H58 L48 52 H16 Z" fill="currentColor"/></svg>Arkstead</div>
+  <div class="why" id="why" hidden></div>
+  <section id="pick">
+    <h1>Who's listening?</h1>
+    <p>Pick your name and type your PIN. Guests: scan the QR code or open the link you were given.</p>
+    <div class="list" id="list"></div>
+  </section>
+  <form id="pinForm" hidden>
+    <label for="pin" id="pinLabel">PIN</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]*" maxlength="8" required>
+    <div class="row"><button type="button" class="back" id="back">Back</button><button class="go" type="submit">Sign in</button></div>
+    <div class="err" id="err" role="alert"></div>
+  </form>
+  <p class="note" id="note"></p>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let who = null;
+const why = new URLSearchParams(location.search).get("why");
+if (why) { $("#why").textContent = why; $("#why").hidden = false; history.replaceState(null, "", "/"); }
+function pick(w) {
+  who = w; $("#pick").hidden = true; $("#pinForm").hidden = false; $("#err").textContent = "";
+  const pin = $("#pin"); pin.value = "";
+  if (w.kind === "owner") { $("#pinLabel").textContent = "Owner passphrase"; pin.type = "password"; pin.className = "pw"; pin.removeAttribute("inputmode"); pin.removeAttribute("pattern"); pin.maxLength = 200; }
+  else { $("#pinLabel").textContent = "PIN for " + w.name; pin.className = ""; pin.setAttribute("inputmode", "numeric"); pin.setAttribute("pattern", "[0-9]*"); pin.maxLength = 8; }
+  pin.focus();
+}
+$("#back").onclick = () => { $("#pinForm").hidden = true; $("#pick").hidden = false; };
+$("#pinForm").onsubmit = async e => {
+  e.preventDefault(); $("#err").textContent = "";
+  const body = who.kind === "owner" ? { kind: "owner", pass: $("#pin").value } : { kind: "listener", id: who.id, pin: $("#pin").value };
+  try {
+    const r = await fetch("/api/signin", { method: "POST", headers: { "Content-Type": "application/json", "X-Archive": "1" }, body: JSON.stringify(body) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
+    location.replace("/");
+  } catch (err) { $("#err").textContent = err.message; $("#pin").select(); }
+};
+fetch("/api/signin").then(r => r.json()).then(d => {
+  const items = d.people.map(p => `<button class="who" data-id="${p.id}" data-name="${esc(p.name)}"><span class="av">${esc(p.name.slice(0, 1).toUpperCase())}</span><span>${esc(p.name)}<small>Listener</small></span></button>`);
+  if (d.owner) items.push(`<button class="who" data-owner="1"><span class="av">★</span><span>Owner<small>Everything, with the owner passphrase</small></span></button>`);
+  $("#list").innerHTML = items.join("") || `<p>Nobody can sign in here yet. Ask the owner for a guest pass, or to add you in Arkstead's Settings › People.</p>`;
+  $("#list").onclick = e => { const b = e.target.closest(".who"); if (!b) return; pick(b.dataset.owner ? { kind: "owner" } : { kind: "listener", id: +b.dataset.id, name: b.dataset.name }); };
+  if (d.me) location.replace("/");
+}).catch(() => { $("#note").textContent = "Arkstead isn't answering. Try again in a moment."; });
+</script>
+</body>
+</html>
