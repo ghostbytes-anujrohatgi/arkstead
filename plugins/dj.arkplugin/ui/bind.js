@@ -52,6 +52,7 @@ window.DJ = {
   },
   drops(d) { const k = D[d]; return k && k.buf ? k.cues.filter(t => t != null).map(t => Math.round(t / k.buf.duration * 1000) / 10) : []; },   // hot cues, as markers
   waveCap(d) { const k = D[d]; if (!k || !k.song) return "empty"; if (k.loading) return "loading…"; return k.bpm ? k.effBpm.toFixed(1) + " · " + (k.info.camelot || "—") : "—"; },
+  beat: d => beatCss(d),
   lit(t, d, b) { const k = D[d] || D.A;
     if (t === "transport") return b === "▶" ? k.playing : b === "SYNC" ? !!k.synced : false;
     if (t === "loop") return b === "LOOP" ? !!(k.loop && k.loop.on) : b === "ROLL" ? !!k._roll : false;
@@ -101,6 +102,43 @@ window.DJ = {
 const isLive = el => !!el.closest('section.grid[aria-label="Live console"]');
 const redraw = () => C && C.__dc.schedule();
 E.listeners.add(redraw);
+
+// ================================================================ feel (from the design's DJAmbient board): clicks, moving light, beat pulse
+// Clicks play on their own little audio path straight to the speakers, so they are never in the master or a recording.
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+let clickCtx = null;
+function click(hi, quiet) {
+  if (!C || C.state.clicks === false) return;
+  try { const X = clickCtx || (clickCtx = new (window.AudioContext || window.webkitAudioContext)()), len = Math.floor(X.sampleRate * 0.012);
+    const b = X.createBuffer(1, len, X.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6);
+    const src = X.createBufferSource(), f = X.createBiquadFilter(), g = X.createGain(); f.type = "bandpass"; f.frequency.value = hi ? 3200 : 1800; g.gain.value = quiet ? .12 : .3;
+    src.buffer = b; src.connect(f); f.connect(g); g.connect(X.destination); src.start(); } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate(quiet ? 4 : 8); } catch (e) {}
+}
+const detent = new WeakMap();                       // knobs tick softly every 1/20 of a turn
+function knobTick(el, v) { const s = Math.round(v * 20); if (detent.get(el) !== s) { if (detent.has(el)) click(true, true); detent.set(el, s); } }
+// Light that moves: Pointer follows the mouse or finger; Tilt uses the device's tilt when it has one, else the design's slow sway.
+let lightQ = null, tilted = false;
+function setLight(x, y) { const busy = !!lightQ; lightQ = [x, y]; if (busy) return;
+  requestAnimationFrame(() => { const [lx, ly] = lightQ; lightQ = null; if (C) C.setState({ lx, ly }); }); }
+addEventListener("pointermove", e => { if (!C || C.state.light !== "pointer" || calm()) return;
+  setLight(clamp(e.clientX / innerWidth * 2 - 1, -1, 1), clamp(e.clientY / innerHeight * 2 - 1, -1, 1)); });
+addEventListener("deviceorientation", e => { if (!C || C.state.light !== "tilt" || calm() || e.gamma == null) return;
+  if (!tilted) { tilted = true; C.stopSway(); }
+  setLight(clamp(e.gamma / 30, -1, 1), clamp((e.beta - 45) / 30, -1, 1)); });
+addEventListener("pointerdown", () => {             // iPhone and iPad ask once, after a tap, before sharing tilt
+  if (C && C.state.light === "tilt" && !tilted && window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => {}); }, { passive: true });
+function beatCss(d) {                              // the playing deck's play button pulses on its beat; the template puts this in its style
+  const k = D[d]; if (!k || !k.playing || !k.bpm || !C || C.state.view !== "live" || calm()) { if (k) k._bk = null; return ""; }
+  const per = 60 / k.effBpm, key = per.toFixed(4);
+  if (k._bk !== key) { k._bk = key; k._bn = (k._bn || 0) + 1;      // a new tempo starts a fresh animation, in phase with the beat grid
+    const ph = (((k.pos() - k.beat0) / (60 / k.bpm)) % 1 + 1) % 1; k._bs = "animation:djbeat" + (k._bn % 2) + " " + per.toFixed(4) + "s ease-out " + (-ph * per).toFixed(3) + "s infinite"; }
+  return k._bs;
+}
+setInterval(() => {                                 // keep the sway in step with the Light setting
+  if (!C) return; const L = C.state.light;
+  if (L === "tilt" && !tilted && !C._raf && !calm()) C.startSway(); else if ((L !== "tilt" || tilted || calm()) && C._raf) C.stopSway();
+}, 400);
 function dragValue(el, e, get, set, axis) {        // knobs: drag up/down; faders: follow the finger along the track
   el.setPointerCapture(e.pointerId); const r = el.getBoundingClientRect(), y0 = e.clientY, v0 = get();
   const move = ev => { let v;
@@ -112,12 +150,13 @@ function dragValue(el, e, get, set, axis) {        // knobs: drag up/down; fader
   const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); redraw(); };
   el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
 }
-const showKnob = (el, v) => { el.style.setProperty("--a", Math.round(-135 + v * 270) + "deg"); el.style.setProperty("--p", Math.round(v * 100)); };
+const showKnob = (el, v) => { knobTick(el, v); el.style.setProperty("--a", Math.round(-135 + v * 270) + "deg"); el.style.setProperty("--p", Math.round(v * 100)); };
 let lastTap = { el: null, t: 0 }, holdT = null;
 document.addEventListener("pointerdown", async e => {
   const el = e.target.closest("[data-ctl]"); if (!el || !el.dataset.ctl || !isLive(el)) return;
   const [kind, d, a, b] = el.dataset.ctl.split(":"), k = D[d === "M" ? "A" : d];
   e.preventDefault();
+  if (kind !== "knob" && kind !== "fader" && kind !== "tempo" && kind !== "xf" && kind !== "jog") click(kind === "pad");
   const dbl = lastTap.el === el && performance.now() - lastTap.t < 320; lastTap = { el, t: performance.now() };
   await audio().catch(() => {});
   if (kind === "knob") {
@@ -325,7 +364,7 @@ let saveT = null, lastSaved = "";
 function persist(c) {
   const s = c._save; if (!s || !s.id || (s.view !== "build" && s.view !== "live")) return;
   E.decks = s.decks || (JSON.stringify(s.lay).match(/"deck":"[CD]"/) ? 4 : 2);
-  const rec = { id: s.id, name: s.name, form: s.form, theme: s.theme, pack: s.pack, lay: s.lay, dcol: s.dcol, decks: s.decks, text: s.text, last: s.view === "live" ? "today" : undefined };
+  const rec = { id: s.id, name: s.name, form: s.form, theme: s.theme, pack: s.pack, lay: s.lay, dcol: s.dcol, decks: s.decks, text: s.text, light: s.light, clicks: s.clicks, last: s.view === "live" ? "today" : undefined };
   const j = JSON.stringify(rec); if (j === lastSaved) return; lastSaved = j;
   const i = saved.findIndex(x => x.id === rec.id); if (i >= 0) saved[i] = Object.assign({}, saved[i], rec, { last: rec.last || saved[i].last }); else saved.push(rec);
   clearTimeout(saveT); saveT = setTimeout(() => arkstead.post("console_save", { console: saved.find(x => x.id === rec.id) }).catch(e => arkstead.toast("Couldn't save the console: " + e.message)), 700);
