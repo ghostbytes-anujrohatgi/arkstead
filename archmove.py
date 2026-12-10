@@ -16,7 +16,7 @@ from paths import ARCHIVE, SYSTEM
 CATALOG = os.path.join(SYSTEM, "catalog.db")
 PLAYS = os.path.join(SYSTEM, "plays.db")
 PINNED = os.path.join(SYSTEM, "moved-by-you.json")
-LISTS = [os.path.join(SYSTEM, f) for f in ("cassettes.json", "views.json")]
+LISTS = [os.path.join(SYSTEM, f) for f in ("cassettes.json", "views.json", "song-fixes.json")]   # song-fixes: "Not sure" marks follow the song
 import ruleset
 
 TOPS = tuple(ruleset.folder(k) for k in ("music", "photos", "videos", "movies", "nsfw")) + ("TV",)

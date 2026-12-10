@@ -2463,6 +2463,8 @@ def _review(qs):
                                  + ("" if nsfw else "In " + "/".join(pr["rel"].split("/")[:-1]) + ". ") + "See System › Archive check."})
     except Exception:
         pass
+    try: items += _songs_marked_wrong()         # songs the owner said "Not sure" about, one card
+    except Exception: pass
     try:                                     # Arkstead's Trash: say so 3 days before anything is deleted for good
         import decisions as _D
         soon = _D.due_soon()
@@ -3803,7 +3805,167 @@ def api_copy_in(body):
     return {"jobs": jobs_, "n": sum(len(v) for v in by.values())}
 
 
+# ---------------------------------------------------------------- Wrong song: fix a song that's already filed
+def api_song_fix_get(qs):
+    """One filed song: its names now, the virtual CDs that list it, whether it's flagged and what was rejected for it."""
+    import songfix as SF
+    rel, full = SF.check_path((qs.get("path") or [""])[0])
+    return {"path": rel, "now": SF.current(rel), "flag": SF.flag_of(rel), "vcds": SF.vcd_of(rel)}
+
+
+def api_song_fix(body):
+    import songfix as SF, decisions as D
+    act = body.get("action") or ""
+    rel, full = SF.check_path(body.get("path"))
+    if act == "listen":
+        r = SF.listen(rel, full)
+        media.audit("song-listen-again", source=rel, reason="%d other match%s heard, %d left out (rejected)" % (
+            len(r.get("candidates") or []), "" if len(r.get("candidates") or []) == 1 else "es", r.get("skipped") or 0))
+        return r
+    if act == "search":
+        r = SF.search(body.get("title"), body.get("artist"), body.get("album"))
+        media.audit("song-search", source=rel, reason="%d found by name" % len(r["results"]))
+        return r
+    if act == "where":                                         # where it would go with these names (nothing changes)
+        aa = _clean_name(body.get("album_artist"))
+        return {"dest": SF.dest_for(rel, _clean_name(body.get("title")) or "Unknown", _clean_name(body.get("artist")) or "Unknown", _clean_name(body.get("album")),
+                                    re.sub(r"\D", "", str(body.get("year") or ""))[:4], re.sub(r"[^\d/]", "", str(body.get("track") or ""))[:7],
+                                    "" if re.match(r"^(various( artists)?|va|v\.a\.)$", aa, re.I) else aa)}
+    if act == "fix":
+        return _song_fix(rel, full, body)
+    if act in ("flag", "unflag"):
+        now = SF.current(rel)
+        nm = "“%s”" % (now.get("title") or os.path.basename(rel))
+        if act == "flag":
+            was = SF.set_flag(rel, {"at": dt.datetime.now().isoformat(timespec="seconds"), "title": now.get("title") or "", "artist": now.get("artist") or "",
+                                    "album": now.get("album") or "", "note": _clean_name(body.get("note"))})
+            e = D.log("song-flag", rel, "Marked %s as maybe wrong" % nm, "left where it is; it's in Needs you › Songs marked wrong", {"path": rel, "was": was})
+        else:
+            was = SF.set_flag(rel, None)
+            if not was: raise ValueError("that song isn't marked")
+            e = D.log("song-flag", rel, "Took the wrong-song mark off %s" % nm, "it's right after all; nothing moved", {"path": rel, "was": was})
+        media.audit("song-" + act + "ged", source=rel, reason=e["title"])
+        _review_cache["v"] = None
+        return {"ok": True, "decision": e["id"]}
+    raise ValueError("unknown action")
+
+
+def _song_fix(rel, full, body):
+    """Re-tag one filed song with the names the owner picked and move it into that album's folder (undoable)."""
+    import songfix as SF, archmove, decisions as D
+    title, artist = _clean_name(body.get("title")), _clean_name(body.get("artist"))
+    album, aa = _clean_name(body.get("album")), _clean_name(body.get("album_artist"))
+    year, track = re.sub(r"\D", "", str(body.get("year") or ""))[:4], re.sub(r"[^\d/]", "", str(body.get("track") or ""))[:7]
+    if not title or not artist: raise ValueError("a title and an artist are needed")
+    if re.match(r"^(various( artists)?|va|v\.a\.)$", aa, re.I): aa = ""          # a compilation's "Various Artists" would hide who sings it
+    before = SF.current(rel)
+    akey = SF.audio_key(full)
+    saved = SF.read_tags(full)
+    SF.write_tags(full, {"Title": title, "Artist": artist, "AlbumArtist": aa or artist, "Album": album, "Year": year, "Track": track})
+    h = __import__("archiver").sha256(full)
+    media.audit("song-retagged", source=rel, dest_abs=full, sha256=h, tags={"title": title, "artist": artist, "album": album, "year": year, "track": track},
+                reason="wrong song fixed by the owner (web UI)")
+    new = SF.dest_for(rel, title, artist, album, year, track, aa)
+    moves = []
+    try:
+        if new != rel:
+            files, done, failed = archmove.run([{"old": rel, "new": new, "folder": False}], media.audit, why="wrong song fixed: filed under its right album")
+            if failed:
+                SF.restore_tags(full, saved)
+                raise ValueError("couldn't move it: %s (its tags were put back)" % failed[0]["why"])
+            moves = [{"old": n, "new": o, "folder": False} for o, n, _f in done]      # as archive-move: undo moves new → old
+            _after_archive_moves(files, done)
+        else:
+            _reindex([rel])
+    except Exception:
+        raise
+    vwas = SF.vcd_point(rel, new, {"title": title, "artist": artist, "album": album, "year": year})
+    if vwas:
+        try:
+            import vcd; vcd.rebuild_all(lambda *a: None)
+        except Exception: pass
+    rej = [r for r in body.get("reject") or [] if isinstance(r, dict)][:20]
+    rej = [{"acoustid": str(r.get("acoustid") or "")[:40], "recording": str(r.get("recording") or "")[:40], "title": _clean_name(r.get("title")),
+            "artist": _clean_name(r.get("artist")), "album": _clean_name(r.get("album")), "at": dt.datetime.now().isoformat(timespec="seconds")} for r in rej]
+    if before.get("title"):                                   # the names it was filed under were wrong: never offer them again
+        rej.append({"acoustid": "", "recording": "", "title": before["title"], "artist": before.get("artist") or "", "album": before.get("album") or "",
+                    "at": dt.datetime.now().isoformat(timespec="seconds")})
+    rej = [r for r in rej if not (_norm_nm(r["title"]) == _norm_nm(title) and _norm_nm(r["artist"]) == _norm_nm(artist) and _norm_nm(r["album"]) == _norm_nm(album))]
+    added = SF.add_rejected(akey, rej)
+    flag = SF.set_flag(new, None) if new != rel else None
+    flag = SF.set_flag(rel, None) or flag
+    was_nm = "“%s”%s" % (before.get("title") or os.path.basename(rel), " by " + before["artist"] if before.get("artist") else "")
+    same = _norm_nm(before.get("title")) == _norm_nm(title) and _norm_nm(before.get("artist")) == _norm_nm(artist)
+    what = ("Fixed a wrong album: %s was on %s, now on %s" % (was_nm, before.get("album") or "Unknown album", album or "Unknown album")) if same \
+        else "Fixed a wrong song: %s is now “%s” by %s" % (was_nm, title, artist)
+    e = D.log("song-fix", new, what,
+              ("moved to %s" % os.path.dirname(new) if new != rel else "names fixed, it stays where it is") + (" · %d virtual CD%s updated" % (len(vwas), "" if len(vwas) == 1 else "s") if vwas else ""),
+              {"path": new, "old": rel, "moves": moves, "tags": saved, "vcd": vwas, "flag": flag, "audio": akey, "rejected": added})
+    media.audit("song-fixed", source=rel, dest_abs=os.path.join(ARCHIVE, new), reason="%s → “%s” by %s%s · rejected: %s" % (
+        was_nm, title, artist, " on " + album if album else "", ", ".join("%s — %s%s" % (r["artist"], r["title"], " (%s)" % r["album"] if r["album"] else "") for r in added) or "none new"), by="owner (web UI)")
+    _review_cache["v"] = None; uiapi.library_forget()
+    return {"ok": True, "path": new, "moved": new != rel, "decision": e["id"], "vcds": len(vwas), "rejected": len(added)}
+
+
+def _norm_nm(s): return re.sub(r"[^a-z0-9]+", "", (s or "").lower())
+
+
+def _undo_song_fix(e):
+    """Put a fixed song back: the file to where it was, its earlier tags, the virtual CDs and the flag as they were."""
+    import songfix as SF, archmove
+    u = e["undo"]; cur, old = u["path"], u["old"]
+    full = os.path.join(ARCHIVE, cur)
+    if not os.path.isfile(full): raise ValueError("the song isn't at %s any more (moved again?), so there's nothing to put back" % cur)
+    if cur != old and os.path.exists(os.path.join(ARCHIVE, old)): raise ValueError("something else is at %s now" % old)
+    SF.restore_tags(full, u.get("tags") or {})
+    if u.get("moves"):
+        files, done, failed = archmove.run(u["moves"], media.audit, why="undo: wrong-song fix taken back", pin=False)
+        if failed: raise ValueError("tags put back, but it couldn't move back: %s" % failed[0]["why"])
+        _after_archive_moves(files, done)
+    else:
+        _reindex([cur])
+    SF.vcd_restore(u.get("vcd") or [], cur)
+    if u.get("vcd"):
+        try:
+            import vcd; vcd.rebuild_all(lambda *a: None)
+        except Exception: pass
+    if u.get("flag"): SF.set_flag(old, {k: v for k, v in u["flag"].items() if k != "path"})
+    if u.get("rejected"): SF.remove_rejected(u.get("audio") or "", u["rejected"])
+    media.audit("song-fix-undone", source=cur, dest_abs=os.path.join(ARCHIVE, old), reason="undo: back to its earlier names and place", by="owner (web UI)")
+    uiapi.library_forget()
+    return "Back as it was, in %s" % os.path.dirname(old)
+
+
+def _undo_song_flag(e):
+    import songfix as SF
+    u = e["undo"]; was = u.get("was")
+    SF.set_flag(u["path"], {k: v for k, v in was.items() if k != "path"} if was else None)
+    media.audit("song-flag-undone", source=u["path"], reason="undo: " + e["title"])
+    return "Marked again" if was else "Mark taken off"
+
+
+def _songs_marked_wrong():
+    """Needs you: one card for every song marked "Not sure". Each row can be fixed or cleared on the card itself."""
+    import songfix as SF
+    fl = SF.flagged()
+    if not fl: return []
+    songs = []
+    for x in fl:
+        if ruleset.in_nsfw(x.get("path") or ""): continue
+        songs.append({"path": x["path"], "title": x.get("title") or os.path.basename(x["path"]), "artist": x.get("artist") or "",
+                      "album": x.get("album") or "", "at": x.get("at"), "gone": not os.path.isfile(os.path.join(ARCHIVE, x["path"]))})
+    if not songs: return []
+    n = len(songs)
+    return [{"id": "Songs marked wrong", "group": "songs", "kind": "songs-wrong", "tone": "warn", "action": "songs-wrong",
+             "title": "%d song%s you marked as maybe wrong" % (n, "" if n == 1 else "s"),
+             "why": ("You said “Not sure” about this song. It's still where it was filed. " if n == 1 else "You said “Not sure” about these songs. Each one is still where it was filed. ")
+                    + "Listen again, search by name or type the names, or say it's right after all.",
+             "stable": "|".join(sorted(s["path"] for s in songs)), "songs": songs[:200]}]
+
+
 GET.update({"/api/archive-folders": api_archive_folders, "/api/not-yet": api_not_yet})
+GET.update({"/api/song-fix": api_song_fix_get})
+POST.update({"/api/song-fix": api_song_fix})
 
 
 # ---- Plugins (Settings › Plugins): list them, turn one on or off. Their own routes are /api/plugins/<id>/<name>.
@@ -4013,6 +4175,10 @@ def api_decisions(qs):
         elif e["kind"] == "people": r["way"] = "undo"
         elif e["kind"] == "replaygain": r["way"] = "undo"
         elif e["kind"] == "archive-move": r["way"] = "undo"
+        elif e["kind"] == "song-fix":
+            if os.path.isfile(os.path.join(ARCHIVE, e["undo"].get("path") or "-")): r["way"] = "undo"
+            else: r["note"] = "the song has moved again since"
+        elif e["kind"] == "song-flag": r["way"] = "undo"
         elif e["kind"] == "genres": r["way"] = "undo"
         elif e["kind"] == "recorder-file": r["way"] = "undo"
         elif e["kind"] == "disc-file":
@@ -4120,6 +4286,10 @@ def api_decisions_post(b):
         msg = "Lyrics put back"
     elif e["kind"] == "archive-move":
         msg = _undo_archive_move(e)
+    elif e["kind"] == "song-fix":
+        msg = _undo_song_fix(e)
+    elif e["kind"] == "song-flag":
+        msg = _undo_song_flag(e)
     elif e["kind"] == "recorder-file":
         import recorder
         msg = recorder.undo_file(e)
