@@ -1027,10 +1027,10 @@ def recheck_known_data(c, row):
     disc_log = os.path.join(ddir, "rip.log")
     log(disc_log, "re-inserted %s, already fully imaged (%s) — not reading it again" % (disc_id, row["image"]))
     archiver.audit_file("disc-inserted", source=disc_id, kind=row["kind"], volume=row["volume"], media="recheck", src_drive=DRIVE_NAME)
-    try: run(["drutil", "eject"], timeout=60)
-    except subprocess.TimeoutExpired: pass
-    set_status(state="idle", disc=disc_id, last=disc_id, last_result="already archived", pct=None, step=None,
-               note="%s is already fully copied — nothing to do. Ejected; insert the next disc." % disc_id)
+    ej = eject_disc()
+    set_status(state="idle", disc=None, last=disc_id, last_result="already archived", ejected=ej, pct=None, step=None,
+               note="%s is already fully copied — nothing to do. %s" % (disc_id, "Ejected; insert the next disc." if ej else "Take it out, then insert the next disc."))
+    notify_done(disc_id, "already archived", row)
     return disc_id, "already archived"
 
 
@@ -1514,7 +1514,7 @@ def process(c, st):
     global skip_track, abort_disc
     skip_track = abort_disc = False
     dev, media = st["dev"], st["media"]
-    set_status(state="identifying", disc=None, track=None, tracks=None, pct=None, note="Reading the disc to see what it is…")
+    set_status(state="identifying", disc=None, track=None, tracks=None, pct=None, step=None, note="Reading the disc to see what it is…")
     kind, mps, vol = classify(dev, media)
     set_status(state="identifying", kind=kind, note="%s — checking whether it's a disc we've seen before…" % {"audio-cd": "Audio CD", "video-dvd": "Video DVD"}.get(kind, kind))
     # a re-inserted disc that failed before keeps its ID. Audio CDs are all called "Audio CD",
@@ -1541,7 +1541,7 @@ def process(c, st):
         else:              # no track list: don't give it a number or eject it; the drive (or Music) was busy
             why = LAST_TOC_ERR
             print("could not read the track list of the CD in the drive: %s" % why, flush=True)
-            set_status(state="idle", disc=None, kind=None, pct=None, step=None, last=None, last_result=None,
+            set_status(state="idle", disc=None, kind=None, pct=None, step=None, last=None, last_result="no-toc", ejected=False,
                        note="Couldn't read this CD's track list — the drive%s didn't answer. Nothing was copied and no "
                             "number was used. Take it out and put it back in to try again (clean it if it keeps happening)."
                             % (" (or another app holding it)" if "busy" in why.lower() else ""))
@@ -1595,8 +1595,8 @@ def process(c, st):
     archiver.audit_file("disc-failed" if result == "error" else "disc-finished", source=disc_id, kind=kind, result=result,
                         volume=vol, dest=row["dest"], image=row["image"], artist=row["artist"], album=row["album"],
                         error=row["notes"] if result == "error" else None)
-    eject_disc(dev)
-    set_status(state="idle", last=disc_id, last_result=result, pct=None, step=None,
+    ej = eject_disc(dev)
+    set_status(state="idle", disc=None, last=disc_id, last_result=result, ejected=ej, pct=None, step=None,
                note="%s finished: %s. Write %s on the sleeve, then insert the next disc." % (disc_id, result, disc_id))
     notify_done(disc_id, result, row)
     return disc_id, result
@@ -1623,7 +1623,7 @@ def stopped_mid_disc(c, disc_id, kind, vol, known, disc_log):
         result, note = "partial", "%s stopped part-way — what was read is kept. It carries on when the station starts again." % disc_id
     c.commit()
     archiver.audit_file("disc-stopped", source=disc_id, kind=kind, result=result, volume=vol, by="station stopped")
-    set_status(last=disc_id if result != "void" else None, last_result=result, pct=None, step=None, note=note)
+    set_status(disc=None, last=disc_id if result != "void" else None, last_result=result, ejected=False, pct=None, step=None, note=note)
     return disc_id, result
 
 
@@ -1634,8 +1634,12 @@ def notify_done(disc_id, result, row):
         nsfw = bool(row["nsfw"])
         what = "" if nsfw else " — ".join(x for x in (row["artist"], row["album"]) if x)
         msg = {"done": "Done", "review": "Done — check it", "partial": "Partly read — re-insert later for the rest",
-               "error": "Failed — see its notes", "needs-makemkv": "Catalogued only"}.get(result, result)
-        body = "%s%s. Write %s on the sleeve; insert the next disc." % (msg, (": " + what) if what else "", disc_id)
+               "error": "Couldn't be read — see its notes", "needs-makemkv": "Catalogued only (needs MakeMKV)",
+               "already archived": "Already copied — nothing to do", "rechecked": "Already copied — name checked",
+               "renamed": "Already copied — renamed"}.get(result, result)
+        seen = result in ("already archived", "rechecked", "renamed")
+        body = "%s%s. %s" % (msg, (": " + what) if what else "",
+                             "Insert the next disc." if seen else "Write %s on the sleeve; insert the next disc." % disc_id)
         esc = lambda t: t.replace("\\", "\\\\").replace('"', '\\"')
         subprocess.run(["osascript", "-e", 'display notification "%s" with title "Arkstead · %s" sound name "%s"'
                         % (esc(body), esc(disc_id), "Glass" if result != "error" else "Basso")], capture_output=True, timeout=10)
@@ -1651,7 +1655,7 @@ def recheck_known(c, disc_id, did, tocstr):
     row = c.execute("SELECT * FROM discs WHERE id=?", (disc_id,)).fetchone()
     ddir = os.path.join(SYSTEM, "discs", disc_id); disc_log = os.path.join(ddir, "rip.log")
     cur = " - ".join(x for x in (row["artist"], row["album"]) if x) or row["dest"]
-    set_status(state="identifying", disc=disc_id, kind="audio-cd", pct=None, track=None, tracks=None,
+    set_status(state="identifying", disc=disc_id, kind="audio-cd", pct=None, track=None, tracks=None, step=None,
                note="%s is already archived (%s) — re-checking its name instead of reading it again" % (disc_id, cur))
     log(disc_log, "re-inserted %s, already archived as %s — not reading it again; re-checking the name" % (disc_id, cur))
     archiver.audit_file("disc-inserted", source=disc_id, kind="audio-cd", volume="Audio CD", media="recheck", src_drive=DRIVE_NAME)
@@ -1717,10 +1721,10 @@ def recheck_known(c, disc_id, did, tocstr):
     log(disc_log, msg)
     archiver.audit_file("disc-rechecked", source=disc_id, kind="audio-cd", result=result, how=how, dest=row["dest"],
                         artist=row["artist"], album=row["album"])
-    try: run(["drutil", "eject"], timeout=60)
-    except subprocess.TimeoutExpired: pass
-    set_status(state="idle", disc=disc_id, last=disc_id, last_result=result, pct=None,
-               note="%s was already archived — %s. Insert the next disc." % (disc_id, msg))
+    ej = eject_disc()
+    set_status(state="idle", disc=None, last=disc_id, last_result=result, ejected=ej, pct=None, step=None,
+               note="%s was already archived — %s. %s" % (disc_id, msg, "Insert the next disc." if ej else "Take it out, then insert the next disc."))
+    notify_done(disc_id, result, row)
     return disc_id, result
 
 
@@ -1762,7 +1766,7 @@ def main_loop(once=False):
     with open(PID, "w") as f: f.write(str(os.getpid()))
     busy_dev = None
     try:
-        set_status(state="starting", note="Opening catalog…", pct=None, running=True, stopping=False)
+        set_status(state="starting", note="Opening catalog…", disc=None, step=None, last_result=None, pct=None, running=True, stopping=False)
         try:
             cd_autoplay_off()
             if quit_music_if_autolaunched(): print("quit Music (it had just opened for a disc)", flush=True)
@@ -1783,7 +1787,7 @@ def main_loop(once=False):
             if not st["present"]:
                 set_status(state="no-drive", note="No optical drive connected")
             elif st["media"] and st["dev"] and st["dev"] != busy_dev:
-                set_status(state="identifying", disc=None, kind=None, volume=None, track=None, tracks=None, pct=None,
+                set_status(state="identifying", disc=None, kind=None, volume=None, track=None, tracks=None, pct=None, step=None, ejected=None,
                            last=None, last_result=None, note="New disc in the drive — reading it to see what it is…")
                 time.sleep(4)  # let macOS finish mounting
                 st = drive_state()
