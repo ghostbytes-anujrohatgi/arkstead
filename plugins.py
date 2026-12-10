@@ -140,6 +140,16 @@ def perms(m, st=None):
 def own_dir(pid): return os.path.join(ARCHIVE, "_Plugin Files", pid)
 
 
+def _saved(pid):
+    """(files, bytes) the plugin keeps in its own folder."""
+    n = b = 0
+    for root, _, files in os.walk(own_dir(pid)):
+        for f in files:
+            try: b += os.path.getsize(os.path.join(root, f)); n += 1
+            except OSError: pass
+    return {"files": n, "bytes": b}
+
+
 def listing():
     st, out = _state(), []
     for pid, m in discover().items():
@@ -152,7 +162,7 @@ def listing():
                     "permissions": [{"id": x, "text": PERMISSIONS.get(x, x).replace("<id>", pid), "new": more and x not in (e.get("permissions") or [])} for x in asked],
                     "network": [str(h) for h in m.get("network") or []][:20],
                     "server": bool(m.get("server")), "running": bool(p and p.alive()), "sandboxed": bool(p and p.sandboxed),
-                    "error": _errors.get(pid), "adds": _adds(m) if s == "on" else {}, "since": e.get("at")})
+                    "error": _errors.get(pid), "adds": _adds(m) if s == "on" else {}, "since": e.get("at"), "saved": _saved(pid)})
     return {"plugins": out, "folder": os.path.join(SYSTEM, "plugins"), "permissions": PERMISSIONS}
 
 

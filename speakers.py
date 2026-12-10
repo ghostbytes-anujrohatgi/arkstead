@@ -200,6 +200,10 @@ def stop(owner, sid, why="stopped"):
     return {"ok": True}
 
 
+def stop_all(why):
+    for sid, s in list(_sends.items()): stop(None, sid, why)
+
+
 def status(owner, sid):
     s = _sends.get(str(sid or ""))
     if not s or s.owner != owner: return None
@@ -225,6 +229,12 @@ threading.Thread(target=_watch, daemon=True, name="speakers-watch").start()
 def ask(owner, fn, a):
     """What a plugin page (with "speakers") or Arkstead's own page asks for."""
     a = a or {}
+    import features
+    if not features.is_on("speakers"):
+        off = "Speakers is turned off in Settings › Plugins & features."
+        if fn == "speakers_list": return {"ready": False, "off": True, "setup": off, "speakers": []}
+        if fn in ("speakers_stop", "speakers_status"): return {"ok": True} if fn == "speakers_stop" else None
+        raise PermissionError(off)
     if fn == "speakers_list":
         return {"ready": ready(), "setup": "" if ready() else SETUP, "speakers": find(bool(a.get("fresh")))}
     if fn == "speakers_start": return start(owner, a.get("ids"), a.get("rate"), a.get("volume"))

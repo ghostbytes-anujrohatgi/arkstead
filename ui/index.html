@@ -1057,7 +1057,7 @@ button,.btnlike{white-space:nowrap}
 .albfav{color:var(--warn);font-size:12px;font-weight:700;margin-left:4px}
 .pglist{display:grid;gap:10px;margin-top:12px}.pgcard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:6px}
 .pgcard.on{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}.pgcard .pghd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.pgcard ul{margin:2px 0 0;padding-left:18px}.pgcard li.new{color:var(--warn)}.pgcard .pgact{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pgsec{margin:18px 0 0;font-size:15px}.pgcard .pgsave{font-variant-numeric:tabular-nums}.pgcard ul{margin:2px 0 0;padding-left:18px}.pgcard li.new{color:var(--warn)}.pgcard .pgact{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .plugpage{padding:0;overflow:hidden}.plugframe{display:block;width:100%;height:calc(100vh - 170px);min-height:420px;border:0;background:transparent}
 .plugpage:fullscreen .plugframe{height:100vh}.plugpage:fullscreen{border-radius:0;background:var(--bg)}.plugpage:-webkit-full-screen .plugframe{height:100vh}.plugpage:-webkit-full-screen{border-radius:0;background:var(--bg)}.side img.plugico{width:20px;height:20px}
 .mkb{display:inline-flex;align-items:center;gap:3px;vertical-align:-2px;margin-left:5px;font-size:12px;font-weight:700;color:var(--bad)}.mkb svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}.mkb.tired{color:#9fb3ff}
@@ -2166,7 +2166,7 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   <div class="hsub" data-hubsub="collection"><a href="#/rebuy" data-route="rebuy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg><span>Re-buy</span></a><a href="#/ownership" data-route="ownership"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg><span>Ownership</span></a><a href="#/lost" data-route="lost"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3l-1.5 5 2.5 2-2 4"/></svg><span>Lost &amp; damaged</span></a></div>
   <div style="flex:1;min-height:12px"></div>
   <a href="#/settings" class="hub" data-hub="system" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
-  <div class="hsub" data-hubsub="system"><a href="#/settings" data-route="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><a href="#/rules" data-route="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Rules</span></a><a href="#/backups" data-route="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Backups</span></a><a href="#/check" data-route="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="M8.5 12.5l2.3 2.3 4.7-5"/></svg><span>Archive check</span></a><a href="#/trash" data-route="trash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Trash</span></a><a href="#/audit" data-route="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Audit log</span></a><a href="#/mcp" data-route="mcp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></a><a href="#/integrations" data-route="integrations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span>Integrations</span></a><a href="#/plugins" data-route="plugins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v4M15 3v4M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/><path d="M4 21h16" opacity=".5"/></svg><span>Plugins</span></a></div>
+  <div class="hsub" data-hubsub="system"><a href="#/settings" data-route="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><a href="#/rules" data-route="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Rules</span></a><a href="#/backups" data-route="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Backups</span></a><a href="#/check" data-route="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="M8.5 12.5l2.3 2.3 4.7-5"/></svg><span>Archive check</span></a><a href="#/trash" data-route="trash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Trash</span></a><a href="#/audit" data-route="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Audit log</span></a><a href="#/mcp" data-route="mcp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></a><a href="#/integrations" data-route="integrations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span>Integrations</span></a><a href="#/plugins" data-route="plugins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v4M15 3v4M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/><path d="M4 21h16" opacity=".5"/></svg><span>Plugins &amp; features</span></a></div>
   <button type="button" class="gotob" id="gotoBtn" aria-label="Go to… (⌘K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><span>Go to…</span><kbd>⌘K</kbd></button>
   <div class="foot"><span class="dot" id="navDot"></span> <span id="navState">Station off</span></div>
 </nav>
@@ -2415,7 +2415,11 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
   </section>
   <section class="card span12" data-page="plugins">
     <div class="row" style="flex-wrap:wrap;gap:10px"><b id="pgSum">Loading…</b><span style="flex:1"></span><button class="small" id="pgReveal" hidden>Show the folder for your plugins</button><button class="small" id="pgAgain">Look again</button></div>
+    <h3 class="pgsec">Plugins</h3>
     <div id="pgList" class="pglist"></div>
+    <h3 class="pgsec">Arkstead's own features</h3>
+    <div id="ftList" class="pglist"></div>
+    <p class="small muted" style="margin:12px 0 0">Adding plugins from public GitHub projects or a downloaded bundle comes later.</p>
     <p class="small muted" style="margin:12px 0 0">Only plugins that come with Arkstead can be turned on for now. A plugin never sees your private (NSFW) folder and can't change the archive: its page runs walled off from Arkstead's, the part that runs on this Mac is sandboxed, and the only place it can keep files is its own folder in <code>_Plugin Files</code>. Turning one on or off is in the Audit log.</p>
   </section>
   <section class="card span12" data-page="trash">
@@ -4479,7 +4483,7 @@ const PAGE = {
   backups: ["Backups", "A second, verified copy of the whole archive on another drive. Nothing on it is ever deleted."],
   mcp: ["AI & MCP", "Let Claude search the archive, build views and sync devices — with the same guardrails, every call audited."],
   audit: ["Audit log", "Every copy, rip, move, rename and deletion — full paths, drives and checksums."],
-  plugins: ["Plugins", "Add-ons that extend Arkstead, like Karaoke. Nothing of a plugin runs until you turn it on, and it never sees anything private."],
+  plugins: ["Plugins & features", "Add-ons that extend Arkstead, like Karaoke and DJ, and Arkstead's own optional parts, in one place. Nothing of a plugin runs until you turn it on, and it never sees anything private."],
   jobs: ["Jobs", "What the archive is doing and has done, with logs. Jobs keep running if you close this page."],
 };
 let curPage = "disc";
@@ -12901,7 +12905,30 @@ window.addEventListener("message", async e => {
     }
   } catch (er) { reply(null, er.message || String(er)); }
 });
+const pgSize = n => n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : n >= 1e6 ? Math.round(n / 1e6) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB";
+async function loadFeatures() {
+  let r; try { r = await get("/api/features"); } catch (e) { $("#ftList").innerHTML = `<p class="small" style="color:var(--bad)">${esc(e.message)}</p>`; return; }
+  $("#ftList").innerHTML = r.features.map(f => {
+    const st = !f.ready ? ["warn", "Needs setting up"] : !f.switch ? ["", "Always on"] : f.on ? ["good", "On"] : ["", "Off"];
+    return `<div class="pgcard ${f.switch && f.on && f.ready ? "on" : ""}">
+    <div class="pghd"><b>${esc(f.name)}</b><span class="chip ${st[0]}">${st[1]}</span></div>
+    <div class="small">${esc(f.what)}</div>
+    ${!f.ready && f.setup ? `<div class="small muted">${esc(f.setup)}</div>` : ""}
+    ${f.switch && f.since ? `<div class="small muted">Turned ${f.on ? "on" : "off"} ${esc(f.since)}.</div>` : ""}
+    <div class="pgact">${f.route ? `<button class="small" data-ftgo="${esc(f.route)}">Open</button>` : ""}${f.switch ? `<button class="small" data-fton="${esc(f.id)}" data-ftto="${f.on ? "" : "1"}">${f.on ? "Turn off…" : "Turn on…"}</button>` : ""}</div>
+  </div>`; }).join("");
+}
+document.addEventListener("click", async e => {
+  const g = e.target.closest("[data-ftgo]"); if (g) { location.hash = "#/" + g.dataset.ftgo; return; }
+  const b = e.target.closest("[data-fton]"); if (!b) return;
+  const on = !!b.dataset.ftto, r = await get("/api/features"), f = r.features.find(x => x.id === b.dataset.fton); if (!f) return;
+  if (!(await ask(on ? `Turn on ${f.name}?\n\n${f.what}` : `Turn off ${f.name}?\n\nAnything it's doing now stops, and plugins that use it are told it's off. You can turn it back on here.`, { ok: on ? "Turn on" : "Turn off" }))) return;
+  try { await post("/api/features", { action: on ? "on" : "off", id: f.id }); } catch (er) { return alert(er.message); }
+  toast(`${f.name} is ${on ? "on" : "off"}. It's in the Audit log.`);
+  loadFeatures();
+});
 async function loadPlugins() {
+  loadFeatures();
   let r; try { r = await get("/api/plugins"); } catch (e) { $("#pgSum").textContent = e.message; return; }
   const on = r.plugins.filter(p => p.status === "on").length;
   $("#pgSum").textContent = r.plugins.length ? `${num(r.plugins.length)} plugin${r.plugins.length === 1 ? "" : "s"} · ${num(on)} on` : "No plugins yet";
@@ -12912,6 +12939,7 @@ async function loadPlugins() {
     ${p.permissions.length ? `<div class="small muted">It can:<ul>${p.permissions.map(x => `<li class="${x.new ? "new" : ""}">${esc(x.text)}${x.new ? " (asks for this now: not allowed until you approve)" : ""}</li>`).join("")}</ul></div>` : `<div class="small muted">It asks for no permissions.</div>`}
     ${p.network.length ? `<div class="small muted">Sites it reaches: ${p.network.map(esc).join(", ")}</div>` : ""}
     ${p.server ? `<div class="small muted">Part of it runs on this Mac in its own walled-off process${p.status === "on" ? p.running ? (p.sandboxed ? " (running, sandboxed)" : " (running)") : " (not running)" : ""}.</div>` : ""}
+    ${p.saved && p.saved.files ? `<div class="small muted pgsave">Keeps ${num(p.saved.files)} file${p.saved.files === 1 ? "" : "s"} (${pgSize(p.saved.bytes)}) in its own folder.</div>` : ""}
     ${p.problem ? `<div class="small" style="color:var(--bad)">${esc(p.problem)}</div>` : ""}${p.error ? `<div class="small" style="color:var(--bad)">${esc(p.error)}</div>` : ""}
     <div class="pgact">${p.status === "on" ? `${p.adds.page ? `<button class="small" data-plugopen="${esc(p.id)}" data-plugnofs="1">Open</button>` : ""}${p.asks_more ? `<button class="small primary" data-pgon="${esc(p.id)}">Approve…</button>` : ""}<button class="small" data-pgoff="${esc(p.id)}">Turn off</button>` : p.status === "off" ? `<button class="small primary" data-pgon="${esc(p.id)}">Turn on…</button>` : ""}${p.since && p.status === "on" ? `<span class="small muted">On since ${esc(p.since.slice(0, 10))}</span>` : ""}</div></div>`).join("")
     || `<p class="muted small">No plugins yet.</p>`;

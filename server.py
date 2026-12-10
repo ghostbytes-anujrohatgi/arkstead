@@ -3624,6 +3624,22 @@ GET.update({"/api/recorder": api_recorder})
 POST.update({"/api/recorder": api_recorder_post})
 
 
+# ---- Arkstead's own optional parts (Settings › Plugins & features). See features.py
+def api_features(qs):
+    import features
+    return features.listing()
+
+
+def api_features_post(b):
+    import features
+    if b.get("action") in ("on", "off"): return features.set_on(str(b.get("id") or ""), b.get("action") == "on")
+    raise ValueError("unknown action")
+
+
+GET.update({"/api/features": api_features})
+POST.update({"/api/features": api_features_post})
+
+
 def api_plugins(qs):
     import plugins
     if qs.get("page"): return plugins.page_html((qs.get("page") or [""])[0])     # as JSON: never opened as a page of this site
