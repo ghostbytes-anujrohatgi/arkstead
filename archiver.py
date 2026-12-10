@@ -547,7 +547,6 @@ def cmd_plan(a):
     for key, g in groups.items():
         q = audio_quality(g["files"]); info = g["info"]
         if info:
-            import ruleset
             folder = ruleset.album_folder(info["album"], info["year"], (q["tag"] or "").strip("[]"), g["artist"])
             dest = "%s/%s/%s" % (q["top"], g["artist"], folder)
         else:

@@ -628,7 +628,7 @@ def _rip_audio(c, disc_id, dev, disc_log):
     if rel:
         year = (rel["date"] or "")[:4]
         album = rel["title"] + (" (Disc %d)" % rel["disc"] if rel["discs"] > 1 else "")
-        import ruleset; folder = ruleset.album_folder(album, year, "", rel["artist"])     # your ruleset's album folder name
+        folder = ruleset.album_folder(album, year, "", rel["artist"])     # your ruleset's album folder name
         dest_rel = "%s/%s/%s" % (ruleset.folder("cd"), archiver.clean(rel["artist"]), folder)   # bit-perfect rips of your own discs
     else:
         dest_rel = "%s/_Unidentified/%s" % (ruleset.folder("cd"), disc_id)
