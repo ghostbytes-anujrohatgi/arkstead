@@ -5044,9 +5044,18 @@ def _pp_plugins(b, w):
 
 
 # POST routes: path -> (roles, handler(body, who)). Guests change nothing: a play from a guest is simply not counted.
+def _pp_lyrics(b, w):
+    """A listener may look a song's lyrics up on LRCLIB (and nothing else: writing, timing and removing stay the owner's)."""
+    if (b or {}).get("action") != "fetch": raise PermissionError("Only the owner can change lyrics.")
+    path = str(b.get("path") or "")
+    _need(w, path)
+    return api_lyrics_post({"action": "fetch", "path": path, "force": False})
+
+
 PEOPLE_POST = {
     "/api/marks": ({"listener"}, _pp_marks), "/api/favorite": ({"listener"}, _pp_favorite),
     "/api/plays": ({"listener", "guest"}, _pp_plays), "/api/plugins": ({"listener"}, _pp_plugins),
+    "/api/lyrics": ({"listener"}, _pp_lyrics),
 }
 
 
