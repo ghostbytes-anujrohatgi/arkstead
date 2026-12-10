@@ -1,3 +1,38 @@
+# Arkstead speed check — 2026-12-09 (one user, page by page)
+
+Measured on a real archive whose drive is a USB spinning disk, on a Mac with 8 GB of memory and little free.
+The speed test page (`/perf`) opened every page in every place, an album, started a song (muted), searched and
+scrolled Songs. Only reads; nothing in the archive changed.
+
+| | Before | After |
+|---|---|---|
+| All 44 pages and actions, total time until settled | 101.6 s | 15.7 s |
+| Pages over 3 s | 11 | 0 (plus the scroll test, which needs the window on screen) |
+| Opening Arkstead | 9.8 s | 0.8 s warm, 2.3 s right after an update |
+| Audit log / Settings / Albums / Recently added | 10.4 / 6.9 / 5.4 / 5.2 s | 0.1 / 0.2 / 0.3 / 0.0 s |
+
+What was slow and the fix (#157, #158, #159):
+1. **Our own databases re-read from the disk.** A fresh connection per request starts with an empty cache, and the
+   system dropped the data folder's pages within a minute: 2–4 s per query instead of 0.01 s. `rodb.py` keeps one
+   read connection per database with a 64 MB page cache; SQLite drops it whenever another program writes.
+2. **Polled answers were rebuilt on nearly every poll** (kept 1.5–4 s, took 1–8 s to build). `cached()` now answers
+   with the last result and rebuilds in the background; the overview's counts are re-read only when the catalog changes.
+3. **The audit log loaded itself whole** (its self-pressing Load more sat under a scroll box). Fixed.
+4. **Settings walked the whole data folder** on every open. Sizes are kept 5 minutes.
+5. **After a restart** the warm-up now fills the page caches first; the index pass and preview maker wait 90–120 s.
+
+How to measure:
+- `/perf` — run the speed test; runs are saved in `<data folder>/perf/<date-time>.json` and compared with the last.
+- Every GET answer carries `Server-Timing: app;dur=…, cpu;dur=…` (the gap between the two is waiting).
+- `GET /api/perf-stats?seconds=600` — per-endpoint median / 95th / slowest. `GET /api/perf-profile?seconds=5` —
+  where the server's threads spend their time (sampled stacks).
+
+Still open: the data folder on the internal drive would help most; fewer polls (one status call or pushed updates);
+pages left keep their elements (about 76k after visiting all); `/api/mcp`, `/api/search` (checks each row on disk),
+`/api/recorder` are 0.6–1.5 s; the preview maker's `os.nice` lowers the whole server's priority.
+
+---
+
 # Arkstead performance check — 2026-12-06
 
 How it was measured: a script opened 10, 100 and 1000 simulated browser tabs against the Arkstead server on the same Mac. Each tab loaded the page and the Library, then polled like a real tab does: overview, jobs and discs every 3 s, devices every 6 s, and the review list every 15 s. Only reads (GET) were sent; nothing was changed. Each run lasted 30 s.
