@@ -1,7 +1,7 @@
 {
   "id": "dj",
   "name": "DJ",
-  "version": "1.2",
+  "version": "1.3",
   "author": "Arkstead",
   "description": "Build your own DJ console (decks, mixer, pads, FX, meters and more, laid out your way for each screen), then go live: beat grids, BPM and key, sync, hot cues, loops, EQ, filter and FX, and recording the mix.",
   "permissions": ["index:read", "play", "files:own", "publish"],
