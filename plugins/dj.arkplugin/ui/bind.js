@@ -41,6 +41,16 @@ window.DJ = {
     return examples.map(e => mine.has(e.id) ? own(mine.get(e.id)) : Object.assign({}, e, { last: "never" })).concat(saved.filter(c => !examples.some(e => e.id === c.id)).map(own));
   },
   deck: d => D[d] || D.A,
+  bars(d, n, tint, wb) {                 // the design's deck display: n bars over the whole song, played part in the deck colour
+    n = Math.max(8, Math.round(n)); const k = D[d];
+    if (!k || !k.over) return Array.from({ length: n }, () => ({ h: 8, c: wb }));
+    const pk = k.over.peaks, per = pk.length / n, out = []; let mx = 0;
+    const v = Array.from({ length: n }, (_, i) => { let m = 0; for (let j = Math.floor(i * per), e = Math.max(j + 1, Math.floor((i + 1) * per)); j < e && j < pk.length; j++) if (pk[j] > m) m = pk[j]; if (m > mx) mx = m; return m; });
+    const split = Math.round(k.pos() / k.buf.duration * n);
+    for (let i = 0; i < n; i++) out.push({ h: Math.round(12 + 86 * (mx ? v[i] / mx : 0)), c: i < split ? tint : wb });
+    return out;
+  },
+  drops(d) { const k = D[d]; return k && k.buf ? k.cues.filter(t => t != null).map(t => Math.round(t / k.buf.duration * 1000) / 10) : []; },   // hot cues, as markers
   waveCap(d) { const k = D[d]; if (!k || !k.song) return "empty"; if (k.loading) return "loading…"; return k.bpm ? k.effBpm.toFixed(1) + " · " + (k.info.camelot || "—") : "—"; },
   lit(t, d, b) { const k = D[d] || D.A;
     if (t === "transport") return b === "▶" ? k.playing : b === "SYNC" ? !!k.synced : false;
@@ -60,18 +70,24 @@ window.DJ = {
   xf: () => (E.xf + 1) / 2,
   next(n) { if (!upNext.length) return [{ t: "Empty. Tap here to find songs, then + to add them", bpm: "", k: "", fit: "transparent", ctl: "next:" }];
     return upNext.slice(0, n).map((s, i) => { const a = songCache.get(s.path); return { t: s.title || s.path.split("/").pop(), bpm: a && a.bpm ? a.bpm.toFixed(1) : "—", k: (a && a.camelot) || "—", fit: fitColour(s), ctl: "next:" + i }; }); },
-  bigLines(t, x, opt, rh, fsBig, tint) {
-    const ink = "var(--dj-ink)", lab = "var(--dj-label)";
-    if (t === "now") { const xl = opt(x, "text") === "xl" ? 1.25 : 1, line = (d, big) => { const k = D[d]; return { t: (big ? "" : d + " · ") + (k.song ? k.song.title || k.song.path.split("/").pop() : "Nothing loaded"), cls: "big", fs: fsBig((big ? .38 : .3) * xl), c: tint(d) }; };
-      if (opt(x, "show") === "both" && rh >= 2) return [line("A"), line("B")];
-      const k = playingDeck() || D.A, left = k.buf ? hms(k.buf.duration - k.pos()) + " left" : "";
-      return [line(k.id, true), { t: [k.song && k.song.artist, left].filter(Boolean).join(" · "), cls: "bigs", fs: fsBig(.2 * xl), c: lab }]; }
+  bigLines(t, x, opt, rh, fsBig, tint, lines) {   // the design's own lines (sizes, colours, wording), with the real text put in
+    if (!lines) return lines; lines = lines.map(l => Object.assign({}, l));
+    const name = k => k.song ? k.song.title || k.song.path.split("/").pop() : "Nothing loaded";
+    if (t === "now") {
+      if (opt(x, "show") === "both" && rh >= 2 && lines.length > 1) { lines[0].t = "A · " + name(D.A); lines[1].t = "B · " + name(D.B); return lines; }
+      const k = playingDeck() || D.A; lines[0].t = name(k);
+      if (lines[1]) lines[1].t = [k.song && k.song.artist, k.buf ? hms(k.buf.duration - k.pos()) + " left" : ""].filter(Boolean).join(" · ") || "Load a song to start";
+      return lines;
+    }
     const s = opt(x, "show"), now = new Date(), clock = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
     const k = playingDeck(), left = k && k.buf ? hms(k.buf.duration - k.pos()) : "–:––";
-    const endS = { "2300": 23, "0000": 24, "0100": 25 }[opt(x, "end")], end = new Date(now); end.setHours(endS, 0, 0, 0); const setLeft = (end - now) / 1000;
-    if (s === "clock") return [{ t: clock, cls: "big mono", fs: fsBig(.62), c: ink }];
-    if (s === "track") return [{ t: left, cls: "big mono", fs: fsBig(.55), c: ink }, { t: "left in this song", cls: "bigs", fs: fsBig(.22), c: lab }];
-    return [{ t: clock, cls: "big mono", fs: fsBig(.42), c: ink }, { t: "song " + left + " · set " + (liveStart ? hms((Date.now() - liveStart) / 1000) : "not live") + (setLeft > 0 ? " · ends in " + hms(setLeft) : ""), cls: "bigs mono", fs: fsBig(.18), c: lab }];
+    const endH = { "2300": 23, "0000": 24, "0100": 25 }[opt(x, "end")], endT = { "2300": "23:00", "0000": "00:00", "0100": "01:00" }[opt(x, "end")];
+    const end = new Date(now); end.setHours(endH, 0, 0, 0); const setLeft = (end - now) / 1000;
+    if (s === "clock") { lines[0].t = clock; return lines; }
+    if (s === "track") { lines[0].t = left; return lines; }
+    lines[0].t = clock;
+    if (lines[1]) lines[1].t = (endT ? "set ends " + endT + " · " + (setLeft > 0 ? hms(setLeft) : "0:00") + " left · " : "") + "song " + left;
+    return lines;
   },
   tempoTxt: d => { const k = D[d] || D.A; return (k.tempo >= 0 ? "+" : "−") + Math.abs(k.tempo * 100).toFixed(1) + "%"; },
   remTxt: d => { const k = D[d] || D.A; return k.buf ? "−" + fmt(k.buf.duration - k.pos()) : "—"; },
@@ -153,51 +169,31 @@ document.addEventListener("pointerdown", async e => {
     const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); if (edge) { k.bend = 0; k.setRate(); } };
     el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); return; }
 });
-document.addEventListener("click", e => {          // needle drop: tap the overview strip at the bottom of a deck display
-  const cv = e.target.closest("canvas[data-wave]"); if (!cv || !isLive(cv)) return;
-  const k = D[cv.dataset.wave], r = cv.getBoundingClientRect(); if (!k) return; if (!k.buf) return openLib("search");
-  if (e.clientY > r.top + r.height * .72) k.seek((e.clientX - r.left) / r.width * k.buf.duration);
+document.addEventListener("click", e => {          // needle drop: tap the deck display to jump there (the bars are the whole song)
+  const wv = e.target.closest(".wv[data-wave]"); if (!wv || !isLive(wv)) return;
+  const k = D[wv.dataset.wave], r = wv.getBoundingClientRect(); if (!k) return; if (!k.buf) return openLib("search");
+  k.seek((e.clientX - r.left) / r.width * k.buf.duration);
 });
 
-// ================================================================ drawing: waveforms, meters, platters
-function drawWave(cv) {
-  const k = D[cv.dataset.wave]; if (!k) return;
-  const W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1; if (!W || !H) return;
-  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-  const col = cv.dataset.dk && !cv.dataset.dk.startsWith("var") ? cv.dataset.dk : getComputedStyle(cv).getPropertyValue("--dk").trim() || "#5cc8ff";
-  const Hz = Math.round(H * .7), Ho = H - Hz - 3;
-  g.font = "600 11px -apple-system, system-ui"; g.fillStyle = col;
-  if (!k.wave) { g.globalAlpha = .7; g.fillText(k.loading ? "Loading…" : k.song ? "" : "Empty: load a song from search or Up next", 6, 15); g.globalAlpha = 1; return; }
-  const p = k.pos(), span = W > 500 ? 6 : 4, sec = W / (span * 2), x0 = W / 2 - p * sec, pk = k.wave.peaks, lo = k.wave.low, st = k.wave.step;
-  const i0 = Math.max(0, Math.floor((p - span) / st)), i1 = Math.min(pk.length, Math.ceil((p + span) / st)), bw = Math.max(1, st * sec);
-  for (let i = i0; i < i1; i++) { const x = x0 + i * st * sec, h = Math.min(1, pk[i] * 1.4) * (Hz - 4), hl = Math.min(1, lo[i] * 1.6) * (Hz - 4);
-    g.globalAlpha = .4; g.fillRect(x, (Hz - h) / 2, bw, h); g.globalAlpha = .95; g.fillRect(x, (Hz - hl) / 2, bw, hl); }
-  g.globalAlpha = 1;
-  if (k.bpm) { const b = 60 / k.bpm; let n = Math.ceil((p - span - k.beat0) / b);
-    for (let t = k.beat0 + n * b; t < p + span; t += b, n++) { g.fillStyle = n % 4 === 0 ? "rgba(255,255,255,.7)" : "rgba(255,255,255,.2)"; g.fillRect(x0 + t * sec, 0, n % 4 === 0 ? 2 : 1, Hz); } }
-  if (k.loop && k.loop.on) { g.fillStyle = "rgba(95,211,154,.2)"; g.fillRect(x0 + k.loop.a * sec, 0, (k.loop.b - k.loop.a) * sec, Hz); }
-  k.cues.forEach((t, i) => { if (t == null) return; const x = x0 + t * sec; g.fillStyle = "#fff"; g.fillRect(x, Hz - 12, 1, 12); g.fillText(String(i + 1), x + 2, Hz - 2); });
-  g.fillStyle = "#ffd166"; g.fillRect(x0 + k.cue * sec - 1, 0, 3, 7);
-  g.fillStyle = "#fff"; g.fillRect(W / 2 - 1, 0, 2, Hz);
-  const title = (k.song.title || k.song.path.split("/").pop()) + (k.song.artist ? " · " + k.song.artist : "");
-  g.fillStyle = "rgba(0,0,0,.45)"; const tw = Math.min(W - 8, g.measureText(title).width + 10); g.fillRect(3, 3, tw, 16); g.fillStyle = "#fff"; g.fillText(title, 8, 15, W - 16);
-  // overview: the whole song, tap to jump
-  const oy = Hz + 3, ov = k.over.peaks, n = ov.length, mx = Math.max(...ov) || 1;
-  g.fillStyle = col;
-  for (let x = 0; x < W; x += 1) { const v = ov[Math.floor(x / W * n)] / mx, h = Math.max(1, v * Ho); g.globalAlpha = x / W < p / k.buf.duration ? .35 : .8; g.fillRect(x, oy + (Ho - h) / 2, 1, h); }
-  g.globalAlpha = 1; g.fillStyle = "#fff"; g.fillRect(p / k.buf.duration * W - 1, oy, 2, Ho);
-  if (k.playing && k.buf.duration - p < 30) { g.fillStyle = "#ff7a66"; g.fillText("ending · " + fmt(k.buf.duration - p), W - 92, 15); }
+// ================================================================ drawing: the deck display's bars, meters, platters
+function shadeBars(wv) {                            // move the played colour along the design's bars, between redraws
+  const k = D[wv.dataset.wave]; if (!k || !k.buf) return;
+  const bars = wv.children, n = bars.length, split = Math.round(k.pos() / k.buf.duration * n);
+  if (wv._split === split) return; wv._split = split;
+  for (let i = 0; i < n; i++) { const want = i < split ? wv.dataset.dk : wv.dataset.wb; if (bars[i].style.background !== want) bars[i].style.background = want; }
 }
 const lvlRaw = d => d === "M" || !d ? peak(E.mAnal) : peak(D[d] && D[d].g && D[d].g.an);
-const lvl = d => { const p = lvlRaw(d); return p <= 0 ? 0 : clamp((20 * Math.log10(p) + 48) / 48, 0, 1); };   // meters read in decibels: −48 dB to 0
+const held = {};
+const lvl = d => {                                  // meters read in decibels (−48 dB to 0), rise at once and fall about 24 dB a second
+  const p = lvlRaw(d), v = p <= 0 ? 0 : clamp((20 * Math.log10(p) + 48) / 48, 0, 1), now = performance.now(), h = held[d] || { v: 0, t: now };
+  const fell = Math.max(0, h.v - (now - h.t) / 2000); held[d] = { v: Math.max(v, fell), t: now }; return held[d].v; };
 let lastFrame = 0;
 function tick() { lastFrame = performance.now(); try { frameOnce(); } catch (e) { console.warn("DJ frame", e); } }
 function frame() { tick(); requestAnimationFrame(frame); }
 setInterval(() => { if (performance.now() - lastFrame > 200) tick(); }, 250);     // when animation frames are paused or slow, the meters still move
 function frameOnce() {
   if (E.ctx) {
-    for (const cv of $$("canvas[data-wave]")) drawWave(cv);
+    for (const wv of $$(".wv[data-wave]")) shadeBars(wv);
     for (const m of $$("[data-meter]")) { const cols = m.querySelectorAll(".mc"); cols.forEach((c, ci) => { const is = [...c.children], n = is.length, v = Math.min(1, lvl(m.dataset.meter) * (ci ? .97 : 1)), on = Math.round(v * n);
       is.forEach((el, j) => { const lit = j < on, colr = j > n * .8 ? "#ff7a66" : j > n * .65 ? "#ffc24a" : "#5fd39a"; const want = lit ? colr : "rgba(128,128,128,.25)"; if (el.style.background !== want) { el.style.background = want; el.style.color = want; } }); }); }
     for (const v of $$("[data-vu] .nd")) v.style.setProperty("--na", (-45 + lvl(v.parentElement.dataset.vu) * 90) + "deg");
@@ -210,13 +206,23 @@ setInterval(() => { if (C && (C.state.view === "live" || DECKS.some(k => D[k].pl
 
 // ================================================================ library drawer: search, worked out, my mixes, deck tools
 const lib = document.createElement("aside"); lib.id = "djlib"; lib.hidden = true;
-lib.innerHTML = `<header><div class="ltabs"><button data-tab="search" class="on">Search</button><button data-tab="analysed">Worked out</button><button data-tab="mixes">My mixes</button><button data-tab="decks">Decks</button></div>
+lib.className = "ambient amb-surface amb-chamfer-2 amb-elevation-3 amb-rounded-lg";
+lib.innerHTML = `<header><div class="seg amb-groove amb-rounded-lg ltabs"><button data-tab="search" class="on">Search</button><button data-tab="analysed">Worked out</button><button data-tab="mixes">My mixes</button><button data-tab="decks">Decks</button></div>
   <button class="lx" data-close aria-label="Close the library">✕</button></header>
-  <div class="lq"><input type="search" id="libq" placeholder="Title, artist or album" aria-label="Find a song"><button id="anBtn" title="Work out BPM and key for the songs in this list">Work out BPM + key</button></div>
+  <div class="lq"><div class="amb-groove amb-rounded-full lqwell"><input type="search" id="libq" placeholder="Title, artist or album" aria-label="Find a song"></div><button id="anBtn" title="Work out BPM and key for the songs in this list">Work out BPM + key</button></div>
   <div class="lwrap" id="liblist"></div><p id="djnote" hidden></p>`;
 document.body.appendChild(lib);
 let tab = "search", rows = [], searchT = null;
-function openLib(t, q) { lib.hidden = false; if (t) setTab(t); if (q != null) { $("#libq").value = q; } refreshList(); if (tab === "search") $("#libq").focus(); }
+function dress(root) {                              // the design's own parts: chamfered Ambient buttons, surface rows
+  for (const b of root.querySelectorAll("button:not(.amb-surface)")) b.className = (b.closest(".seg") ? "ambient amb-surface amb-rounded-md " : "ambient amb-surface amb-chamfer amb-rounded-md btn ") + b.className.replace(/\bambient\b.*?\bbtn\b/, "").trim();
+  for (const r of root.querySelectorAll(".lrow:not(.amb-surface), .dtool:not(.amb-surface)")) r.classList.add("ambient", "amb-surface", "amb-rounded-md");
+}
+new MutationObserver(() => dress(lib)).observe(lib, { childList: true, subtree: true });
+function themeLib() {                               // the drawer takes the console's theme: light, colours and background
+  const root = document.querySelector("#app > div"); if (!root) return;
+  for (let i = 0; i < root.style.length; i++) { const k = root.style[i]; if (k.startsWith("--")) lib.style.setProperty(k, root.style.getPropertyValue(k)); }
+}
+function openLib(t, q) { themeLib(); lib.hidden = false; if (t) setTab(t); if (q != null) { $("#libq").value = q; } refreshList(); if (tab === "search") $("#libq").focus(); }
 function setTab(t) { tab = t; lib.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("on", x.dataset.tab === t)); lib.querySelector(".lq").hidden = t === "mixes" || t === "decks"; }
 const loadBtns = () => (E.decks === 4 ? ["A", "B", "C", "D"] : ["A", "B"]).map(d => `<button data-load="${d}" title="Load on deck ${d}">${d}</button>`).join("") + `<button data-addnext title="Add to Up next">＋</button>`;
 async function refreshList() {

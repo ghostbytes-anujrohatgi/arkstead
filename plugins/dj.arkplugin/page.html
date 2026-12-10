@@ -4,45 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>DJ</title>
-<link rel="stylesheet" href="ui/light.css">
+<link rel="stylesheet" href="ui/fonts.css">
+<link rel="stylesheet" href="ui/ambient.css">
 <link rel="stylesheet" href="ui/console.css">
 <style>
   html, body { margin: 0; height: 100%; background: #0b1220; overflow: hidden; }
   #app { height: 100%; }
   #app > div { width: 100% !important; height: 100% !important; }
-  canvas.djwave { display: block; width: 100%; height: 100%; }
+  section.grid[aria-label="Live console"] .wv[data-wave] { cursor: pointer; }
   .djq { all: unset; width: 100%; color: var(--dj-ink); font-size: inherit; }
   .djq::placeholder { color: var(--dj-label); opacity: .8; }
+  /* the design's builder was drawn 1440 wide; inside Arkstead's window its header and toolbar wrap instead of overlapping */
+  @media (max-width: 1360px) { #app header { flex-wrap: wrap; row-gap: 6px; } #app .tool { flex-wrap: wrap !important; row-gap: 6px; } }
   section.grid[aria-label="Live console"] [data-ctl] { cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
   section.grid[aria-label="Live console"] .kn[data-ctl] { cursor: ns-resize; }
   section.grid[aria-label="Live console"] .row[data-ctl] { cursor: pointer; }
-  /* the library drawer: Search, Worked out, My mixes, Decks */
-  #djlib { position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100%); z-index: 60; display: flex; flex-direction: column; gap: 8px; padding: 12px;
-    background: color-mix(in srgb, #0f1626 94%, transparent); backdrop-filter: blur(14px); color: #c9d2e6; box-shadow: -10px 0 30px rgba(0,0,0,.45);
-    font: 13px/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  /* the library drawer (Search, Worked out, My mixes, Decks), made of the design's parts and the console's theme */
+  #djlib { position: fixed; top: 10px; right: 10px; bottom: 10px; width: min(460px, calc(100% - 20px)); z-index: 60; display: flex; flex-direction: column; gap: 10px; padding: 14px;
+    background-color: var(--bg, #2b3550); color: var(--dj-label, #b9c2d8); font: 13px/1.35 Lexend, system-ui, sans-serif; box-shadow: 0 20px 60px rgba(0,0,0,.55); }
   #djlib[hidden] { display: none; }
   #djlib header { display: flex; align-items: center; gap: 8px; }
-  #djlib button { font: inherit; color: inherit; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; min-height: 32px; padding: 0 10px; cursor: pointer; }
-  #djlib button.on { border-color: #5cc8ff; color: #5cc8ff; }
-  #djlib .ltabs { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
-  #djlib .lq { display: flex; gap: 6px; } #djlib .lq[hidden] { display: none; }
-  #djlib input { flex: 1; font: inherit; color: #eef2f8; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 7px 12px; }
-  #djlib .lwrap { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
-  #djlib .lrow { display: grid; grid-template-columns: 14px minmax(0, 1fr) 44px 32px auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.035); }
+  #djlib .ltabs { flex: 1; }
+  #djlib .ltabs button.on { color: var(--dj-ink); box-shadow: inset 0 0 0 1.5px var(--dj-lume); }
+  #djlib .btn { height: 34px; padding: 0 12px; }
+  #djlib .lb2 .btn { height: 32px; min-width: 34px; padding: 0 9px; justify-content: center; }
+  #djlib .btn.on { color: var(--dj-lume); }
+  #djlib .lx { width: 34px; padding: 0; justify-content: center; }
+  #djlib .lq { display: flex; gap: 8px; align-items: center; } #djlib .lq[hidden] { display: none; }
+  #djlib .lqwell { flex: 1; display: flex; padding: 0 14px; height: 38px; align-items: center; }
+  #djlib input { all: unset; flex: 1; color: var(--dj-ink); font: 600 13px Lexend, system-ui, sans-serif; }
+  #djlib input::placeholder { color: var(--dj-label); opacity: .8; }
+  #djlib .lwrap { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 2px; }
+  #djlib .lrow { display: grid; grid-template-columns: 12px minmax(0, 1fr) 46px 34px auto; gap: 8px; align-items: center; padding: 8px 10px; }
   #djlib .lrow[data-mix] { grid-template-columns: minmax(0, 1fr) auto; }
-  #djlib .lrow.loaded b { color: #5cc8ff; }
-  #djlib .lt { min-width: 0; } #djlib .lt b, #djlib .lt span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #djlib .lt b { color: #eef2f8; font-weight: 600; } #djlib .lt span { font-size: 11.5px; opacity: .75; }
-  #djlib .ln { font: 600 12px ui-monospace, Menlo, monospace; text-align: right; }
-  #djlib .lb2 { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; } #djlib .lb2 button { min-width: 34px; padding: 0 8px; }
-  #djlib .lmuted { opacity: .65; font-size: 12px; } #djlib .dtool { padding: 10px; border-radius: 12px; background: rgba(255,255,255,.04); display: grid; gap: 8px; } #djlib .dtool b { color: #eef2f8; }
+  #djlib .lrow.loaded b { color: var(--dj-lume); }
+  #djlib .lt { min-width: 0; } #djlib .lt b, #djlib .lt span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #djlib .lt b { color: var(--dj-ink); font-weight: 700; } #djlib .lt span { font-size: 11.5px; }
+  #djlib .ln { font: 700 12px 'JetBrains Mono', ui-monospace, Menlo, monospace; text-align: right; color: var(--dj-ink); }
+  #djlib .lb2 { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  #djlib .lmuted { font-size: 12px; } #djlib .dtool { padding: 12px; display: grid; gap: 8px; } #djlib .dtool b { color: var(--dj-ink); }
   #djnote { margin: 0; font-size: 12px; color: #ffc24a; }
-  @media (max-width: 600px) { #djlib .lrow { grid-template-columns: 12px minmax(0, 1fr) 38px auto; } #djlib .lrow .ln:nth-of-type(3) { display: none; } }
+  @media (max-width: 600px) { #djlib .lrow { grid-template-columns: 12px minmax(0, 1fr) 40px auto; } #djlib .lrow .ln:nth-of-type(3) { display: none; } }
 </style>
 </head>
 <body>
 <div id="app"></div>
 <template id="dj-tpl">
-<div class="amb-light-tl" onPointerMove="{{ move }}" style="position:relative;overflow:hidden;width:{{ W }}px;height:{{ H }}px;display:flex;flex-direction:column;gap:{{ gapMain }}px;padding:{{ padMain }};font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-size:13px;background:{{ bg }};color:var(--dj-label);--bg:{{ bg }};--ts:{{ ts }};{{ amb }}">
+<div class="amb-light-tl" onPointerMove="{{ move }}" style="position:relative;overflow:hidden;width:{{ W }}px;height:{{ H }}px;display:flex;flex-direction:column;gap:{{ gapMain }}px;padding:{{ padMain }};font-family:Lexend,system-ui,sans-serif;font-size:13px;background:{{ bg }};color:var(--dj-label);--bg:{{ bg }};--ts:{{ ts }};{{ amb }}">
 
   <!-- BUILD: header -->
   <sc-if value="{{ isBuild }}" hint-placeholder-val="{{ true }}">
@@ -120,7 +128,7 @@
         <div class="mod ambient amb-surface amb-chamfer-2 amb-elevation-1 amb-rounded-lg {{ m.mat }} {{ m.cls }} {{ m.well }}" role="{{ m.role }}" aria-pressed="{{ m.pressed }}" onClick="{{ m.select }}" style="grid-column:{{ m.gc }};grid-row:{{ m.gr }};--dk:{{ m.tint }};{{ m.alb }}">
           <div class="mh"><span class="chip" style="display:{{ m.chip }}">{{ m.deck }}</span><span class="nm">{{ m.n }}</span><span class="cap">{{ m.cap }}</span><span class="lk" style="display:{{ m.lk }}">{{ m.lkN }}</span><span class="msz ambient amb-surface amb-chamfer amb-elevation-2 amb-rounded-md" role="group" aria-label="Size of this module" style="display:{{ m.szShow }};flex-direction:{{ m.szDir }}"><sc-for list="{{ m.sizes }}" as="z"><button class="{{ z.cls }}" onClick="{{ z.pick }}" aria-label="{{ z.full }}" title="{{ z.full }}">{{ z.n }}</button></sc-for></span></div>
           <div class="body">
-            <sc-if value="{{ m.is.wave }}" hint-placeholder-val="{{ false }}"><div class="amb-groove amb-rounded-md" style="position:relative;width:100%;height:100%;padding:4px 6px;--amb-albedo:{{ lcd }}"><canvas class="djwave" data-keep data-wave="{{ m.wdeck }}" data-dk="{{ m.tint }}"></canvas><sc-for list="{{ m.drops }}" as="d"><i class="drop" style="left:{{ d }}%"></i></sc-for></div></sc-if>
+            <sc-if value="{{ m.is.wave }}" hint-placeholder-val="{{ false }}"><div class="amb-groove amb-rounded-md" style="position:relative;width:100%;height:100%;padding:4px 6px;--amb-albedo:{{ lcd }}"><div class="wv" data-wave="{{ m.wdeck }}" data-dk="{{ m.wtint }}" data-wb="{{ m.wb }}"><sc-for list="{{ m.bars }}" as="w"><span style="height:{{ w.h }}%;background:{{ w.c }}"></span></sc-for></div><sc-for list="{{ m.drops }}" as="d"><i class="drop" style="left:{{ d }}%"></i></sc-for></div></sc-if>
             <sc-if value="{{ m.is.platter }}" hint-placeholder-val="{{ false }}"><div class="plat jv-{{ m.jv }} {{ m.jamb }}" data-ctl="{{ m.ctl }}"><i class="jr"></i><span class="lbl"></span><span class="mk"><b></b></span><span class="jd"><span>{{ m.jt1 }}</span><span style="opacity:.7">{{ m.jt2 }}</span></span></div></sc-if>
             <sc-if value="{{ m.is.keys }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ m.btns }}" as="b"><span class="rb {{ m.bcls }} {{ b.c }}" data-ctl="{{ b.ctl }}" style="--n:{{ m.nb }}">{{ b.t }}</span></sc-for></sc-if>
             <sc-if value="{{ m.is.pads }}" hint-placeholder-val="{{ false }}"><div style="display:grid;grid-template-columns:repeat({{ m.pc }},minmax(0,1fr));gap:5px;width:100%;height:100%"><sc-for list="{{ m.pads }}" as="p"><span class="pd bt bv-{{ m.bv }} {{ p.lit }}" data-ctl="{{ p.ctl }}" style="--pc:{{ p.g }}"><i style="background:{{ p.c }};box-shadow:0 0 5px {{ p.c }}"></i>{{ p.n }}<u style="background:{{ p.u }}"></u></span></sc-for></div></sc-if>
