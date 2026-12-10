@@ -142,7 +142,7 @@ QL_CANT = {"webm", "mkv", "avi", "flv", "wmv", "ogv", "rm", "rmvb", "divx", "vob
 def warm():
     """Make the small previews for every photo and home video in the background (once; later only new files)."""
     def loop():
-        time.sleep(30)
+        time.sleep(120)                      # after the server has filled its page caches (it shares the drive)
         try: os.nice(10)
         except OSError: pass
         while True:

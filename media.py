@@ -1218,9 +1218,9 @@ def start_export(body):
 
 
 # ---------------------------------------------------------------- background refresh
-def watcher(every=300):
+def watcher(every=300, first=5):
     def loop():
-        time.sleep(5)
+        time.sleep(first)
         while True:
             try: build(log=lambda *_: None)
             except Exception as e: state["error"] = str(e)
