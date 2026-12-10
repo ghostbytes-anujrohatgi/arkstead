@@ -236,7 +236,10 @@ def ask(owner, fn, a):
         if fn in ("speakers_stop", "speakers_status"): return {"ok": True} if fn == "speakers_stop" else None
         raise PermissionError(off)
     if fn == "speakers_list":
-        return {"ready": ready(), "setup": "" if ready() else SETUP, "speakers": find(bool(a.get("fresh")))}
+        found = [dict(s) for s in find(bool(a.get("fresh")))]
+        import soundout
+        for s in found: s["profile"] = soundout.profile_for("airplay:" + s["id"])     # its sound profile, if you gave it one
+        return {"ready": ready(), "setup": "" if ready() else SETUP, "speakers": found}
     if fn == "speakers_start": return start(owner, a.get("ids"), a.get("rate"), a.get("volume"))
     if fn == "speakers_send": return send(owner, a.get("id"), a.get("seq"), a.get("data"))
     if fn == "speakers_stop": return stop(owner, a.get("id"))
