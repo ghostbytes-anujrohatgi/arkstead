@@ -732,7 +732,7 @@ def _discs():
     if os.path.exists(DISCS_DB):
         try:
             discs = dq("SELECT id, kind, inserted, finished, state, label, volume, artist, album, year, tracks, "
-                       "dest, image, notes, mb_discid, nsfw FROM discs ORDER BY inserted DESC LIMIT 200")
+                       "dest, image, notes, mb_discid, nsfw FROM discs ORDER BY inserted DESC LIMIT 2000")
         except sqlite3.OperationalError:
             discs = []
     try:
@@ -2340,7 +2340,7 @@ def _review(qs):
             # every file it lists was read whole: the unreadable spots held nothing, so nothing is missing and it's finished
             if not pv["lost_n"] and not pv["waiting"] and "no files could be listed" not in (x["notes"] or "") and _copied_n(did): continue
         if x["state"] in ("error", "partial", "needs-makemkv"):
-            items.append(dict(base, kind="disc-fix", stable=x["state"], tone="bad", title=("%s partly read — re-insert to read the rest" % did) if x["state"] == "partial" and x["kind"] != "audio-cd" else "%s didn't finish" % did,
+            items.append(dict(base, kind="disc-fix", stable=x["state"], tone="bad", title={"partial": "%s partly read — put it back in to read the rest", "needs-makemkv": "%s catalogued only (Blu-ray needs MakeMKV)"}.get(x["state"], "%s couldn't be read") % did,
                               why=(x["notes"] or x["state"])[:200], detail=x["notes"] or "", action="disc")); continue
         if x["kind"] == "audio-cd" and x["dest"] and not x["artist"]:
             heard = None
@@ -2473,7 +2473,7 @@ def _review(qs):
     items = shown
     counts = {}
     for it in items: counts[it["group"]] = counts.get(it["group"], 0) + 1
-    v = {"items": items, "count": len(items), "counts": counts, "cleared": cleared,
+    v = {"items": items, "count": len({(it.get("group"), it["id"]) for it in items}), "counts": counts, "cleared": cleared,   # things (a disc, a source), not notices
          "urgent": sum(1 for it in items if it["tone"] in ("bad", "warn"))}
     _review_cache.update(t=time.time(), v=v)
     return v
