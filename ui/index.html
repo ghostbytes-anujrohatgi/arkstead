@@ -11103,11 +11103,12 @@ async function rvDiscSongs(sj) {
   else if (one) {
     const al = albums[0][0], h0 = got[0], art = artists[0][0], dest = `${SH("cd").folder}/${art}/${h0.year ? h0.year + " - " : ""}${al}`;
     ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>${part ? `${num(got.length)} of ${num(tr.length)} songs heard, all from one album` : `All ${num(tr.length)} songs are from one album`}</b><small>${esc(al)}${h0.year ? " (" + esc(h0.year) + ")" : ""} · ${esc(art)} · ${pct}, heard by AcoustID</small></div>
-      <div class="rvacts"><button data-rvloose="${esc(id)}">Keep with no album…</button><button data-rvmix="${esc(id)}">Name it as a mix…</button><button class="primary" data-rvfile="${esc(id)}">File as ${esc(al)}</button></div></div>
+      <div class="rvacts"><button data-rvmix="${esc(id)}">Name it as a mix…</button><button class="primary" data-rvfile="${esc(id)}">File as ${esc(al)}</button></div></div>
       <p class="xs muted" style="margin:0">Files to <span class="mono">${esc(dest)}</span>. The audio is checked unchanged afterwards.${part ? ` The album's full track list is looked up too: songs it has that this disc couldn't give (${tr.filter(t => !(heard[t.n] && heard[t.n].heard)).map(t => "track " + t.n).slice(0, 4).join(", ")}) show as ghost songs in Library › Complete your albums.` : ""} <button class="linkish" data-dname="${esc(id)}">Change artist or album…</button></p>`;
-  } else if (got.length) ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>${num(got.length)} of ${num(tr.length)} songs recognised${albums.length > 1 ? `, from ${num(albums.length)} albums` : ""}</b><small>${albums.length > 1 ? "Looks like a mix or a disc burned from files." : "Some weren't recognised: listen and type those."} ${pct}.</small></div>
-      <div class="rvacts"><button data-rvhear="${esc(id)}">Listen again</button><button data-rvloose="${esc(id)}">Keep with no album…</button><button class="primary" data-rvmix="${esc(id)}">Name it as a mix…</button></div></div>`;
-  else if ((info.heard || []).length) ans = `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>None of the songs were recognised</b><small>AcoustID doesn't know these recordings. Listen with ▶ and type the names from the sleeve.</small></div><div class="rvacts"><button class="primary" data-dname="${esc(id)}">Type the names…</button></div></div>`;
+  } else if (got.length) ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>${num(got.length)} of ${num(tr.length)} songs recognised${albums.length > 1 ? `, from ${num(albums.length)} albums` : ""}</b><small>${albums.length > 1 ? "Looks like a mix or a disc burned from files." : "Some weren't recognised: listen and type those, or file the rest now."} ${pct}.</small></div>
+      <div class="rvacts"><button data-rvhear="${esc(id)}">Listen again</button><button data-rvmix="${esc(id)}">Name it as a mix…</button><button class="primary" data-rvsongs="${esc(id)}">File ${part ? `the ${num(got.length)} identified songs` : `all ${num(got.length)} songs`}</button></div></div>
+      <p class="small muted" style="margin:0">Each song goes into its own album folder${part ? `; the ${num(part)} not recognised go to Unknown album, to name later` : ""}. The disc is kept as a virtual CD, a list in burned order, not a folder. Undo any time in Decisions.</p>`;
+  else if ((info.heard || []).length) ans = `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>None of the songs were recognised</b><small>AcoustID doesn't know these recordings. Listen with ▶ and type the names from the sleeve, or keep them as Unknown songs and name them later.</small></div><div class="rvacts"><button data-rvloose="${esc(id)}">Keep as Unknown songs…</button><button class="primary" data-dname="${esc(id)}">Type the names…</button></div></div>`;
   else ans = `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>Nothing knew this disc as a whole</b><small>It may be a mix or a disc burned from files. Identify each song by its sound, or listen first.</small></div></div>
     <div class="rvacts"><button class="primary" data-rvhear="${esc(id)}">Identify each song by sound</button>${folder ? `<button data-discplay="${esc(folder)}|0" data-whole="1">▶ Play the disc</button>` : ""}<button data-dname="${esc(id)}">Type it from the sleeve…</button></div>`;
   const rows = tr.map((t, i) => { const h = heard[t.n] && heard[t.n].heard;
@@ -11174,8 +11175,22 @@ document.addEventListener("click", async e => {
   const lo = e.target.closest("[data-rvloose]");
   if (lo) { const info = $("#rvBody")._info, id = lo.dataset.rvloose; if (!info) return;
     const hs = {}; (info.heard || []).forEach(t => hs[t.n] = t.heard); const n = info.tracks.length, named = info.tracks.filter(t => hs[t.n]).length;
-    if (!await ask(`Keep ${id}'s ${num(n)} songs with no album?\n\nEach song gets its own title and artist and no album, so players list it under its artist. ${n - named ? `${num(n - named)} not recognised are saved with artist Unknown (Library › Unknown songs). ` : ""}The files stay together in ${SH("cd").folder}/Unknown album/${id}. The audio is checked unchanged.`)) return;
-    return tkStart("file-disc", id, `${id} → songs with no album`, { id, loose: true, tracks: info.tracks.map(t => { const h = hs[t.n] || {}; return { n: t.n, title: h.title || "", artist: h.artist || "", from: h.album || "" }; }) }); }
+    if (!await ask(`Keep ${id}'s ${num(n)} songs as Unknown songs?\n\nThey stay together in ${SH("cd").folder}/Unknown album/${id} and are listed in Library › Unknown songs, where you can name them any time. ${named ? `${num(named)} with a name keep it, with no album. ` : ""}The audio is checked unchanged.`)) return;
+    return tkStart("file-disc", id, `${id} → Unknown songs`, { id, loose: true, tracks: info.tracks.map(t => { const h = hs[t.n] || {}; return { n: t.n, title: h.title || "", artist: h.artist || "", from: h.album || "" }; }) }); }
+  const sg = e.target.closest("[data-rvsongs]");
+  if (sg) { const info = $("#rvBody")._info, id = sg.dataset.rvsongs; if (!info) return;
+    const hs = {}; (info.heard || []).forEach(t => hs[t.n] = t.heard); const n = info.tracks.length, got = info.tracks.filter(t => hs[t.n]).map(t => hs[t.n]);
+    const arts = {}, als = new Set(); got.forEach(h => { if (h.artist) arts[h.artist] = (arts[h.artist] || 0) + 1; if (h.album) als.add(h.artist + "\u0001" + h.album); });
+    const best = Object.entries(arts).sort((a, b) => b[1] - a[1])[0], main = best && best[1] / got.length >= 0.6 ? best[0] : "Various Artists";
+    const name = main === "Various Artists" ? "Mix" : main + " mix", lo = Math.min(...got.map(h => Math.round(h.score * 100)));
+    const noAlbum = got.filter(h => !h.album).length, left = n - got.length;
+    if (!await ask(`File ${id}'s ${num(got.length)} identified song${got.length === 1 ? "" : "s"}?\n\n`
+      + `Each song goes into its own folder by its own identification, ${SH("cd").folder}/<Artist>/<Album> (${num(als.size)} album${als.size === 1 ? "" : "s"}).`
+      + `${noAlbum ? ` ${num(noAlbum)} with a title but no album go to Unknown album.` : ""}${left ? ` The ${num(left)} not recognised go to Unknown album as Unknown songs, named Track NN until you name them.` : ""}`
+      + `\n\nThe disc is kept as a virtual CD “${name}” (${main}): its songs in burned order, as links. No folder of its own and no extra copies. To give it another name, use Name it as a mix… instead.`
+      + `${lo < 90 ? `\n\nThe least sure is ${lo}%: check the list first if any look wrong.` : ""}\n\nTags are written and the audio is checked unchanged. Undo any time in Decisions.`)) return;
+    return tkStart("file-disc", id, `${id} → ${num(got.length)} songs into their albums`, { id, mix: true, artist: main, album: name, year: "", conductor: "",
+      tracks: info.tracks.map(t => { const h = hs[t.n] || {}; return { n: t.n, title: h.title || "", artist: h.artist || "", from: h.album ? h.album + (h.year ? ` (${h.year})` : "") : "" }; }) }); }
   const m = e.target.closest("[data-rvmix]");
   if (m) { await openName(m.dataset.rvmix); dnSetMix(true);
     const arts = {}; (dnInfo.heard || []).forEach(t => { const a = t.heard && t.heard.artist; if (a) arts[a] = (arts[a] || 0) + 1; });
@@ -12279,6 +12294,7 @@ async function tkStart(kind, subject, label, body, advance = true) {
 function tkFinished(t) {
   const r = t.result || {}, name = t.subject.includes("/") ? t.subject.split("/").pop() : t.subject;
   if (t.state === "failed") toast(`${t.what} ${name} didn't work: ${t.error}`);
+  else if (t.kind === "file-disc" && r.virtual) toastUndo(`${name}: ${num(r.moved || 0)} song${r.moved === 1 ? "" : "s"} filed into their albums${r.floating ? `, ${num(r.floating)} in Unknown album` : ""}${(r.failed || []).length ? `, ${num(r.failed.length)} couldn't be filed` : ""}. Kept as a virtual CD. Audio checked unchanged`, r.decisions || []);
   else if (t.kind === "file-disc") toast(r.disc ? `${name} filed to ${r.disc.dest}. Audio checked unchanged` : `${name} filed`);
   else if (t.kind === "save-names") toast(`Names saved into ${num(r.applied || 0)} song${r.applied === 1 ? "" : "s"} in ${name}${(r.failed || []).length ? `; ${num(r.failed.length)} couldn't be changed: ${r.failed[0].error}` : ""}`);
   else if (r.state === "no-key") { toast("Identifying by sound needs a free AcoustID application key"); rvSubj.forEach(x => x.its.forEach(i => i.key_set = false)); }
