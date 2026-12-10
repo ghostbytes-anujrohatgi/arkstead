@@ -353,7 +353,7 @@ def pick_samples(flacs, n_total, k=3):
     """Up to k (track number, path) pairs spread over the disc, skipping very short tracks."""
     import subprocess
     usable = []
-    for n, p in sorted(flacs):
+    for n, p in sorted(flacs.items() if isinstance(flacs, dict) else flacs):   # {track n: path} or [(n, path)]
         try:
             out = subprocess.run(["metaflac", "--show-total-samples", "--show-sample-rate", p],
                                  capture_output=True, text=True, timeout=20).stdout.split()
