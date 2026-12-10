@@ -806,6 +806,15 @@ def api_disc(body):
         if not DISC_RX.match(did): raise ValueError("bad disc id")
         os.makedirs(LOGS, exist_ok=True)
         fh = open(os.path.join(LOGS, "disc-finish.log"), "a")
+        if body.get("wait"):                               # run from the task queue: wait and report what happened
+            r = subprocess.run([PY, "-I", "-u", os.path.join(HERE, "discstation.py"), "finish", did], capture_output=True, text=True,
+                               stdin=subprocess.DEVNULL, env=ENV, cwd=HERE, timeout=3 * 3600)
+            fh.write(r.stdout + r.stderr); fh.close()
+            row = _disc_row(did) or {}
+            _cache.pop("discs", None)
+            if r.returncode: raise ValueError(((r.stdout + r.stderr).strip().splitlines() or ["it stopped with an error"])[-1][-300:])
+            return {"ok": True, "disc": did, "state": row.get("state"), "notes": row.get("notes"), "copied": _copied_n(did),
+                    "waiting": _decision_preview(did)["waiting"]}
         subprocess.Popen([PY, "-I", "-u", os.path.join(HERE, "discstation.py"), "finish", did], stdout=fh, stderr=subprocess.STDOUT,
                          stdin=subprocess.DEVNULL, env=ENV, cwd=HERE, start_new_session=True)
         return {"ok": True}
@@ -2085,7 +2094,7 @@ def api_disc_name(body):
     if not d: raise ValueError("unknown disc")
     if d.get("state") == "working": raise ValueError("%s is still being ripped — name it when it finishes" % did)
     st = os.path.join(HERE, "discstation.py")
-    py = "/opt/homebrew/bin/python3.12"
+    py = PY
     out = []
     before = _disc_file_snapshot(d) if vcd_spec else None   # what Undo puts back: where each song was and its tags
     r = subprocess.run([py, "-I", st, "name", did, artist, album, year, conductor], capture_output=True, text=True, timeout=300)
@@ -2339,7 +2348,8 @@ def _review(qs):
             pv = _decision_preview(did)
             # every file it lists was read whole: the unreadable spots held nothing, so nothing is missing and it's finished
             if not pv["lost_n"] and not pv["waiting"] and "no files could be listed" not in (x["notes"] or "") and _copied_n(did): continue
-        if x["state"] in ("error", "partial", "needs-makemkv"):
+        if x["state"] == "needs-makemkv": continue      # catalogued only: nothing you can do here (it's in History)
+        if x["state"] in ("error", "partial"):
             items.append(dict(base, kind="disc-fix", stable=x["state"], tone="bad", title={"partial": "%s partly read — put it back in to read the rest", "needs-makemkv": "%s catalogued only (Blu-ray needs MakeMKV)"}.get(x["state"], "%s couldn't be read") % did,
                               why=(x["notes"] or x["state"])[:200], detail=x["notes"] or "", action="disc")); continue
         if x["kind"] == "audio-cd" and x["dest"] and not x["artist"]:
@@ -2356,13 +2366,18 @@ def _review(qs):
                               why=why, action="name", matches=len(cands), close=len(close))); continue
         if x["state"] == "review":
             if x["kind"] == "audio-cd":
+                rp = re.search(r"read problems on track\(s\) ([\d, ]+)", x["notes"] or "")
+                why = ("Some tracks had read problems: listen to track%s %s. The name came from a close match — check it too"
+                       % ("s" if "," in rp.group(1) else "", rp.group(1).strip())) if rp else \
+                      "Identified by a close match or by the sound of its songs, not an exact disc ID — check the name"
                 items.append(dict(base, kind="disc-check", tone="warn", title="%s · %s — %s" % (did, x["artist"] or "?", x["album"] or "?"),
-                                  why="Identified by a fuzzy match or fingerprint — check the name", action="name"))
+                                  why=why, action="name", weak=bool(rp)))
             elif not x["notes"] and (_decision_preview(did)["waiting"] or _copied_n(did)):
                 pass    # a data disc read cleanly: its copy plan is the to-do (its own card), and once copied it's finished
             else:
                 items.append(dict(base, kind="disc-check", tone="warn", title="%s · %s" % (did, (x["kind"] or "disc").replace("-", " ")),
-                                  why=(x["notes"] or "Read cleanly, but nothing on it could be copied — set it aside, or look at the log")[:200],
+                                  why=(x["notes"] or ("Backed up, but not every step checked out — play it to check, or look at the log" if x["kind"] == "video-dvd"
+                                                      else "Read cleanly, but nothing on it could be copied — set it aside, or look at the log"))[:200],
                                   detail=x["notes"] or "", action="disc"))
             continue
         if x["kind"] == "audio-cd" and x["dest"]:
@@ -2493,7 +2508,7 @@ def api_review_post(body):
     """Accept a failed/partial disc as it is, clear a notice, or bring one back. Only hides the notice:
     disc records, files and the audit log are untouched (a re-inserted disc still retries what's missing)."""
     a, keys = body.get("action"), body.get("keys") or ([body["key"]] if body.get("key") else [])
-    if a not in ("accept", "clear", "restore", "unnamed") or not keys: raise ValueError("unknown action")
+    if a not in ("accept", "clear", "restore", "unnamed", "fine") or not keys: raise ValueError("unknown action")
     cur = {it["key"]: it for it in api_review({"fresh": ["1"]})["items"]}
     d = _review_dismissed()
     n = 0; logged = []
@@ -2506,6 +2521,19 @@ def api_review_post(body):
         if not it: continue
         if a == "accept" and it["kind"] != "disc-fix": raise ValueError("only a disc that didn't finish can be accepted as it is")
         if a == "unnamed" and it["kind"] != "lib-songs": raise ValueError("only songs with no name can be kept unnamed")
+        if a == "fine":
+            if it["kind"] != "disc-check": raise ValueError("only a disc that's waiting for a check can be marked fine")
+            row = _disc_row(it["id"]) or {}
+            dc = sqlite3.connect(DISCS_DB)
+            try:
+                if dc.execute("UPDATE discs SET state='done' WHERE id=? AND state='review'", (it["id"],)).rowcount != 1: raise ValueError("%s isn't waiting for a check" % it["id"])
+                dc.commit()
+            finally: dc.close()
+            _cache.pop("discs", None)
+            what = "The name is right" if it.get("action") == "name" else "It's fine"
+            media.audit("disc-checked", source=it["id"], reason="%s — %s" % (what, it["title"]))
+            logged.append(D.log("disc-fine", it["id"], what, "“%s” marked done · nothing moved" % it["title"], {"prev_state": row.get("state") or "review"})["id"])
+            n += 1; continue
         d[k] = {"action": a, "at": dt.datetime.now().isoformat(timespec="seconds"), "title": it["title"], "why": it.get("why")}
         media.audit({"accept": "review-accepted", "unnamed": "review-kept-unnamed"}.get(a, "review-cleared"), source=it["id"],
                     reason="%s — %s" % (it["title"], (it.get("why") or "")[:160]))
@@ -3979,6 +4007,9 @@ def api_decisions(qs):
             r["way"] = "undo" if any(k in dismissed for k in keys) else "moot"
             if r["way"] == "moot": r["note"] = "the notice changed since, so it shows again by itself"
         elif e["kind"] == "archive-accept": r["way"] = "undo"
+        elif e["kind"] == "disc-fine":
+            if (_disc_row(e["item"]) or {}).get("state") == "done": r["way"] = "undo"
+            else: r["note"] = "the disc has changed since"
         elif e["kind"] == "people": r["way"] = "undo"
         elif e["kind"] == "replaygain": r["way"] = "undo"
         elif e["kind"] == "archive-move": r["way"] = "undo"
@@ -4107,6 +4138,15 @@ def api_decisions_post(b):
     elif e["kind"] == "recorder-discard":
         D.trash_restore(e["undo"]["trash_id"])
         msg = "The recording is back on the Recorder page"
+    elif e["kind"] == "disc-fine":
+        dc = sqlite3.connect(DISCS_DB)
+        try:
+            if dc.execute("UPDATE discs SET state=? WHERE id=? AND state='done'", (e["undo"].get("prev_state") or "review", e["item"])).rowcount != 1:
+                raise ValueError("%s has changed since" % e["item"])
+            dc.commit()
+        finally: dc.close()
+        _cache.pop("discs", None); _review_cache["v"] = None
+        msg = "%s is waiting for a check again" % e["item"]
     elif e["kind"] == "set-aside":
         if (_disc_row(e["item"]) or {}).get("state") != "rejected": raise ValueError("%s isn't set aside any more" % e["item"])
         msg = _undo_set_aside(e)
@@ -4394,6 +4434,7 @@ TASK_KINDS = {   # kind -> (POST path, what it's called on Running now)
     "hear-disc": ("/api/disc", "Identifying by sound"),
     "hear-folder": ("/api/identify", "Identifying by sound"),
     "save-names": ("/api/identify", "Saving names and filing"),
+    "finish-disc": ("/api/disc", "Listing what was read"),
     "file-named": ("/api/identify", "Filing songs"),
 }
 
