@@ -57,6 +57,14 @@
     // "publish": Arkstead asks you, then links the file into the library. Resolves false if you said no.
     publish: (file, info) => call("publish", { file, info }),        // info: {title, artist, album, year, track}
     // Arkstead's own pop-overs and page
+    // speakers on the home network ("speakers"): Arkstead's server sends the page's sound on (AirPlay, about 2 s behind)
+    speakers: {
+      list: (fresh = false) => ask("speakers_list", { fresh }),                     // {ready, setup, speakers: [{id, name, model, kind, computer}]}
+      start: (ids, rate, volume) => ask("speakers_start", { ids, rate, volume }),   // -> {id, speakers: [{id, name, state, msg}]}
+      send: (id, seq, data) => ask("speakers_send", { id, seq, data }),             // data: base64 of 16-bit stereo PCM at the start rate
+      status: id => ask("speakers_status", { id }),
+      stop: id => ask("speakers_stop", { id }),
+    },
     toast: text => call("toast", { text }),
     confirm: (msg, ok) => call("confirm", { msg, ok }),
     openSearch: q => call("openSearch", { q }),

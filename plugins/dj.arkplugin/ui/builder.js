@@ -490,6 +490,7 @@ renderVals() {
     dimSeg: seg([[1, '100%'], [.7, '70%'], [.45, '45%']], st.dim || 1, (id) => self.setState({ dim: id })), dim: isLive ? (st.dim || 1) : 1,
     lockLabel: locked ? '🔒 Locked' : '🔓 Unlocked', lockColor: locked ? 'var(--dj-ink)' : '#ffc24a', lockAria: locked ? 'Console locked. Tap to unlock.' : 'Console unlocked. Tap to lock.',
     toggleLock: () => locked ? self.setState({ exit: 'hold', hold: 0, unlockOnly: true }) : self.setState({ locked: true }),
+    spkLabel: DJ.spkLabel(form), spkColor: DJ.spkOn() ? 'var(--dj-lume)' : 'var(--dj-ink)', openSpk: () => DJ.openSpeakers(),
     leaveLabel: form === 'phone' ? 'Leave' : 'Leave live', askLeave: () => self.setState({ exit: locked ? 'hold' : 'confirm', hold: 0, unlockOnly: false }),
     holdOn: isLive && st.exit === 'hold', confirmOn: isLive && st.exit === 'confirm', holdPct, holdText: holdPct >= 100 ? 'unlocked' : holdPct > 0 ? holdPct + '%' : '1.5 seconds',
     holdStart: () => { self.stopHold(); self.setState({ hold: 0 }); const t0 = Date.now(); self._hold = setInterval(() => { const p = Math.min(1, (Date.now() - t0) / 1500); if (p >= 1) { self.stopHold(); self.setState({ hold: 0, locked: false, exit: self.state.unlockOnly ? null : 'confirm', msg: self.state.unlockOnly ? 'Unlocked. Lock again from the bar.' : null, msgUndo: false }); } else self.setState({ hold: p }); }, 40); },

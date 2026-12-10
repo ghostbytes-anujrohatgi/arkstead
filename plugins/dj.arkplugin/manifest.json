@@ -1,10 +1,10 @@
 {
   "id": "dj",
   "name": "DJ",
-  "version": "1.4",
+  "version": "1.5",
   "author": "Arkstead",
   "description": "Build your own DJ console (decks, mixer, pads, FX, meters and more, laid out your way for each screen), then go live: beat grids, BPM and key, sync, hot cues, loops, EQ, filter and FX, and recording the mix.",
-  "permissions": ["index:read", "play", "files:own", "publish"],
+  "permissions": ["index:read", "play", "files:own", "publish", "speakers"],
   "server": "plugin.py",
   "adds": {
     "page": {"title": "DJ", "html": "page.html", "hub": "library", "icon": "icon.svg",
