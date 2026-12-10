@@ -65,6 +65,15 @@
       status: id => ask("speakers_status", { id }),
       stop: id => ask("speakers_stop", { id }),
     },
+    // microphones ("mic"): Arkstead's page listens to the inputs you pick (USB, Bluetooth, built-in, one input of an
+    // interface) and hands the page short slices of sound while its page shows. Nothing is recorded or kept.
+    mic: {
+      list: () => call("mic", { do: "list" }),                    // [{id, name, kind: "usb"|"bluetooth"|"builtin"|"other"}]
+      open: (device, channel = -1) => call("mic", { do: "open", device, channel }),   // -> {id, name, channels, latencyMs, rate}
+      close: id => call("mic", { do: "close", id }),
+      onFrame: fn => on("mic", fn),            // ~40 a second per open mic: {id, t (song seconds or null), playing, rate, wave: Float32Array, spec: Uint8Array}
+      onGone: fn => on("micgone", fn),         // {id}: unplugged or switched off
+    },
     toast: text => call("toast", { text }),
     confirm: (msg, ok) => call("confirm", { msg, ok }),
     openSearch: q => call("openSearch", { q }),

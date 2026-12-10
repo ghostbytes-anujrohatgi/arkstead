@@ -38,6 +38,7 @@ PERMISSIONS = {
     "network": "Reach the internet",
     "audio:record": "Record from this Mac's audio inputs into its own folder (only while its page is open and you press record), and mix its recordings",
     "publish": "Ask to add what it made to the library: Arkstead asks you each time and links the file into Music; undo removes the link",
+    "mic": "Listen to the microphones you pick, only while its page is open, to show and score singing (the sound isn't recorded or kept)",
     "speakers": "Send its sound to speakers on your home network (AirPlay), only while its page is open; Arkstead's server does the sending",
 }
 AUDIO_EXTS = (".flac", ".wav", ".aiff", ".aif", ".mp3", ".m4a")
