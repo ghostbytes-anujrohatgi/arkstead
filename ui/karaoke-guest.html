@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Karaoke</title>
+<style>
+:root{--bg:#07080c;--card:#11131a;--line:rgba(255,255,255,.14);--dim:rgba(255,255,255,.62);--gold:#ffd166;--green:#4fd18b;--bad:#ff8a8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:rgba(255,255,255,.94);font:15px/1.35 Inter,system-ui,-apple-system,sans-serif;padding:0 0 calc(24px + env(safe-area-inset-bottom))}
+button,input{font:inherit;color:inherit}
+button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.06);cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.top{display:flex;align-items:center;gap:8px;padding:12px 12px 10px;position:sticky;top:0;background:var(--bg);z-index:2}
+.top .t{flex:1;min-width:0}
+.top h1{margin:0;font-size:16px;font-weight:600}
+.top small{display:block;font-size:12px;color:var(--dim)}
+.wrap{padding:0 12px;display:flex;flex-direction:column;gap:12px;max-width:560px;margin:0 auto}
+.me{padding:12px;border-radius:12px;background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.35)}
+.me b{display:block;font-size:15px}
+.me span{font-size:13px;color:rgba(255,255,255,.8)}
+.me.off{background:var(--card);border-color:var(--line)}
+input[type=search],input[type=text]{width:100%;height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:16px}
+.res{display:flex;flex-direction:column}
+.e .w{flex:1;min-width:0;display:flex;flex-direction:column}
+.e .w b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.e .w span{font-size:12px;color:var(--dim)}
+.res .r{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 4px;border-bottom:1px solid rgba(255,255,255,.06)}
+.r .w{flex:1;min-width:0;display:flex;flex-direction:column}
+.r .w b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r .w span{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note{font-size:12px;color:var(--dim);padding:2px 4px}
+h2{font-size:12px;color:var(--dim);font-weight:500;margin:6px 0 0}
+.q{display:flex;flex-direction:column;gap:6px}
+.e{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid transparent}
+.e .p{width:78px;font-size:12px;color:var(--dim);font-weight:600}
+.e.now{border-color:rgba(79,209,139,.5);background:rgba(79,209,139,.1)}.e.now .p{color:var(--green)}
+.e.next{border-color:rgba(255,209,102,.5);background:rgba(255,209,102,.1)}.e.next .p{color:var(--gold)}
+.e .x{display:flex;gap:4px}
+.e .x button{width:40px;padding:0}
+.e .x .rm{color:var(--bad)}
+.mine .w span::after{content:" · you";color:var(--gold)}
+dialog{border:1px solid var(--line);border-radius:12px;background:#1a1d26;color:inherit;padding:16px;width:min(92vw,380px)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h3{margin:0 0 8px;font-size:17px}
+dialog p{margin:0 0 12px;color:var(--dim);font-size:14px}
+.row{display:flex;gap:8px;margin-top:12px;justify-content:flex-end}
+.primary{background:var(--gold);color:#111;border-color:var(--gold);font-weight:600}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));padding:12px;border-radius:10px;background:#2a2e3a;border:1px solid var(--line);font-size:14px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;max-width:540px;margin:0 auto}
+#toast.on{opacity:1;transform:none}
+.ended{text-align:center;padding:60px 20px;color:var(--dim)}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="top"><div class="t"><h1>Karaoke tonight</h1><small id="sub">Guest pass · ends when the host ends karaoke</small></div><button id="nameBtn" hidden aria-label="Change your name"></button></div>
+<main class="wrap" id="main">
+  <div class="me off" id="me" aria-live="polite"><b>Loading…</b></div>
+  <input type="search" id="q" placeholder="Search songs you can sing" aria-label="Search karaoke songs" autocomplete="off" enterkeyhint="search">
+  <div class="res" id="res"></div>
+  <div class="note" id="limitNote"></div>
+  <h2>Queue · updates by itself</h2>
+  <div class="q" id="queue"></div>
+</main>
+<dialog id="nameDlg">
+  <form method="dialog" id="nameForm">
+    <h3>What's your name?</h3>
+    <p>It shows next to your songs on the queue and the TV. This phone remembers it.</p>
+    <input type="text" id="nameIn" maxlength="30" autocomplete="nickname" required aria-label="Your name">
+    <div class="row"><button type="submit" class="primary">Save</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status"></div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+let V = null, rev = null, myName = localStorage.getItem("arkKaraokeName") || "", searchT = 0, searchSeq = 0, ended = false;
+const ord = n => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
+const mins = m => m <= 1 ? "about a minute" : `about ${m} min`;
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 3200); }
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Archive": "1" }, body: JSON.stringify(body), credentials: "same-origin" } : { credentials: "same-origin" });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 403 && /sign in|for the owner|only use/i.test(d.error || "")) { endedNow(); throw new Error("Karaoke for guests has ended."); }
+  if (!r.ok) throw new Error(d.error || "Something went wrong");
+  return d;
+}
+function endedNow() {
+  ended = true;
+  $("#main").innerHTML = `<div class="ended"><h2 style="font-size:18px;color:#fff">Karaoke has ended</h2><p>Thanks for singing! The host has ended karaoke for guests.</p></div>`;
+  $("#nameBtn").hidden = true;
+}
+function el(tag, attrs, ...kids) { const e = document.createElement(tag); Object.assign(e, attrs || {}); kids.forEach(k => k != null && e.append(k)); return e; }
+
+function render() {
+  if (!V || ended) return;
+  if (!V.on) return endedNow();
+  const me = V.me || {}, q = V.queue || [];
+  if (!myName && me.name) { myName = me.name; localStorage.setItem("arkKaraokeName", myName); }
+  $("#nameBtn").hidden = !myName; $("#nameBtn").textContent = (myName || "Name") + " ›";
+  // where am I
+  const mine = q.filter(e => e.mine), box = $("#me");
+  box.className = "me" + (mine.length || (V.now && V.now.mine) ? "" : " off");
+  box.textContent = "";
+  if (V.now && V.now.mine) box.append(el("b", { textContent: "You're singing now!" }), el("span", { textContent: `${V.now.title}. Have fun.` }));
+  else if (mine.length) {
+    const f = mine[0];
+    box.append(el("b", { textContent: f.pos === 1 ? "You're up next" : `You're ${ord(f.pos)}` }),
+      el("span", { textContent: `${f.title} · in ${mins(f.wait_min)}.` + (mine[1] ? ` Your other song is ${ord(mine[1].pos)}, ${mins(mine[1].wait_min)}.` : "") }));
+  } else box.append(el("b", { textContent: V.settings.locked ? "The queue is locked for now" : "Pick a song to sing" }),
+    el("span", { textContent: V.settings.locked ? "The host will open it again soon." : `Search below and tap Queue it. ${q.length ? `${q.length} song${q.length === 1 ? "" : "s"} waiting.` : "Nobody's waiting: you'd be next."}` }));
+  $("#limitNote").textContent = V.settings.locked ? "The host has locked the queue: no new songs for now."
+    : `You can have ${me.limit} song${me.limit === 1 ? "" : "s"} waiting at a time.` + (me.waiting >= me.limit ? ` You have ${me.waiting}, so Queue it comes back when one is sung.` : "");
+  document.querySelectorAll("#res [data-path]").forEach(b => b.disabled = !me.can_add);
+  // the queue
+  const list = $("#queue"); list.textContent = "";
+  if (V.now) list.append(entry(V.now, "Now singing", "now"));
+  q.forEach((e, i) => list.append(entry(e, i === 0 ? "Up next" : ord(e.pos), i === 0 ? "next" : "")));
+  if (!V.now && !q.length) list.append(el("div", { className: "note", textContent: "Nothing queued yet." }));
+}
+function entry(e, pos, cls) {
+  const d = el("div", { className: "e " + cls + (e.mine ? " mine" : "") });
+  d.append(el("span", { className: "p", textContent: pos }));
+  const w = el("span", { className: "w" }, el("b", { textContent: e.title }), el("span", { textContent: e.who + (e.artist ? " · " + e.artist : "") }));
+  d.append(w);
+  if (cls !== "now" && (e.can_move || e.can_remove)) {
+    const x = el("span", { className: "x" });
+    if (e.can_move) {
+      x.append(el("button", { textContent: "↑", title: "Move up", ariaLabel: `Move ${e.title} up`, disabled: e.pos === 1, onclick: () => act("up", { id: e.id }) }));
+      x.append(el("button", { textContent: "↓", title: "Move down", ariaLabel: `Move ${e.title} down`, disabled: e.pos === V.queue.length, onclick: () => act("down", { id: e.id }) }));
+    }
+    if (e.can_remove) x.append(el("button", { className: "rm", textContent: "✕", title: "Take off the queue", ariaLabel: `Take ${e.title} off the queue`, onclick: () => confirmRemove(e) }));
+    d.append(x);
+  }
+  return d;
+}
+async function act(action, body) {
+  try { await api("/api/party/guest", Object.assign({ action, name: myName }, body)); poll(true); }
+  catch (e) { toast(e.message); }
+}
+function confirmRemove(e) {
+  const dl = el("dialog", {});
+  const f = el("form", { method: "dialog" }, el("h3", { textContent: `Take “${e.title}” off?` }), el("p", { textContent: "You lose its place in the queue." }));
+  const row = el("div", { className: "row" }, el("button", { value: "no", textContent: "Keep it" }), el("button", { value: "yes", className: "primary", textContent: "Take it off" }));
+  f.append(row); dl.append(f); document.body.append(dl);
+  dl.addEventListener("close", () => { if (dl.returnValue === "yes") act("remove", { id: e.id }); dl.remove(); });
+  dl.showModal();
+}
+
+// search
+async function search() {
+  const seq = ++searchSeq, q = $("#q").value.trim();
+  let r; try { r = await api("/api/party/guest?search=1&q=" + encodeURIComponent(q)); } catch (e) { return; }
+  if (seq !== searchSeq) return;
+  const box = $("#res"); box.textContent = "";
+  if (!r.songs.length) { box.append(el("div", { className: "note", textContent: q ? "No song with timed lyrics matches that." : "No songs to sing yet." })); return; }
+  const queued = new Set((V && V.queue || []).filter(e => e.mine).map(e => e.title + "|" + e.artist));
+  r.songs.slice(0, q ? 30 : 8).forEach(s => {
+    const b = el("button", { textContent: queued.has(s.title + "|" + s.artist) ? "Queued ✓" : "Queue it", disabled: !(V && V.me && V.me.can_add) });
+    b.dataset.path = s.path;
+    b.onclick = async () => {
+      if (!myName) { askName(); return; }
+      b.disabled = true;
+      try { await api("/api/party/guest", { action: "add", path: s.path, name: myName }); b.textContent = "Queued ✓"; toast(`“${s.title}” is in the queue.`); poll(true); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    };
+    box.append(el("div", { className: "r" }, el("span", { className: "w" }, el("b", { textContent: s.title }), el("span", { textContent: s.artist + (s.secs ? ` · ${Math.floor(s.secs / 60)}:${String(s.secs % 60).padStart(2, "0")}` : "") })), b));
+  });
+  if (!q && r.total > 8) box.append(el("div", { className: "note", textContent: `${r.total} songs in all: type to find yours.` }));
+}
+$("#q").addEventListener("input", () => { clearTimeout(searchT); searchT = setTimeout(search, 220); });
+
+// name
+function askName() { $("#nameIn").value = myName; $("#nameDlg").showModal(); setTimeout(() => $("#nameIn").focus(), 30); }
+$("#nameForm").addEventListener("submit", async ev => {
+  const n = $("#nameIn").value.trim().slice(0, 30);
+  if (!n) { ev.preventDefault(); return; }
+  myName = n; localStorage.setItem("arkKaraokeName", n);
+  try { await api("/api/party/guest", { action: "hello", name: n }); } catch (e) {}
+  render();
+});
+$("#nameBtn").onclick = askName;
+
+// live updates: ask with the last revision seen; the server answers when something changes (or after 15 s)
+let polling = false;
+async function poll(now) {
+  if (ended) return;
+  if (now) { try { V = await api("/api/party/guest"); rev = V.rev; render(); } catch (e) {} return; }
+  if (polling) return; polling = true;
+  while (!ended) {
+    try {
+      const d = await api("/api/party/guest?wait=15" + (rev != null ? "&since=" + rev : ""));
+      if (d.rev !== rev) { V = d; rev = d.rev; render(); }
+    } catch (e) { if (ended) break; await new Promise(r => setTimeout(r, 3000)); }
+  }
+  polling = false;
+}
+(async () => {
+  await poll(true);
+  if (ended) return;
+  if (!myName) askName(); else api("/api/party/guest", { action: "hello", name: myName }).catch(() => {});
+  search(); poll();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(true); });
+})();
+</script>
+</body>
+</html>

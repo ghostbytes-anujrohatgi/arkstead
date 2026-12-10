@@ -4,7 +4,7 @@
 Reads catalog.db live and launches archiver.py jobs (scan / plan / approve /
 apply) as subprocesses.  Source material is never touched by this server.
 """
-import datetime as dt, json, os, re, shutil, sqlite3, subprocess, sys, threading, time
+import datetime as dt, hashlib, json, secrets, os, re, shutil, sqlite3, subprocess, sys, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 ThreadingHTTPServer.request_queue_size = 512     # the default of 5 turns away callers once a few dozen tabs poll at once
 from urllib.parse import urlparse, parse_qs
@@ -2926,7 +2926,9 @@ class H(BaseHTTPRequestHandler):
         """Who is asking: on this Mac the owner, as always; elsewhere whoever their session cookie says, or None."""
         if self._on_this_mac() and not TEST_REMOTE: return OWNER_HERE
         sid = self._sid()
-        return people.who(sid) if sid else None
+        w = people.who(sid) if sid else None
+        if w: w = dict(w, _key=hashlib.sha256(("k:" + sid).encode()).hexdigest()[:16])     # a guest's own songs in the queue
+        return w
 
     def _redirect(self, where):
         self.send_response(302); self.send_header("Location", where)
@@ -2956,6 +2958,16 @@ class H(BaseHTTPRequestHandler):
         if w["role"] == "owner":
             if u.path in ("/", "/index.html"): self._send(200, _people_index(w), "text/html; charset=utf-8"); return True
             return False                               # the owner on another device: everything, as on the Mac
+        if w.get("scope") == people.KARAOKE:            # a karaoke guest: the guest page, its search and the queue only
+            q = parse_qs(u.query)
+            if u.path in ("/", "/index.html", "/k", "/signin"):
+                self._send_file_cached(os.path.join(HERE, "ui", "karaoke-guest.html"), "text/html; charset=utf-8", revalidate=True); return True
+            if u.path not in KARAOKE_GUEST_PATHS: self._send(403, {"error": "Guests at karaoke can only use the song queue."}); return True
+            try: self._send(200, PEOPLE_GET[u.path](q, w))
+            except PermissionError as e: self._send(403, {"error": str(e)})
+            except (ValueError, LookupError) as e: self._send(400, {"error": str(e)})
+            except Exception as e: self._send(500, {"error": str(e)})
+            return True
         if u.path == "/signin": self._send(200, _signin_page(), "text/html; charset=utf-8"); return True
         if u.path in ("/", "/index.html"): self._send(200, _people_index(w), "text/html; charset=utf-8"); return True
         q = parse_qs(u.query)
@@ -2999,6 +3011,8 @@ class H(BaseHTTPRequestHandler):
         if w is None:
             self.close_connection = True; self._send(401, {"error": "Sign in first."}); return True
         if w["role"] == "owner": return False
+        if w.get("scope") == people.KARAOKE and path not in KARAOKE_GUEST_PATHS:
+            self.close_connection = True; self._send(403, {"error": "Guests at karaoke can only use the song queue."}); return True
         roles, fn = PEOPLE_POST.get(path, (set(), None))
         if w["role"] not in roles:
             self.close_connection = True
@@ -3012,13 +3026,87 @@ class H(BaseHTTPRequestHandler):
         except Exception as e: self._send(500, {"error": str(e)})
         return True
 
+    def _karaoke_get(self, u):
+        """/k/<code>: a guest joins karaoke (signs in with the karaoke pass). /tv/<secret>/...: the TV's page and video.
+        Neither needs a sign-in; both only work while the host has them on, and only with the code or secret."""
+        import party, tvcast
+        ip, agent = (self.client_address[0] or "").replace("::ffff:", ""), self.headers.get("User-Agent") or ""
+        parts = u.path.strip("/").split("/")
+        if parts[0] == "k":
+            code = parts[1] if len(parts) > 1 else ""
+            if not party.code_ok(code):
+                if people._locked(ip): self._send(429, {"error": people._wait_msg()}); return True
+                people._fail(ip)
+                self._send(404, _guest_gone_page(), "text/html; charset=utf-8"); return True
+            try:
+                sid, exp = people.sign_in_pass(party.pass_token(), ip, agent)
+                self._set_session(sid, exp); self._redirect("/k")
+            except PermissionError as e: self._send(403, {"error": str(e)})
+            return True
+        tok = parts[1] if len(parts) > 1 else ""
+        if people._locked(ip): self._send(429, {"error": people._wait_msg()}); return True
+        s_now = tvcast.S["s"]
+        if not s_now or not secrets.compare_digest(str(s_now["token"]), tok):
+            people._fail(ip)
+            if len(parts) <= 2: self._send(410, _guest_gone_page("No karaoke on this TV right now", "The code may be mistyped, or Show on TV was stopped. Pick “Any TV with a browser” on the phone again and type the new address."), "text/html; charset=utf-8")
+            else: self._send(410, {"error": "This TV link has ended. Start Show on TV again on the phone."})
+            return True
+        try:
+            if len(parts) == 2:
+                tvcast.tv_view(tok)
+                self._send_file_cached(os.path.join(HERE, "ui", "karaoke-tv.html"), "text/html; charset=utf-8", revalidate=True); return True
+            if len(parts) == 3 and parts[2] == "state": self._send(200, tvcast.tv_view(tok)); return True
+            if len(parts) == 3 and parts[2] == "audio": self._stream(tvcast.tv_file(tok, 0, "audio")); return True
+            if len(parts) == 4:
+                full = tvcast.tv_file(tok, parts[2], parts[3])
+                if parts[3] == "index.m3u8":
+                    with open(full, "rb") as f: body = f.read()
+                    self.send_response(200); self.send_header("Content-Type", "application/vnd.apple.mpegurl")
+                    self.send_header("Content-Length", str(len(body))); self.send_header("Cache-Control", "no-store")
+                    self.send_header("Access-Control-Allow-Origin", "*"); self.end_headers(); self.wfile.write(body); return True
+                return self._send_tv_file(full) or True
+        except PermissionError as e: self._send(410, {"error": str(e)}); return True
+        except (LookupError, ValueError, OSError) as e: self._send(404, {"error": str(e)}); return True
+        self._send(404, {"error": "not found"}); return True
+
+    def _send_tv_file(self, full):
+        st = os.stat(full)
+        self.send_response(200); self.send_header("Content-Type", "video/mp2t"); self.send_header("Content-Length", str(st.st_size))
+        self.send_header("Accept-Ranges", "none"); self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("transferMode.dlna.org", "Streaming"); self.send_header("contentFeatures.dlna.org", "DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
+        self.end_headers()
+        if self.command == "HEAD": return
+        with open(full, "rb") as f: shutil.copyfileobj(f, self.wfile, 256 * 1024)
+
+    def do_HEAD(self):                                # DLNA TVs ask before they fetch
+        u = urlparse(self.path)
+        if u.path.startswith("/tv/") and self._host_ok():
+            self.command = "HEAD"
+            try: return self._karaoke_get(u)
+            except Exception: pass
+        self.send_response(405); self.send_header("Content-Length", "0"); self.end_headers()
+
+    def _tv_post(self, path):
+        import tvcast
+        parts = path.strip("/").split("/")
+        n = int(self.headers.get("Content-Length") or 0)
+        try: b = json.loads(self.rfile.read(min(n, 8192)) or b"{}")
+        except ValueError: b = {}
+        try:
+            if len(parts) == 3 and parts[2] == "tick": tvcast.tick(parts[1], b.get("t"), b.get("playing")); return self._send(200, {"ok": True})
+            return self._send(404, {"error": "not found"})
+        except PermissionError as e: return self._send(410, {"error": str(e)})
+
     def do_GET(self):
         if not self._host_ok(): return self._send(403, {"error": "forbidden"})
         u = urlparse(self.path)
+        if u.path.startswith(("/k/", "/tv/")) and self._karaoke_get(u): return
         w = self._who()
         if w is not OWNER_HERE and self._people_get(u, w): return
         if u.path in ("/", "/index.html"):          # re-checked on every load (304 when unchanged), so updates show at once
             return self._send_file_cached(os.path.join(HERE, "ui", "index.html"), "text/html; charset=utf-8", revalidate=True)
+        if u.path == "/k":                          # the guest page, as a guest sees it (the host can look too)
+            return self._send_file_cached(os.path.join(HERE, "ui", "karaoke-guest.html"), "text/html; charset=utf-8", revalidate=True)
         if u.path in ("/perf", "/perf.html"):        # the speed test: walks every page in a frame and saves the run
             return self._send_file_cached(os.path.join(HERE, "ui", "perf.html"), "text/html; charset=utf-8", revalidate=True)
         if u.path == "/api/cover":                 # album art for the Library page (Music/ only)
@@ -3100,6 +3188,7 @@ class H(BaseHTTPRequestHandler):
         if not self._host_ok() or self.headers.get("X-Archive") != "1":
             self.close_connection = True           # the body wasn't read, so don't reuse this connection
             return self._send(403, {"error": "forbidden"})
+        if urlparse(self.path).path.startswith("/tv/"): return self._tv_post(urlparse(self.path).path)
         w = self._who()
         if w is not OWNER_HERE and self._people_post(urlparse(self.path).path, w): return
         if urlparse(self.path).path == "/api/recorder/photo":       # a sleeve or J-card photo: the body is the photo
@@ -4173,6 +4262,7 @@ def api_decisions(qs):
             if (_disc_row(e["item"]) or {}).get("state") == "done": r["way"] = "undo"
             else: r["note"] = "the disc has changed since"
         elif e["kind"] == "people": r["way"] = "undo"
+        elif e["kind"] == "karaoke-queue": r["way"] = "undo" if (e.get("undo") or {}).get("op") else None
         elif e["kind"] == "replaygain": r["way"] = "undo"
         elif e["kind"] == "archive-move": r["way"] = "undo"
         elif e["kind"] == "song-fix":
@@ -4299,6 +4389,9 @@ def api_decisions_post(b):
         msg = _undo_vcd_edit(e)
     elif e["kind"] == "people":
         msg = _undo_people(e); media.audit("people", reason="undo: " + msg)
+    elif e["kind"] == "karaoke-queue":
+        import party
+        msg = party.undo(e["undo"]); media.audit("karaoke-queue", reason="undo: " + msg)
     elif e["kind"] == "plugin-publish":
         import plugins
         msg = plugins.undo_publish(e)
@@ -4957,6 +5050,193 @@ PEOPLE_POST = {
 }
 
 
+# ---- karaoke: guests' song queue (party.py) and Show on TV (tvcast.py). Both belong to a plugin that asked for
+# "guests" / "tv" and was approved; the owner or a listener the owner gave that plugin is the host.
+PARTY_PLUGIN = "karaoke"
+
+
+def _plug_perm(pid, perm):
+    try:
+        import plugins
+        for p in plugins.listing().get("plugins", []):
+            if p["id"] == pid:
+                return p.get("status") == "on" and any(x["id"] == perm and not x.get("new") for x in p.get("permissions", []))
+    except Exception: pass
+    return False
+
+
+def _party_need(perm):
+    if not _plug_perm(PARTY_PLUGIN, perm):
+        raise PermissionError("Turn on Karaoke and approve “%s” in Settings › Plugins first." % perm)
+
+
+def _is_host(w):
+    return w is not None and (w["role"] == "owner" or (w["role"] == "listener" and PARTY_PLUGIN in _plugins_for(w)))
+
+
+def _party_log(w):
+    def log(title, did, undo):
+        import decisions as D
+        media.audit("karaoke-queue", reason=title, by=(w or {}).get("name") or "owner")
+        return D.log("karaoke-queue", "Karaoke queue", title, did, undo)["id"]
+    return log
+
+
+_LYR = {"t": 0, "rows": {}}
+def _karaoke_songs():
+    """Songs guests may queue: timed lyrics, not private (60 s cache)."""
+    if time.time() - _LYR["t"] > 60:
+        import plugins
+        _LYR["rows"] = {x["path"]: x for x in plugins._lyric_songs("", 100000)["songs"] if x.get("synced")}
+        _LYR["t"] = time.time()
+    return _LYR["rows"]
+
+
+def _song_ok(w):
+    def ok(path):
+        x = _karaoke_songs().get(str(path or ""))
+        if not x or (w is not None and not _may_see(w, x["path"])): raise ValueError("That song can't be sung here (it needs timed lyrics).")
+        return {"path": x["path"], "title": x["title"], "artist": x["artist"], "secs": x.get("secs") or 0}
+    return ok
+
+
+def _guest_search(q, w):
+    words = [x for x in str(q or "").lower().split() if x]
+    rows = []
+    for x in _karaoke_songs().values():
+        if not _may_see(w, x["path"]): continue
+        if words and not all(t in ("%s %s %s" % (x["title"], x["artist"], x["album"])).lower() for t in words): continue
+        rows.append({"path": x["path"], "title": x["title"], "artist": x["artist"], "secs": x.get("secs") or 0})
+    rows.sort(key=lambda r: (r["title"].lower(), r["artist"].lower()))
+    return {"songs": rows[:60], "total": len(rows)}
+
+
+_JOIN = {"t": 0, "n": None}
+def _join_link():
+    """The guests' address: IP for the QR code (every phone reaches it), the Mac's .local name to type."""
+    import party, qr
+    d = party._load()
+    if not d.get("on"): return None
+    if time.time() - _JOIN["t"] > 30:
+        try: _JOIN["n"] = api_network({})
+        except Exception: _JOIN["n"] = {"urls": [], "running": False}
+        _JOIN["t"] = time.time()
+    n = _JOIN["n"]
+    ip = next((u["url"] for u in n["urls"] if u["kind"] == "ip"), None)
+    name = next((u["url"] for u in n["urls"] if u["kind"] == "name"), None)
+    url = (ip or "http://localhost:%d" % PORT) + "/k/" + d["code"]
+    m = qr.encode(url)
+    return {"url": url, "short": ((name or ip or "").replace("http://", "")) + "/k/" + d["code"], "code": d["code"], "network": bool(n.get("running") and ip),
+            "qr_svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' + qr.svg_rects(m, 0, 0, 200) + "</svg>",
+            "qr_rows": ["".join("1" if c else "0" for c in r) for r in m]}
+
+
+def _tv_overlay():
+    import party
+    o = party.overlay()
+    if not o: return None
+    j = _join_link() or {}
+    return {"next": o["next"], "join": j.get("short"), "qr": j.get("qr_rows") if j.get("network") else None}
+
+
+def api_party(qs, w=OWNER_HERE):
+    """The host's view: the queue, the join link, and the TV."""
+    import party, tvcast
+    if not _is_host(w): raise PermissionError("Only the host can run the karaoke queue.")
+    g = lambda k, d="": (qs.get(k) or [d])[0]
+    if g("tv"): return dict(tvcast.status(), state=tvcast.state())
+    since = g("since")
+    out = party.view(key="host", host=True, since=int(since) if since.isdigit() else None, wait=float(g("wait") or 0))
+    out["join"] = _join_link() if out["on"] else None
+    out["allowed"] = {"guests": _plug_perm(PARTY_PLUGIN, "guests"), "tv": _plug_perm(PARTY_PLUGIN, "tv")}
+    out["network"] = _net_settings()["enabled"] and bool(LAN["srv"])
+    out["tv"] = tvcast.state()
+    return out
+
+
+def api_party_post(b, w=OWNER_HERE):
+    import party, tvcast
+    if not _is_host(w): raise PermissionError("Only the host can run the karaoke queue.")
+    a = str(b.get("action") or "")
+    if a == "guests-start":
+        _party_need("guests")
+        d = party.start(PARTY_PLUGIN, lambda: people.make_pass(people.KARAOKE, "Karaoke guests"))
+        _party_log(w)("Karaoke guests turned on", "guests can join the queue with the QR code until karaoke ends", {})
+        return {"ok": True, "code": d["code"], "join": _join_link()}
+    if a == "guests-end":
+        party.end(lambda pid: people.set_pass_revoked(pid, True))
+        _party_log(w)("Karaoke guests ended", "every guest phone was signed out and the queue emptied", {})
+        return {"ok": True}
+    if a.startswith("tv-"):
+        _party_need("tv")
+        if a == "tv-screens": return tvcast.screens(fresh=bool(b.get("fresh")), own_ips=set(_lan_ips()))
+        if a == "tv-pair": return tvcast.pair(str(b.get("id") or ""), b.get("pin"))
+        if a == "tv-start":
+            kind = (b.get("target") or {}).get("kind")
+            base = None
+            if kind != "phone":
+                n = api_network({})
+                base = next((u["url"] for u in n["urls"] if u["kind"] == "ip"), None)
+                if not (n["running"] and base):
+                    raise ValueError("The TV has to reach this Mac: turn on network access in Settings › Network first (it needs the owner passphrase).")
+            r = tvcast.start(PARTY_PLUGIN, b.get("target") or {}, base)
+            media.audit("karaoke-tv", reason="show on TV: %s (%s)" % (r["target"].get("name"), r["target"].get("kind")), by=(w or {}).get("name"))
+            if b.get("path"): return _tv_song(b["path"], w)
+            return r
+        if a == "tv-song": return _tv_song(b.get("path"), w)
+        if a == "tv-control": return tvcast.control(str(b.get("do") or ""), b.get("t"))
+        if a == "tv-live": tvcast.set_live(dict(b.get("live") or {}, overlay=_tv_overlay())); return {"ok": True}
+        if a == "tv-stop":
+            r = tvcast.stop(); media.audit("karaoke-tv", reason="stopped showing on TV", by=(w or {}).get("name")); return r
+        raise ValueError("unknown TV request")
+    _party_need("guests")
+    return party.host(a, b, _song_ok(w), _party_log(w))
+
+
+def _tv_song(rel, w):
+    import tvcast, lyrics
+    rel = str(rel or "").strip("/")
+    if not _may_see(w, rel) or ruleset.in_nsfw(rel): raise PermissionError("that song is private")
+    full = archive_file(rel)
+    ly = lyrics.read(rel)
+    if ly.get("private"): raise PermissionError("that song is private")
+    lines = ly["lines"] if ly.get("synced") else []
+    row = lyrics._row(rel)
+    return tvcast.song(full, rel, ly.get("title") or "", ly.get("artist") or "", lines, ly.get("offset") or 0,
+                       float(row.get("duration") or 240), _tv_overlay())
+
+
+def _pg_party_guest(qs, w):
+    import party
+    if not (w.get("scope") == people.KARAOKE or _is_host(w)): raise PermissionError("not available")
+    key = _guest_key(w)
+    g = lambda k, d="": (qs.get(k) or [d])[0]
+    if g("search"): return _guest_search(g("q"), w)
+    since = g("since")
+    v = party.view(key=key, since=int(since) if since.isdigit() else None, wait=float(g("wait") or 0))
+    v["me"] = v.get("me") or {"name": "", "waiting": 0, "limit": v["settings"]["limit"], "can_add": False}
+    return v
+
+
+def _pp_party_guest(b, w):
+    import party
+    if not (w.get("scope") == people.KARAOKE or _is_host(w)): raise PermissionError("not available")
+    return party.guest(_guest_key(w), str(b.get("action") or ""), b, _song_ok(w))
+
+
+def _guest_key(w):
+    return w.get("_key") or "x"
+
+
+def _pg_party_host(qs, w): return api_party(qs, w)
+def _pp_party_host(b, w): return api_party_post(b, w)
+
+
+PEOPLE_GET.update({"/api/party/guest": _pg_party_guest, "/api/party": _pg_party_host})
+PEOPLE_POST.update({"/api/party/guest": ({"guest", "listener"}, _pp_party_guest), "/api/party": ({"listener"}, _pp_party_host)})
+KARAOKE_GUEST_PATHS = {"/api/party/guest", "/api/me", "/api/ui-version"}
+
+
 # ---- the owner's side: Settings › People
 def _lan_base():
     try:
@@ -5041,8 +5321,16 @@ def _undo_people(e):
     raise ValueError("this decision can't be undone")
 
 
-GET.update({"/api/people": api_people})
-POST.update({"/api/people": api_people_post})
+GET.update({"/api/people": api_people, "/api/party": api_party, "/api/party/guest": lambda qs: _pg_party_guest(qs, dict(OWNER_HERE, _key="host"))})
+POST.update({"/api/people": api_people_post, "/api/party": api_party_post})
+
+
+def _guest_gone_page(head="No karaoke here right now",
+                     msg="The code may be mistyped, or the host has ended karaoke for guests. Scan the QR code on the karaoke screen again."):
+    import html as _h
+    return ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Karaoke</title>"
+            "<body style='margin:0;min-height:100vh;display:grid;place-items:center;background:#07080c;color:#eee;font:16px system-ui;text-align:center;padding:24px'>"
+            f"<div><h1 style='font-size:22px'>{_h.escape(head)}</h1><p style='color:#aaa;max-width:34em'>{_h.escape(msg)}</p></div>")
 
 
 def _signin_page(w=None):
@@ -5083,6 +5371,7 @@ if __name__ == "__main__":
     import mediaservers; mediaservers.watcher()   # asks Jellyfin/Plex to rescan after new rips (if set to)
     import gallery; gallery.warm()                 # makes photo/video previews in the background
     import plugins; plugins.start()                # the server part of every plugin that's turned on
+    import tvcast; tvcast.clean_all()              # karaoke TV videos are only for the song that was on: none left over
     def _warm_pages():                             # fill the slow pages' caches right away, so the first visit is quick:
         # open tabs reload themselves after an update and ask for all of these within a second of the restart.
         # The same cache entries the pages read are filled, one after another (in parallel they fight over the drive).

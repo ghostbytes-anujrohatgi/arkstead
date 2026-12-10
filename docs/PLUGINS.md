@@ -37,6 +37,8 @@ Permissions:
 | `files:own` | keep files in `<archive>/_Plugin Files/<id>/` |
 | `network` | reach the internet (list the sites in `"network"`) |
 | `mic` | listen to the microphones the user picks, only while the plugin's page is showing (nothing is recorded or kept) |
+| `tv` | show what's playing on a TV on the home network (AirPlay, Google Cast, DLNA, or the TV's own browser); videos it makes are kept in the plugin's own folder and deleted when the TV stops |
+| `guests` | let guests join from their phones with a QR code and add songs to a shared queue; guests only ever see karaoke songs (never private ones) and the queue |
 
 There's no permission to change, move or delete media. A new version that asks for more keeps the
 permissions it had until the owner approves the rest.
@@ -78,6 +80,23 @@ arkstead.mic.close(m.id);
 
 Browsers offer mics only on https or on the Mac itself (`localhost`); on plain http from another device `list()`
 explains that instead.
+
+Show on TV (`tv`) and the guests' queue (`guests`):
+
+```js
+const { screens } = await arkstead.tv.screens();    // [{kind: "airplay"|"cast"|"dlna", id, name, needs_pair}]
+await arkstead.tv.start({ kind: "cast", id });      // or {kind: "browser"} (a link to open on the TV) or {kind: "phone"} (this device's AirPlay)
+arkstead.tv.onState(st => …);                        // {on, target, ready, playing_on_tv, error, page}
+arkstead.tv.live({ singers: [{ name, color, score, streak, level }] });   // scores for the TV-browser page only
+await arkstead.tv.stop();
+
+const v = await arkstead.party.view(rev, 15);        // waits up to 15 s for a change: {rev, now, queue, settings, join}
+await arkstead.party.act("next");                    // also: guests-start, guests-end, skip, up, down, move, remove, add, settings
+```
+
+While a TV is showing, Arkstead's own player keeps playing here, muted, following the TV, so `onTime` and the
+mics stay in step. Skips, removals, moves and setting changes by the host are logged in Decisions and can be undone.
+See [TV.md](TV.md) for how each kind of TV is reached.
 
 ## The part that runs on the Mac
 

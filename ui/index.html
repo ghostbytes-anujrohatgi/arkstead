@@ -3604,8 +3604,8 @@ try { $("#hidensfw").checked = localStorage.getItem("hidensfw") === "1"; } catch
 const showNsfw = () => !$("#hidensfw").checked;
 
 // Listeners and guests: only the listening routes are asked for (the server refuses the rest; this just keeps it quiet)
-const PEOPLE_GET = new RegExp("^/api/(me|layout|ui-version|search|library|album|playlist|lyrics(?!\\?status)|marks|favorites|plays" + ((ME.plugins || []).length ? "|plugins" : "") + "|player-eq)(?![\\w-])");
-const PEOPLE_POST = ME.role === "listener" ? /^\/api\/(marks|favorite|plays|plugins)$/ : /^\/api\/plays$/;
+const PEOPLE_GET = new RegExp("^/api/(me|layout|ui-version|search|library|album|playlist|lyrics(?!\\?status)|marks|favorites|plays" + ((ME.plugins || []).length ? "|plugins" : "") + ((ME.plugins || []).includes("karaoke") ? "|party" : "") + "|player-eq)(?![\\w-])");
+const PEOPLE_POST = ME.role === "listener" ? /^\/api\/(marks|favorite|plays|plugins|party)$/ : /^\/api\/plays$/;
 async function get(path) { if (PEOPLE && !PEOPLE_GET.test(path)) throw new Error("That part of Arkstead is for the owner."); const r = await fetch(path); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; }
 // ---------- Long jobs: shown in the top bar from every page. "lane" = what they touch: two jobs in one lane wait for each other.
 // server: true runs on the Mac by itself (you can close the tab); otherwise it runs from this page (switch pages freely, keep Arkstead open).
@@ -5409,7 +5409,7 @@ async function loadPeople() {
       ${pePlugins.map(g => { const on = p.plugins.includes(g.id); return `<button data-peact="plugin" data-peid="${p.id}" data-peplug="${esc(g.id)}" data-peon="${on ? 0 : 1}">${on ? "Take away" : "Allow"} ${esc(g.name)}</button>`; }).join("")}
       <button data-peact="remove" data-peid="${p.id}" class="trashb">Remove…</button></div></details></div>`).join("") || `<p class="small muted" style="margin:4px 0">No listeners yet.</p>`;
   const live = d.passes.filter(x => x.state === "active"), old = d.passes.filter(x => x.state !== "active").slice(0, 5);
-  $("#pePasses").innerHTML = live.map(x => `<div class="perow"><div class="pename"><b>${esc(x.label)}</b><small>${esc(d.kinds[x.kind] || x.kind)} · works until ${esc(peWhen(x.expires))}${x.devices ? ` · on ${x.devices} device${x.devices === 1 ? "" : "s"}` : ""}</small></div>
+  $("#pePasses").innerHTML = live.map(x => `<div class="perow"><div class="pename"><b>${esc(x.label)}</b><small>${esc(x.kind === "karaoke" ? "Karaoke guests" : d.kinds[x.kind] || x.kind)} · works until ${esc(peWhen(x.expires))}${x.devices ? ` · on ${x.devices} device${x.devices === 1 ? "" : "s"}` : ""}</small></div>
     <button class="small" data-peshow="${x.id}">Show QR code</button><button class="small trashb" data-perevoke="${x.id}" data-pelabel="${esc(x.label)}">Take back…</button></div>`).join("")
     + old.map(x => `<div class="perow"><div class="pename"><span class="muted">${esc(x.label)}</span><small>${x.state === "revoked" ? "taken back" : "ran out"} · ${esc(peWhen(x.revoked || x.expires))}</small></div></div>`).join("")
     || `<p class="small muted" style="margin:4px 0">No guest passes.</p>`;
@@ -13290,7 +13290,7 @@ const plugSafeItem = it => !it || it.nsfw || isNsfwPath(it.path) || it.kind === 
 function plugSend(ev, data) {
   PLUG_FRAMES.forEach((f, w) => { if (f.subs.has(ev) && plugCan(f.p, "play")) { try { w.postMessage({ ark: 1, event: ev, data }, "*"); } catch (e) {} } });
 }
-function plugTrack(it) { plugSend("track", plugSafeItem(it)); plugBtnsRender(); }
+function plugTrack(it) { plugSend("track", plugSafeItem(it)); plugBtnsRender(); if (TVL.on) { const sa = plugSafeItem(it); if (sa) tvSong(sa); else tvStop(); } }
 let plugTimeAt = 0;
 plOn("timeupdate", () => { const n = performance.now(); if (n - plugTimeAt < 200 || !PLUG_FRAMES.size) return; plugTimeAt = n;
   if (plugSafeItem(plQ[plI])) plugSend("time", { t: plEl().currentTime, playing: !plEl().paused }); });
@@ -13396,6 +13396,112 @@ function plugMicPump() {
     try { tp.w.postMessage({ ark: 1, event: "mic", data: { id, t, playing, rate, wave, spec } }, "*", [wave.buffer, spec.buffer]); } catch (e) { plugMicClose(id); }
   });
 }
+
+// ---------- Show on TV (a plugin with "tv"): the TV plays the song with its lyrics; this page's player keeps going,
+// muted, and follows the TV, so the plugin's page, the mics and the scores stay in step with what the room hears.
+const TVL = { on: false, kind: null, pid: null, path: null, hold: 0, timer: 0, video: null, wasMuted: false, frame: null, lastState: null };
+const tvPost = body => post("/api/party", body, { quiet: true });
+function tvEmit(st) { TVL.lastState = st; if (TVL.frame) { try { TVL.frame.postMessage({ ark: 1, event: "tv", data: st }, "*"); } catch (e) {} } }
+// what the follow loop itself changed, so its own play / pause / seeked events aren't sent back to the TV,
+// while a real press in the same moment still is
+function tvQuiet(fn, exp) { TVL.exp = Object.assign({ until: performance.now() + 1500 }, exp || {}); try { fn(); } catch (e) {} }
+function tvIsQuiet(doWhat) {
+  const x = TVL.exp, v = plEl();
+  if (!x || performance.now() > x.until) return false;
+  if (doWhat === "seek") return x.t != null && Math.abs((v.currentTime || 0) - x.t) < 0.25 && !(x.t = null);
+  if (doWhat === "play") return x.play === true && !(x.play = null);
+  if (doWhat === "pause") return x.play === false && !(x.play = null);
+  return false;
+}
+async function tvStart(p, frame, target) {
+  const it = plugSafeItem(plQ[plI]);
+  if (TVL.on) await tvStop(true);
+  const st = await tvPost({ action: "tv-start", target, path: it ? it.path : undefined });
+  Object.assign(TVL, { on: true, kind: target.kind, pid: p.id, frame, path: it ? it.path : null, hold: 0, wasMuted: plEl().muted });
+  plEl().muted = true;
+  if (target.kind === "phone") tvPhoneSheet();
+  clearInterval(TVL.timer); TVL.timer = setInterval(tvFollow, 1000);
+  tvEmit(st);
+  if (target.kind === "browser" && it && !plEl().paused) tvPost({ action: "tv-control", do: "play" }).catch(() => {});
+  return st;
+}
+async function tvStop(quiet) {
+  if (!TVL.on) return { on: false };
+  clearInterval(TVL.timer); TVL.on = false;
+  if (TVL.video) { try { TVL.video.pause(); TVL.video.removeAttribute("src"); TVL.video.load(); } catch (e) {} TVL.video.remove(); TVL.video = null; }
+  const sh = $("#tvSheet"); if (sh) sh.remove();
+  plEl().muted = TVL.wasMuted;
+  const r = await tvPost({ action: "tv-stop" }).catch(() => ({ on: false }));
+  if (!quiet) tvEmit({ on: false });
+  return r;
+}
+async function tvSong(it) {           // the player moved to another song: the TV gets it too
+  if (!TVL.on || !it || it.path === TVL.path) return;
+  TVL.path = it.path;
+  try { const st = await tvPost({ action: "tv-song", path: it.path }); tvEmit(st); if (TVL.kind === "phone") tvPhoneLoad(st); }
+  catch (e) { toast("TV: " + e.message); }
+}
+function tvUser(doWhat) {             // someone pressed play / pause / moved the time here: the TV does it
+  if (!TVL.on || tvIsQuiet(doWhat)) return;
+  TVL.hold = performance.now() + 2500;
+  const v = plEl();
+  if (TVL.kind === "phone") { const tv = TVL.video; if (!tv) return; if (doWhat === "seek") tv.currentTime = v.currentTime; else if (doWhat === "play") tv.play().catch(() => {}); else tv.pause(); return; }
+  tvPost({ action: "tv-control", do: doWhat, t: v.currentTime }).catch(e => toast("TV: " + e.message));
+}
+plOn("play", () => tvUser("play")); plOn("pause", () => { if (!plEl().ended) tvUser("pause"); }); plOn("seeked", () => tvUser("seek"));
+async function tvFollow() {           // once a second: where is the TV? This player goes there (muted)
+  if (!TVL.on) return;
+  const v = plEl();
+  if (!v.muted) v.muted = true;
+  let st;
+  if (TVL.kind === "phone") { const tv = TVL.video; if (!tv || !tv.src) return; st = { t: tv.currentTime, playing: !tv.paused && !tv.ended }; }
+  else { try { st = await get("/api/party?tv=1"); } catch (e) { return; } }
+  if (st.state) { const s = st.state; if (!TVL.lastState || s.ready !== TVL.lastState.ready || s.error !== TVL.lastState.error || s.playing_on_tv !== TVL.lastState.playing_on_tv || s.n !== TVL.lastState.n) tvEmit(s); if (!s.on) { tvStop(true); tvEmit({ on: false }); return; } }
+  if (performance.now() < TVL.hold || st.error || st.from === "none" && !st.waiting) return;
+  const fix = [], exp = {};
+  if (st.waiting) { if (!v.paused) { exp.play = false; fix.push(() => v.pause()); } }
+  else {
+    if (st.playing && v.paused) { exp.play = true; fix.push(() => v.play().catch(() => {})); }
+    else if (!st.playing && !v.paused) { exp.play = false; fix.push(() => v.pause()); }
+    if (Math.abs((v.currentTime || 0) - st.t) > 0.35 && isFinite(st.t)) { exp.t = st.t; fix.push(() => { v.currentTime = st.t; }); }
+  }
+  if (fix.length) tvQuiet(() => fix.forEach(f => f()), exp);
+}
+// AirPlay from this iPhone / Mac (Safari): the TV plays Arkstead's video through this page's own <video>. Safari only opens
+// its AirPlay picker from a tap on this page, so a small sheet here carries the button.
+function tvPhoneSheet() {
+  let sh = $("#tvSheet"); if (sh) sh.remove();
+  sh = document.createElement("div"); sh.id = "tvSheet"; sh.setAttribute("role", "dialog"); sh.setAttribute("aria-label", "AirPlay to a TV");
+  sh.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;z-index:9999;background:var(--panel,#1a1d26);border:1px solid var(--line,rgba(255,255,255,.14));border-radius:12px;padding:12px;box-shadow:0 18px 50px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:8px";
+  const can = !!(window.WebKitPlaybackTargetAvailabilityEvent);
+  sh.innerHTML = `<b>AirPlay to a TV</b><span class="small muted" id="tvSheetMsg">${can ? "Getting the video ready…" : "This browser can't AirPlay video. Use Safari on an iPhone, iPad or Mac, or pick the TV from the list instead."}</span><div style="display:flex;gap:8px;justify-content:flex-end"><button class="small" id="tvSheetNo">Close</button><button class="primary small" id="tvSheetGo" disabled>Choose the TV</button></div>`;
+  document.body.append(sh);
+  $("#tvSheetNo").onclick = () => sh.remove();
+  $("#tvSheetGo").onclick = () => { const tv = TVL.video; if (!tv) return; try { tv.webkitShowPlaybackTargetPicker(); } catch (e) { toast(e.message); } tv.play().catch(() => {}); };
+}
+function tvPhoneLoad(st) {
+  if (!st || !st.hls) return;
+  const go = () => {
+    if (!TVL.on || TVL.kind !== "phone") return;
+    get("/api/party?tv=1").then(r => {
+      const s = r.state || {}; if (!s.on || s.n !== st.n) return;
+      if (!s.ready) { setTimeout(go, 700); return; }
+      let tv = TVL.video;
+      if (!tv) {
+        tv = TVL.video = document.createElement("video");
+        tv.setAttribute("x-webkit-airplay", "allow"); tv.setAttribute("playsinline", ""); tv.preload = "auto";
+        tv.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;left:0";
+        document.body.append(tv);
+        tv.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", () => { const m = $("#tvSheetMsg"); if (m) m.textContent = tv.webkitCurrentPlaybackTargetIsWireless ? "Playing on the TV. This page is the remote." : "Not on a TV yet: tap Choose the TV."; if (tv.webkitCurrentPlaybackTargetIsWireless) setTimeout(() => { const sh = $("#tvSheet"); if (sh) sh.remove(); }, 1500); });
+      }
+      const was = tv.src && !tv.paused;
+      tv.src = s.hls; tv.load();
+      if (was || tv.webkitCurrentPlaybackTargetIsWireless) tv.play().catch(() => {});
+      const b = $("#tvSheetGo"); if (b) b.disabled = false; const m = $("#tvSheetMsg"); if (m && !tv.webkitCurrentPlaybackTargetIsWireless) m.textContent = "Ready. Tap Choose the TV, then pick your Apple TV.";
+    }).catch(() => setTimeout(go, 1500));
+  };
+  go();
+}
 async function plugBoot() {
   try { plugList = (await get("/api/plugins")).plugins; } catch (e) { return; }
   plugList.filter(p => p.status === "on" && p.adds.page).forEach(p => {
@@ -13430,6 +13536,30 @@ window.addEventListener("message", async e => {
         if (a.fn === "audio_monitor" || a.fn === "audio_record") plugMon = p.id;      // its meter stops when you leave its page
         return reply((await post("/api/plugins", { action: "ask", id: p.id, fn: a.fn, args: a.args }, { quiet: true })).result);
       case "subscribe": f.subs.add(String(a.event)); return reply(true);
+      case "tv": {
+        if (!plugCan(p, "tv")) throw new Error(`${p.name} didn't ask for “tv”`);
+        if (a.do === "screens") return reply(await tvPost({ action: "tv-screens", fresh: !!a.fresh }));
+        if (a.do === "start") { const t = a.target || {}; return reply(await tvStart(p, e.source, { kind: String(t.kind || ""), id: t.id ? String(t.id) : undefined })); }
+        if (a.do === "stop") return reply(await tvStop());
+        if (a.do === "state") { TVL.frame = TVL.on ? e.source : TVL.frame; return reply((await get("/api/party?tv=1")).state); }
+        if (a.do === "pair") return reply(await tvPost({ action: "tv-pair", id: String(a.id || ""), pin: a.pin == null ? undefined : String(a.pin) }));
+        if (a.do === "live") { if (TVL.on && TVL.kind === "browser") await tvPost({ action: "tv-live", live: a.data || {} }); return reply(true); }
+        throw new Error("unknown TV request");
+      }
+      case "party": {
+        if (!plugCan(p, "guests")) throw new Error(`${p.name} didn't ask for “guests”`);
+        if (a.do === "view") return reply(await get("/api/party" + (a.since != null ? `?since=${+a.since}&wait=${Math.min(15, +a.wait || 0)}` : "")));
+        if (a.do === "act") {
+          const act = String(a.action || ""), args = Object.assign({}, a.args || {}, { action: act });
+          if (act === "remove" || act === "skip") {
+            const what = String((a.args || {}).title || "this song").slice(0, 80);
+            if (!(await ask(act === "skip" ? `Skip “${what}”?\n\nIt's logged; Decisions can put it back in the queue.` : `Take “${what}” off the queue?\n\nIt's logged; Decisions can put it back.`, { ok: act === "skip" ? "Skip" : "Take off" }))) return reply(false);
+          }
+          if (act === "guests-end" && !(await ask("End karaoke for guests?\n\nEvery guest phone is signed out at once and the queue is emptied.", { ok: "End for guests", danger: true }))) return reply(false);
+          return reply(await post("/api/party", args, { quiet: true }));
+        }
+        throw new Error("unknown queue request");
+      }
       case "mic": {
         if (!plugCan(p, "mic")) throw new Error(`${p.name} didn't ask for “mic”`);
         if (a.do === "list") return reply(await plugMicList());

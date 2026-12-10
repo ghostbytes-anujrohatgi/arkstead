@@ -25,6 +25,7 @@ from paths import SYSTEM
 DB = os.path.join(SYSTEM, "people.db")
 COOKIE = "ark_s"
 PASS_KINDS = {"tonight": "Tonight", "weekend": "This weekend", "week": "A week"}
+KARAOKE = "karaoke"              # a karaoke guest pass: only the guest song page and queue, ends when the host ends karaoke
 _lock = threading.Lock()
 _cache = {}                      # session hash -> (who, time looked up): every request asks, the disk is asked at most every 10 s
 _fails = {}                      # ip or person -> [times of wrong PINs]: 5 wrong in 10 minutes locks that for 10 minutes
@@ -174,7 +175,7 @@ def update(pid, **kw):
 # ------------------------------------------------------------------ guest passes
 def _pass_end(kind, now=None):
     now = now or _now()
-    if kind == "tonight":                       # until 4 in the morning
+    if kind in ("tonight", KARAOKE):            # until 4 in the morning
         end = now.replace(hour=4, minute=0, second=0, microsecond=0)
         return end if end > now + dt.timedelta(hours=1) else end + dt.timedelta(days=1)
     if kind == "weekend":                       # until Monday 4 in the morning
@@ -185,7 +186,7 @@ def _pass_end(kind, now=None):
 
 
 def make_pass(kind, label=""):
-    if kind not in PASS_KINDS: raise ValueError("tonight, weekend or week")
+    if kind not in PASS_KINDS and kind != KARAOKE: raise ValueError("tonight, weekend or week")
     token = secrets.token_urlsafe(18)
     end = _pass_end(kind)
     label = " ".join(str(label or "").split())[:40] or "Guest"
@@ -292,7 +293,9 @@ def who(sid):
                 elif s["role"] == "guest":
                     p = c.execute("SELECT * FROM passes WHERE id=?", (s["pass"],)).fetchone()
                     if not p or p["revoked"] or p["expires"] <= _iso(): out = None
-                    else: out.update(name=p["label"] or "Guest")
+                    else:
+                        out.update(name=p["label"] or "Guest")
+                        if p["kind"] == KARAOKE: out["scope"] = KARAOKE          # only the karaoke guest page
                 if out and (s["seen"] or "") < _iso(_now() - dt.timedelta(minutes=5)):
                     c.execute("UPDATE sessions SET seen=? WHERE sid=?", (_iso(), h))
             elif s:

@@ -34,6 +34,8 @@ from paths import ARCHIVE, HERE, SYSTEM
 PERMISSIONS = {
     "index:read": "Read the library: search, songs, albums and lyrics (never private songs)",
     "play": "Play songs and follow the player: what's playing, play, pause and jump",
+    "tv": "Show its page's song with the lyrics on a TV on your home network (AirPlay, Google Cast, DLNA or the TV's own browser); the video is made in _Plugin Files/<id>/TV and deleted after",
+    "guests": "Let guests on your home network join a song queue from their phones with a QR code: they can search songs that have lyrics (never private ones) and queue them, nothing else; it ends when you end it",
     "files:own": "Keep its own files in _Plugin Files/<id> in the archive, and mix or convert them (it can't change anything else)",
     "network": "Reach the internet",
     "audio:record": "Record from this Mac's audio inputs into its own folder (only while its page is open and you press record), and mix its recordings",
