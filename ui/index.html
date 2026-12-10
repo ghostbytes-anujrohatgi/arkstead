@@ -1196,6 +1196,15 @@ dialog.rulefull[open]{display:flex}
 .vpop{position:fixed;z-index:60;width:280px;background:var(--panel);color:var(--ink);border:1px solid var(--line-strong);border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.4);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
 .vpop .phd{display:flex;justify-content:space-between;align-items:center;font-size:15px}.vpop .px{border:0;background:none;min-height:0;padding:0 4px;font-size:18px;color:var(--muted);cursor:pointer}
 .vpop .psub{font-size:12px;color:var(--muted);margin-top:-4px}
+#wsPop{inset:auto;margin:0}#wsPop:not(:popover-open){display:none}
+.wspop .wsopt{white-space:normal;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:1px;width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;min-height:0}
+.wspop .wsopt:hover,.wspop .wsopt:focus-visible{background:var(--sunk)}.wspop .wsopt small{color:var(--muted);font-size:12px}
+.wsseg{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:10px}.wsseg button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;min-height:34px;padding:4px 10px;color:var(--muted)}
+.wsseg button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.wscands{display:flex;flex-direction:column;gap:2px;max-height:320px;overflow:auto;margin-top:6px}.wscand{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:6px 8px;border-radius:8px}
+.wscand:hover{background:var(--sunk)}.wscand b{display:block}.wsrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.wsrow input{flex:1;min-width:120px}
+.wslist{display:flex;flex-direction:column;gap:4px;margin-top:8px}.wsli{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:10px}
+.wsli .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.wsli.gone{opacity:.6}
 .vchg{display:block;margin-top:3px;padding:1px 6px;border-radius:6px;background:transparent;border:1px solid var(--line);color:var(--muted);font-size:12px;min-height:0}
 .vchg:hover,.vchg.on{border-color:var(--accent)}
 .vca{color:var(--good)}.vcr{color:var(--warn)}
@@ -3140,6 +3149,7 @@ html[data-role=guest] .markb,html[data-role=guest] .favb,html[data-role=guest] #
     </div></div>
     <div class="ptgrp" id="plgWhere"><span class="plgl">Where</span><div>
       <button class="ib" id="plFinder" title="Show in Finder" aria-label="Show in Finder"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button>
+      <button class="ib" id="plWrong" title="Wrong song…" aria-label="This is the wrong song…" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/></svg></button>
       <button class="ib" id="plBig" title="Bigger / smaller" aria-label="Make the docked video bigger" hidden><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
       <button class="ib" id="plUndock" title="Back to the large viewer" aria-label="Open in the large viewer" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M8 9h8v6H8z" fill="currentColor" stroke="none"/></svg></button>
       <button class="ib" id="plDock" title="Dock in the top bar" aria-label="Dock the player in the top bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16"/><path d="M12 20V9M7.5 13.5 12 9l4.5 4.5"/></svg></button>
@@ -3488,6 +3498,25 @@ html[data-role=guest] .markb,html[data-role=guest] .favb,html[data-role=guest] #
   <div id="ruPick" class="rupick" hidden></div>
 </dialog>
 <div id="vPop" class="vpop" role="dialog" aria-label="Breakdown" hidden></div>
+<div id="wsPop" class="vpop wspop" popover="manual" role="dialog" aria-labelledby="wsPopT"></div>
+<dialog class="panel" id="wsDlg" aria-labelledby="wsT" style="width:min(640px,96vw)">
+  <div class="row"><h2 id="wsT" style="margin:0">Fix a wrong song</h2><button id="wsClose" aria-label="Close">Close</button></div>
+  <p class="small" id="wsNow" style="margin:4px 0 2px"></p>
+  <p class="xs muted mono" id="wsFile" style="margin:0 0 10px;word-break:break-all"></p>
+  <div class="wsseg" role="tablist" aria-label="How to find the right song"><button role="tab" data-wsmode="listen">Listen again</button><button role="tab" data-wsmode="search">Search by name</button><button role="tab" data-wsmode="type">Type it</button></div>
+  <div id="wsBody" class="small"></div>
+  <div id="wsForm" hidden>
+    <div class="sggrid" style="margin-top:10px">
+      <label for="wsTitle">Title</label><input id="wsTitle" maxlength="200">
+      <label for="wsArtist">Artist</label><input id="wsArtist" maxlength="200">
+      <label for="wsAlbum">Album</label><input id="wsAlbum" maxlength="200" placeholder="Leave empty: it goes to Unknown album">
+      <label for="wsTrack">Track</label><div class="row" style="gap:8px;justify-content:flex-start"><input id="wsTrack" maxlength="7" style="width:80px"><label for="wsYear" class="small muted">Year</label><input id="wsYear" maxlength="10" style="width:90px"></div>
+    </div>
+    <p class="xs muted" id="wsWhere" style="margin:8px 0 0"></p>
+  </div>
+  <div class="small" id="wsErr" style="color:var(--bad);margin-top:6px"></div>
+  <div class="actions"><button id="wsCancel">Cancel</button><button class="primary" id="wsGo" hidden>Fix it…</button></div>
+</dialog>
 <dialog class="sheet" id="vcdSheet" aria-labelledby="vcdTitle">
   <div class="hd"><div class="row"><span class="chip vcd">◎ Virtual CD</span><span style="flex:1"></span><button id="vcdClose">Close · Esc</button></div>
     <h2 id="vcdTitle" style="margin:10px 0 0;font-size:22px;font-weight:800;text-transform:none;letter-spacing:-.01em;color:var(--ink)"></h2>
@@ -5764,6 +5793,7 @@ function lsMore(t) {
   return `<details class="kmenu lsmore"><summary aria-label="More for ${esc(nm)}" title="More">⋯</summary><div class="kpop" role="menu">${marks}
     ${nsfw ? "" : `<button role="menuitem" data-share="${esc("track\u0001" + p)}">${SHARE_SVG}<span>Share name and links</span></button>`}
     ${sgFixable(p) && !nsfw ? `<button role="menuitem" data-sgid="${esc(p)}">${SGID_SVG}<span>Identify by sound…</span></button><button role="menuitem" data-sgedit="${esc(p)}">${SGEDIT_SVG}<span>Edit details…</span></button>` : ""}
+    ${wsFiled(p) ? `<button role="menuitem" data-wsong="${esc(p)}">${WS_SVG}<span>Wrong song…</span></button>` : ""}
     <button role="menuitem" data-finder="${esc(p)}">${FINDER_SVG}<span>Show in Finder</span></button></div></details>`;
 }
 // ---- One floating (or unnamed) song: identify it by sound or type its details. Saving writes the tags and, when it
@@ -5817,6 +5847,167 @@ document.addEventListener("click", e => {
   e.preventDefault(); sgOpen(b.dataset.sgid || b.dataset.sgedit, !!b.dataset.sgid);
 });
 document.addEventListener("click", e => { const b = e.target.closest(".lsmore .kpop button"); if (b) setTimeout(() => { const d = b.closest("details"); if (d) d.open = false; }); }, true);
+// ---- Wrong song: a song already filed under an album, but named wrong (often a sound match that picked the wrong
+// recording). A tap menu offers: listen again (other AcoustID matches, the wrong one left out), search by name, type
+// it, or "Not sure" (stays put, flagged in Needs you). Fixing asks first, re-tags it, moves it into its album folder,
+// keeps any virtual CD pointing at it, and can be undone in Decisions.
+const WS_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/></svg>`;
+const wsFiled = p => /^Music\//.test(p || "") && /\.(flac|mp3|m4a|ogg|opus|wav|aiff?|wma)$/i.test(p || "") && !sgFixable(p) && !isNsfwPath(p) && !/\/NSFW\//.test(p);
+const wsBtn = (p, nm) => `<button class="ib" data-wsong="${esc(p)}" title="Wrong song…" aria-label="${esc(nm || "This song")} is the wrong song…">${WS_SVG}</button>`;
+let ws = null;          // { path, info, mode, listen, wrongIds }
+async function wsPopShow(anchor, path) {
+  const pop = $("#wsPop");
+  if (pop.matches(":popover-open") && pop.dataset.for === path) { pop.hidePopover(); return; }
+  pop.dataset.for = path;
+  if (pop.matches(":popover-open")) pop.hidePopover();
+  const host = [...document.querySelectorAll("dialog[open]")].filter(d => d.matches(":modal")).pop() || document.body;   // outside an open modal it can't be tapped
+  if (pop.parentElement !== host) host.append(pop);
+  pop.innerHTML = `<div class="phd"><b id="wsPopT">Wrong song?</b><button type="button" class="px" data-wspx aria-label="Close">×</button></div><div class="psub">Loading…</div>`;
+  if (!pop.matches(":popover-open")) pop.showPopover();
+  const place = () => { const r = anchor.getBoundingClientRect(), w = Math.min(300, innerWidth - 16); pop.style.width = w + "px";
+    pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px"; pop.style.top = (r.bottom + 6) + "px";
+    const pr = pop.getBoundingClientRect(); if (pr.bottom > innerHeight - 8) pop.style.top = Math.max(8, r.top - pr.height - 6) + "px"; };
+  place(); window.wsPopAt = Date.now();
+  let info; try { info = await get("/api/song-fix?path=" + encodeURIComponent(path)); } catch (e) { pop.querySelector(".psub").textContent = e.message; return; }
+  if (pop.dataset.for !== path) return;
+  const n = info.now || {}, nm = n.title || path.split("/").pop();
+  pop.innerHTML = `<div class="phd"><b id="wsPopT">Wrong song?</b><button type="button" class="px" data-wspx aria-label="Close">×</button></div>
+    <div class="psub">Filed as “${esc(nm)}”${n.artist ? " · " + esc(n.artist) : ""}${n.album ? " · " + esc(n.album) : ""}${(info.vcds || []).length ? ` · on ${info.vcds.map(v => `${esc(v.name)} (track ${v.n})`).join(", ")}` : ""}</div>
+    <button type="button" class="wsopt" data-wsgo="listen"><b>Listen again</b><small>Fingerprint just this song and see the other matches</small></button>
+    <button type="button" class="wsopt" data-wsgo="search"><b>Search by name</b><small>Deezer, iTunes and MusicBrainz</small></button>
+    <button type="button" class="wsopt" data-wsgo="type"><b>Type the names</b><small>Title, artist and album by hand</small></button>
+    ${info.flag ? `<button type="button" class="wsopt" data-wsgo="unflag"><b>It's right after all</b><small>Take off the “maybe wrong” mark</small></button>`
+      : `<button type="button" class="wsopt" data-wsgo="flag"><b>Not sure</b><small>Leave it where it is and mark it, for later in Needs you</small></button>`}`;
+  pop._info = info; place();
+}
+function wsPopHide() { const p = $("#wsPop"); if (p.matches(":popover-open")) p.hidePopover(); p.dataset.for = ""; }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-wsong]");
+  if (b) { e.preventDefault(); e.stopPropagation(); const d = b.closest("details"); if (d) d.open = false; return wsPopShow(b.closest("details") ? d.querySelector("summary") : b, b.dataset.wsong); }
+  const pop = $("#wsPop"); if (!pop.matches(":popover-open")) return;
+  if (e.target.closest("[data-wspx]") || !e.target.closest("#wsPop")) return wsPopHide();
+  const g = e.target.closest("[data-wsgo]"); if (!g) return;
+  const path = pop.dataset.for, info = pop._info, k = g.dataset.wsgo; wsPopHide();
+  if (k === "flag" || k === "unflag") return wsFlag(path, info, k);
+  wsOpen(path, info, k);
+}, true);
+addEventListener("scroll", e => { const p = $("#wsPop"); if (p.matches(":popover-open") && Date.now() - (window.wsPopAt || 0) > 400 && !(e.target.closest && e.target.closest("#wsPop"))) wsPopHide(); }, true);
+async function wsFlag(path, info, k) {
+  const n = (info && info.now) || {}, nm = n.title || path.split("/").pop();
+  const ok = k === "flag"
+    ? await ask(`Mark “${nm}” as maybe wrong?\n\nIt stays where it is, as it is. It shows in Needs you › Songs marked wrong, so you can come back to it. Undo any time in Decisions.`)
+    : await ask(`Mark “${nm}” as right after all?\n\nThe “maybe wrong” mark comes off; nothing moves. Undo any time in Decisions.`, { ok: "It's right" });
+  if (!ok) return;
+  try { const r = await post("/api/song-fix", { action: k, path }); toastUndo(k === "flag" ? `“${nm}” marked as maybe wrong · it's in Needs you` : `“${nm}” is right after all`, [r.decision]); wsAfter(); }
+  catch (e) { alert(e.message); }
+}
+function wsOpen(path, info, mode) {
+  const n = info.now || {};
+  ws = { path, info, mode: null, wrongIds: [], picked: null };
+  $("#wsNow").innerHTML = `Filed as <b>“${esc(n.title || path.split("/").pop())}”</b>${n.artist ? " by " + esc(n.artist) : ""}${n.album ? " on <i>" + esc(n.album) + "</i>" : ""}${n.duration ? " · " + fmtDur(n.duration) : ""}`;
+  $("#wsFile").textContent = path; $("#wsErr").textContent = "";
+  $("#wsTitle").value = n.title || ""; $("#wsArtist").value = n.artist || ""; $("#wsAlbum").value = n.album || ""; $("#wsTrack").value = n.track || ""; $("#wsYear").value = n.year || "";
+  if (!$("#wsDlg").open) $("#wsDlg").showModal();
+  wsMode(mode);
+}
+function wsMode(m) {
+  ws.mode = m; $("#wsErr").textContent = "";
+  document.querySelectorAll("[data-wsmode]").forEach(b => { b.classList.toggle("on", b.dataset.wsmode === m); b.setAttribute("aria-selected", b.dataset.wsmode === m); });
+  $("#wsForm").hidden = m !== "type"; $("#wsGo").hidden = m !== "type";
+  const box = $("#wsBody"), n = ws.info.now || {};
+  if (m === "listen") { if (ws.listen) return wsCands(ws.listen); box.innerHTML = `<span class="muted">Listening to it… (AcoustID compares its sound with millions of recordings; a few seconds)</span>`; return wsListen(); }
+  if (m === "search") {
+    box.innerHTML = `<div class="wsrow"><input id="wsQT" placeholder="Title" value="${esc(ws.qt ?? n.title ?? "")}"><input id="wsQA" placeholder="Artist" value="${esc(ws.qa ?? "")}"><input id="wsQL" placeholder="Album (optional)" value="${esc(ws.ql ?? "")}"><button class="small primary" id="wsQGo">Search</button></div>
+      <p class="xs muted" style="margin:6px 0 0">The artist it was filed under may be wrong too, so it starts empty. Only these names are sent to the look-ups.</p><div id="wsQRes">${ws.qres ? "" : ""}</div>`;
+    if (ws.qres) wsResults(ws.qres);
+    $("#wsQGo").onclick = wsSearch; box.querySelectorAll("input").forEach(i => i.onkeydown = e => { if (e.key === "Enter") wsSearch(); });
+    return;
+  }
+  box.innerHTML = ws.picked ? `<span class="muted">From ${esc(ws.picked)}. Check the names, then Fix it.</span>` : `<span class="muted">Type what's right. A title and an artist are needed; with an album it files into that album.</span>`;
+  wsWhere();
+}
+async function wsListen() {
+  const path = ws.path;
+  try {
+    const r = await post("/api/song-fix", { action: "listen", path }, { quiet: true });
+    if (!ws || ws.path !== path) return;
+    ws.listen = r; ws.wrongIds = r.wrong_ids || [];
+    if (ws.mode === "listen") wsCands(r);
+  } catch (e) { if (ws && ws.mode === "listen") $("#wsBody").innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`; }
+}
+function wsCands(r) {
+  const box = $("#wsBody");
+  if (r.state === "no-key" || r.state === "bad-key") { box.innerHTML = `<span style="color:var(--bad)">Listening needs a free AcoustID key (Needs you asks for it). Search by name or type it instead.</span>`; return; }
+  const left = r.skipped ? `${num(r.skipped)} left out: the one it was filed as${r.skipped > (r.wrong_ids || []).length ? " and ones you rejected before" : ""}.` : "";
+  if (!(r.candidates || []).length) { box.innerHTML = `<span class="muted">No other match by sound. ${left} Search by name or type it.</span>`; return; }
+  ws.cands = r.candidates;
+  box.innerHTML = `<div class="muted">Heard by AcoustID, best first. ${left}</div><div class="wscands">${r.candidates.map((c, i) => `<div class="wscand"><span><b>${esc(c.title)}</b><span class="xs muted">${esc(c.artist || "")}${c.album ? " · " + esc(c.album) : ""}${c.year ? " (" + esc(c.year) + ")" : ""}${c.kind && c.kind !== "Album" ? " · " + esc(c.kind.toLowerCase()) : ""}${c.track ? " · track " + esc(c.track) : ""}${c.secs ? " · " + fmtDur(c.secs) : ""}</span></span>
+    <span class="rvconf ${c.score >= 0.9 ? "hi" : "mid"}">${Math.round(c.score * 100)}%</span><button class="small" data-wsuse="c${i}">Use this</button></div>`).join("")}</div>`;
+}
+async function wsSearch() {
+  ws.qt = $("#wsQT").value.trim(); ws.qa = $("#wsQA").value.trim(); ws.ql = $("#wsQL").value.trim();
+  if (!ws.qt && !ws.qa) { $("#wsErr").textContent = "Type a title or an artist."; return; }
+  $("#wsQRes").innerHTML = `<p class="muted">Searching…</p>`; $("#wsErr").textContent = "";
+  try { const r = await post("/api/song-fix", { action: "search", path: ws.path, title: ws.qt, artist: ws.qa, album: ws.ql }, { quiet: true }); ws.qres = r.results; if (ws.mode === "search") wsResults(r.results); }
+  catch (e) { $("#wsQRes").innerHTML = `<p style="color:var(--bad)">${esc(e.message)}</p>`; }
+}
+function wsResults(rs) {
+  $("#wsQRes").innerHTML = rs.length ? `<div class="wscands">${rs.map((c, i) => `<div class="wscand"><span><b>${esc(c.title)}</b><span class="xs muted">${esc(c.artist || "")}${c.album ? " · " + esc(c.album) : ""}${c.year ? " (" + esc(c.year) + ")" : ""}${c.secs ? " · " + fmtDur(c.secs) : ""}</span></span>
+    <span class="chip">${esc(c.source)}</span><button class="small" data-wsuse="s${i}">Use this</button></div>`).join("")}</div>` : `<p class="muted">Nothing found. Try fewer words, or type it.</p>`;
+}
+let wsWT = null;
+function wsWhere() {
+  clearTimeout(wsWT);
+  wsWT = setTimeout(async () => {
+    const b = wsBody(); if (!b.title || !b.artist) { $("#wsWhere").textContent = ""; return; }
+    try { const r = await post("/api/song-fix", { action: "where", ...b }, { quiet: true }); ws.dest = r.dest;
+      $("#wsWhere").innerHTML = r.dest === ws.path ? "It stays where it is; only its names change." : `It moves to <span class="mono">${esc(r.dest)}</span>`; } catch (e) { $("#wsWhere").textContent = ""; }
+  }, 250);
+}
+const wsBody = () => ({ path: ws.path, title: $("#wsTitle").value.trim(), artist: $("#wsArtist").value.trim(), album: $("#wsAlbum").value.trim(), track: $("#wsTrack").value.trim(), year: $("#wsYear").value.trim(), album_artist: ws.aa || "" });
+["#wsTitle", "#wsArtist", "#wsAlbum", "#wsTrack", "#wsYear"].forEach(s => $(s).addEventListener("input", () => { ws.aa = ""; wsWhere(); }));
+document.addEventListener("click", e => {
+  const m = e.target.closest("[data-wsmode]"); if (m && ws) return wsMode(m.dataset.wsmode);
+  const u = e.target.closest("[data-wsuse]"); if (!u || !ws) return;
+  const id = u.dataset.wsuse, c = id[0] === "c" ? ws.cands[+id.slice(1)] : ws.qres[+id.slice(1)];
+  $("#wsTitle").value = c.title || ""; $("#wsArtist").value = c.artist || ""; $("#wsAlbum").value = c.album || ""; $("#wsTrack").value = c.track || ""; $("#wsYear").value = c.year || "";
+  ws.aa = c.album_artist && !/^various/i.test(c.album_artist) ? c.album_artist : "";
+  ws.picked = id[0] === "c" ? `listening again (${Math.round(c.score * 100)}% sure)` : c.source; ws.use = c;
+  wsMode("type");
+});
+$("#wsGo").onclick = async () => {
+  const b = wsBody(), n = ws.info.now || {};
+  if (!b.title || !b.artist) { $("#wsErr").textContent = "A title and an artist are needed."; return; }
+  const dest = ws.dest || "";
+  if (!await ask(`Fix this song?\n\n“${n.title || ws.path.split("/").pop()}” becomes “${b.title}” by ${b.artist}${b.album ? " on " + b.album : ", in Unknown album"}. The names are written into the file (the sound isn't touched)${dest && dest !== ws.path ? " and it moves to " + dest : ""}.${(ws.info.vcds || []).length ? " The virtual CD that lists it keeps pointing at it." : ""}\n\nThe names it was filed under${ws.wrongIds.length ? " and that sound match" : ""} won't be offered for it again. Undo any time in Decisions.`, { ok: "Fix it" })) return;
+  $("#wsGo").disabled = true; $("#wsErr").textContent = "";
+  const reject = ws.wrongIds.slice();
+  try {
+    const r = await post("/api/song-fix", { action: "fix", ...b, reject });
+    $("#wsDlg").close();
+    toastUndo(`Fixed · “${b.title}” by ${b.artist}${r.moved ? " is now in " + (b.album || "Unknown album") : ""}${r.vcds ? " · virtual CD updated" : ""}`, [r.decision]);
+    wsAfter(r.path);
+  } catch (e) { $("#wsErr").textContent = e.message; }
+  finally { $("#wsGo").disabled = false; }
+};
+$("#wsCancel").onclick = $("#wsClose").onclick = () => $("#wsDlg").close();
+function wsAfter(np) {
+  lsRows = []; loadReviewBadge(true);
+  if ($("#vcdSheet").open && vcdCur) openVcd(vcdCur.id);
+  if (curPage === "review") loadReview();
+  else if (curPage === "decisions") loadDecisions();
+  else if (alCur && ($("#alDlg").open || curPage === "album")) {          // the album it left: stay, unless it was its only song, then follow it
+    if (typeof refresh === "function") refresh();
+    const nf = np && np.slice(0, np.lastIndexOf("/"));
+    if (nf && nf !== alCur.path && (alTracks || []).length <= 1) openAlbum(nf, curPage === "album"); else alRender(alCur.path); }
+  else route();
+}
+// Needs you › Songs marked wrong: every flagged song, each finishable right here
+function wsListHtml(it) {
+  return `<div class="wslist">${(it.songs || []).map(s => `<div class="wsli ${s.gone ? "gone" : ""}"><span><b>${esc(s.title)}</b><span class="xs muted"> ${esc(s.artist || "")}${s.album ? " · " + esc(s.album) : ""}${s.gone ? " · not there any more" : ""}</span><div class="xs muted mono" style="word-break:break-all">${esc(s.path)}</div></span>
+    <span class="acts">${s.gone ? "" : playBtn(s.path, s.title)}${s.gone ? "" : `<button class="small" data-wsong="${esc(s.path)}">Wrong song…</button>`}<button class="small" data-wsok="${esc(s.path)}" data-wsnm="${esc(s.title)}">${s.gone ? "Forget the mark" : "It's right"}</button></span></div>`).join("")}</div>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-wsok]"); if (!b) return; e.preventDefault(); wsFlag(b.dataset.wsok, { now: { title: b.dataset.wsnm } }, "unflag"); });
 // The album a song is on; songs not filed yet show where they came from (the disc or folder) as a source, not as an album
 function lsAlbumCell(t) {
   const src = (t.folder.match(/\b((?:CD|DVD|BD)-\d{3,5})\b/i) || [])[1];
@@ -6355,7 +6546,7 @@ async function alRender(path) {
       <td><b>${esc(t.title || t.name)}</b>${multiArtist && t.artist ? `<div class="small muted">${artistLink(t.artist)}</div>` : ""}</td>
       <td class="mono small muted" style="width:56px;text-align:right">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="small muted" style="width:120px">${esc(fmtq(t))}</td>
-      <td style="width:120px"><div class="rowact">${favBtn(t.path, t.nsfw, t.title || t.name)}${markBtns(t.path, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title || t.name)}${sgFixable(t.path) && !t.nsfw ? `<button class="ib" data-sgid="${esc(t.path)}" title="Identify by sound" aria-label="Identify ${esc(t.title || t.name)} by sound">${SGID_SVG}</button><button class="ib" data-sgedit="${esc(t.path)}" title="Edit details" aria-label="Edit details of ${esc(t.title || t.name)}">${SGEDIT_SVG}</button>` : ""}${playBtn(t.path, t.title || t.name)}</div></td></tr>`.replace("</b>", "</b>" + stkBadge(t))).join("") || `<tr><td class="muted">No tracks indexed for this folder yet.</td></tr>`;
+      <td style="width:120px"><div class="rowact">${favBtn(t.path, t.nsfw, t.title || t.name)}${markBtns(t.path, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title || t.name)}${sgFixable(t.path) && !t.nsfw ? `<button class="ib" data-sgid="${esc(t.path)}" title="Identify by sound" aria-label="Identify ${esc(t.title || t.name)} by sound">${SGID_SVG}</button><button class="ib" data-sgedit="${esc(t.path)}" title="Edit details" aria-label="Edit details of ${esc(t.title || t.name)}">${SGEDIT_SVG}</button>` : ""}${wsFiled(t.path) && !t.nsfw ? wsBtn(t.path, t.title || t.name) : ""}${playBtn(t.path, t.title || t.name)}</div></td></tr>`.replace("</b>", "</b>" + stkBadge(t))).join("") || `<tr><td class="muted">No tracks indexed for this folder yet.</td></tr>`;
     alComplete(r, a);
   } catch (e) { $("#alRows").innerHTML = `<tr><td style="color:var(--bad)">${esc(e.message)}</td></tr>`; }
 }
@@ -8390,7 +8581,7 @@ async function openVcd(id) {
   $("#vcdSub").textContent = `${d.artist} · ${d.id} · ${d.tracks.length} songs from ${d.albums} album${d.albums === 1 ? "" : "s"}${d.floating ? `, ${d.floating} in Unknown album` : ""}${d.year ? " · " + d.year : ""}`;
   $("#vcdBody").innerHTML = `<p class="small muted" style="margin:0">A mix disc kept as it was burned. Each song lives once in the archive, under its own album (or in Unknown album); this is just the list, so nothing is duplicated.</p>
     <div class="vcdl">${d.tracks.map(t => `<div class="tr${t.path ? "" : " gone"}"><span class="n">${t.n}</span><span class="tt"><b>${esc(t.title || "Track " + t.n)}</b><span class="small muted">${esc(t.artist || "Unknown")} · ${t.album ? `<a href="#/album/${encodeURIComponent(t.path ? t.path.split("/").slice(0, -1).join("/") : "")}">${esc(t.album)}${t.year ? " (" + esc(t.year) + ")" : ""}</a>` : `<a href="#/floating" data-runk="1">Unknown album</a>`}${t.path ? "" : " · not in the archive now"}${t.found_again ? " · found again" : ""}</span></span>
-      ${t.path ? `<button class="small" data-vcdplay="${t.n}" aria-label="Play ${esc(t.title || "")}">Play</button>` : "<span></span>"}</div>`).join("")}</div>
+      ${t.path ? `<span style="display:inline-flex;gap:6px">${wsFiled(t.path) ? `<button class="small" data-wsong="${esc(t.path)}" aria-label="${esc(t.title || "Track " + t.n)} is the wrong song…">Wrong song…</button>` : ""}<button class="small" data-vcdplay="${t.n}" aria-label="Play ${esc(t.title || "")}">Play</button></span>` : "<span></span>"}</div>`).join("")}</div>
     <div class="small"><span class="muted">For other players: a folder of links with a playlist</span>${vPath(d.folder)}</div>`;
   $("#vcdPlay").disabled = !d.have;
   if (!$("#vcdSheet").open) $("#vcdSheet").showModal();
@@ -10124,6 +10315,7 @@ function plStart(pick) {
   $("#player").hidden = false;
   $("#player").classList.toggle("vid", it.kind === "video");
   $("#plTitle").textContent = it.name;
+  $("#plWrong").hidden = !(it.path && wsFiled(it.path));
   $("#psFavWrap").innerHTML = it.path ? favBtn(it.path, it.nsfw, it.name).replace('class="favb', 'class="ib favb') : "";
   $("#plFavWrap").innerHTML = it.path ? favBtn(it.path, it.nsfw, it.name).replace('class="favb', 'class="ib favb') + markBtns(it.path, it.name).replaceAll('class="favb', 'class="ib favb') : "";
   $("#plShare").hidden = !canShareItem(it.kind === "video" ? "video" : "music", it.path);
@@ -10153,6 +10345,7 @@ const plGo = dir => { const j = plStep(plI, dir); if (j >= 0) { plI = j; plStart
 $("#plClose").onclick = () => { dkPark(); const v = plEl(); v.pause(); v.removeAttribute("src"); v.load(); $("#player").hidden = true; deckRender(); plDockApply(); };
 $("#plOpen").onclick = () => post("/api/open", { path: plQ[plI].path }).then(() => { plEl().pause(); toast("Opened in your default player"); }).catch(e => alert(e.message));
 $("#plShare").onclick = () => { const it = plQ[plI]; if (it) openShare(it.kind === "video" ? "movie" : "track", it.path); };
+$("#plWrong").onclick = () => plQ[plI] && wsPopShow($("#plWrong"), plQ[plI].path);
 $("#plFinder").onclick = () => post("/api/reveal", { path: ARCHIVE_PATH + "/" + plQ[plI].path }).catch(e => alert(e.message));
 $("#plNoOpen").onclick = $("#plOpen").onclick;
 document.addEventListener("click", e => {
@@ -11044,6 +11237,7 @@ function rvStep(it, next) {
   else if (k === "lib-file") { const nn = +(it.title.match(/· (\d+) song/) || [])[1] || 0; head = "File them into their albums"; txt = it.why;
     if ((it.odd || []).length) txt += " Heard as a different song than its file name: " + it.odd.join("; ") + ". It's filed by what was heard; change it in “See where they go” if that's wrong.";
     acts = `<button data-tidy="${esc(it.disc)}">See where they go…</button><button class="${P}" data-rvfilenamed="${esc(it.id)}">File ${nn ? num(nn) + " " : ""}song${nn === 1 ? "" : "s"}</button>`; }
+  else if (k === "songs-wrong") { head = "Check the songs you marked"; txt = it.why; acts = ""; return `<div class="rvstep ${next ? "next" : ""}"><span class="n" aria-hidden="true">${next ? "→" : "·"}</span><div class="txt"><b>${esc(head)}</b><span class="small muted">${esc(txt)}</span>${wsListHtml(it)}</div><div class="acts"></div></div>`; }
   else if (k === "lib-songs") { head = "Identify the songs by their sound"; txt = it.why;
     acts = `<button class="${P}" data-rvopen="${id}">Identify</button>`; }
   else if (k === "disc-songs") { head = "Identify the songs by their sound";
@@ -11343,8 +11537,8 @@ const RV_GROUP = { discs: "Discs", lost: "Lost & damaged", plan: "Copies to appr
 // ---- Needs you: a list on the left, the chosen one on the right; songs are identified in place
 let rvSel = null, rvKind = "all", rvSubj = [], rvClearedList = [];
 try { rvSel = sessionStorage.getItem("rvSel"); rvKind = sessionStorage.getItem("rvKind") || "all"; } catch (e) {}
-const RV_KN = [["all", "All"], ["songs", "Songs to identify"], ["file", "Ready to file"], ["name", "Name a disc"], ["data", "Data discs"], ["copy", "Copies to approve"], ["fix", "Partly read · couldn't be read"], ["lost", "Lost discs"]];
-const RV_GRP = [["archive", "Archive check"], ["discs", "Discs"], ["library", "Songs from data discs"], ["plan", "Copies"], ["lost", "Lost & damaged"], ["other", "Other"], ["reinsert", "Waiting for the disc to go back in"]];
+const RV_KN = [["all", "All"], ["songs", "Songs to identify"], ["wrong", "Songs marked wrong"], ["file", "Ready to file"], ["name", "Name a disc"], ["data", "Data discs"], ["copy", "Copies to approve"], ["fix", "Partly read · couldn't be read"], ["lost", "Lost discs"]];
+const RV_GRP = [["archive", "Archive check"], ["discs", "Discs"], ["library", "Songs from data discs"], ["songs", "Songs marked wrong"], ["plan", "Copies"], ["lost", "Lost & damaged"], ["other", "Other"], ["reinsert", "Waiting for the disc to go back in"]];
 const RV_VERB = { "disc-songs": "Identify", "lib-songs": "Identify", "lib-file": "File", "disc-name": "Name", "disc-check": "Check", "disc-titles": "Titles", "disc-fix": "Fix", plan: "Approve", "plan-copy": "Copy", "lost-check": "Check", "lost-accept": "Accept", "lost-unchecked": "Look up", "archive-damaged": "Look", "archive-missing": "Look" };
 const RV_KNAME = { "audio-cd": "Audio CD", "data-cd": "Data CD", "data-dvd": "Data DVD", "video-dvd": "Video DVD", "video-bluray": "Blu-ray" };
 const rvDisc = id => (state.discs || window._discs || []).find(x => x.id === id);
@@ -11352,7 +11546,7 @@ const rvSet = (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessi
 function rvKindsOf(sj) {
   const k = new Set(), d = rvDisc(sj.id), data = d && !/audio/.test(d.kind || "");
   sj.its.forEach(it => { const x = it.kind;
-    if (x === "lib-file") k.add("file"); else if (x === "disc-songs" || x === "lib-songs") k.add("songs"); else if (/^plan/.test(x)) k.add(data ? "data" : "copy");
+    if (x === "songs-wrong") k.add("wrong"); else if (x === "lib-file") k.add("file"); else if (x === "disc-songs" || x === "lib-songs") k.add("songs"); else if (/^plan/.test(x)) k.add(data ? "data" : "copy");
     else if (x === "disc-fix") k.add("fix"); else if (it.group === "lost") k.add("lost"); else if (/^disc-/.test(x)) k.add(data ? "data" : "name"); });
   return k;
 }
@@ -12577,6 +12771,7 @@ function psMenuRender() {
   $("#psMenu").innerHTML = `<button type="button" data-ps="speed">Speed · ${plRate}×</button>
     ${$("#plAir").hidden ? "" : `<button type="button" data-ps="air">AirPlay…</button>`}
     <button type="button" data-ps="share">Share this song</button><button type="button" data-ps="open">Open in your player</button>
+    ${it.path && wsFiled(it.path) ? `<button type="button" data-ps="wrong">Wrong song…</button>` : ""}
     ${it.path ? `<div class="psmarks"><span>Your marks</span>${markBtns(it.path, it.name).replaceAll('class="favb', 'class="ib favb')}</div>` : ""}
     <hr><button type="button" data-ps="dock">Move to the top bar</button><button type="button" data-ps="close">Close player</button>`;
 }
@@ -12586,6 +12781,7 @@ $("#psMenu").addEventListener("click", e => {
   const k = b.dataset.ps;
   if (k === "speed") { $("#plSpeed").click(); setTimeout(() => { $("#psMore").open = true; }); return; }   // stays open: tap again for the next speed
   $("#psMore").open = false;
+  if (k === "wrong") { const it = plQ[plI] || {}; return setTimeout(() => wsPopShow($("#psMore").querySelector("summary"), it.path)); }
   if (k === "dock") { plSheetDock = true; return plSheet(false); }
   ({ air: "#plAir", share: "#plShare", open: "#plOpen", close: "#plClose" })[k] && $(({ air: "#plAir", share: "#plShare", open: "#plOpen", close: "#plClose" })[k]).click();
 });
