@@ -135,19 +135,28 @@ def _song(x, n):
                 duration=n.get("duration"), year=n.get("year"), tags=n.get("tags", [])[:6])
 
 
-def listening(limit=300, q="", never_sort="added"):
+def _source(person):
+    """The owner's plays (this file's own database) or one listener's (people.db, seen through a temporary view)."""
+    if person is None: return db()
+    import people
+    c = people.db()
+    c.execute("CREATE TEMP VIEW IF NOT EXISTS pplays AS SELECT path, at, secs FROM plays WHERE person=%d" % int(person))
+    return c
+
+
+def listening(limit=300, q="", never_sort="added", person=None):
     """Everything Library › Listening shows: totals, a 30-day chart, songs by recent / most plays, songs never played,
     and top artists and albums. Private songs and songs no longer in the archive are left out."""
     import media
-    p = db()
-    per = [dict(r) for r in p.execute("SELECT path, COUNT(*) n, MAX(at) last, MIN(at) first, SUM(secs) secs FROM plays GROUP BY path")]
-    tot = p.execute("SELECT COUNT(*), MIN(at), SUM(secs) FROM plays").fetchone()
+    p = _source(person); T = "plays" if person is None else "pplays"
+    per = [dict(r) for r in p.execute("SELECT path, COUNT(*) n, MAX(at) last, MIN(at) first, SUM(secs) secs FROM %s" % T + " GROUP BY path")]
+    tot = p.execute("SELECT COUNT(*), MIN(at), SUM(secs) FROM %s" % T + "").fetchone()
     since30 = (dt.datetime.now() - dt.timedelta(days=29)).date().isoformat()
-    days = {r[0]: r[1] for r in p.execute("SELECT substr(at,1,10) d, COUNT(*) FROM plays WHERE at>=? GROUP BY d", (since30,))}
-    week = p.execute("SELECT COUNT(*) FROM plays WHERE at>=?", ((dt.datetime.now() - dt.timedelta(days=7)).isoformat(timespec="seconds"),)).fetchone()[0]
+    days = {r[0]: r[1] for r in p.execute("SELECT substr(at,1,10) d, COUNT(*) FROM %s" % T + " WHERE at>=? GROUP BY d", (since30,))}
+    week = p.execute("SELECT COUNT(*) FROM %s" % T + " WHERE at>=?", ((dt.datetime.now() - dt.timedelta(days=7)).isoformat(timespec="seconds"),)).fetchone()[0]
     p.close()
     info = _info([x["path"] for x in per])
-    per = [x for x in per if x["path"] in info and not info[x["path"]].get("nsfw")]
+    per = [x for x in per if x["path"] in info and not info[x["path"]].get("nsfw") and not __import__("ruleset").in_nsfw(x["path"])]
     ql = (q or "").strip().lower()
     hit = lambda n: not ql or ql in " ".join(str(n.get(k) or "") for k in ("title", "name", "artist", "album")).lower() + " " + " ".join(n.get("tags") or [])
     rows = [_song(x, info[x["path"]]) for x in per if hit(info[x["path"]])]
@@ -164,7 +173,9 @@ def listening(limit=300, q="", never_sort="added"):
             e = albs.setdefault(f, {"album": n["album"], "artist": a, "folder": f, "n": 0, "songs": 0, "last": ""}); e["n"] += x["n"]; e["songs"] += 1; e["last"] = max(e["last"], x["last"])
     played = {x["path"] for x in per}
     c = media.db(ro=True); c.row_factory = sqlite3.Row
-    nev_all = [dict(r) for r in c.execute("SELECT path, title, name, artist, album, folder, duration, year, added FROM items WHERE type='music' AND nsfw=0")]
+    import ruleset
+    nev_all = [dict(r) for r in c.execute("SELECT path, title, name, artist, album, folder, duration, year, added FROM items WHERE type='music' AND nsfw=0")
+               if not ruleset.in_nsfw(r["path"])]       # an NSFW folder deeper down (Music/…/NSFW/…) is private too
     c.close()
     nev = [r for r in nev_all if r["path"] not in played]
     nev_total = len(nev)
@@ -183,7 +194,7 @@ def listening(limit=300, q="", never_sort="added"):
             "recent": recent, "most": most, "never": never, "never_matched": len(nev),
             "artists": sorted(arts.values(), key=lambda e: (-e["n"], e["artist"].lower()))[:limit],
             "albums": sorted(albs.values(), key=lambda e: (-e["n"], e["album"].lower()))[:limit],
-            "settings": settings()}
+            "settings": settings() if person is None else {"on": True}}
 
 
 def history(rel):

@@ -2795,6 +2795,7 @@ class H(BaseHTTPRequestHandler):
             data = z
         self.send_response(code)
         self.send_header("Content-Type", ctype)
+        if getattr(self, "_cookie", None): self.send_header("Set-Cookie", self._cookie); self._cookie = None
         if getattr(self, "_timing", None): self.send_header("Server-Timing", self._timing); self._timing = None
         self.send_header("Cache-Control", "no-cache" if etag else "no-store")
         if etag: self.send_header("ETag", etag)
@@ -2873,9 +2874,113 @@ class H(BaseHTTPRequestHandler):
         if not LAN["srv"]: return False
         return h in _lan_names() or (bool(getattr(self.server, "lan", False)) and bool(re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", h)))
 
+    def _sid(self):
+        from http.cookies import SimpleCookie
+        try: c = SimpleCookie(self.headers.get("Cookie") or "")
+        except Exception: return None
+        return c[people.COOKIE].value if people.COOKIE in c else None
+
+    def _set_session(self, sid, expires):
+        if sid is None:
+            self._cookie = "%s=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" % people.COOKIE; return
+        age = max(60, int((expires - dt.datetime.now()).total_seconds()))
+        self._cookie = "%s=%s; Path=/; HttpOnly; SameSite=Lax; Max-Age=%d" % (people.COOKIE, sid, age)
+
+    def _who(self):
+        """Who is asking: on this Mac the owner, as always; elsewhere whoever their session cookie says, or None."""
+        if self._on_this_mac() and not TEST_REMOTE: return OWNER_HERE
+        sid = self._sid()
+        return people.who(sid) if sid else None
+
+    def _redirect(self, where):
+        self.send_response(302); self.send_header("Location", where)
+        if getattr(self, "_cookie", None): self.send_header("Set-Cookie", self._cookie); self._cookie = None
+        self.send_header("Cache-Control", "no-store"); self.send_header("Content-Length", "0"); self.end_headers()
+
+    def _people_get(self, u, w):
+        """GET for someone who isn't the owner (or nobody yet). Returns True when it answered."""
+        ip, agent = (self.client_address[0] or "").replace("::ffff:", ""), self.headers.get("User-Agent") or ""
+        if u.path.startswith("/pass/"):                # a guest pass link (QR code): sign in and open the app
+            try:
+                sid, exp = people.sign_in_pass(u.path[len("/pass/"):], ip, agent)
+                self._set_session(sid, exp); self._redirect("/")
+            except PermissionError as e:
+                from urllib.parse import quote
+                self._redirect("/?why=" + quote(str(e)))
+            return True
+        if u.path == "/api/signin":
+            self._send(200, {"people": [{"id": p["id"], "name": p["name"]} for p in people.listeners()], "owner": people.owner_set(), "me": _me(w) if w else None})
+            return True
+        if w is None:
+            if u.path in ("/", "/index.html", "/signin"):
+                self._send(200, _signin_page(), "text/html; charset=utf-8")
+            else:
+                self._send(401, {"error": "Sign in first."})
+            return True
+        if w["role"] == "owner":
+            if u.path in ("/", "/index.html"): self._send(200, _people_index(w), "text/html; charset=utf-8"); return True
+            return False                               # the owner on another device: everything, as on the Mac
+        if u.path == "/signin": self._send(200, _signin_page(), "text/html; charset=utf-8"); return True
+        if u.path in ("/", "/index.html"): self._send(200, _people_index(w), "text/html; charset=utf-8"); return True
+        q = parse_qs(u.query)
+        try:
+            if u.path == "/api/play":
+                rel = (q.get("path") or [""])[0]; _need(w, rel)
+                self._stream(archive_file(rel)); return True
+            if u.path == "/api/cover":
+                _need(w, (q.get("path") or [""])[0])
+                return False                           # the usual cover code (Music/ only) answers
+            allowed = set(_plugins_for(w))
+            if u.path == "/plugin-kit.js" and allowed: return False
+            if u.path.startswith(("/plugins/", "/api/plugins/")):
+                pid = u.path.split("/")[2] if u.path.startswith("/plugins/") else u.path.split("/")[3]
+                if pid in allowed: return False
+                raise PermissionError("not available")
+            fn = PEOPLE_GET.get(u.path)
+            if not fn: raise PermissionError("That part of Arkstead is for the owner.")
+            self._send(200, fn(q, w), tag=True)
+        except PermissionError as e: self._send(403, {"error": str(e)})
+        except (ValueError, LookupError, OSError) as e: self._send(404, {"error": str(e)})
+        except Exception as e: self._send(500, {"error": str(e)})
+        return True
+
+    def _people_post(self, path, w):
+        """POST for someone who isn't the owner (or nobody yet). Returns True when it answered."""
+        ip, agent = (self.client_address[0] or "").replace("::ffff:", ""), self.headers.get("User-Agent") or ""
+        if path == "/api/signin":
+            n = int(self.headers.get("Content-Length") or 0)
+            try: b = json.loads(self.rfile.read(min(n, 4096)) or b"{}")
+            except ValueError: b = {}
+            try:
+                if b.get("action") == "signout":
+                    people.sign_out(self._sid()); self._set_session(None, None); self._send(200, {"ok": True}); return True
+                if b.get("kind") == "owner": sid, exp = people.sign_in_owner(b.get("pass"), ip, agent)
+                else: sid, exp = people.sign_in_listener(int(b.get("id") or 0), b.get("pin"), ip, agent)
+                self._set_session(sid, exp); self._send(200, {"ok": True})
+            except PermissionError as e: self._send(403, {"error": str(e)})
+            except (ValueError, TypeError) as e: self._send(400, {"error": str(e)})
+            return True
+        if w is None:
+            self.close_connection = True; self._send(401, {"error": "Sign in first."}); return True
+        if w["role"] == "owner": return False
+        roles, fn = PEOPLE_POST.get(path, (set(), None))
+        if w["role"] not in roles:
+            self.close_connection = True
+            self._send(403, {"error": "Guests can listen, but can't change anything." if w["role"] == "guest" else "That part of Arkstead is for the owner."})
+            return True
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            self._send(200, fn(json.loads(self.rfile.read(n) or b"{}"), w))
+        except PermissionError as e: self._send(403, {"error": str(e)})
+        except ValueError as e: self._send(400, {"error": str(e)})
+        except Exception as e: self._send(500, {"error": str(e)})
+        return True
+
     def do_GET(self):
         if not self._host_ok(): return self._send(403, {"error": "forbidden"})
         u = urlparse(self.path)
+        w = self._who()
+        if w is not OWNER_HERE and self._people_get(u, w): return
         if u.path in ("/", "/index.html"):          # re-checked on every load (304 when unchanged), so updates show at once
             return self._send_file_cached(os.path.join(HERE, "ui", "index.html"), "text/html; charset=utf-8", revalidate=True)
         if u.path in ("/perf", "/perf.html"):        # the speed test: walks every page in a frame and saves the run
@@ -2959,6 +3064,8 @@ class H(BaseHTTPRequestHandler):
         if not self._host_ok() or self.headers.get("X-Archive") != "1":
             self.close_connection = True           # the body wasn't read, so don't reuse this connection
             return self._send(403, {"error": "forbidden"})
+        w = self._who()
+        if w is not OWNER_HERE and self._people_post(urlparse(self.path).path, w): return
         if urlparse(self.path).path == "/api/recorder/photo":       # a sleeve or J-card photo: the body is the photo
             import recorder
             q = parse_qs(urlparse(self.path).query)
@@ -3866,6 +3973,7 @@ def api_decisions(qs):
             r["way"] = "undo" if any(k in dismissed for k in keys) else "moot"
             if r["way"] == "moot": r["note"] = "the notice changed since, so it shows again by itself"
         elif e["kind"] == "archive-accept": r["way"] = "undo"
+        elif e["kind"] == "people": r["way"] = "undo"
         elif e["kind"] == "replaygain": r["way"] = "undo"
         elif e["kind"] == "archive-move": r["way"] = "undo"
         elif e["kind"] == "genres": r["way"] = "undo"
@@ -3982,6 +4090,8 @@ def api_decisions_post(b):
         msg = _undo_disc_file(e)
     elif e["kind"] == "vcd-edit":
         msg = _undo_vcd_edit(e)
+    elif e["kind"] == "people":
+        msg = _undo_people(e); media.audit("people", reason="undo: " + msg)
     elif e["kind"] == "plugin-publish":
         import plugins
         msg = plugins.undo_publish(e)
@@ -4126,6 +4236,8 @@ def api_network(qs):
 
 def api_network_post(b):
     cfg = _net_settings()
+    if b.get("enabled") and not cfg["enabled"] and not people.owner_set():
+        return dict(api_network({}), error="Set an owner passphrase in Settings › People first: it's how you sign in from your other devices, and nobody gets in without signing in.")
     if "enabled" in b: cfg["enabled"] = bool(b["enabled"])
     if "port" in b:
         try: port = int(b["port"])
@@ -4439,6 +4551,292 @@ def _undo_vcd_edit(e):
 
 GET.update({"/api/virtualcds": api_virtualcds})
 POST.update({"/api/virtualcds": api_virtualcds_post})     # Jobs page: one job's whole log
+
+
+# ---------------- People: owner / listener / guest (people.py) ----------------
+# Who's asking is decided once per request in H._gate(). On this Mac it's always the owner, as before. From another
+# device: an owner, listener or guest session cookie, or nobody (then only the sign-in page answers). Listeners and
+# guests reach only the routes below; every other route is refused with 403, whatever the page shows.
+import people  # noqa: E402
+OWNER_HERE = {"role": "owner", "name": "Owner", "local": True, "allow_private": True, "plugins": []}
+TEST_REMOTE = os.environ.get("ARKSTEAD_PEOPLE_TEST") == "1"     # test runs only: this Mac counts as another device
+
+
+def _hide_private(w): return w["role"] != "owner" and not w.get("allow_private")
+
+
+def _arel(rel):
+    """An archive path as it really is (no ../, links followed), relative to the archive."""
+    full = os.path.realpath(os.path.join(ARCHIVE, str(rel or "").strip("/")))
+    root = os.path.realpath(ARCHIVE)
+    if not full.startswith(root + os.sep): return None
+    return os.path.relpath(full, root)
+
+
+def _may_see(w, rel):
+    """Listeners and guests: the music shelves, and private items only when the owner allowed it for that listener."""
+    if w["role"] == "owner": return True
+    r = _arel(rel)
+    if r is None: return False
+    if ruleset.in_nsfw(r) or ruleset.in_nsfw(str(rel or "").strip("/")): return not _hide_private(w)
+    return r.split("/")[0] == ruleset.folder("music")
+
+
+def _need(w, rel):
+    if not _may_see(w, rel): raise PermissionError("not available")
+
+
+def _plugins_for(w):
+    if w["role"] != "listener" or not w.get("plugins"): return []
+    try:
+        import plugins
+        on = {p["id"] for p in plugins.listing().get("plugins", []) if p.get("status") == "on" or p.get("on")}
+    except Exception: on = set()
+    return [p for p in w["plugins"] if p in on]
+
+
+def _me(w):
+    return {"role": w["role"], "name": w["name"], "local": bool(w.get("local")), "allow_private": bool(w.get("allow_private")),
+            "read_only": w["role"] == "guest", "expires": w.get("expires"), "plugins": _plugins_for(w)}
+
+
+def _zero(d): return {k: (0 if isinstance(v, (int, float)) and not isinstance(v, bool) else v) for k, v in (d or {}).items() if k != "path"}
+
+
+def _pg_search(qs, w):
+    p = _p(qs)
+    want_fav, want_mark = p.pop("fav", None), p.pop("mark", None)       # the listener's own, not the owner's
+    for k in ("plays_min", "plays_max", "played_days", "nsfw_only", "view"): p.pop(k, None)
+    p["nsfw"] = bool(p.get("nsfw")) and not _hide_private(w)
+    p["type"] = "music"
+    if want_fav or want_mark:
+        keep = set()
+        if w["role"] == "listener":
+            if want_fav: keep |= set(people.favorites(w["person"]))
+            if want_mark:
+                m, mk = people.marks(w["person"]), media._list(want_mark)
+                if "dislike" in mk: keep |= m["dislike"]
+                if "tired" in mk: keep |= set(m["tired"])
+        off, lim = int((qs.get("offset") or ["0"])[0]), min(int((qs.get("limit") or ["100"])[0]), 500)
+        r = api_search(dict(qs, p=[json.dumps(p)], offset=["0"], limit=["5000"]))
+        hit = lambda x: x.get("path") in keep if x.get("key") != x.get("folder") else any(k.startswith((x.get("folder") or "") + "/") for k in keep)
+        rows = [x for x in r["rows"] if hit(x)]
+        r["matched"] = len(rows); r["rows"] = rows[off:off + lim]; r["next"] = off + len(r["rows"]); r["more"] = r["next"] < r["matched"]
+    else:
+        r = api_search(dict(qs, p=[json.dumps(p)]))
+    if _hide_private(w):
+        keep = [x for x in r["rows"] if _may_see(w, x.get("path") or x.get("folder") or x.get("key") or "")]
+        r["matched"] = max(0, r["matched"] - (len(r["rows"]) - len(keep))); r["rows"] = keep
+    r["nsfw_hidden"] = 0
+    favs = set(people.favorites(w["person"])) if w["role"] == "listener" else set()
+    for x in r["rows"]:
+        if "fav" in x: x["fav"] = x.get("path") in favs
+    return r
+
+
+def _pg_library(qs, w):
+    r = cached("library", 3, lambda: uiapi.api_library(qs))
+    out = dict(r)
+    favs = {}
+    if w["role"] == "listener":
+        for pth in people.favorites(w["person"]): favs[os.path.dirname(pth)] = favs.get(os.path.dirname(pth), 0) + 1
+    out["albums"] = [dict(a, rebuy=False, favs=favs.get(a.get("path"), 0)) for a in r["albums"] if _may_see(w, a.get("path"))]
+    out["photos"], out["videos"], out["nsfw"] = _zero(r.get("photos")), _zero(r.get("videos")), _zero(r.get("nsfw"))
+    return out
+
+
+def _pg_album(qs, w):
+    _need(w, (qs.get("path") or [""])[0])
+    r = api_album(qs)
+    favs = set(people.favorites(w["person"], r["path"] + "/")) if w["role"] == "listener" else set()
+    r["tracks"] = [dict(t, fav=t["path"] in favs) for t in r["tracks"] if _may_see(w, t["path"])]
+    r["disc"] = None; r["complete"] = None
+    return r
+
+
+def _pg_playlist(qs, w):
+    for x in [(qs.get("path") or [""])[0]] + list(qs.get("p") or []):
+        if x: _need(w, x)
+    r = api_playlist(qs)
+    r["items"] = [x for x in r["items"] if _may_see(w, x.get("path")) and x.get("kind") == "audio"]
+    return r
+
+
+def _pg_lyrics(qs, w):
+    if (qs.get("status") or [""])[0]: raise PermissionError("not available")
+    _need(w, (qs.get("path") or [""])[0])
+    return api_lyrics(qs)
+
+
+def _pg_marks(qs, w):
+    if w["role"] != "listener": return {"dislike": [], "tired": {}, "days": people.TIRED_DAYS}
+    m = people.marks(w["person"])
+    return {"dislike": sorted(m["dislike"]), "tired": m["tired"], "days": people.TIRED_DAYS}
+
+
+def _pg_favorites(qs, w):
+    if w["role"] != "listener": return {"paths": []}
+    return {"paths": [x for x in people.favorites(w["person"], (qs.get("prefix") or [""])[0]) if _may_see(w, x)]}
+
+
+def _pg_plays(qs, w):
+    import plays
+    g = lambda k, d="": (qs.get(k) or [d])[0]
+    if g("song"): return {"path": g("song"), "plays": []}
+    return plays.listening(q=g("q"), never_sort=g("never_sort", "added"), person=w["person"] if w["role"] == "listener" else -1)
+
+
+def _pg_plugins(qs, w):
+    allowed = set(_plugins_for(w))
+    if not allowed: raise PermissionError("not available")
+    import plugins
+    if qs.get("page"):
+        if (qs.get("page") or [""])[0] not in allowed: raise PermissionError("not available")
+        return plugins.page_html((qs.get("page") or [""])[0])
+    r = plugins.listing()
+    return dict(r, plugins=[p for p in r.get("plugins", []) if p.get("id") in allowed], folder="")
+
+
+def _pg_people(qs, w): return _me(w)
+
+
+# GET routes a listener or guest may use: path -> handler(qs, who). Nothing else answers them.
+PEOPLE_GET = {
+    "/api/me": _pg_people, "/api/layout": lambda qs, w: ruleset.layout(), "/api/ui-version": lambda qs, w: api_ui_version(qs),
+    "/api/search": _pg_search, "/api/library": _pg_library, "/api/album": _pg_album, "/api/playlist": _pg_playlist,
+    "/api/lyrics": _pg_lyrics, "/api/marks": _pg_marks, "/api/favorites": _pg_favorites, "/api/plays": _pg_plays,
+    "/api/player-eq": lambda qs, w: api_eq(qs), "/api/plugins": _pg_plugins,
+}
+
+
+def _pp_marks(b, w):
+    paths = [p for p in (b.get("paths") or []) if _may_see(w, p)]
+    return people.set_mark(w["person"], paths, b.get("mark"))
+
+
+def _pp_favorite(b, w):
+    paths = b.get("paths") or []
+    if not paths and b.get("query"):
+        q = dict(b["query"], nsfw=False, type="music")
+        paths = [r["path"] for r in media.files_for(q, b.get("keys"))]
+    paths = [p for p in paths if _may_see(w, p)]
+    return {"changed": people.set_favorite(w["person"], paths, bool(b.get("on", True)))}
+
+
+def _pp_plays(b, w):
+    if w["role"] != "listener" or not _may_see(w, b.get("path")): return {"ok": True, "counted": False}
+    return {"ok": True, "counted": people.record_play(w["person"], _arel(b.get("path")), b.get("secs"))}
+
+
+def _pp_plugins(b, w):
+    if b.get("action") != "ask" or str(b.get("id") or "") not in _plugins_for(w): raise PermissionError("not available")
+    return api_plugins_post(b)
+
+
+# POST routes: path -> (roles, handler(body, who)). Guests change nothing: a play from a guest is simply not counted.
+PEOPLE_POST = {
+    "/api/marks": ({"listener"}, _pp_marks), "/api/favorite": ({"listener"}, _pp_favorite),
+    "/api/plays": ({"listener", "guest"}, _pp_plays), "/api/plugins": ({"listener"}, _pp_plugins),
+}
+
+
+# ---- the owner's side: Settings › People
+def _lan_base():
+    try:
+        n = api_network({})
+        u = next((x["url"] for x in n["urls"] if x["kind"] == "ip"), n["urls"][0]["url"] if n["urls"] else None)
+        return u, n["running"]
+    except Exception: return None, False
+
+
+def _pass_link(token):
+    base, on = _lan_base()
+    url = (base or "http://localhost:%d" % PORT) + "/pass/" + token
+    import qr
+    m = qr.encode(url)
+    return {"url": url, "network": bool(on and base), "qr_svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' + qr.svg_rects(m, 0, 0, 200) + "</svg>"}
+
+
+def api_people(qs):
+    return {"owner_set": people.owner_set(), "listeners": people.listeners(), "passes": people.passes(),
+            "now": people.sessions_now(), "kinds": people.PASS_KINDS, "network": _net_settings()["enabled"]}
+
+
+def _pdec(title, did, undo):
+    import decisions as D
+    media.audit("people", reason=title)
+    return D.log("people", "People", title, did, undo)["id"]
+
+
+def api_people_post(b):
+    a = b.get("action")
+    if a == "owner-pass":
+        old = people.set_owner_pass(b.get("pass"))
+        return {"ok": True, "decision": _pdec("Owner passphrase %s" % ("changed" if old else "set"), "the owner's other devices sign in with it; any signed in before were signed out",
+                                              {"op": "owner-pass", "old": old})}
+    if a == "add":
+        pid = people.add_listener(b.get("name"), b.get("pin"))
+        p = people.get(pid)
+        return {"ok": True, "id": pid, "decision": _pdec("Listener %s added" % p["name"], "can sign in with their PIN", {"op": "add", "id": pid})}
+    if a in ("rename", "pin", "private", "plugins", "remove"):
+        pid = int(b.get("id") or 0)
+        if a == "rename": before = people.update(pid, name=b.get("name")); now = people.get(pid)
+        elif a == "pin": before = people.update(pid, pin=b.get("pin")); now = before
+        elif a == "private": before = people.update(pid, allow_private=bool(b.get("on"))); now = people.get(pid)
+        elif a == "plugins": before = people.update(pid, plugins=b.get("plugins") or []); now = people.get(pid)
+        else:
+            before = people.get(pid)
+            if before["removed"]: raise ValueError("%s was already removed" % before["name"])
+            people.update(pid, removed=people._iso()); now = before
+        title = {"rename": "Listener %s renamed to %s" % (before["name"], now["name"]),
+                 "pin": "New PIN for %s" % before["name"],
+                 "private": "%s %s private items" % (before["name"], "may see" if b.get("on") else "no longer sees"),
+                 "plugins": "Plugins for %s: %s" % (before["name"], ", ".join(b.get("plugins") or []) or "none"),
+                 "remove": "Listener %s removed" % before["name"]}[a]
+        did = "signed out on every device; they sign in again" if a != "rename" else "only the name changed"
+        if a == "remove": did = "signed out everywhere; their likes and plays are kept in case you bring them back"
+        return {"ok": True, "decision": _pdec(title, did, {"op": a, "id": pid, "before": {k: before[k] for k in ("name", "pin", "allow_private", "plugins", "removed")}})}
+    if a == "pass":
+        r = people.make_pass(b.get("kind"), b.get("label"))
+        r.update(_pass_link(r.pop("token")))
+        r["decision"] = _pdec("Guest pass for %s (%s)" % (r["label"], people.PASS_KINDS[r["kind"]].lower()), "ends %s" % r["expires"].replace("T", " ")[:16], {"op": "pass", "id": r["id"]})
+        return r
+    if a == "pass-show":
+        return _pass_link(people.pass_token(b.get("id")))
+    if a == "pass-revoke":
+        r = people.set_pass_revoked(b.get("id"), True)
+        return {"ok": True, "decision": _pdec("Guest pass for %s taken back" % r["label"], "every device using it was signed out at once", {"op": "pass-revoke", "id": r["id"]})}
+    raise ValueError("unknown action")
+
+
+def _undo_people(e):
+    u = e["undo"]; op = u.get("op")
+    if op == "owner-pass": people._restore_owner_pass(u.get("old")); return "Owner passphrase back to what it was" if u.get("old") else "No owner passphrase again"
+    if op == "add": p = people.get(u["id"]); people.update(u["id"], removed=people._iso()); return "%s removed again" % p["name"]
+    if op == "pass": r = people.set_pass_revoked(u["id"], True); return "Pass for %s taken back" % r["label"]
+    if op == "pass-revoke": r = people.set_pass_revoked(u["id"], False); return "Pass for %s works again" % r["label"]
+    b = u.get("before") or {}
+    if op == "rename": people.update(u["id"], name=b["name"]); return "Called %s again" % b["name"]
+    if op == "pin": people.update(u["id"], pin_hash=b["pin"]); return "%s's old PIN works again" % b["name"]
+    if op == "private": people.update(u["id"], allow_private=b["allow_private"]); return "%s: private items as before" % b["name"]
+    if op == "plugins": people.update(u["id"], plugins=[x for x in (b.get("plugins") or "").split(",") if x]); return "%s: plugins as before" % b["name"]
+    if op == "remove": people.update(u["id"], removed=None); return "%s is back" % b["name"]
+    raise ValueError("this decision can't be undone")
+
+
+GET.update({"/api/people": api_people})
+POST.update({"/api/people": api_people_post})
+
+
+def _signin_page(w=None):
+    with open(os.path.join(HERE, "ui", "signin.html"), "rb") as f: return f.read()
+
+
+def _people_index(w):
+    """The app's page for someone signed in from another device: the same page, told who they are."""
+    with open(os.path.join(HERE, "ui", "index.html"), "rb") as f: data = f.read()
+    tag = ("<script>window.ARK_ME=%s</script>" % json.dumps(_me(w))).encode()
+    return data.replace(b"<head>", b"<head>" + tag, 1)
 
 
 if __name__ == "__main__":
