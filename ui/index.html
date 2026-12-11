@@ -2267,7 +2267,6 @@ html[data-role=listener] .side [data-hubsub=library] a[data-route=played]{displa
   [data-page=library] .tablewrap{border:0!important;border-radius:0!important;background:none!important}
   [data-page=library].card,[data-page=search].card{border:0!important;background:none!important;padding:0!important;border-radius:0!important;box-shadow:none!important}
   /* the mini player: one slim bar, always just above the bottom bar */
-  #player .plbardock,#plBarDock{display:none!important}
   #player:not(.vid):not(.sheet){padding:6px 8px 9px!important}
   #player:not(.vid):not(.sheet) .plcov{flex-basis:38px!important;height:38px!important}
   #player:not(.vid):not(.sheet) .plmpp{width:40px!important;height:40px!important;flex-basis:40px!important}
@@ -4915,7 +4914,7 @@ function showPeek(h, focus) {
 }
 HUBS.forEach(h => {
   h.el.addEventListener("click", e => { if (!sideMini() && innerWidth > 640) return;
-    if (isPhone() && h.id !== "more" && (PEOPLE || hubPages(h).length < 2)) { closePeek(); return; }     // listeners, guests and Find: straight to the page, its tabs do the rest
+    if (isPhone() && h.id !== "more" && hubPages(h).length < 2) { closePeek(); return; }     // a place with one page (Find): straight there; the rest open a pop-over by the thumb
     e.preventDefault(); peekFor === h.id ? closePeek() : showPeek(h, true); });
   h.el.addEventListener("keydown", e => { if (sideMini() && (e.key === "ArrowRight" || e.key === "ArrowDown")) { e.preventDefault(); showPeek(h, true); } });
 });
@@ -10999,7 +10998,7 @@ function plDockSet(on) { plDocked = on; try { localStorage.setItem("plDocked", o
 function plDockApply() {
   const onPlug = !!PLUG_PAGES[curPage];          // a plugin's page fills the screen: the player waits in the top bar
   // phones: the mini player has one place, just above the bottom bar (it never moves into the top bar)
-  const it = plQ[plI], active = !!it && !$("#player").hidden, dock = !plPhone() && (plDocked || onPlug) && active && it.kind !== "video" && !$("#player").classList.contains("sheet");
+  const it = plQ[plI], active = !!it && !$("#player").hidden, dock = (plDocked || onPlug) && active && it.kind !== "video" && !$("#player").classList.contains("sheet");
   $("#player").classList.toggle("docked", dock); $("#abPl").hidden = !dock; $("#abPlUndock").hidden = onPlug; if (dock) { abPlRender(); deckRender(); }
 }
 function abPlRender() {
@@ -13306,7 +13305,7 @@ $("#plPin").onclick = () => {
 window.addEventListener("hashchange", () => {
   const it = plQ[plI];
   if ($("#player").hidden || !it || it.kind === "video" || plDocked) return;
-  if (plPhone()) { plSheetDock = false; return plSheet(false); }
+  if (plPhone()) { plSheetDock = false; plSheet(false); return plDockSet(true); }
   if (plPinned || plWide()) return;
   plDockSet(true);
 });
@@ -13314,7 +13313,7 @@ window.addEventListener("hashchange", () => {
 let plSheetDock = false;     // the sheet was opened from the docked pill: ⌄ puts it back in the top bar
 function plSheet(on) {
   const p = $("#player"); if (on && (!plPhone() || p.classList.contains("vid") || p.hidden)) return;
-  if (!on && p.classList.contains("sheet") && plSheetDock && !p.hidden && !plPhone()) { plSheetDock = false; p.classList.remove("sheet"); document.body.classList.remove("plsheet"); return plDockSet(true); }
+  if (!on && p.classList.contains("sheet") && plSheetDock && !p.hidden) { plSheetDock = false; p.classList.remove("sheet"); document.body.classList.remove("plsheet"); return plDockSet(true); }
   p.classList.toggle("sheet", !!on); document.body.classList.toggle("plsheet", !!on);
   plPanApply();
   if (on) { $("#plSheetX").focus(); p.scrollTop = 0; }
@@ -13339,7 +13338,7 @@ function psMenuRender() {
     <button type="button" data-ps="share">Share this song</button><button type="button" data-ps="open">Open in your player</button>
     ${it.path && wsFiled(it.path) ? `<button type="button" data-ps="wrong">Wrong song…</button>` : ""}
     ${it.path ? `<div class="psmarks"><span>Your marks</span>${markBtns(it.path, it.name).replaceAll('class="favb', 'class="ib favb')}</div>` : ""}
-    <hr>${plPhone() ? "" : `<button type="button" data-ps="dock">Move to the top bar</button>`}<button type="button" data-ps="close">Close player</button>`;
+    <hr><button type="button" data-ps="dock">Move to the top bar</button><button type="button" data-ps="close">Close player</button>`;
 }
 $("#psMore").addEventListener("toggle", () => { if ($("#psMore").open) psMenuRender(); });
 $("#psMenu").addEventListener("click", e => {
