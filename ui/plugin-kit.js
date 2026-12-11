@@ -117,7 +117,11 @@
     // words of the songs (why: "title" | "artist" | "album" | "lyrics", line: the lyric line); title and artist come first.
     // opts.group "albums" / "artists": those instead ({albums: [{folder, album, artist, year, ready, words}]} / {artists: [...]}), opts.artist: one artist's
     lyricSongs: (q = "", limit = 300, opts = {}) => ask("lyric_songs", Object.assign({ q, limit }, opts)),
-    lyricAlbum: folder => ask("lyric_album", { folder }),    // one album's songs in order, each {lyrics: "synced" | "words" | "none"}
+    lyricAlbum: folder => ask("lyric_album", { folder }),
+    cover: path => ask("cover", { path }),                   // the song's album cover: {data: "data:image/jpeg;base64,…"} or null
+    // a video of the same song that's already in the library (matched by title and artist): {path, title, bytes, secs} or null.
+    // Play it with streamUrl(path). max_bytes: skip bigger files.
+    musicVideo: (path, maxBytes) => ask("music_video", { path, max_bytes: maxBytes || 0 }),    // one album's songs in order, each {lyrics: "synced" | "words" | "none"}
     // playing ("play")
     // a URL the page can play: Arkstead reads the song and hands it over (the page itself can't reach the network)
     songData: async path => (await call("audio", { path })).data,    // the song's bytes as an ArrayBuffer (for Web Audio decks)

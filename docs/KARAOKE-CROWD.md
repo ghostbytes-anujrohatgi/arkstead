@@ -55,3 +55,45 @@ that allow it). It shows once per song, even if the page reloads. "Cheer them on
 song. When the song ends, the host page sends that guest their points, grade and one badge ("Best score so far
 tonight", "Longest streak so far tonight", …), which their phone shows as "After your song". It's kept in memory
 only, for 30 minutes, and is gone when karaoke for guests ends.
+
+## Singers without a mic
+
+Anyone can sing without a mic: ＋ Add a singer › "Add a singer without a mic" asks only for a name and a character
+(it's offered even when the browser can't use mics, e.g. on a phone over plain http). They are on the stage and in the
+queue, on the TV, in the duet bar and on tonight's leaderboard. Their card says "Add a mic to score" and has a 👏 button:
+cheers for them fill the crowd meter, and when two singers share a song and neither is scoring, the duet bar is split
+by cheers. A song that plays at least 30 seconds with them on stage is kept as a small "sung" record (no score, no
+pitch trace: `Runs/<key>/<id>.json` with `"sung": true`), so the leaderboard lists them with "N songs" and badges
+such as "Most cheered". Sung records never show up as ghosts to practise against. Their card's menu can give them a
+mic later; from then on they score.
+
+## Who's singing?
+
+Before a song the stage shows "Who's singing?": everyone's character (tap to change name, character or mic), an add
+tile, and a big "Choose a song" button (plus "Sing what's up next" when the queue has songs). The song list no longer
+opens on its own when Karaoke opens.
+
+## Looks: themes, what's behind the words, stage characters, sounds
+
+⋯ › Look. Saved with Karaoke's settings and used by the TV too (the browser TV page and the AirPlay/Cast/DLNA video).
+
+* Themes: **Neon night** (default: glowing pink and cyan, a moving grid floor), **Stage lights** (warm red curtain,
+  sweeping spotlights, gold sung words), **Arcade** (green and yellow, square blocks, monospace lyrics, scanlines)
+  and **Calm** (Arkstead's quiet look). Each has its own words for Perfect! and the streak call-outs
+  (Bravo! / Standing ovation!, PERFECT / COMBO!, Glowing! / Electric!).
+* Behind the words: **Auto** (the song's music video if the archive has one, else its album cover, else the theme's
+  scene), Theme scene, Album cover (blurred behind, small and sharp in a corner), Visualizer (bars in the theme's
+  colours that move with the song), Music video, Plain. Only files already in the archive: nothing is downloaded.
+  A music video is a `video` item (not private, not NSFW) whose title or name has the song's title as whole words and
+  whose title, name, artist or path has the artist. It plays muted and dimmed, in step with the song when the lengths
+  match. Videos over 300 MB aren't copied into the page (the TV still plays them).
+* Stage characters: the karaoke characters run across, peek in from the sides and hop; one jumps in with a word on a
+  streak, a Perfect!, three stars, or a cheer; a few run across together when the crowd goes wild. On or off per theme
+  (Calm starts off). Never while practising.
+* Scoring sounds (off unless switched on): short chimes made on the spot for Perfect!, streaks, three stars, cheers,
+  a full crowd meter and the results. None were in the design; they are an extra.
+* With "Reduce motion": no moving backdrop, no running characters, a still visualizer, and a cover instead of a video.
+
+The TV page measures its own sound for the visualizer (after its Start button); the host page reads the song once to
+measure it and never plays it twice. On AirPlay, Cast and DLNA the video is made with the chosen look (ffmpeg's
+`showfreqs` for the visualizer, the music video looped underneath, or the blurred cover).

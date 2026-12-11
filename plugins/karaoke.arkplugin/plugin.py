@@ -43,7 +43,9 @@ def register(api):
     def set_settings(b):
         cur = get_settings(None)
         for k, v in (b or {}).items():
-            if k in ("focus", "size", "score", "singers", "ghost", "tolerance"): cur[k] = v
+            if k in ("focus", "size", "score", "singers", "ghost", "tolerance", "chars", "sound"): cur[k] = v
+            elif k == "theme" and v in ("calm", "neon", "stage", "arcade"): cur[k] = v
+            elif k == "bg" and v in ("auto", "theme", "cover", "viz", "video", "plain"): cur[k] = v
         write(os.path.join(own, "settings.json"), cur)
         return cur
 
@@ -75,7 +77,7 @@ def register(api):
         for n in names:
             if not n.endswith(".json") or not RUN_ID.match(n[:-5]): continue
             r = read(os.path.join(d, n))
-            if r: out.append(summary(r))
+            if r and not r.get("sung"): out.append(summary(r))
         return {"runs": out}
 
     def run(a):
@@ -107,6 +109,27 @@ def register(api):
         write(os.path.join(run_dir(r["path"]), rid + ".json"), r)
         return summary(r)
 
+    def save_sung(b):
+        """Singers without a mic sang a song: one small record each (no score), so tonight's leaderboard has them."""
+        b = b or {}
+        now = dt.datetime.now()
+        n = 0
+        for g in (b.get("singers") or [])[:6]:
+            if not isinstance(g, dict): continue
+            rid = now.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6]
+            av = g.get("avatar") if isinstance(g.get("avatar"), dict) else {}
+            r = {"id": rid, "v": 1, "sung": True, "when": now.isoformat(timespec="seconds"), "path": str(b.get("path") or ""),
+                 "title": str(b.get("title") or "")[:200], "artist": str(b.get("artist") or "")[:200],
+                 "singer": str(g.get("name") or "")[:80], "color": str(g.get("color") or "")[:20], "score": None, "practice": False,
+                 "cheers": int(g.get("cheers") or 0) if isinstance(g.get("cheers"), (int, float)) else 0,
+                 "avatar": {"c": str(av.get("c") or "")[:20], "hue": int(av.get("hue") or 0) % 360 if isinstance(av.get("hue"), (int, float)) else 0,
+                            "acc": [str(a)[:20] for a in (av.get("acc") or [])[:3] if isinstance(a, str)]}}
+            if not r["singer"] or not r["path"]: continue
+            write(os.path.join(run_dir(r["path"]), rid + ".json"), r); n += 1
+        return {"ok": True, "kept": n}
+
+    api.post("sung", save_sung)
+
     # ------------------------------------------------------------ tonight (the end-of-night leaderboard)
     def tonight(a):
         """Every scored run (not practice) of tonight: runs a day back at most, and only the latest stretch without
@@ -129,8 +152,8 @@ def register(api):
             if last is not None and (last - t).total_seconds() >= 3 * 3600: break
             last = t
             r = read(p)
-            if not r or r.get("practice") or not isinstance(r.get("score"), (int, float)): continue
-            out.append({k: r.get(k) for k in ("id", "when", "singer", "color", "avatar", "title", "artist", "score", "accuracy", "pitch", "streak", "stars", "lines")})
+            if not r or r.get("practice") or not (r.get("sung") or isinstance(r.get("score"), (int, float))): continue
+            out.append({k: r.get(k) for k in ("id", "when", "singer", "color", "avatar", "title", "artist", "score", "accuracy", "pitch", "streak", "stars", "lines", "sung", "cheers")})
         out.reverse()
         return {"runs": out}
 

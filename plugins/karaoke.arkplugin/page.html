@@ -44,6 +44,44 @@
   #board .bd { display: flex; gap: 6px; flex-wrap: wrap; } #board .bd span { font-size: 12px; padding: 3px 9px; border-radius: 99px; background: rgba(255,255,255,.08); }
   #board .pt { font: 900 clamp(18px, 3vw, 24px) system-ui; color: var(--c); }
   @keyframes lrIn { from { opacity: 0; transform: translateY(14px); } }
+  /* the look (look.js, av/stage.js): backdrop and stage characters behind and around the stage */
+  #backdrop, #critters { position: absolute; inset: 0 0 56px 0; pointer-events: none; overflow: hidden; }
+  #backdrop { z-index: 0; } #stage { z-index: 1; } #critters { z-index: 2; }
+  body:has(#hwBox:not([hidden])) #backdrop .stg-cover { display: none; }
+  body[data-theme] { background: var(--bg); }
+  #pop .it .sub { display: block; font-size: 11.5px; color: var(--dim); margin-top: 1px; }
+  #pop .it.sel { color: var(--hi); } #pop .it { flex-wrap: wrap; } #pop .it > small.sub { flex: 1 0 100%; order: 2; margin: -8px 0 6px; }
+  .thm { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .thm button { justify-content: flex-start; font-size: 13px; } .thm button i { width: 14px; height: 14px; border-radius: 4px; background: linear-gradient(135deg, var(--a), var(--b)); flex: none; }
+  .thm button small { color: var(--dim); font-size: 10.5px; }
+  /* singers without a mic */
+  .sg.nomic { border-style: dashed; } .sg .hint { color: var(--dim); }
+  .sg .clap { margin-left: auto; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.08); cursor: pointer; } .sg .clap b { color: #fff; }
+  /* before a song: Who's singing? */
+  #who { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(12px, 3vh, 26px);
+         padding: 12px 4vw; text-align: center; overflow-y: auto; }
+  #who h1 { margin: 0; font: 900 clamp(30px, 7vmin, 64px)/1.05 var(--font); letter-spacing: -.01em; color: var(--lo);
+            text-shadow: 0 0 24px color-mix(in srgb, var(--hi) 55%, transparent); }
+  #who .cast { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(8px, 2vw, 18px); max-width: 900px; }
+  .who-g { flex-direction: column; gap: 4px; width: clamp(96px, 22vw, 140px); padding: 10px 6px; border-radius: 16px; background: rgba(10,10,18,.55);
+           border: 1.5px solid color-mix(in srgb, var(--c, var(--hi)) 70%, transparent); }
+  .who-g b { font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .who-g small { font-size: 11.5px; color: var(--dim); }
+  .who-g.add b { white-space: normal; } .who-g.add { border-style: dashed; border-color: var(--line); } .who-g .plus { width: 76px; height: 76px; display: grid; place-items: center; font-size: 40px; color: var(--hi); }
+  #who .go { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  button.big { font-size: 17px; padding: 12px 24px; min-height: 52px; border-radius: 14px; font-weight: 700; }
+  #who .small { margin: 0; color: var(--dim); font-size: 14px; max-width: 460px; }
+  body.who-on #hwBox { display: none; }
+  /* themes */
+  body[data-theme="neon"] .sg { background: rgba(20,6,40,.72); border-radius: 14px; border-width: 1.5px; }
+  body[data-theme="neon"] .ln.cur { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--hi) 55%, transparent)); }
+  body[data-theme="neon"] .ln.cur .w { background-image: linear-gradient(90deg, var(--hi2), var(--hi) var(--p), var(--lo) var(--p)); }
+  body[data-theme="neon"] #hwBox { background: rgba(10,0,20,.6); }
+  body[data-theme="stage"] .sg { background: rgba(40,8,10,.72); border-radius: 8px; }
+  body[data-theme="stage"] .ln.cur { text-shadow: 0 2px 0 rgba(0,0,0,.25); } body[data-theme="stage"] #hwBox { background: rgba(30,6,8,.6); }
+  body[data-theme="arcade"] .ln, body[data-theme="arcade"] #msg, body[data-theme="arcade"] #who h1 { font-family: ui-monospace, Menlo, monospace; }
+  body[data-theme="arcade"] .sg, body[data-theme="arcade"] .who-g, body[data-theme="arcade"] button.big { border-radius: 0; border-width: 3px; background: #0d1a0d; }
+  body[data-theme="arcade"] .ln { letter-spacing: .02em; } body[data-theme="arcade"] #hwBox { border-radius: 0; background: rgba(5,15,5,.7); }
+  body[data-theme] #msg, body[data-theme] #card { text-shadow: 0 2px 12px rgba(0,0,0,.6); }
   @media (prefers-reduced-motion: reduce) { #board .lr { animation: none; } }
   #duet { min-height: 40px; padding: 4px 2px 2px; } #duet .ark-av { transition: transform .4s; transform-origin: 50% 100%; } #duet .ark-av.ahead { transform: scale(1.15); }
   #ov .ovr { display: flex; align-items: center; gap: 6px; min-width: 0; } #ov .ovr > b, #ov .ovr > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -330,6 +368,7 @@
 </style>
 </head>
 <body>
+<div id="backdrop" aria-hidden="true"></div>
 <div id="stage">
   <div id="tvBan" hidden role="status"></div>
   <div id="hwBox" hidden><canvas id="hw"></canvas><span id="hwNote"></span></div>
@@ -339,6 +378,7 @@
     <div id="card" hidden><div class="t"></div><div class="a"></div><div class="dots" id="cardDots"></div></div>
     <div id="msg" hidden><div class="big"></div><div class="small"></div><div style="display:flex;gap:8px"><button id="msgFind" hidden>Find lyrics…</button><button id="msgQueue" hidden>Sing what's up next</button><button id="msgPick">Choose a song with lyrics</button></div></div>
     <div id="plain" hidden></div>
+    <div id="who" hidden></div>
   </div>
   <div id="duet" hidden></div>
   <div id="singers" hidden></div>
@@ -361,6 +401,7 @@
   <button id="bFull" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <button id="bClose" title="Close Karaoke" aria-label="Close Karaoke"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
+<div id="critters" aria-hidden="true"></div>
 <div id="ov" hidden aria-label="Up next"></div>
 <div id="res" hidden></div>
 <div id="board" hidden></div>
@@ -379,12 +420,14 @@
 <script src="/plugin-kit.js"></script>
 <template id="avArt"><img data-k="acc-beanie" src="av/acc-beanie.svg" alt=""><img data-k="acc-bow" src="av/acc-bow.svg" alt=""><img data-k="acc-bow-tie" src="av/acc-bow-tie.svg" alt=""><img data-k="acc-cape" src="av/acc-cape.svg" alt=""><img data-k="acc-crown" src="av/acc-crown.svg" alt=""><img data-k="acc-flower-crown" src="av/acc-flower-crown.svg" alt=""><img data-k="acc-glasses" src="av/acc-glasses.svg" alt=""><img data-k="acc-heart-glasses" src="av/acc-heart-glasses.svg" alt=""><img data-k="acc-partyhat" src="av/acc-partyhat.svg" alt=""><img data-k="acc-star-clip" src="av/acc-star-clip.svg" alt=""><img data-k="acc-tophat" src="av/acc-tophat.svg" alt=""><img data-k="bunny" src="av/bunny.svg" alt=""><img data-k="cat" src="av/cat.svg" alt=""><img data-k="frog" src="av/frog.svg" alt=""><img data-k="ghost" src="av/ghost.svg" alt=""><img data-k="husky" src="av/husky.svg" alt=""><img data-k="octopus" src="av/octopus.svg" alt=""><img data-k="panda" src="av/panda.svg" alt=""></template>
 <script src="av/avatars.js"></script>
+<script src="av/stage.js"></script>
 <script src="pitch.js"></script>
 <script src="karaoke.js"></script>
 <script src="fx.js"></script>
 <script src="party.js"></script>
 <script src="crowd.js"></script>
 <script src="board.js"></script>
+<script src="look.js"></script>
 <script src="takeaway.js"></script>
 </body>
 </html>

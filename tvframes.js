@@ -5,6 +5,10 @@
 //   {t: "text", s: "words", x, y, size, bold, color: [r,g,b,a], align: "center"|"left"|"right", maxw, wipe: 0..1, hi: [r,g,b,a]}
 //   {t: "box", x, y, w, h, color, r}       a filled rounded box
 //   {t: "qr", x, y, size, rows: ["0101..", ...]}   black squares on a white card
+//   {t: "grad", c1, c2, angle}            a linear gradient over the whole picture (angle in degrees, 90 = bottom to top)
+//   {t: "glow", c1, c2, cx, cy}           a radial gradient over the whole picture (cx, cy: -1..1 from the middle)
+//   {t: "image", path, x, y, w, h, alpha, r}   a picture from a file on this Mac (the album cover)
+// spec.clear: leave the background see-through (ffmpeg puts a video or visualizer behind the words).
 // y is from the top. Prints the number of pictures written.
 ObjC.import("AppKit");
 ObjC.import("Foundation");
@@ -16,14 +20,27 @@ function run(argv) {
   const fonts = {};
   const font = (size, bold) => fonts[size + "/" + !!bold] || (fonts[size + "/" + !!bold] = bold ? $.NSFont.boldSystemFontOfSize(size) : $.NSFont.systemFontOfSizeWeight(size, 0.23));
   const attrs = (size, bold, c) => { const a = $.NSMutableDictionary.alloc.init; a.setObjectForKey(font(size, bold), $.NSFontAttributeName); a.setObjectForKey(col(c), $.NSForegroundColorAttributeName); return a; };
-  let n = 0;
+  let n = 0; const images = {};
   for (const fr of spec.frames) {
     const rep = $.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(null, W, H, 8, 4, true, false, $.NSDeviceRGBColorSpace, 0, 0);
     const ctx = $.NSGraphicsContext.graphicsContextWithBitmapImageRep(rep);
     $.NSGraphicsContext.saveGraphicsState; $.NSGraphicsContext.setCurrentContext(ctx);
-    col(spec.bg || [0.027, 0.031, 0.047, 1]).setFill; $.NSRectFill($.NSMakeRect(0, 0, W, H));
+    if (!spec.clear) { col(spec.bg || [0.027, 0.031, 0.047, 1]).setFill; $.NSRectFill($.NSMakeRect(0, 0, W, H)); }
     for (const it of fr.items) {
-      if (it.t === "box") {
+      if (it.t === "grad" || it.t === "glow") {
+        const gr = $.NSGradient.alloc.initWithStartingColorEndingColor(col(it.c1), col(it.c2));
+        if (it.t === "grad") gr.drawInRectAngle($.NSMakeRect(0, 0, W, H), it.angle || 90);
+        else gr.drawInRectRelativeCenterPosition($.NSMakeRect(0, 0, W, H), $.NSMakePoint(it.cx || 0, it.cy || 0));
+      } else if (it.t === "image") {
+        const im = images[it.path] || (images[it.path] = $.NSImage.alloc.initWithContentsOfFile(it.path));
+        if (im && !im.isNil()) {
+          const rect = $.NSMakeRect(it.x, H - it.y - it.h, it.w, it.h);
+          $.NSGraphicsContext.saveGraphicsState;
+          if (it.r) $.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius(rect, it.r, it.r).addClip;
+          im.drawInRectFromRectOperationFraction(rect, $.NSZeroRect, $.NSCompositingOperationSourceOver, it.alpha == null ? 1 : it.alpha);
+          $.NSGraphicsContext.restoreGraphicsState;
+        }
+      } else if (it.t === "box") {
         col(it.color).setFill;
         $.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius($.NSMakeRect(it.x, H - it.y - it.h, it.w, it.h), it.r || 0, it.r || 0).fill;
       } else if (it.t === "qr") {

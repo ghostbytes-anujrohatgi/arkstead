@@ -294,6 +294,32 @@ def pair(ident, pin=None):
 def _rgba(h, a=1.0): return [int(h[1:3], 16) / 255, int(h[3:5], 16) / 255, int(h[5:7], 16) / 255, a]
 
 
+# The karaoke themes, as the TV video draws them (the plugin's page and the TV page draw them with CSS):
+# bg = the plain colour, hi = sung words, scene = the theme's own backdrop items, viz = the visualizer's colours.
+THEMES = {
+    "calm":   {"bg": "#07080c", "hi": "#ffd166", "scene": [], "viz": ("0xffd166", "0x5aa9ff")},
+    "neon":   {"bg": "#0a0014", "hi": "#ff4fd8", "viz": ("0xff4fd8", "0x36f1ff"),
+               "scene": [{"t": "glow", "c1": "#2a0845", "c2": "#0a0014", "cx": 0, "cy": 0.4}]},
+    "stage":  {"bg": "#16040a", "hi": "#ffcf4d", "viz": ("0xffcf4d", "0xff7a59"),
+               "scene": [{"t": "grad", "c1": "#16040a", "c2": "#3a0a10", "angle": 90}]},
+    "arcade": {"bg": "#050a05", "hi": "#7dff6b", "viz": ("0x7dff6b", "0xffd23d"), "scene": []},
+}
+BACKGROUNDS = ("auto", "theme", "cover", "viz", "video", "plain")
+
+
+def resolve_look(look):
+    """{theme, bg, cover, video} -> the same with bg settled: Auto = the music video if there is one, else the album
+    cover, else the theme's own scene. A choice that has nothing to show (no cover) falls back the same way."""
+    look = dict(look or {})
+    th = look.get("theme") if look.get("theme") in THEMES else "neon"
+    bg = look.get("bg") if look.get("bg") in BACKGROUNDS else "auto"
+    if bg == "video" and not look.get("video"): bg = "auto"
+    if bg == "cover" and not look.get("cover"): bg = "auto"
+    if bg == "auto": bg = "video" if look.get("video") else "cover" if look.get("cover") else "theme"
+    look.update(theme=th, bg=bg)
+    return look
+
+
 def timeline(lines, offset_ms, dur):
     """[(seconds, state)] where state is (current line, sung fraction), for a timed lyric. Words with their own times
     wipe word by word; otherwise the wipe takes a guess from the line's length and the gap to the next line."""
@@ -326,10 +352,20 @@ def timeline(lines, offset_ms, dur):
     return L, out
 
 
-def frame_items(L, st, title, artist, overlay):
+def frame_items(L, st, title, artist, overlay, look=None):
     i, frac = st
-    dim, mid, white, gold = [1, 1, 1, .38], [1, 1, 1, .68], [1, 1, 1, .94], _rgba("#ffd166")
-    it = [{"t": "text", "s": "%s%s" % (title, " · " + artist if artist else ""), "x": 40, "y": 40, "size": 20, "color": [1, 1, 1, .55], "align": "left", "maxw": 760}]
+    look = look or {"theme": "calm", "bg": "plain"}
+    th = THEMES.get(look.get("theme")) or THEMES["calm"]
+    dim, mid, white, gold = [1, 1, 1, .38], [1, 1, 1, .68], [1, 1, 1, .94], _rgba(th["hi"])
+    it = []
+    if look.get("bg") == "theme":
+        for x in th["scene"]: it.append(dict(x, c1=_rgba(x["c1"]), c2=_rgba(x["c2"])))
+    elif look.get("bg") == "cover" and look.get("cover_blur"):
+        it.append({"t": "image", "path": look["cover_blur"], "x": 0, "y": 0, "w": W, "h": H})
+        it.append({"t": "image", "path": look["cover"], "x": W - 24 - 132, "y": 24, "w": 132, "h": 132, "r": 10})
+    elif look.get("bg") in ("video", "viz"):          # behind the words, ffmpeg's: a dark veil keeps the words readable
+        it.append({"t": "box", "x": 0, "y": 200, "w": W, "h": 330, "color": [0, 0, 0, .35], "r": 0})
+    it += [{"t": "text", "s": "%s%s" % (title, " · " + artist if artist else ""), "x": 40, "y": 40, "size": 20, "color": [1, 1, 1, .55], "align": "left", "maxw": 760}]
     if i < 0:
         it += [{"t": "text", "s": title, "x": W / 2, "y": 300, "size": 58, "bold": True, "color": white},
                {"t": "text", "s": artist, "x": W / 2, "y": 370, "size": 32, "color": mid}]
@@ -388,18 +424,41 @@ def _render(job):
         for t, st in tl:
             if st not in cache: cache[st] = "f%05d.png" % len(cache)
             pics.append((t, cache[st]))
-        jobs = [{"file": f, "items": frame_items(L, st, job["title"], job["artist"], job.get("overlay"))} for st, f in cache.items()]
+        look = resolve_look(job.get("look"))
+        if look["bg"] == "cover":                       # the cover blurred and darkened, made once for this song
+            blur = os.path.join(fr, "cover-blur.png")
+            r = subprocess.run([FFMPEG, "-nostdin", "-loglevel", "error", "-y", "-i", look["cover"], "-vf",
+                                "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,boxblur=28:2,eq=brightness=-0.32:saturation=0.9" % (W, H, W, H),
+                                "-frames:v", "1", blur], capture_output=True, timeout=30)
+            if r.returncode == 0 and os.path.exists(blur): look["cover_blur"] = blur
+            else: look["bg"] = "theme"
+        job["look_used"] = look["bg"]
+        clear = look["bg"] in ("video", "viz")
+        jobs = [{"file": f, "items": frame_items(L, st, job["title"], job["artist"], job.get("overlay"), look)} for st, f in cache.items()]
         job["pics"] = len(jobs); job["lines_n"] = len(L)
         n = max(1, min(DRAWERS, len(jobs) // 30 + 1))           # a few drawers side by side, each in song order
         job["drawers"] = n
         for k in range(n):
             sp = os.path.join(fr, "spec%d.json" % k)
-            with open(sp, "w") as f: json.dump({"w": W, "h": H, "out": fr, "frames": jobs[k::n]}, f)
+            with open(sp, "w") as f: json.dump({"w": W, "h": H, "out": fr, "frames": jobs[k::n], "clear": clear,
+                                                "bg": _rgba((THEMES.get(look["theme"]) or THEMES["calm"])["bg"])}, f)
             procs.append(subprocess.Popen(["/usr/bin/osascript", "-l", "JavaScript", FRAMES_JS, sp], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE))
         job["drawing"] = procs
         g = SEG * FPS
         cmd = [FFMPEG, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "png", "-i", "-",
-               "-i", job["song"], "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage",
+               "-i", job["song"]]
+        th = THEMES.get(look["theme"]) or THEMES["calm"]
+        if look["bg"] == "video":                       # the music video, muted, dimmed, looped, behind the words
+            cmd += ["-stream_loop", "-1", "-i", look["video"], "-filter_complex",
+                    "[2:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,fps=%d,eq=brightness=-0.28:saturation=0.85,format=yuv420p[b];"
+                    "[b][0:v]overlay=format=auto,format=yuv420p[v]" % (W, H, W, H, FPS), "-map", "[v]", "-map", "1:a"]
+        elif look["bg"] == "viz":                       # bars that move with the song's own sound, in the theme's colours
+            cmd += ["-filter_complex",
+                    "color=c=%s:s=%dx%d:r=%d[base];[1:a]showfreqs=s=%dx%d:mode=bar:ascale=sqrt:fscale=log:win_size=2048:colors=%s|%s,fps=%d,format=rgba,"
+                    "colorchannelmixer=aa=0.5[viz];[base][viz]overlay=0:%d:shortest=1[b];[b][0:v]overlay=format=auto,format=yuv420p[v]"
+                    % ("0x" + th["bg"][1:], W, H, FPS, W, H // 2, th["viz"][0], th["viz"][1], FPS, H // 2), "-map", "[v]", "-map", "1:a"]
+        else: cmd += ["-map", "0:v", "-map", "1:a"]
+        cmd += ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage",
                "-crf", "23", "-pix_fmt", "yuv420p", "-g", str(g), "-keyint_min", str(g), "-sc_threshold", "0",
                "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000", "-shortest", "-t", "%.3f" % job["dur"],
                "-f", "hls", "-hls_time", str(SEG), "-hls_list_size", "0", "-hls_playlist_type", "event",
@@ -637,14 +696,14 @@ def prepare(pid):
     return True
 
 
-def song(path_full, rel, title, artist, lines, offset, dur, overlay):
+def song(path_full, rel, title, artist, lines, offset, dur, overlay, look=None):
     """The next song for the TV: draw its video (not for the browser TV page, which draws by itself) and send it.
     The same song again (a prepared video, or the page asking twice) keeps the video that's there."""
     s = S["s"]
     if not s: raise LookupError("nothing is showing on a TV")
     with _lock:
         old = s.get("job")
-        if old and (s.get("song") or {}).get("path") == rel and not old.get("error") and not old.get("cancel"): return state()
+        if old and (s.get("song") or {}).get("path") == rel and not old.get("error") and not old.get("cancel") and old.get("look") == (look or {}): return state()
         if old:
             old["cancel"] = True
             _log(s, old)
@@ -658,10 +717,10 @@ def song(path_full, rel, title, artist, lines, offset, dur, overlay):
         s["tick"] = None
         if old: threading.Thread(target=shutil.rmtree, args=(old["dir"], True), daemon=True).start()
         if s["target"]["kind"] == "browser":
-            s["job"] = None; s["lyrics"] = {"lines": lines, "offset": offset}; s["file"] = path_full
+            s["job"] = None; s["lyrics"] = {"lines": lines, "offset": offset}; s["file"] = path_full; s["look"] = look or {}
             return state()
         job = {"dir": os.path.join(_tv_root(s["pid"]), s["token"], str(s["n"])), "song": path_full, "lines": lines, "offset": offset,
-               "dur": dur, "title": title, "artist": artist, "overlay": overlay, "one_file": bool(s.get("one_file")),
+               "dur": dur, "title": title, "artist": artist, "overlay": overlay, "one_file": bool(s.get("one_file")), "look": look or {},
                "t0": _now(), "times": {}}
         if s.get("tap") and _now() - s["tap"] < 5: job["times"]["tap"] = s["tap"] - job["t0"]
         s["job"] = job; s["file"] = path_full
@@ -746,7 +805,9 @@ def tv_view(token):
     """What the TV page needs, by its link's secret."""
     s = S["s"]
     if not s or s["token"] != token or s["target"]["kind"] != "browser": raise PermissionError("This TV link has ended. Start Show on TV again on the phone.")
-    return {"n": s.get("n", 0), "song": s.get("song"), "lyrics": s.get("lyrics"), "remote": s.get("remote"), "live": s.get("live"), "now": _now()}
+    lk = s.get("look") or {}
+    return {"n": s.get("n", 0), "song": s.get("song"), "lyrics": s.get("lyrics"), "remote": s.get("remote"), "live": s.get("live"), "now": _now(),
+            "look": {"cover": bool(lk.get("cover")), "video": bool(lk.get("video"))}}
 
 
 def tv_file(token, n, name):
@@ -754,6 +815,10 @@ def tv_file(token, n, name):
     s = S["s"]
     if not s or s["token"] != token: raise PermissionError("This TV link has ended.")
     if name == "audio" and s["target"]["kind"] == "browser": return s["file"]
+    if name in ("cover", "video") and s["target"]["kind"] == "browser":       # the song's own cover, or its music video
+        f = (s.get("look") or {}).get(name)
+        if not f: raise LookupError("not there")
+        return f
     if str(n) != str(s.get("n")) or not s.get("job") or not re.fullmatch(r"(index\.m3u8|s\d{4}\.ts|video\.ts)", name or ""):
         raise LookupError("not there")
     return os.path.join(s["job"]["dir"], name)
