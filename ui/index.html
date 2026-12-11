@@ -2181,8 +2181,8 @@ body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
 </style>
 <style id="people-v1">
 /* Listeners and guests (Settings › People): a smaller app with only listening places. The server refuses the rest anyway. */
-html.people .side .hub:not([data-hub=home]):not([data-hub=library]),html.people .side .hsub:not([data-hubsub=home]):not([data-hubsub=library]),
-html.people .side .hsub a:not([data-route=overview]):not([data-route=search]):not([data-route=library]):not([data-route=songs]):not([data-route=artists]):not([data-route=played]),
+html.people .side .hub:not([data-hub=home]):not([data-hub=library]):not([data-hub=find]):not([data-hub=mine]),html.people .side .hsub:not([data-hubsub=home]):not([data-hubsub=library]):not([data-hubsub=mine]),
+html.people .side .hsub a:not([data-route=overview]):not([data-route=search]):not([data-route=library]):not([data-route=songs]):not([data-route=artists]):not([data-route=played]):not([data-route=liked]):not([data-route=notnow]),
 html[data-role=guest] .side .hsub a[data-route=played],
 html.people #gotoBtn,html.people #abGo,html.people .side .foot,html.people #jobPill,html.people #actPill,html.people #devPill,html.people #deck,html.people .nsfwt,html.people #abBell,
 html.people #pageActs,html.people #rvBadge,html.people #abPlCass,html.people .pp-own,
@@ -2210,14 +2210,135 @@ html[data-role=guest] .markb,html[data-role=guest] .favb,html[data-role=guest] #
 .peqr svg{width:200px;height:200px;background:#fff;border-radius:8px;padding:8px;flex:none}
 .peqr .mono{word-break:break-all}
 </style>
+<style id="phone-v2">
+/* ===== Phones, 2026-12 redesign: a small labelled bar, one title, thin tabs, rows you can read, and nothing that slides ===== */
+/* Places: Find and More exist only on phones; Mine only for listeners (their plays move there from Library) */
+.side .hub.phhub,.side [data-hubsub=find],.side [data-hubsub=more]{display:none!important}
+html:not([data-role=listener]) .side [data-hub=mine],html:not([data-role=listener]) .side [data-hubsub=mine],
+html[data-role=listener] .side [data-hubsub=library] a[data-route=played]{display:none!important}
+.rowmore{display:none}#abOut{display:none}
+#sRows .tcell{height:auto;border:0;border-radius:0;font:inherit;place-items:normal;display:flex;transition:none}   /* not the disc station's track cell of the same name */
+/* Pages open without sliding: cards and rows simply appear (the player, pop-ups and sheets keep their motion) */
+.card,.banner,.album,.rvrow,.altracks tr,#discRows tr,.lost-card{animation:none!important}
+/* Mine, and placeholder rows that hold the space of what's still loading */
+.mntool{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#mnQ{flex:1 1 220px;max-width:420px}
+.mnrow{display:flex;align-items:center;gap:8px;min-height:58px;padding:6px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.mnrow:hover{background:var(--sunk)}.mnrow .t{flex:1;min-width:0}
+.mnrow b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mnrow small{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mnrow .d{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.skrow{display:flex;align-items:center;gap:10px;min-height:58px;border-bottom:1px solid var(--line)}
+.skrow span{flex:1;display:grid;gap:7px}.skrow b,.skrow small{display:block;height:12px;width:58%;border-radius:5px;background:var(--sunk)}.skrow small{height:10px;width:36%}
+/* A row's ⋯ pop-over (phones) */
+.rowpop{padding:6px;min-width:200px}
+.rowpop .rpitem{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;height:auto;padding:8px 10px;margin:0;background:none;border:0;border-radius:9px;color:var(--ink);font:inherit;font-size:14.5px;justify-content:flex-start;text-align:left}
+.rowpop .rpitem:hover{background:var(--sunk)}.rowpop .rpitem svg{width:18px;height:18px;flex:none}.rowpop .rpitem.on{color:var(--accent)}
+.navpeek.grouped .pt:not(:first-child){margin-top:4px;border-top:1px solid var(--line);padding-top:10px}
+@media (max-width:640px){
+  :root{--barh:calc(53px + env(safe-area-inset-bottom))}
+  /* the bar: 52 pt, icon over a short word, the current place in the accent colour (no block behind it) */
+  .side .hub.phhub{display:flex!important}
+  html:not(.people) .side .hub[data-hub=carry],html:not(.people) .side .hub[data-hub=collection],html:not(.people) .side .hub[data-hub=system]{display:none!important}
+  .side{min-height:0!important;height:auto!important;padding:2px 2px calc(2px + env(safe-area-inset-bottom))!important;border-top-width:1px!important;overflow:hidden!important}
+  .side a.hub{min-height:48px!important;max-width:none!important;gap:2px!important;background:none!important;color:var(--muted);border-radius:10px}
+  .side a.hub.on{color:var(--accent)!important;background:none!important;font-weight:600}
+  .side a.hub.on::before{display:none!important}
+  .side a.hub>span{font-size:11px!important;font-weight:600}.side a.hub>svg{width:22px!important;height:22px!important}
+  .wrap{padding-bottom:calc(var(--barh) + 24px)!important}
+  body.plroom .wrap{padding-bottom:calc(var(--plroom,0px) + 28px)!important}
+  .player{bottom:calc(var(--barh) + 6px)!important}
+  .lyrsheet{bottom:calc(var(--barh) + 6px)!important}
+  .uiupd{bottom:calc(var(--barh) + 10px)!important}
+  /* one title: the page's name in the top bar; the big heading and ⓘ go */
+  body .abcrumb,body.h1vis .abcrumb{display:flex!important;flex:1 1 auto!important;max-width:none!important;min-width:0}
+  .abcrumb .abhub{display:none}.abcrumb b{font-size:17px;font-weight:700}
+  header .htitle{display:none!important}
+  header{padding:10px 16px 0!important;gap:8px!important}header:has(#pageTabs:not([hidden])){padding-top:4px!important}
+  header>div:first-child{width:100%}
+  #abOut:not([hidden]){display:grid}
+  /* thin tabs: words with a line under the current one, starting at the left */
+  .ptabs{background:none!important;border-radius:0!important;gap:20px!important;width:auto!important;max-width:none!important;margin:0 -16px!important;padding:0 16px!important;
+    border-bottom:1px solid var(--line);-webkit-mask-image:none!important;mask-image:none!important;scrollbar-width:none}
+  .ptabs::-webkit-scrollbar{display:none}
+  .ptabs a{padding:11px 0 10px!important;border-radius:0!important;background:none!important;box-shadow:none!important;font-size:14.5px!important;font-weight:500!important;color:var(--muted)}
+  .ptabs a.on{color:var(--ink)!important;box-shadow:inset 0 -2px 0 var(--accent)!important;font-weight:600!important}
+  main{padding:12px 16px 24px!important}
+  /* lists run edge to edge: no box inside a box */
+  [data-page=library] .tablewrap{border:0!important;border-radius:0!important;background:none!important}
+  [data-page=library].card,[data-page=search].card{border:0!important;background:none!important;padding:0!important;border-radius:0!important;box-shadow:none!important}
+  /* the mini player: one slim bar, always just above the bottom bar */
+  #player .plbardock,#plBarDock{display:none!important}
+  #player:not(.vid):not(.sheet){padding:6px 8px 9px!important}
+  #player:not(.vid):not(.sheet) .plcov{flex-basis:38px!important;height:38px!important}
+  #player:not(.vid):not(.sheet) .plmpp{width:40px!important;height:40px!important;flex-basis:40px!important}
+  /* rows: a readable title, a grey second line, one ⋯; tap the row to play */
+  .songt tr{grid-template-columns:minmax(0,1fr) auto auto!important;cursor:pointer}
+  .songt td:nth-child(1){grid-area:1/1/2/3!important}
+  .songt td:nth-child(2){grid-area:2/1!important}
+  .songt td.num{grid-area:2/2!important;font-size:12.5px;color:var(--muted)}
+  .songt td:last-child{grid-area:1/3/3/4!important}
+  .songt td:has(>.chip),.songt td.hide-sm{display:none!important}
+  .songt td:nth-child(1) b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:500;overflow-wrap:anywhere}
+  .songt .acts [data-play]{display:none!important}
+  .songt .mono,.altracks .mono,[data-page=search] .mono,.pyrow .mono{font-family:inherit!important}
+  a.artl,.songt td.art a,.songt td.alb a{border-bottom:0!important}
+  .lsq{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;max-width:100%}.lsq .chip{flex:none;white-space:nowrap!important}
+  html.people label:has(>#lsAll){display:none!important}
+  /* album cards: cover, title, one line of artist */
+  .album .aact,.album>div[style*="margin-top:6px"]{display:none!important}
+  .album .small.muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .album>b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  /* an album is its own page: cover beside the title, rows with number · title · time · ⋯ */
+  #alFull{display:none!important}
+  #albumPage{border:0!important;background:none!important;padding:0!important}
+  #albumPage .alhead{flex-direction:row!important;align-items:flex-end;gap:14px}
+  #albumPage .alart{width:112px!important;height:112px!important;max-width:none!important;aspect-ratio:auto!important;flex:none}
+  #albumPage #alTitle{font-size:20px;line-height:1.2;overflow-wrap:anywhere;text-transform:none!important;letter-spacing:0!important}
+  #albumPage .alhead .row{flex-wrap:wrap;gap:6px}
+  #albumPage #alClose{order:-1}
+  html.people #alChips{display:none!important}
+  .altracks td:nth-child(4){display:none}
+  .altracks td:last-child{width:auto!important}
+  .altracks td:nth-child(2) b{font-weight:500;overflow-wrap:anywhere}
+  .altracks tr{cursor:pointer}
+  .altracks .rowact>*:not(.rowmore){display:none!important}
+  .altracks .rowmore{display:inline-grid;place-items:center;width:36px;height:36px;min-height:36px;font-size:18px;letter-spacing:1px}
+  /* Find for listeners and guests: plain rows (title, time, play), nothing cut off at the side */
+  html.people [data-page=search] thead{display:none}
+  html.people #sRows,html.people #sRows tr{display:block}
+  html.people #sRows tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  html.people #sRows td{padding:0;border:0;display:none}
+  html.people #sRows td.tcol,html.people #sRows td:nth-child(6),html.people #sRows td:last-child{display:block}
+  html.people #sRows td:nth-child(6){font-size:13px;color:var(--muted)}
+  html.people #sSort,html.people #sFiltBtn,html.people #sReset,html.people #sChips,html.people [data-page=search] .sfoot,html.people #sCount{display:none!important}
+  html.people #sAside,html.people #sFBack{display:none!important}
+  .sgrid:not(.fopen)>aside{transition:none!important}      /* the filters drawer slides in when asked, never across the page as it loads */
+  html.people .card:has(#sRows){border:0!important;background:none!important;padding:0!important}
+  html.people #sRows .tcol{cursor:pointer}html.people #sRows .tcol b{font-weight:500}
+  /* Listening: one scrolling row of choices, a full-width search */
+  #pyK{flex-wrap:nowrap!important;overflow-x:auto;max-width:100%;scrollbar-width:none}#pyK button{white-space:nowrap;flex:none}
+  #pyQ{flex:1 1 100%!important;width:100%!important;max-width:none!important}
+  /* Home for listeners and guests: the greeting is a line of text; Sign out is the icon in the top bar */
+  .phhead h2#phHi{font-size:15px;font-weight:500;color:var(--muted)}
+  #phOut{display:none!important}
+  /* plugin pages fill the space between the tabs and the mini player */
+  .plugpage:not(.plugfill){margin:0 -16px;border:0!important;border-radius:0!important;background:none!important}
+  .plugpage:not(.plugfill) .plugframe{height:calc(100dvh - var(--plugtop,120px) - var(--barh) - var(--plmini,0px))!important;min-height:300px!important}
+  body:has(.plugpage:not([hidden]):not(.plugfill)) .wrap{padding-bottom:var(--barh)!important}
+}
+</style>
 </head>
 <body>
 <nav class="side" aria-label="Sections">
   <div class="brand"><span class="bt"><svg class="mark" width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 L32 36 L13 36 Z" fill="var(--accent)"/><path d="M32 10 L32 36 L51 36 Z" fill="var(--accent)" fill-opacity="0.6"/><path d="M6 36 H58 L48 52 H16 Z" fill="currentColor"/><path d="M16 52 L32 40 L48 52" fill="none" stroke="var(--panel)" stroke-opacity="0.25" stroke-width="2" stroke-linejoin="round"/></svg><span class="btxt">Arkstead</span></span><button id="sideToggle" type="button" aria-label="Collapse sidebar" title="Collapse sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button></div>
   <a href="#/overview" class="hub" data-hub="home" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg><span>Home</span><b class="nb" id="rvBadge" hidden></b></a>
   <div class="hsub" data-hubsub="home"><a href="#/overview" data-route="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg><span>Overview</span></a><a href="#/review" data-route="review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg><span>Needs you</span></a><a href="#/jobs" data-route="jobs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/></svg><span>Running now</span></a></div>
+  <a href="#/search" class="hub phhub" data-hub="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><span>Find</span></a>
+  <div class="hsub" data-hubsub="find"><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><span>Find</span></a></div>
   <a href="#/library" class="hub" data-hub="library" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Library</span></a>
   <div class="hsub" data-hubsub="library"><a href="#/search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/><path d="m7.8 10.6 1.9 1.9 3.4-3.6"/></svg><span>Find</span></a><a href="#/recent" data-route="recent"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Recently added</span></a><a href="#/library" data-route="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Albums</span></a><a href="#/songs" data-route="songs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Songs</span></a><a href="#/artists" data-route="artists"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Artists</span></a><a href="#/played" data-route="played"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg><span>Listening</span></a><a href="#/floating" data-route="floating"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v8"/><circle cx="6" cy="18" r="3"/><path d="M15.5 15.5a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.6-.8 1.1M18 21.5h.01"/></svg><span>Unknown songs</span></a><a href="#/photos" data-route="photos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg><span>Photos</span></a><a href="#/videos" data-route="videos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="14" height="14" rx="2"/><path d="m16.5 10 5-3v10l-5-3"/></svg><span>Videos</span></a><a href="#/movies" data-route="movies"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="12" rx="1.5"/><path d="M3 8l2.5-4.5 15 0L18 8M8.5 3.5 7 8M14.5 3.5 13 8"/></svg><span>Movies</span></a><a id="navPrivate" href="#/private" data-route="private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg><span>Private</span></a><a href="#/views" data-route="views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="m3 12 9 4 9-4"/><path d="m3 17 9 4 9-4"/></svg><span>Views</span></a><a href="#/tags" data-route="tags"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Tags</span></a></div>
+  <a href="#/liked" class="hub" data-hub="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.6C1.4 7.2 3.9 4 7.3 4c2 0 3.7 1.1 4.7 2.7C13 5.1 14.7 4 16.7 4c3.4 0 5.9 3.2 4.6 6.9-1.8 5-9.3 9.6-9.3 9.6z"/></svg><span>Mine</span></a>
+  <div class="hsub" data-hubsub="mine"><a href="#/liked" data-route="liked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.6C1.4 7.2 3.9 4 7.3 4c2 0 3.7 1.1 4.7 2.7C13 5.1 14.7 4 16.7 4c3.4 0 5.9 3.2 4.6 6.9-1.8 5-9.3 9.6-9.3 9.6z"/></svg><span>Liked</span></a><a href="#/played" data-route="played"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg><span>Played</span></a><a href="#/notnow" data-route="notnow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span>Not now</span></a></div>
   <a href="#/disc" class="hub" data-hub="bringin" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Bring in</span></a>
   <div class="hsub" data-hubsub="bringin"><a href="#/disc" data-route="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Disc station</span></a><a href="#/recorder" data-route="recorder"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v2M18.4 5.6 17 7"/></svg><span>Recorder</span></a><a href="#/import" data-route="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/></svg><span>Import</span></a><a href="#/sources" data-route="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.9a1 1 0 0 1-.8-.4L9.9 4.4A1 1 0 0 0 9.1 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"/></svg><span>Sources</span></a><a href="#/plan" data-route="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"/></svg><span>Plan</span></a><a href="#/music" data-route="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4"/></svg><span>Identify</span></a><a href="#/history" data-route="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>History</span></a><a href="#/decisions" data-route="decisions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Decisions</span></a></div>
   <a href="#/cassettes" class="hub" data-hub="carry" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M10.5 12h3M7 19l1.5-3h7L17 19"/></svg><span>Carry</span></a>
@@ -2227,6 +2348,8 @@ html[data-role=guest] .markb,html[data-role=guest] .favb,html[data-role=guest] #
   <div style="flex:1;min-height:12px"></div>
   <a href="#/settings" class="hub" data-hub="system" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
   <div class="hsub" data-hubsub="system"><a href="#/settings" data-route="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><a href="#/rules" data-route="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Rules</span></a><a href="#/backups" data-route="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Backups</span></a><a href="#/check" data-route="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="M8.5 12.5l2.3 2.3 4.7-5"/></svg><span>Archive check</span></a><a href="#/trash" data-route="trash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Trash</span></a><a href="#/audit" data-route="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Audit log</span></a><a href="#/mcp" data-route="mcp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg><span>AI &amp; MCP</span></a><a href="#/integrations" data-route="integrations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span>Integrations</span></a><a href="#/plugins" data-route="plugins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v4M15 3v4M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/><path d="M4 21h16" opacity=".5"/></svg><span>Plugins &amp; features</span></a></div>
+  <a href="#/settings" class="hub phhub" data-hub="more" aria-haspopup="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span></a>
+  <div class="hsub" data-hubsub="more"></div>
   <button type="button" class="gotob" id="gotoBtn" aria-label="Go to… (⌘K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><span>Go to…</span><kbd>⌘K</kbd></button>
   <div class="foot"><span class="dot" id="navDot"></span> <span id="navState">Station off</span></div>
 </nav>
@@ -2250,6 +2373,7 @@ html[data-role=guest] .markb,html[data-role=guest] .favb,html[data-role=guest] #
   <div class="deck" id="deck" hidden><button type="button" class="deckpill" id="deckBtn" aria-expanded="false" aria-controls="deckPop" aria-label="Cassette player"><span class="mc" id="deckArt"></span><span class="dt"><b id="deckT">Play a cassette</b><small id="deckS"></small></span></button><button type="button" class="deckpp" id="deckPP" aria-label="Play" hidden></button></div>
   <span class="absep" aria-hidden="true"></span>
   <label class="abico nsfwt" title="Hide the names of NSFW folders and files everywhere in the app"><input type="checkbox" id="hidensfw"><svg class="ey" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg><svg class="eo" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A10 10 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.6M6.6 6.6A17 17 0 0 0 2.5 12S6 18 12 18a9.6 9.6 0 0 0 4.4-1"/></svg><span class="vh">Hide NSFW names</span></label>
+  <button type="button" class="abico" id="abOut" aria-label="Sign out" title="Sign out" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg></button>
   <a class="abico" id="abBell" href="#/review" title="Needs you" aria-label="Needs you"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><b class="nb" id="abBadge" hidden></b></a>
   </div>
 </div>
@@ -2795,6 +2919,12 @@ html[data-role=guest] .markb,html[data-role=guest] .favb,html[data-role=guest] #
     <div class="hsec" id="phPlayedSec" hidden><div class="hh"><h2>You played lately</h2><a href="#/played">Listening</a></div><div class="phsongs" id="phPlayed"></div></div>
     <div class="hsec" id="phLikedSec" hidden><div class="hh"><h2>Songs you like</h2></div><div class="phsongs" id="phLiked"></div></div>
     <div class="hsec pecard" id="phPkSec" hidden><div class="hh"><h2>Passkeys</h2></div><p class="small muted" id="phPkNote" style="margin:0 0 4px"></p><div class="pkl" id="phPk" style="margin-left:0"></div><div class="pkadd" id="phPkAdd" style="margin-left:0"></div></div>
+  </section>
+
+  <section class="span12 lpage mine" data-page="mine" hidden>
+    <div class="ltool mntool"><input type="search" id="mnQ" placeholder="Find in this list" aria-label="Find in this list"><span class="small muted" id="mnN"></span><button class="small" id="mnPlay" hidden>Play all</button></div>
+    <p class="small muted" id="mnNote" style="margin:0"></p>
+    <div class="phsongs" id="mnRows"></div>
   </section>
 
   <!-- ======== Artists / Movies / Tags (step 3b) ======== -->
@@ -3634,7 +3764,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 // Who is using this page: the owner (on the Mac, or signed in elsewhere), a listener or a guest (Settings › People).
 const ME = window.ARK_ME || { role: "owner", local: true, name: "Owner" };
 const PEOPLE = ME.role !== "owner";
-const PEOPLE_PAGES = new Set(["overview", "search", "library", "songs", "artists", "album"].concat(ME.role === "listener" ? ["played"] : []));
+const PEOPLE_PAGES = new Set(["overview", "search", "library", "songs", "artists", "album"].concat(ME.role === "listener" ? ["played", "liked", "notnow"] : []));
 document.documentElement.dataset.role = ME.role; if (PEOPLE) document.documentElement.classList.add("people");
 const fmt = n => { n = +n || 0; const u = ["B","KB","MB","GB","TB"]; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + " " + u[i]; };
 const num = n => (+n || 0).toLocaleString();
@@ -4645,6 +4775,8 @@ const PAGE = {
   tags: ["Tags", "Every song tag in the archive and how many songs carry it. Find the songs, or review which albums have it."],
   recent: ["Recently added", "What came in lately, newest first."],
   album: ["Album", ""],
+  liked: ["Liked", "Songs you starred. Only you see them."],
+  notnow: ["Not now", "Songs you marked Dislike or Tired of it. Only you see them."],
   sources: ["Sources → Archive", "Copy from any number of drives and folders into one archive drive. Sources are only ever read."],
   plan: ["Plan", "What will happen to each file from a source, and why. Nothing is copied until you approve."],
   music: ["Identify", "Discs are matched by their layout and track lengths; loose tracks by their sound."],
@@ -4686,20 +4818,23 @@ function route() {
   document.querySelectorAll("details.kmenu[open]").forEach(d => d.open = false);
   if ($("#logSheet").open) $("#logSheet").close();
   closePlanSheet();
-  const secPage = LIB_ALIAS[curPage] ? "library" : PEOPLE && curPage === "overview" ? "phome" : curPage;
+  const secPage = LIB_ALIAS[curPage] ? "library" : PEOPLE && curPage === "overview" ? "phome" : curPage === "liked" || curPage === "notnow" ? "mine" : curPage;
   document.querySelectorAll("[data-page]").forEach(el => el.hidden = el.dataset.page !== secPage);
   document.querySelectorAll(".side a[data-route]").forEach(a => a.classList.toggle("on", a.dataset.route === curPage));
+  if (curPage !== "library" || $("#libQ").value !== libArtist) libArtist = "";
   shellRoute();
-  $("#pageTitle").textContent = PAGE[curPage][0];
+  $("#pageTitle").textContent = curPage === "library" && libArtist ? libArtist : PAGE[curPage][0];
   $("#pageDesc").textContent = PEOPLE && curPage === "overview" ? "Browse, search and play the music library." : PAGE[curPage][1];
   $("#pageDesc").hidden = true; $("#pageInfo").hidden = !PAGE[curPage][1]; $("#pageInfo").setAttribute("aria-expanded", "false");
   $("#sub").hidden = PEOPLE || !["overview", "sources"].includes(curPage);
+  $("#abOut").hidden = !(PEOPLE && !ME.local && curPage === "overview");
   const acts = PAGE_ACTS[curPage]; $("#pageActs").hidden = !acts; $("#pageActs").innerHTML = acts ? acts() : "";   // the archive stats line lives on Home, not on every page
   galPickOff();
   document.title = PAGE[curPage][0] + " · Arkstead";
-  ({ overview: PEOPLE ? loadPHome : loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, artists: loadArtists, played: loadPlayed, movies: loadMovies, tags: loadTagsPage, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: () => { loadFp(); loadLyricsCard(); loadRgCard(); }, rebuy: loadRebuy,
+  ({ liked: loadMine, notnow: loadMine, overview: PEOPLE ? loadPHome : loadOverview, library: loadLibrary, songs: loadLibrary, floating: loadLibrary, artists: loadArtists, played: loadPlayed, movies: loadMovies, tags: loadTagsPage, photos: loadLibrary, videos: loadLibrary, private: loadLibrary, recent: loadLibrary, plan: () => showTab("plan"), music: () => { loadFp(); loadLyricsCard(); loadRgCard(); }, rebuy: loadRebuy,
      history: loadHistory, album: loadAlbumPage, import: loadImports, rules: loadRules, lost: loadLost, review: loadReview, search: loadSearch, views: loadViews, devices: loadDevices, cassettes: loadCassettes, integrations: loadIntegrations, ownership: loadOwnership, mcp: loadMcp, backups: loadMirror, audit: () => loadAudit(), jobs: renderJobDiscs, servers: loadServers, settings: loadSettings, decisions: loadDecisions, trash: loadTrash, check: loadCheck, plugins: loadPlugins, recorder: () => loadRecorder(), sources: () => state.overview && renderDest(state.overview) }[curPage] || PLUG_PAGES[curPage] || (() => {}))();
   try { plDockApply(); } catch (e) {}
+  if (PLUG_PAGES[curPage]) requestAnimationFrame(plugTopSet);
   try { if (curPage !== "recorder") rcLeave(); } catch (e) {}
   try { plugMicLeave(); } catch (e) {}
   try { if (plugMon && curPage !== plugKey(plugMon)) { post("/api/plugins", { action: "ask", id: plugMon, fn: "audio_monitor", args: { on: false } }, { quiet: true }).catch(() => {}); plugMon = null; } } catch (e) {}
@@ -4711,25 +4846,44 @@ function route() {
   }, 120);
 }
 window.addEventListener("hashchange", route);
+// a plugin's page ends just above the mini player and the bottom bar on a phone (its height needs where its frame starts)
+function plugTopSet() { const f = document.querySelector(`[data-page="${curPage}"] .plugframe`) || document.querySelector(`[data-page="${curPage}"]`);
+  if (f) document.documentElement.style.setProperty("--plugtop", Math.round(f.getBoundingClientRect().top + scrollY) + "px"); }
 window.addEventListener("hashchange", () => ["#alDlg", "#ghDlg", "#tdDlg"].forEach(id => { const d = $(id); if (d && d.open && !(id === "#tdDlg" && tdJob)) d.close(); }));   // a pop-over never stays over another page
 // ---------------- app shell: 5 places, tabs, pop-over peek, Go to… (⌘K)
-const HUBS = [...document.querySelectorAll(".side .hub")].filter(h => !PEOPLE || ["home", "library"].includes(h.dataset.hub)).map(h => ({ id: h.dataset.hub, name: h.querySelector("span").textContent, el: h,
-  pages: [...document.querySelectorAll(`.side [data-hubsub="${h.dataset.hub}"] a`)].filter(a => !PEOPLE || PEOPLE_PAGES.has(a.dataset.route)).map(a => ({ r: a.dataset.route, t: a.textContent.trim(), svg: a.querySelector("svg")?.outerHTML || "" })) }));
-const hubOf = r => HUBS.find(h => h.pages.some(p => p.r === r));
+// Phones get a short bottom bar: Find is a place of its own, and the owner's Carry, Collection and Settings fold into More.
+// Listeners: Home · Find · Library · Mine. Guests: Home · Find · Library. On a computer the sidebar is as it was.
+const isPhone = () => innerWidth <= 640;
+const PH_ONLY = new Set(["find", "more"]), FOLDED = new Set(["carry", "collection", "system"]);
+const HUB_IDS = PEOPLE ? ["home", "find", "library"].concat(ME.role === "listener" ? ["mine"] : []) : null;
+const HUBS = [...document.querySelectorAll(".side .hub")].filter(h => PEOPLE ? HUB_IDS.includes(h.dataset.hub) : !["mine"].includes(h.dataset.hub)).map(h => ({ id: h.dataset.hub, name: h.querySelector("span").textContent, el: h,
+  pages: [...document.querySelectorAll(`.side [data-hubsub="${h.dataset.hub}"] a`)].filter(a => !PEOPLE || PEOPLE_PAGES.has(a.dataset.route))
+    .filter(a => !(ME.role === "listener" && h.dataset.hub === "library" && a.dataset.route === "played"))      // a listener's plays live under Mine
+    .map(a => ({ r: a.dataset.route, t: a.textContent.trim(), svg: a.querySelector("svg")?.outerHTML || "" })) }));
+if (ME.role === "listener") PAGE.played[0] = "Played";
+// The pages a place shows as tabs: on a phone Find isn't a Library tab (it has its own place)
+const hubPages = h => h.id === "library" && (isPhone() || PEOPLE) ? h.pages.filter(p => p.r !== "search") : h.pages;
+const hubOf = r => HUBS.find(h => h.id !== "more" && (isPhone() || PEOPLE || h.id !== "find") && hubPages(h).some(p => p.r === r));
 const sideMini = () => document.documentElement.classList.contains("sb-min") || (innerWidth <= 1024 && !document.documentElement.classList.contains("sb-max"));
 function shellRoute() {
   const h = hubOf(curPage === "album" || (LIB_ALIAS[curPage] && !hubOf(curPage)) ? "library" : curPage);
-  HUBS.forEach(x => { x.el.classList.toggle("on", x === h); x.el.toggleAttribute("aria-current", x === h);
+  const lit = h && isPhone() && FOLDED.has(h.id) ? HUBS.find(x => x.id === "more") : h;      // a folded place lights up More
+  HUBS.forEach(x => { x.el.classList.toggle("on", x === lit); x.el.toggleAttribute("aria-current", x === lit);
     document.querySelector(`.side [data-hubsub="${x.id}"]`).classList.toggle("open", x === h); });
   if (h) { try { localStorage.setItem("hubLast:" + h.id, curPage); } catch (e) {}
-    HUBS.forEach(x => { let last = null; try { last = localStorage.getItem("hubLast:" + x.id); } catch (e) {} x.el.setAttribute("href", "#/" + (x.pages.some(p => p.r === last) ? last : x.pages[0].r)); }); }
-  const pg = (typeof PAGE !== "undefined" && PAGE[curPage] || ["Arkstead"])[0];
+    HUBS.forEach(x => { if (!x.pages.length) return; let last = null; try { last = localStorage.getItem("hubLast:" + x.id); } catch (e) {} const xp = hubPages(x); x.el.setAttribute("href", "#/" + (xp.some(p => p.r === last) ? last : xp[0].r)); }); }
+  const pg = curPage === "library" && libArtist ? libArtist : (typeof PAGE !== "undefined" && PAGE[curPage] || ["Arkstead"])[0];
   $("#abCrumb").innerHTML = h ? `${h.el.querySelector("svg").outerHTML}<span class="muted abhub">${esc(h.name)}</span><span class="muted abhub" aria-hidden="true">/</span><b>${esc(pg)}</b>` : `<b>${esc(pg)}</b>`;
-  const t = $("#pageTabs");
-  t.hidden = !h || h.pages.length < 2;
-  if (h) t.innerHTML = h.pages.map(p => `<a href="#/${p.r}" class="${p.r === curPage ? "on" : ""}" ${p.r === curPage ? 'aria-current="page"' : ""}>${p.t}${nbHtml(p.r)}</a>`).join("");
-  if (h) { const end = () => t.classList.toggle("end", t.scrollLeft + t.clientWidth >= t.scrollWidth - 4);
-    t.onscroll = end; requestAnimationFrame(() => { const on = t.querySelector(".on"); if (on && t.scrollWidth > t.clientWidth) t.scrollLeft = on.offsetLeft - 24; end(); }); }
+  const t = $("#pageTabs"), tp = h ? hubPages(h) : [];
+  t.hidden = tp.length < 2;
+  // The tab row never slides: it keeps its place while you move between tabs of one place, and only scrolls (at once,
+  // before it's drawn) when the current tab would be off screen
+  const keep = h && t.dataset.hub === h.id ? t.scrollLeft : 0; t.dataset.hub = h ? h.id : "";
+  if (h) t.innerHTML = tp.map(p => `<a href="#/${p.r}" class="${p.r === curPage ? "on" : ""}" ${p.r === curPage ? 'aria-current="page"' : ""}>${p.t}${nbHtml(p.r)}</a>`).join("");
+  if (h && !t.hidden) { const end = () => t.classList.toggle("end", t.scrollLeft + t.clientWidth >= t.scrollWidth - 4);
+    t.onscroll = end; t.scrollLeft = keep; const on = t.querySelector(".on");
+    if (on && (on.offsetLeft < t.scrollLeft || on.offsetLeft + on.offsetWidth > t.scrollLeft + t.clientWidth)) t.scrollLeft = on.offsetLeft - 16;
+    end(); }
   closePeek();
 }
 let peekFor = null, peekT = null;
@@ -4738,7 +4892,14 @@ function showPeek(h, focus) {
   if (peekFor === h.id && !focus) return;
   closePeek(); peekFor = h.id; h.el.setAttribute("aria-expanded", "true");
   const p = document.createElement("div"); p.className = "navpeek"; p.setAttribute("role", "menu");
-  p.innerHTML = `<div class="pt">${h.name}</div>` + h.pages.map(x => `<a role="menuitem" href="#/${x.r}" class="${x.r === curPage ? "on" : ""}">${x.svg}${x.t}${nbHtml(x.r)}</a>`).join("");
+  const item = x => `<a role="menuitem" href="#/${x.r}" class="${x.r === curPage ? "on" : ""}">${x.svg}${x.t}${nbHtml(x.r)}</a>`;
+  if (h.id === "more") p.innerHTML = HUBS.filter(x => FOLDED.has(x.id)).map(x => `<div class="pt">${x.name}</div>` + x.pages.map(item).join("")).join("");
+  else if (h.id === "library" && !PEOPLE) {          // the owner's long Library list, in three groups
+    const G = [["Music", ["recent", "library", "songs", "artists", "played", "floating"]], ["Other media", ["photos", "videos", "movies", "private"]], ["Organise", ["views", "tags"]]];
+    const pg = hubPages(h), seen = new Set(G.flatMap(g => g[1])), rest = pg.filter(x => !seen.has(x.r));
+    p.innerHTML = G.map(([t, rs]) => { const xs = pg.filter(x => rs.includes(x.r)); return xs.length ? `<div class="pt">${t}</div>` + xs.map(item).join("") : ""; }).join("") + (rest.length ? `<div class="pt">Plugins</div>` + rest.map(item).join("") : "");
+    p.classList.add("grouped");
+  } else p.innerHTML = `<div class="pt">${h.name}</div>` + hubPages(h).map(item).join("");
   document.body.appendChild(p);
   const r = h.el.getBoundingClientRect(), bottom = innerWidth <= 640;
   if (bottom) { p.style.left = Math.max(8, Math.min(r.left, innerWidth - p.offsetWidth - 8)) + "px"; p.style.top = (r.top - p.offsetHeight - 8) + "px"; }
@@ -4753,7 +4914,9 @@ function showPeek(h, focus) {
   if (focus) (p.querySelector("a.on") || p.querySelector("a")).focus();
 }
 HUBS.forEach(h => {
-  h.el.addEventListener("click", e => { if (!sideMini() && innerWidth > 640) return; e.preventDefault(); peekFor === h.id ? closePeek() : showPeek(h, true); });
+  h.el.addEventListener("click", e => { if (!sideMini() && innerWidth > 640) return;
+    if (isPhone() && h.id !== "more" && (PEOPLE || hubPages(h).length < 2)) { closePeek(); return; }     // listeners, guests and Find: straight to the page, its tabs do the rest
+    e.preventDefault(); peekFor === h.id ? closePeek() : showPeek(h, true); });
   h.el.addEventListener("keydown", e => { if (sideMini() && (e.key === "ArrowRight" || e.key === "ArrowDown")) { e.preventDefault(); showPeek(h, true); } });
 });
 document.addEventListener("pointerdown", e => { if ($(".navpeek") && !e.target.closest(".navpeek,.side .hub")) closePeek(); });
@@ -4908,7 +5071,7 @@ function renderArtists() {
 $("#arQ").oninput = () => renderArtists(); $("#arSort").onchange = () => renderArtists();
 document.addEventListener("click", e => {
   const l = e.target.closest("[data-arl]"); if (l) { const el = document.getElementById("ar-" + (l.dataset.arl === "#" ? "num" : l.dataset.arl)); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-  const a = e.target.closest("[data-artist]"); if (a) { $("#libQ").value = a.dataset.artist; location.hash = "#/library"; }
+  const a = e.target.closest("[data-artist]"); if (a) { $("#libQ").value = libArtist = a.dataset.artist; location.hash = "#/library"; }
 });
 let mvRows = null, mvShelf = "";
 async function loadMovies() {
@@ -5053,13 +5216,13 @@ async function loadPHome() {
   const g = new Date().getHours(), hi = g < 5 ? "Good evening" : g < 12 ? "Good morning" : g < 18 ? "Good afternoon" : "Good evening";
   $("#phHi").textContent = `${hi}, ${ME.name}`;
   const ends = ME.expires && ME.role === "guest" ? new Date(ME.expires) : null;
-  $("#phNote").textContent = ME.role === "guest" ? `Guest pass${ends ? " · works until " + ends.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : ""} · you can listen; nothing you do changes the library.`
+  $("#phNote").textContent = ME.role === "guest" ? `Guest pass${ends ? " · works until " + ends.toLocaleString(undefined, { weekday: "long", hour: "numeric", minute: "2-digit" }) : ""} · you can listen; nothing you do changes the library.`
     : "Your likes, dislikes and plays are your own.";
   $("#phOut").hidden = !!ME.local;
   if (!ME.local) pkHome();
   let L; try { L = await get("/api/library"); lib = L; } catch (e) { $("#phAlbums").innerHTML = `<p class="muted small">${esc(e.message)}</p>`; return; }
   const al = L.albums.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 12);
-  $("#phAlbums").innerHTML = al.map(a => `<button class="hadd" data-ralb="${esc(a.path)}" title="Open album"><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<i>${esc((a.album || "?").slice(0, 2))}</i>`}<em>♪ Album</em></span><b>${esc(a.album || "Untitled")}</b><small>${esc(a.artist || "")}${a.year ? " · " + esc(a.year) : ""}</small></button>`).join("")
+  $("#phAlbums").innerHTML = al.map(a => `<button class="hadd" data-ralb="${esc(a.path)}" title="Open album"><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<i>${esc((a.album || "?").slice(0, 2))}</i>`}</span><b>${esc(a.album || "Untitled")}</b><small>${esc(a.artist || "")}${a.year ? " · " + esc(a.year) : ""}</small></button>`).join("")
     || `<p class="muted small" style="margin:0">No albums yet.</p>`;
   const song = x => `<button class="phsong" data-phplay="${esc(x.path)}"><span style="flex:1;min-width:0"><b>${esc(x.title || x.name || x.path.split("/").pop())}</b><small>${esc([x.artist, x.album].filter(Boolean).join(" — "))}</small></span><span class="small muted">${x.n ? x.n + "×" : ""}</span></button>`;
   if (ME.role !== "listener") return;
@@ -5072,15 +5235,43 @@ async function loadPHome() {
   }).catch(() => {});
 }
 document.addEventListener("click", async e => {
-  if (e.target.closest("#phOut")) {
+  if (e.target.closest("#phOut,#abOut")) {
     if (!await ask(`Sign out of Arkstead on this device?\n\n${ME.role === "guest" ? "Open the pass link again to come back while it still works." : "Sign in again with your PIN to come back."}`, { ok: "Sign out" })) return;
     await fetch("/api/signin", { method: "POST", headers: { "Content-Type": "application/json", "X-Archive": "1" }, body: JSON.stringify({ action: "signout" }) }).catch(() => {});
     location.replace("/"); return;
   }
   const s = e.target.closest("[data-phplay]"); if (s) playPath(s.dataset.phplay, true);
 });
+// ---------- Mine (listeners): the songs they liked, and the ones they marked Dislike or Tired of it
+let mnRows = null, mnSeq = 0;
+const skelRows = n => Array.from({ length: n }, () => `<div class="skrow" aria-hidden="true"><i></i><span><b></b><small></small></span></div>`).join("");
+async function loadMine() {
+  const seq = ++mnSeq, k = curPage;
+  $("#mnNote").textContent = k === "liked" ? "Songs you starred. Only you see them." : "Songs you marked Dislike or Tired of it. Tap ⋯ to take the mark off.";
+  if (!mnRows || mnRows.k !== k) { $("#mnRows").innerHTML = skelRows(8); $("#mnN").textContent = ""; $("#mnQ").value = ""; }
+  const q = Object.assign({ group: "track", sort: "name" }, k === "liked" ? { fav: true } : { mark: ["dislike", "tired"] });
+  try { const r = await get(`/api/search?limit=500&p=${encodeURIComponent(JSON.stringify(q))}`); if (seq !== mnSeq) return; mnRows = r.rows; mnRows.k = k; renderMine(); }
+  catch (e) { if (seq === mnSeq) $("#mnRows").innerHTML = `<p class="muted small">${esc(e.message)}</p>`; }
+}
+function renderMine() {
+  if (!mnRows) return;
+  const q = $("#mnQ").value.trim().toLowerCase();
+  const xs = mnRows.filter(t => !q || [t.title, t.name, t.artist, t.album].join(" ").toLowerCase().includes(q));
+  $("#mnN").textContent = `${num(xs.length)} song${xs.length === 1 ? "" : "s"}`;
+  $("#mnPlay").hidden = curPage !== "liked" || !xs.length;
+  $("#mnRows").innerHTML = xs.map(t => `<div class="mnrow" data-mnplay="${esc(t.path)}"><span class="t"><b>${esc(t.title || t.name)}</b><small>${esc([t.artist, t.album].filter(Boolean).join(" · "))}</small></span>
+    <span class="d">${t.duration ? fmtDur(t.duration) : ""}</span>${favBtn(t.path, t.nsfw, t.title || t.name)}${lsMore(t)}</div>`).join("")
+    || `<p class="muted small">${q ? "Nothing matches." : curPage === "liked" ? "Nothing yet. Tap ☆ next to a song to like it." : "Nothing marked."}</p>`;
+}
+$("#mnQ").oninput = renderMine;
+$("#mnPlay").onclick = async () => {
+  const xs = [...document.querySelectorAll("#mnRows [data-mnplay]")].slice(0, 300).map(r => r.dataset.mnplay); if (!xs.length) return;
+  try { const r = await get("/api/playlist?" + xs.map(x => "p=" + encodeURIComponent(x)).join("&") + "&exact=1");
+    if (!r.items.length) return toast("Nothing playable here"); dkPark(); plQ = r.items; plI = 0; plStart(); } catch (err) { alert(err.message); }
+};
+document.addEventListener("click", e => { const r = e.target.closest("[data-mnplay]"); if (!r || e.target.closest("button,a,details,input")) return; playPath(r.dataset.mnplay, true); });
 // ---------- Library ----------
-let lib = null, libTab = "music", libShelf = "", libNeed = "";   // libShelf = where (All, My CDs, MP3…); libNeed = a "needs attention" filter on top of it
+let lib = null, libTab = "music", libShelf = "", libNeed = "", libArtist = "";   // libShelf = where (All, My CDs, MP3…); libNeed = a "needs attention" filter on top of it
 async function libRebuild() {
   const b = $("#libRebuild"); b.disabled = true; b.textContent = "Rebuilding…";
   try {
@@ -6749,7 +6940,7 @@ function alMount(toPage) {
   $("#alFull").hidden = toPage;
 }
 function openAlbum(path, page) {
-  if (page || curPage === "album") { const h = "#/album/" + encodeURIComponent(path); if (location.hash === h) return alRender(path); location.hash = h; return; }
+  if (page || curPage === "album" || plPhone()) { const h = "#/album/" + encodeURIComponent(path); if (location.hash === h) return alRender(path); location.hash = h; return; }
   alMount(false);
   if (!$("#alDlg").open) $("#alDlg").showModal();
   alRender(path);
@@ -6788,12 +6979,38 @@ async function alRender(path) {
       <td><b>${esc(t.title || t.name)}</b>${multiArtist && t.artist ? `<div class="small muted">${artistLink(t.artist)}</div>` : ""}</td>
       <td class="mono small muted" style="width:56px;text-align:right">${t.duration ? fmtDur(t.duration) : ""}</td>
       <td class="small muted" style="width:120px">${esc(fmtq(t))}</td>
-      <td style="width:120px"><div class="rowact">${favBtn(t.path, t.nsfw, t.title || t.name)}${markBtns(t.path, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title || t.name)}${sgFixable(t.path) && !t.nsfw ? `<button class="ib" data-sgid="${esc(t.path)}" title="Identify by sound" aria-label="Identify ${esc(t.title || t.name)} by sound">${SGID_SVG}</button><button class="ib" data-sgedit="${esc(t.path)}" title="Edit details" aria-label="Edit details of ${esc(t.title || t.name)}">${SGEDIT_SVG}</button>` : ""}${wsFiled(t.path) && !t.nsfw ? wsBtn(t.path, t.title || t.name) : ""}${playBtn(t.path, t.title || t.name)}</div></td></tr>`.replace("</b>", "</b>" + stkBadge(t))).join("") || `<tr><td class="muted">No tracks indexed for this folder yet.</td></tr>`;
+      <td style="width:120px"><div class="rowact">${favBtn(t.path, t.nsfw, t.title || t.name)}${markBtns(t.path, t.title || t.name)}${t.nsfw ? "" : shareBtn("track", t.path, t.title || t.name)}${sgFixable(t.path) && !t.nsfw ? `<button class="ib" data-sgid="${esc(t.path)}" title="Identify by sound" aria-label="Identify ${esc(t.title || t.name)} by sound">${SGID_SVG}</button><button class="ib" data-sgedit="${esc(t.path)}" title="Edit details" aria-label="Edit details of ${esc(t.title || t.name)}">${SGEDIT_SVG}</button>` : ""}${wsFiled(t.path) && !t.nsfw ? wsBtn(t.path, t.title || t.name) : ""}${playBtn(t.path, t.title || t.name)}<button class="ib rowmore" type="button" aria-label="More for ${esc(t.title || t.name)}" title="More">⋯</button></div></td></tr>`.replace("</b>", "</b>" + stkBadge(t))).join("") || `<tr><td class="muted">No tracks indexed for this folder yet.</td></tr>`;
     alComplete(r, a);
   } catch (e) { $("#alRows").innerHTML = `<tr><td style="color:var(--bad)">${esc(e.message)}</td></tr>`; }
 }
 $("#alClose").onclick = () => $("#alDlg").open ? $("#alDlg").close() : alBack();
 $("#alFull").onclick = () => alCur && openAlbum(alCur.path, true);
+// Phones: an album row shows one ⋯; its buttons open in a small tap-only pop-over (copies of the same buttons, so they act the same)
+const ROWPOP_LAB = [["[data-mark=dislike]", "Dislike"], ["[data-mark=tired]", "Tired of it"], ["[data-fav]", "Like"], ["[data-share]", "Share"],
+  ["[data-sgid]", "Identify by sound"], ["[data-sgedit]", "Edit details"], ["[data-wsong]", "Wrong song…"]];
+function rowPopClose() { const p = $(".rowpop"); if (p) p.remove(); }
+document.addEventListener("click", e => {
+  const m = e.target.closest(".rowmore");
+  if (m) { e.stopPropagation(); const open = $(".rowpop"), again = open && open.dataset.for === m.getAttribute("aria-label"); rowPopClose(); if (again) return;
+    const p = document.createElement("div"); p.className = "rowpop navpeek"; p.setAttribute("role", "menu"); p.dataset.for = m.getAttribute("aria-label");
+    [...m.parentElement.children].forEach(b => {
+      const lab = ROWPOP_LAB.find(([q]) => b.matches(q)); if (!lab) return;
+      if (PEOPLE && b.matches("[data-share],[data-sgid],[data-sgedit],[data-wsong]")) return;
+      if (ME.role === "guest" && b.matches(".favb")) return;
+      const c = b.cloneNode(true); c.classList.remove("ib"); c.classList.add("rpitem"); c.setAttribute("role", "menuitem"); c.removeAttribute("title");
+      c.insertAdjacentHTML("beforeend", `<span>${lab[1]}</span>`); p.appendChild(c); });
+    if (!p.children.length) return;
+    document.body.appendChild(p);
+    const r = m.getBoundingClientRect(); p.style.left = Math.max(8, Math.min(r.right - p.offsetWidth, innerWidth - p.offsetWidth - 8)) + "px";
+    p.style.top = (r.bottom + 6 + p.offsetHeight > innerHeight - 140 ? r.top - p.offsetHeight - 6 : r.bottom + 6) + "px";
+    return; }
+  if (e.target.closest(".rowpop button")) { setTimeout(rowPopClose, 0); return; }
+  if (!e.target.closest(".rowpop")) rowPopClose();
+  if (!plPhone()) return;
+  const tr = e.target.closest(".songt tbody tr, .altracks tr");          // phones: tap a song to play it
+  if (tr && !e.target.closest("button,a,details,input,label,select")) { const b = tr.querySelector("[data-play]"); if (b) b.click(); }
+});
+addEventListener("scroll", rowPopClose, { passive: true });
 // ---- Stacks: copies of one song; the best one plays
 function stkBadge(t) {
   const s = t.stack; if (!s || s.n < 2) return "";
@@ -7696,7 +7913,8 @@ document.addEventListener("click", e => {
   document.querySelectorAll("details.kmenu[open]").forEach(d => { if (!d.contains(e.target) || e.target.closest(".kpop button, .kpop a")) d.open = false; });
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("details.kmenu[open]").forEach(d => { d.open = false; d.querySelector("summary").focus(); }); });
-let libT; $("#libQ").oninput = () => { clearTimeout(libT); libT = setTimeout(renderLibrary, 150); };
+let libT; $("#libQ").oninput = () => { clearTimeout(libT); libT = setTimeout(renderLibrary, 150);
+  if (libArtist && $("#libQ").value !== libArtist) { libArtist = ""; shellRoute(); $("#pageTitle").textContent = PAGE[curPage][0]; } };
 
 // ================= sidebar collapse =================
 (() => {
@@ -8049,6 +8267,13 @@ function renderResults() {
   $("#sMore").hidden = !(sRes.more ?? sRows.length < sRes.matched);
   renderSel();
 }
+// Listeners and guests: tap a result to open the album, or to play the song
+document.addEventListener("click", e => {
+  if (!PEOPLE) return; const c = e.target.closest("#sRows .tcol"); if (!c) return;
+  const b = c.closest("tr").querySelector("[data-play]"); if (!b) return;
+  (sq.group || "album") === "album" ? openAlbum(b.dataset.play) : b.click();
+});
+if (PEOPLE) $("#sQ").placeholder = "Find an artist, album or song";
 function selStats() {
   if (sAll) return { n: sRes.matched, files: sRes.files, size: sRes.size, dur: sRes.duration };
   const rs = sRows.filter(r => sSel.has(r.key));
@@ -10767,7 +10992,8 @@ let plDocked = false; try { plDocked = localStorage.getItem("plDocked") === "1";
 function plDockSet(on) { plDocked = on; try { localStorage.setItem("plDocked", on ? "1" : "0"); } catch (e) {} plDockApply(); if (!on) $("#plDock").focus(); }
 function plDockApply() {
   const onPlug = !!PLUG_PAGES[curPage];          // a plugin's page fills the screen: the player waits in the top bar
-  const it = plQ[plI], active = !!it && !$("#player").hidden, dock = (plDocked || onPlug) && active && it.kind !== "video" && !$("#player").classList.contains("sheet");
+  // phones: the mini player has one place, just above the bottom bar (it never moves into the top bar)
+  const it = plQ[plI], active = !!it && !$("#player").hidden, dock = !plPhone() && (plDocked || onPlug) && active && it.kind !== "video" && !$("#player").classList.contains("sheet");
   $("#player").classList.toggle("docked", dock); $("#abPl").hidden = !dock; $("#abPlUndock").hidden = onPlug; if (dock) { abPlRender(); deckRender(); }
 }
 function abPlRender() {
@@ -13004,7 +13230,7 @@ $("#plPin").onclick = () => {
 window.addEventListener("hashchange", () => {
   const it = plQ[plI];
   if ($("#player").hidden || !it || it.kind === "video" || plDocked) return;
-  if (plPhone()) { plSheetDock = false; plSheet(false); return plDockSet(true); }
+  if (plPhone()) { plSheetDock = false; return plSheet(false); }
   if (plPinned || plWide()) return;
   plDockSet(true);
 });
@@ -13012,7 +13238,7 @@ window.addEventListener("hashchange", () => {
 let plSheetDock = false;     // the sheet was opened from the docked pill: ⌄ puts it back in the top bar
 function plSheet(on) {
   const p = $("#player"); if (on && (!plPhone() || p.classList.contains("vid") || p.hidden)) return;
-  if (!on && p.classList.contains("sheet") && plSheetDock && !p.hidden) { plSheetDock = false; p.classList.remove("sheet"); document.body.classList.remove("plsheet"); return plDockSet(true); }
+  if (!on && p.classList.contains("sheet") && plSheetDock && !p.hidden && !plPhone()) { plSheetDock = false; p.classList.remove("sheet"); document.body.classList.remove("plsheet"); return plDockSet(true); }
   p.classList.toggle("sheet", !!on); document.body.classList.toggle("plsheet", !!on);
   plPanApply();
   if (on) { $("#plSheetX").focus(); p.scrollTop = 0; }
@@ -13037,7 +13263,7 @@ function psMenuRender() {
     <button type="button" data-ps="share">Share this song</button><button type="button" data-ps="open">Open in your player</button>
     ${it.path && wsFiled(it.path) ? `<button type="button" data-ps="wrong">Wrong song…</button>` : ""}
     ${it.path ? `<div class="psmarks"><span>Your marks</span>${markBtns(it.path, it.name).replaceAll('class="favb', 'class="ib favb')}</div>` : ""}
-    <hr><button type="button" data-ps="dock">Move to the top bar</button><button type="button" data-ps="close">Close player</button>`;
+    <hr>${plPhone() ? "" : `<button type="button" data-ps="dock">Move to the top bar</button>`}<button type="button" data-ps="close">Close player</button>`;
 }
 $("#psMore").addEventListener("toggle", () => { if ($("#psMore").open) psMenuRender(); });
 $("#psMenu").addEventListener("click", e => {
@@ -13058,7 +13284,8 @@ matchMedia("(max-width:640px)").addEventListener("change", () => { if (!plPhone(
 function plRoom() {
   const p = $("#player"), on = !p.hidden && !p.classList.contains("docked") && !p.classList.contains("sheet") && p.offsetHeight > 0;
   document.body.classList.toggle("plroom", on);
-  if (on) document.body.style.setProperty("--plroom", (p.offsetHeight + (plPhone() ? 80 : 16)) + "px");
+  if (on) document.body.style.setProperty("--plroom", (p.offsetHeight + (plPhone() ? 64 : 16)) + "px");
+  document.documentElement.style.setProperty("--plmini", on && plPhone() ? (p.offsetHeight + 8) + "px" : "0px");
 }
 try { new ResizeObserver(plRoom).observe($("#player")); } catch (e) {}
 new MutationObserver(plRoom).observe($("#player"), { attributes: true, attributeFilter: ["hidden", "class"] });
@@ -13201,7 +13428,7 @@ function renderPlayed() {
   if (!py) return;
   const st = py.stats, days = py.days || [], mx = Math.max(1, ...days.map(d => d.n));
   $("#pyStats").innerHTML = [[num(st.plays), "plays", st.since ? "since " + new Date(st.since).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "nothing yet"],
-    [num(st.songs), "songs played", `of ${num(st.library)} in the archive`], [pyDur(st.secs || 0), "of music played", "song lengths × plays"],
+    [num(st.songs), "songs played", `of ${num(st.library)} in the archive`], [st.plays ? pyDur(st.secs || 0) : "0 min", "of music played", "song lengths × plays"],
     [num(st.week), "plays this week", st.top_artist ? "most: " + esc(st.top_artist) : ""], [num(st.never), "never played", "waiting for a first listen"]]
     .map(([b, t, sm]) => `<div class="stat"><b>${b}</b><span>${t}</span><small>${sm}</small></div>`).join("")
     + `<div class="pychart" title="Plays per day, last 30 days"><span>Last 30 days</span><div class="bars">${days.map(d => `<i class="${d.n ? "" : "z"}" style="height:${d.n ? Math.max(8, d.n / mx * 100) : 4}%" title="${esc(new Date(d.d + "T12:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }))}: ${d.n} play${d.n === 1 ? "" : "s"}"></i>`).join("")}</div></div>`;
@@ -13918,7 +14145,7 @@ async function plugSync() {
 }
 async function plugBoot() {
   try { await plugSync(); } catch (e) { return; }
-  if (PLUG_PAGES[(location.hash.match(/^#\/(\w+)/) || [])[1]]) route();
+  if (PLUG_PAGES[(location.hash.match(/^#\/(\w+)/) || [])[1]]) route(); else if (curPage) shellRoute();     // the tabs gain the plugin's page
 }
 // Inside a plugin's page, an action that needs a permission that isn't approved yet: Arkstead offers to approve it
 // right there. Only the owner can; anyone else is told to ask the owner.
