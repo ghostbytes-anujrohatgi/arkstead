@@ -808,6 +808,9 @@ def cmd_apply(a):
     only = {int(x) for x in (getattr(a, "ids", "") or "").split(",") if x.strip().isdigit()}
     if only: rows = [r for r in rows if r["pid"] in only]       # the rest of the approved files wait for their own copy
     total = sum(r["size"] for r in rows); done = 0; errs = 0; clashes = 0
+    import clash
+    try: same = None if a.dry_run or getattr(a, "no_same_check", False) else clash.SameSong()
+    except Exception: same = None
     svi = json.loads(src["volume"]) if src["volume"] else volume_info(root)
     dvi = volume_info(ARCHIVE)
     print("%s %d files, %s" % ("DRY RUN:" if a.dry_run else "copying", len(rows), hsize(total)))
@@ -836,6 +839,13 @@ def cmd_apply(a):
                 c.commit(); clashes += 1
                 print("    %s: a different file already has this name — compare them in Needs you" % r["dest"])
                 continue
+            if not os.path.exists(dst) and r["kind"] == "audio" and same is not None:
+                rep = same.find(r["meta"], r["relpath"], srcp, r["dest"])
+                if rep:      # the same song is already in the archive under another name: the owner chooses, nothing is guessed
+                    clash.hold_same(c, r["pid"], rep); audit(c, "clash", reason="same song already in the archive as " + rep, **ev)
+                    c.commit(); clashes += 1
+                    print("    %s: the same song is already in the archive as %s — compare them in Needs you" % (r["dest"], rep))
+                    continue
             if os.path.exists(dst):
                 event = "verified-existing"           # identical copy already there (e.g. interrupted run)
             else:
@@ -878,7 +888,7 @@ def cmd_apply(a):
         if errs:
             print("%d files failed. They are marked status=error and logged in logs/audit.jsonl; "
                   "run `apply %s --retry-errors` to retry only those." % (errs, a.name))
-    if clashes: print("%d file%s not copied yet: a different file already has the name. Compare and choose in Needs you." % (clashes, "" if clashes == 1 else "s"))
+    if clashes: print("%d file%s not copied yet: a different file already has the name, or the same song is already in the archive. Compare and choose in Needs you." % (clashes, "" if clashes == 1 else "s"))
     print("finished. errors: %d" % errs)
 
 
