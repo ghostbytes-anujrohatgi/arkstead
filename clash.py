@@ -176,7 +176,7 @@ def compare(r):
     old = os.path.join(ARCHIVE, r.get("match") or r["dest"])
     new = _incoming(r)
     out = {"pid": r["pid"], "source": r["source"], "name": os.path.basename(r["dest"]), "dest": r["dest"],
-           "other_name": r.get("match"),
+           "other_name": r.get("match"), "archive_path": r.get("match") or r["dest"],
            "from": r["relpath"], "archive": probe(old) if os.path.isfile(old) else None, "incoming": probe(new) if new else None}
     if not out["archive"]:
         out.update(same=None, why="The archive's file isn't there any more, so the new one can simply be copied", suggest="both"); return out

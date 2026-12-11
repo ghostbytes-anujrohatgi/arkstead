@@ -88,7 +88,7 @@ def scan(progress=None):
                 info = clash.probe(os.path.join(ARCHIVE, p)) if os.path.isfile(os.path.join(ARCHIVE, p)) else None
                 if info: files.append(dict(info, path=p))
             if len(files) < 2: continue
-            best = max(files, key=lambda f: (clash._quality(f), f["seconds"] or 0, -len(f["path"])))
+            best = max(files, key=_rank)
             sim = min(v for k, v in sims.items() if k[0] in members and k[1] in members)
             out.append({"id": g, "files": files, "suggest": best["path"], "similarity": sim})
         out.sort(key=lambda g: g["files"][0]["path"].lower())
@@ -100,6 +100,13 @@ def scan(progress=None):
         job.update(state="failed", error=str(e)[:300]); raise
 
 
+def _rank(f):
+    """Best copy first: better sound, then fuller tags, then a real album folder (not Unknown album or _Unidentified), then length."""
+    tags = sum(1 for k in ("title", "artist", "album") if f.get(k))
+    named = not any(x in f["path"] for x in ("/Unknown album/", "/_Unidentified/"))
+    return (clash._quality(f), tags, named, f.get("seconds") or 0, -len(f["path"]))
+
+
 def results():
     r = _load(RESULTS, {"scanned": None, "groups": []})
     kept = set(_load(KEPT, []))
@@ -107,7 +114,9 @@ def results():
     for g in r.get("groups") or []:
         if g["id"] in kept: continue
         g = dict(g); g["files"] = [f for f in g["files"] if os.path.isfile(os.path.join(ARCHIVE, f["path"]))]
-        if len(g["files"]) >= 2: groups.append(g)
+        if len(g["files"]) >= 2:
+            g["suggest"] = max(g["files"], key=_rank)["path"]      # re-ranked on read, so older scans get the tag rule too
+            groups.append(g)
     return dict(r, groups=groups, job={k: job.get(k) for k in ("state", "done", "total", "error")})
 
 
