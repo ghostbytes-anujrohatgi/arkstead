@@ -806,47 +806,117 @@ def image_data(c, disc_id, dev, vol, disc_log):
     if resumed:
         before = partialdisc.summary(mapf, size)
         log(disc_log, "resuming from the earlier read: %.1f%% already copied, only the rest is read again" % before["pct"])
-    p = subprocess.Popen(["ddrescue", "-b", str(bs), "-r", "3"] + (["-s", str(size)] if size else []) + [rdev, target, mapf],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-    stopped = False
-    stop_why = None
     giveup = float(settings().get("stuck_giveup_min", 15) or 0)       # 0 = keep trying for ever
-    last_new = time.time(); last_mtime = None
-    while p.poll() is None:
-        if stop:
-            stop_reader(p, disc_log, dev, kill_after=30)   # SIGTERM first: ddrescue saves its map when it stops
-            raise RuntimeError("stopped by user (ddrescue map kept; can resume)")
-        try:
-            mt = os.path.getmtime(target)
-            if mt != last_mtime: last_mtime, last_new = mt, time.time()
-        except OSError:
-            pass
-        if giveup and time.time() - last_new > giveup * 60:
-            stop_why = "gave up after %d min stuck on a bad spot" % giveup
-            log(disc_log, "no new data for %d min — giving up on the stuck spot (setting: give up after %d min); "
-                          "keeping everything read so far" % (giveup, giveup))
-            set_status(note="No new data for %d min — giving up on the bad spot and keeping what was read" % giveup)
-            stop_reader(p, disc_log, dev)
-            stopped = True
-            break
-        if abort_disc:          # Stop & eject: keep what was read and use it now; the rest can be read later
-            stop_reader(p, disc_log, dev)
-            stopped = True
-            log(disc_log, "stopped by you — keeping everything read so far and processing it")
-            break
-        time.sleep(2)
-        try:
-            set_status(state="imaging", disc=disc_id, kind="data", note="Copying the whole disc sector by sector",
-                       step="Reading the disc — it's out of Finder until the copy is done",
-                       pct=round(100.0 * os.path.getsize(target) / size, 1) if size else None)
-        except OSError:
-            pass
-    err = p.stderr.read()
-    if not stopped and p.returncode != 0:
-        raise RuntimeError("ddrescue failed: %s" % err[-300:])
+    stopped, stop_why = read_with_skips(rdev, target, mapf, size, bs, disc_log, giveup * 60)
     return finish_image(c, disc_id, iso, target, mapf, size, bs, vol, rdev, disc_log, ddir, mnt,
                         why=(stop_why or "stopped by you") if stopped else None, resumed=resumed)
 
+
+
+def map_pos(mapf):
+    """ddrescue's own position line in its map: (byte offset, status). None if there's no map yet."""
+    try:
+        with open(mapf) as f:
+            for line in f:
+                p = line.split()
+                if line.startswith("#") or len(p) < 2: continue
+                return int(p[0], 0), p[1]
+    except (OSError, ValueError):
+        return None
+
+
+SKIP_MIN_JUMP = 16 * 2**20      # first jump past a stuck spot; doubles while the drive keeps sticking, up to 512 MB
+SKIP_MAX_JUMP = 512 * 2**20
+SKIP_MAX_RESTARTS = 60
+
+
+def read_with_skips(rdev, target, mapf, size, bs, disc_log, giveup_s, skip_s=None):
+    """Read a data disc with ddrescue without letting one scratched spot end the read.
+    1. Forward, copying only what reads easily (-n). If the drive hangs on a spot, stop and carry on
+       further along (16 MB past it, then 32, 64… while it keeps sticking).
+    2. Backward from the end (-R -n), which reads the stretches that were jumped over up to the bad
+       spot from its other side, skipping the same way.
+    3. One normal pass over whatever is left (ddrescue trims and retries the bad spots), which gives up
+       after the user's "give up after N min" setting, as before.
+    Returns (stopped, why): stopped=True when something was left unread on purpose (stuck, or stopped by you).
+    ddrescue keeps its map between passes, so nothing read is ever read twice and a re-insert carries on."""
+    if skip_s is None: skip_s = min(giveup_s or 900, 180)     # a stuck spot is skipped after 3 min in the quick passes
+    base = ["ddrescue", "-b", str(bs)]
+    restarts, skipped = 0, 0
+
+    def one(args, limit_s, label):
+        """Run one ddrescue; 'done' when it ends by itself, 'stuck' when no new data for limit_s."""
+        p = subprocess.Popen(base + args + [rdev, target, mapf], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        last_new, last_mtime = time.time(), None
+        while p.poll() is None:
+            if stop:
+                stop_reader(p, disc_log, None, kill_after=30)   # SIGTERM first: ddrescue saves its map when it stops
+                raise RuntimeError("stopped by user (ddrescue map kept; can resume)")
+            if abort_disc:          # Stop & eject: keep what was read and use it now; the rest can be read later
+                stop_reader(p, disc_log, None)
+                return "abort"
+            try:
+                mt = os.path.getmtime(target)
+                if mt != last_mtime: last_mtime, last_new = mt, time.time()
+            except OSError:
+                pass
+            if limit_s and time.time() - last_new > limit_s:
+                stop_reader(p, disc_log, None)
+                return "stuck"
+            time.sleep(2)
+            try:
+                done = partialdisc.summary(mapf, size)["pct"] if os.path.exists(mapf) else None
+                set_status(state="imaging", note="Copying the whole disc sector by sector" + (" · " + label if label else ""),
+                           step="Reading the disc — it's out of Finder until the copy is done", pct=done)
+            except Exception:
+                pass
+        err = p.stderr.read()
+        if p.returncode != 0: raise RuntimeError("ddrescue failed: %s" % err[-300:])
+        return "done"
+
+    def passes(reverse):
+        """A quick pass in one direction that hops over stuck spots. Returns 'done' or 'abort'."""
+        nonlocal restarts, skipped
+        jump, start, end = SKIP_MIN_JUMP, None, None
+        while True:
+            if reverse: args = ["-R", "-n"] + (["-s", str(end)] if end is not None else (["-s", str(size)] if size else []))
+            else: args = ["-n"] + (["-i", str(start)] if start is not None else []) + (["-s", str(size - start) if start is not None else str(size)] if size else [])
+            label = "reading backwards from the end" if reverse else ("skipping past bad spots" if skipped else "")
+            r = one(args, skip_s, label)
+            if r != "stuck": return r
+            pos = (map_pos(mapf) or (0, ""))[0]
+            restarts += 1; skipped += 1
+            if restarts > SKIP_MAX_RESTARTS: return "done"
+            if reverse:
+                end = max(0, pos - jump)
+                log(disc_log, "stuck at %s reading backwards — jumping %d MB further back" % (fmt_bytes(pos), jump >> 20))
+                if end <= 0: return "done"
+            else:
+                start = (pos + jump) // bs * bs
+                log(disc_log, "stuck at %s — no new data for %d s; jumping %d MB ahead and coming back to it later"
+                    % (fmt_bytes(pos), skip_s, jump >> 20))
+                if size and start >= size: return "done"
+            set_status(note="A scratched spot at %s: skipping ahead and coming back to it later" % fmt_bytes(pos))
+            jump = min(jump * 2, SKIP_MAX_JUMP)
+
+    if passes(False) == "abort" or (skipped and passes(True) == "abort"):
+        log(disc_log, "stopped by you — keeping everything read so far and processing it")
+        return True, "stopped by you"
+    if skipped:
+        sm = partialdisc.summary(mapf, size)
+        log(disc_log, "quick passes done: %.1f%% read (%d stuck spot%s skipped); now retrying the bad spots"
+            % (sm["pct"], skipped, "" if skipped == 1 else "s"))
+    r = one(["-r", "3"] + (["-s", str(size)] if size else []), giveup_s, "retrying the bad spots" if skipped else "")
+    if r == "abort":
+        log(disc_log, "stopped by you — keeping everything read so far and processing it")
+        return True, "stopped by you"
+    if r == "stuck":
+        m = giveup_s / 60
+        log(disc_log, "no new data for %d min — giving up on the stuck spot (setting: give up after %d min); "
+                      "keeping everything read so far" % (m, m))
+        set_status(note="No new data for %d min — giving up on the bad spot and keeping what was read" % m)
+        return True, "gave up after %d min stuck on a bad spot" % m
+    return False, None
 
 def finish_image(c, disc_id, iso, target, mapf, size, bs, vol, rdev, disc_log, ddir, mnt, why=None, resumed=False):
     """Everything after the disc has been read (fully or partly): image, checksum, mount, catalogue."""
