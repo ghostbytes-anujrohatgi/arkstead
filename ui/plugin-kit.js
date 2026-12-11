@@ -13,8 +13,91 @@
     const m = e.data || {};
     if (!m.ark) return;
     if (m.reply) { const p = pending.get(m.reply); if (!p) return; pending.delete(m.reply); m.error ? p.rej(new Error(m.error)) : p.res(m.result); }
-    else if (m.event) (subs[m.event] || []).forEach(f => { try { f(m.data); } catch (er) { console.error(er); } });
+    else if (m.event === "tvcmd") apCmd(m.data || {});
+    else if (m.event) {
+      const data = m.event === "tv" ? apState(m.data) : m.data;
+      (subs[m.event] || []).forEach(f => { try { f(data); } catch (er) { console.error(er); } });
+    }
   });
+  const emit = (event, data) => (subs[event] || []).forEach(f => { try { f(data); } catch (er) { console.error(er); } });
+
+  // ---- AirPlay from this device (Safari on iPhone, iPad, Mac). Safari opens its AirPlay list only from a tap on the
+  // page that has the video, so the video is here, in the plugin's frame: ark.tv.airplay() is called straight from the
+  // plugin's tap and opens Apple's list at once. The video was prepared before (ark.tv.prepare), so the TV usually
+  // starts as soon as it's picked. Arkstead's page follows this video's time (it reports about once a second).
+  const canAirPlay = !!window.WebKitPlaybackTargetAvailabilityEvent;
+  const AP = { v: null, src: "", on: false, wireless: false, picking: 0, err: "", st: null, timer: 0, playingSent: "", chosenSent: "" };
+  const apInfo = () => ({ here: canAirPlay, on: AP.on, wireless: AP.wireless, playing: !!(AP.v && !AP.v.paused && !AP.v.ended && AP.v.readyState > 2 && AP.wireless),
+    picking: AP.picking && !AP.wireless && Date.now() - AP.picking < 90000 ? AP.picking : 0, error: AP.err });
+  const apMine = st => st && st.on && st.target && st.target.kind === "phone";
+  function apState(st) {               // the host's TV state, with this frame's AirPlay video in it
+    if (st && st.prepared && st.prepared.hls && !AP.on) apSrc(st.prepared.hls);
+    if (apMine(st)) { if (st.hls) apSrc(st.hls); }
+    else if (AP.on && st) apOff();         // stopped, or another way to the TV took over
+    AP.st = st;
+    return st && (st.on || st.prepared) ? Object.assign({}, st, { airplay: apInfo() }) : st;
+  }
+  const apNotify = () => emit("tv", AP.st && AP.st.on ? Object.assign({}, AP.st, { airplay: apInfo() }) : Object.assign({}, AP.st || { on: false }, { airplay: apInfo() }));
+  function apVideo() {
+    if (AP.v) return AP.v;
+    const v = AP.v = document.createElement("video");
+    v.setAttribute("x-webkit-airplay", "allow"); v.setAttribute("playsinline", ""); v.preload = "auto";
+    v.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;bottom:0";
+    document.body.append(v);
+    v.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", () => {
+      AP.wireless = !!v.webkitCurrentPlaybackTargetIsWireless;
+      if (AP.wireless) {                 // picked in Apple's list: the TV plays (sound only there, never on this device)
+        AP.picking = 0; AP.err = ""; v.muted = false; v.play().catch(() => {});
+        if (AP.chosenSent !== AP.src) { AP.chosenSent = AP.src; call("tv", { do: "mark", what: "tv_chosen" }).catch(() => {}); }
+      } else if (AP.on) { v.pause(); }
+      apNotify(); apReport();
+    });
+    ["playing", "pause", "ended", "seeked", "waiting", "canplay"].forEach(ev => v.addEventListener(ev, () => {
+      if (ev === "playing" && AP.wireless && AP.playingSent !== AP.src) { AP.playingSent = AP.src; call("tv", { do: "mark", what: "tv_playing" }).catch(() => {}); }
+      apNotify(); apReport();
+    }));
+    v.addEventListener("error", () => { if (AP.on && v.getAttribute("src")) { AP.err = "The TV video didn't load. Tap AirPlay again, or Stop."; apNotify(); } });
+    return v;
+  }
+  function apSrc(hls) {
+    if (!hls || !canAirPlay) return;
+    const v = apVideo();
+    if (AP.src === hls) return;
+    AP.src = hls; AP.err = "";
+    v.src = hls; v.load();
+    if (AP.wireless) v.play().catch(() => {});        // the next song: the TV goes on to it
+  }
+  function apOff() {
+    AP.on = false; AP.picking = 0; clearInterval(AP.timer);
+    const v = AP.v; if (!v) return;
+    try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {}
+    AP.src = "";
+  }
+  function apReport() {
+    const v = AP.v; if (!AP.on || !v) return;
+    call("tv", { do: "tick", t: v.currentTime || 0, playing: !v.paused && !v.ended, wireless: AP.wireless }).catch(() => {});
+  }
+  function apCmd(c) {                  // play / pause / seek pressed on Arkstead's player: this video does it
+    const v = AP.v; if (!v || !AP.on) return;
+    if (c.do === "seek" && isFinite(c.t)) v.currentTime = c.t;
+    else if (c.do === "play" && AP.wireless) v.play().catch(() => {});
+    else if (c.do === "pause") v.pause();
+  }
+  function airplay(name) {             // call it straight from a tap (no await before it)
+    if (!canAirPlay) return Promise.reject(new Error("This browser can't AirPlay video. Open Karaoke in Safari on an iPhone, iPad or Mac."));
+    const v = apVideo();
+    AP.on = true; AP.picking = Date.now(); AP.err = "";
+    try { v.webkitShowPlaybackTargetPicker(); } catch (e) {}
+    if (!AP.wireless) {                // this tap also lets the video play later, when the TV is picked (muted until then)
+      v.muted = true;
+      v.play().then(() => { if (!AP.wireless) v.pause(); }).catch(() => {});
+    }
+    clearInterval(AP.timer); AP.timer = setInterval(apReport, 1000);
+    apNotify();
+    return call("tv", { do: "start", target: { kind: "phone", name } })
+      .then(st => apState(st))
+      .catch(e => { AP.on = false; AP.picking = 0; clearInterval(AP.timer); apNotify(); throw e; });
+  }
   const on = (event, fn) => { (subs[event] = subs[event] || []).push(fn); call("subscribe", { event }).catch(() => {}); };
   const ask = (fn, args) => call("ask", { fn, args });
   window.arkstead = {
@@ -80,9 +163,15 @@
       screens: (fresh = false) => call("tv", { do: "screens", fresh }),   // {screens: [{kind: "airplay"|"cast"|"dlna", id, name, model, needs_pair}], notes,
                                                                           //  setup: "" | "missing" | "no-cast", can_setup, here_airplay (this browser has
                                                                           //  Safari's AirPlay picker), phone_link: {url, short, network, qr_svg}}
-      start: target => call("tv", { do: "start", target }),            // target {kind, id} or {kind: "browser"} or {kind: "phone"} (this device's AirPlay)
-      stop: () => call("tv", { do: "stop" }),
-      state: () => call("tv", { do: "state" }),                       // {on, target, song, ready, error, ...}
+      start: target => call("tv", { do: "start", target }),            // target {kind, id} or {kind: "browser"} (Cast and DLNA screens: kind and id from screens)
+      stop: () => call("tv", { do: "stop" }).then(st => { apOff(); return apState(st); }),
+      state: () => call("tv", { do: "state" }).then(apState),          // {on, target, song, ready, error, stage: {step, done, total, secs}, airplay, ...}
+      // AirPlay from this device (Safari): prepare() when the TV list opens or the song changes (the video is made
+      // ahead: {on: false, prepared: {...}}), then airplay(name) straight from a tap: it opens Apple's AirPlay list.
+      canAirPlay,
+      prepare: () => call("tv", { do: "prepare" }).then(apState),
+      airplay,
+      airplayState: apInfo,
       pair: (id, pin) => call("tv", { do: "pair", id, pin }),         // Apple TVs that ask: first without pin (the TV shows one), then with it
       live: data => call("tv", { do: "live", data }),                 // scores for the TV page: {singers: [{name, color, score, streak, level}]}
       onState: fn => on("tv", fn),                                      // the TV session changed (started, ready, error, stopped)

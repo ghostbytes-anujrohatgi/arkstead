@@ -2,7 +2,8 @@
 
 Four ways, all on the home network only (nothing is hosted anywhere, nothing goes outside the house):
   airplay   Apple TVs and Macs that take AirPlay video. The picker sends these through the phone's own AirPlay
-            picker (iPhone or Mac Safari plays Arkstead's video; no pairing). Telling the Apple TV straight from the
+            picker (iPhone or Mac Safari plays Arkstead's video; no pairing). The video is prepared when the TV list
+            opens, so one tap on "AirPlay to a TV" opens Apple's list with the video already behind it. Telling the Apple TV straight from the
             server (pyatv play_url, after pairing) is kept here, but tested on tvOS it accepts the request and never
             loads the video, so the picker doesn't offer it.
   cast      Google Cast screens (Chromecast, Google TV, TVs with Cast built in), told by the server with pychromecast to
@@ -13,11 +14,12 @@ Four ways, all on the home network only (nothing is hosted anywhere, nothing goe
             the only way the TV shows live scores and mic waves (a video can't carry what is sung right now).
 
 The video: the lyric pictures are drawn with macOS's own text drawing (tvframes.js, JavaScript for Automation and
-AppKit), then ffmpeg makes an HLS stream from them and the song's sound. Each song's video goes in
+AppKit) in a temporary folder on this Mac's own disk and handed to ffmpeg one by one as they're drawn, so the first
+pieces of the HLS stream are ready in a second or two. Each song's video goes in
 <archive>/_Plugin Files/<plugin>/TV/<session>/<n>/ and is deleted when the next song starts, when the TV is stopped,
 and when Arkstead starts. Apple TV pairings are kept in Arkstead's data folder (tv-pairings.json), never in the archive.
 """
-import json, os, re, secrets, shutil, socket, subprocess, threading, time, urllib.parse, urllib.request
+import json, math, os, re, secrets, shutil, socket, subprocess, tempfile, threading, time, urllib.parse, urllib.request
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
 
@@ -28,7 +30,8 @@ HELPER = os.path.join(HERE, "tv_helper.py")
 FRAMES_JS = os.path.join(HERE, "tvframes.js")
 PAIRS = os.path.join(SYSTEM, "tv-pairings.json")
 FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
-W, H, STEP, SEG = 1280, 720, 0.2, 4         # picture size, wipe step (s), HLS segment length (s)
+W, H, STEP, SEG, FPS = 1280, 720, 0.2, 6, 5     # picture size, wipe step (s), HLS piece length (s), pictures a second
+DRAWERS = max(2, min(6, os.cpu_count() or 4))     # lyric-picture drawers side by side
 # Never a command for people to type: the owner sets the parts up with one button (helperenv.py); docs/TV.md has the by-hand way.
 SETUP = "Apple TV and Google Cast need a few free parts set up on this Mac first: the owner can do it with Set up AirPlay & Cast."
 LOOK_AGAIN = "Couldn't finish looking for TVs. Look again."
@@ -352,59 +355,214 @@ def frame_items(L, st, title, artist, overlay):
     return it
 
 
-def _render(job):
-    """Draw the pictures, then make the HLS video (and the one-file .ts for DLNA TVs). Runs in its own thread."""
-    d, fr = job["dir"], os.path.join(job["dir"], "frames")
+def probe_secs(path):
+    """The song's length from the file itself (when the catalog doesn't know it): the video is cut to it."""
     try:
-        os.makedirs(fr, exist_ok=True)
+        r = subprocess.run([os.path.join(os.path.dirname(FFMPEG), "ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                           capture_output=True, text=True, timeout=15)
+        return float(r.stdout.strip() or 0) or None
+    except (OSError, ValueError, subprocess.SubprocessError): return None
+
+
+def _drawers_failed(procs):
+    for p in procs:
+        if p.poll() not in (None, 0):
+            err = (p.stderr.read() or b"").decode("utf-8", "replace") if p.stderr else ""
+            return "couldn't draw the lyrics" + (": " + err[-200:] if err.strip() else "")
+    return None
+
+
+def _render(job):
+    """Draw the lyric pictures and make the HLS video from them and the song's sound, both at once: ffmpeg gets each
+    picture as soon as it's drawn (in song order), so the first pieces of video are ready in a second or two instead
+    of after every picture. The pictures go in a temporary folder on this Mac's own disk and are deleted after; the
+    archive only gets the video pieces (and, for DLNA TVs, one more file with all of them). Runs in its own thread."""
+    d, T = job["dir"], job["times"]
+    fr = tempfile.mkdtemp(prefix="arkstead-tv-")
+    job["frames"] = fr
+    procs, p = [], None
+    try:
+        os.makedirs(d, exist_ok=True)
         L, tl = timeline(job["lines"], job.get("offset", 0), job["dur"])
         pics, cache = [], {}
         for t, st in tl:
             if st not in cache: cache[st] = "f%05d.png" % len(cache)
             pics.append((t, cache[st]))
         jobs = [{"file": f, "items": frame_items(L, st, job["title"], job["artist"], job.get("overlay"))} for st, f in cache.items()]
-        n = max(1, min(4, len(jobs) // 60 + 1))                 # a few drawers side by side
-        procs = []
+        job["pics"] = len(jobs); job["lines_n"] = len(L)
+        n = max(1, min(DRAWERS, len(jobs) // 30 + 1))           # a few drawers side by side, each in song order
+        job["drawers"] = n
         for k in range(n):
-            part = jobs[k::n]
             sp = os.path.join(fr, "spec%d.json" % k)
-            with open(sp, "w") as f: json.dump({"w": W, "h": H, "out": fr, "frames": part}, f)
+            with open(sp, "w") as f: json.dump({"w": W, "h": H, "out": fr, "frames": jobs[k::n]}, f)
             procs.append(subprocess.Popen(["/usr/bin/osascript", "-l", "JavaScript", FRAMES_JS, sp], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE))
-        for p in procs:
-            _, err = p.communicate(timeout=600)
-            if p.returncode: raise RuntimeError("couldn't draw the lyrics: " + err.decode("utf-8", "replace")[-300:])
-            if job.get("cancel"): return
-        with open(os.path.join(fr, "list.txt"), "w") as f:
-            for k, (t, name) in enumerate(pics):
-                nt = pics[k + 1][0] if k + 1 < len(pics) else job["dur"] + 1
-                f.write("file '%s'\nduration %.3f\n" % (name, max(0.05, nt - t)))
-            f.write("file '%s'\n" % pics[-1][1])
-        cmd = [FFMPEG, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", os.path.join(fr, "list.txt"),
-               "-i", job["song"], "-map", "0:v", "-map", "1:a", "-r", "10", "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage",
-               "-crf", "23", "-pix_fmt", "yuv420p", "-g", str(SEG * 10), "-keyint_min", str(SEG * 10), "-sc_threshold", "0",
-               "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000", "-shortest",
+        job["drawing"] = procs
+        g = SEG * FPS
+        cmd = [FFMPEG, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "png", "-i", "-",
+               "-i", job["song"], "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage",
+               "-crf", "23", "-pix_fmt", "yuv420p", "-g", str(g), "-keyint_min", str(g), "-sc_threshold", "0",
+               "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000", "-shortest", "-t", "%.3f" % job["dur"],
                "-f", "hls", "-hls_time", str(SEG), "-hls_list_size", "0", "-hls_playlist_type", "event",
                "-hls_segment_filename", os.path.join(d, "s%04d.ts"), os.path.join(d, "index.m3u8")]
-        p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         job["proc"] = p
-        _, err = p.communicate()
+        errbox = []
+        threading.Thread(target=lambda: errbox.append(p.stderr.read()), daemon=True).start()
+        total, k, last, data = int(math.ceil((job["dur"] + 1) * FPS)), 0, None, b""
+        for i in range(total):                    # FPS pictures a second, each the one that's showing at that moment
+            if job.get("cancel"): return
+            t = i / FPS
+            while k + 1 < len(pics) and pics[k + 1][0] <= t: k += 1
+            name = pics[k][1]
+            if name != last:
+                f, waited = os.path.join(fr, name), 0.0
+                while not os.path.exists(f):
+                    if job.get("cancel"): return
+                    bad = _drawers_failed(procs)
+                    if bad or waited > 60: raise RuntimeError(bad or "drawing the lyrics took too long")
+                    if all(q.poll() == 0 for q in procs) and not os.path.exists(f): raise RuntimeError("a lyric picture is missing")
+                    time.sleep(0.02); waited += 0.02
+                with open(f, "rb") as fh: data = fh.read()
+                last = name; job["fed"] = int(name[1:6]) + 1
+                T.setdefault("first_picture", _now() - job["t0"])
+            try: p.stdin.write(data)
+            except BrokenPipeError: break
+            if i % 25 == 0 and "ready" not in T: _ready(job)       # notes when the video became playable
+        T["pictures_done"] = _now() - job["t0"]
+        try: p.stdin.close()
+        except OSError: pass
+        p.wait()
         if job.get("cancel"): return
-        if p.returncode: raise RuntimeError("couldn't make the video: " + err.decode("utf-8", "replace")[-300:])
-        with open(os.path.join(d, "video.ts.part"), "wb") as out:         # DLNA TVs get one plain MPEG-TS file
-            for s in sorted(x for x in os.listdir(d) if re.fullmatch(r"s\d{4}\.ts", x)):
-                with open(os.path.join(d, s), "rb") as f: shutil.copyfileobj(f, out)
-        os.replace(os.path.join(d, "video.ts.part"), os.path.join(d, "video.ts"))
+        if p.returncode: raise RuntimeError("couldn't make the video: " + (errbox[0] if errbox else b"").decode("utf-8", "replace")[-300:])
+        if job.get("one_file"):                                # DLNA TVs get one plain MPEG-TS file
+            with open(os.path.join(d, "video.ts.part"), "wb") as out:
+                for s in sorted(x for x in os.listdir(d) if re.fullmatch(r"s\d{4}\.ts", x)):
+                    with open(os.path.join(d, s), "rb") as fh: shutil.copyfileobj(fh, out)
+            os.replace(os.path.join(d, "video.ts.part"), os.path.join(d, "video.ts"))
+        T.setdefault("ready", _now() - job["t0"])
+        T["video_done"] = _now() - job["t0"]
         job["done"] = True
     except Exception as e:
-        job["error"] = str(e)
+        job["error"] = "Couldn't make the TV video: %s" % _plain_err(str(e)) if not str(e).startswith("couldn't") else str(e)[0].upper() + str(e)[1:]
     finally:
+        for q in procs:
+            if q.poll() is None:
+                try: q.kill()
+                except Exception: pass
+        if p and p.poll() is None and job.get("cancel"):
+            try: p.kill()
+            except Exception: pass
         shutil.rmtree(fr, ignore_errors=True)
+        _maybe_log_later(job)
 
 
 def segments(job):
     try: txt = open(os.path.join(job["dir"], "index.m3u8")).read()
     except OSError: return 0, False
     return txt.count("#EXTINF"), "#EXT-X-ENDLIST" in txt
+
+
+def _ready(job):
+    segs, ended = segments(job)
+    if segs >= 3 or ended or job.get("done"):
+        job["times"].setdefault("ready", _now() - job["t0"])
+        return True
+    return False
+
+
+def stage(job):
+    """Where the video making is, in words people can follow: {step, done, total, secs}."""
+    if not job: return None
+    if job.get("error"): return {"step": "error"}
+    if job.get("done"): return {"step": "done"}
+    segs, _ = segments(job)
+    if _ready(job): return {"step": "ready", "secs": segs * SEG, "total_secs": round(job["dur"])}
+    fr, n = job.get("frames"), job.get("pics") or 0
+    if fr and n:
+        try: drawn = sum(1 for x in os.listdir(fr) if x.endswith(".png"))
+        except OSError: drawn = 0
+        if segs == 0 and drawn < min(n, 40): return {"step": "pictures", "done": drawn, "total": n}
+    return {"step": "video", "secs": segs * SEG, "need": 3 * SEG}
+
+
+def _job_for(token, n):
+    s = S["s"]
+    if not s or s["token"] != token or str(s.get("n")) != str(n) or not s.get("job"): return None
+    return s["job"]
+
+
+def playlist(token, n):
+    """The song's HLS playlist. While the video is still being made, players get the whole list at once (the song's
+    length is known, and every piece is SEG seconds), so they see an ordinary video from the first moment: it starts at
+    0, can be moved in, and shows its length. A piece that isn't made yet is waited for (wait_piece). Once ffmpeg
+    has finished, its own list is used."""
+    job = _job_for(token, n)
+    if not job: raise LookupError("not there")
+    try: txt = open(os.path.join(job["dir"], "index.m3u8")).read()
+    except OSError: txt = ""
+    if "#EXT-X-ENDLIST" in txt: return txt.encode()
+    if job.get("error"): raise LookupError(job["error"])
+    k = max(1, int(math.ceil(job["dur"] / SEG - 1e-6)))
+    out = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:%d" % (SEG + 1), "#EXT-X-MEDIA-SEQUENCE:0", "#EXT-X-PLAYLIST-TYPE:VOD"]
+    for i in range(k):
+        out += ["#EXTINF:%.6f," % (SEG if i < k - 1 else max(0.1, job["dur"] - SEG * (k - 1))), "s%04d.ts" % i]
+    return ("\n".join(out + ["#EXT-X-ENDLIST", ""])).encode()
+
+
+def wait_piece(token, n, name, timeout=30.0):
+    """Hold the ask for a piece of video until ffmpeg has finished it (it's in ffmpeg's list), or there won't be one."""
+    end = _now() + timeout
+    while _now() < end:
+        job = _job_for(token, n)
+        if not job or job.get("error") or job.get("cancel") or job.get("done"): return
+        try:
+            if name in open(os.path.join(job["dir"], "index.m3u8")).read(): return
+        except OSError: pass
+        time.sleep(0.15)
+
+
+# ---------------------------------------------------------------- timings (kept with Arkstead's speed records)
+def mark(what):
+    """A moment the page saw: tap (Show on TV pressed), tv_chosen (picked in Apple's list), tv_playing (the TV plays)."""
+    s = S["s"]
+    if not s or what not in ("tap", "picker", "tv_chosen", "tv_playing"): return
+    job = s.get("job")
+    if what == "tap": s["tap"] = _now()
+    if job: job["times"].setdefault(what, _now() - job["t0"])
+
+
+def _record(s, job):
+    T = dict(job.get("times") or {})
+    tap = s.get("tap")
+    rel = {k: round(v, 2) for k, v in T.items()}
+    out = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "kind": s["target"]["kind"], "song_secs": round(job["dur"]),
+           "lines": job.get("lines_n"), "pictures": job.get("pics"), "drawers": job.get("drawers"), "segments": segments(job)[0],
+           "error": job.get("error"), "cancelled": bool(job.get("cancel")) and not job.get("done"), "t": rel,
+           "prepared": bool(tap and tap > job["t0"] + 0.3)}
+    if tap or "tap" in T:
+        base = T["tap"] if "tap" in T else tap - job["t0"]          # the first tap for this song
+        out["prepared"] = base > 0.3
+        for k in ("ready", "tv_chosen", "tv_playing"):
+            if k in T: out["tap_to_" + k] = round(max(0.0, T[k] - base), 2)
+    return out
+
+
+def _log(s, job):
+    if job.get("logged") or not job.get("times"): return
+    job["logged"] = True
+    try:
+        import perfstats
+        perfstats.tv_record(_record(s, job))
+    except Exception: pass
+
+
+def _maybe_log_later(job):
+    """Written once the TV had time to start (or at the next song / Stop, whichever comes first)."""
+    def later():
+        time.sleep(90)
+        s = S["s"]
+        if s and s.get("job") is job: _log(s, job)
+    threading.Thread(target=later, daemon=True).start()
 
 
 # ---------------------------------------------------------------- the session
@@ -417,53 +575,84 @@ def clean_all(pid="karaoke"):
 
 
 def state(full=False):
+    """The TV session for the pages. A session that is only prepared (Safari's AirPlay, before the tap) shows as
+    {on: false, prepared: {...}}: nothing is on a TV yet, but the video is being made and its link is known."""
     s = S["s"]
     if not s: return {"on": False}
     job = s.get("job") or {}
-    segs, ended = segments(job) if job else (0, False)
+    kind = s["target"]["kind"]
     out = {"on": True, "token": s["token"], "target": {k: s["target"].get(k) for k in ("kind", "id", "name", "model")},
            "song": s.get("song"), "n": s.get("n", 0), "error": job.get("error") or s.get("error"),
-           "ready": bool(job.get("done") or segs >= 3 or ended) if s["target"]["kind"] != "browser" else True,
-           "rendered": bool(job.get("done")), "playing_on_tv": bool(s.get("sent")), "remote": s.get("remote"),
+           "ready": _ready(job) if job else kind == "browser",
+           "rendered": bool(job.get("done")), "playing_on_tv": bool(s.get("sent")), "sending": bool(s.get("sending")) and not s.get("sent"),
+           "remote": s.get("remote"), "stage": stage(job) if job else None,
            "hls": "/tv/%s/%d/index.m3u8" % (s["token"], s.get("n", 0)) if job else None,
-           "page": "%s/tv/%s" % (s["base"], s["token"]) if s["target"]["kind"] == "browser" and s.get("base") else None}
+           "page": "%s/tv/%s" % (s["base"], s["token"]) if kind == "browser" and s.get("base") else None}
+    if s.get("armed"): return {"on": False, "prepared": out}
     if full: out["live"] = s.get("live")
     return out
 
 
+def _new(pid, tg, base, armed=False):
+    with _lock:
+        # the TV-browser way: a short code, because it's typed with a TV remote (wrong tries lock out, see server.py)
+        tok = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6)) if tg["kind"] == "browser" else secrets.token_urlsafe(16)
+        S["s"] = {"token": tok, "pid": pid, "target": tg, "base": base, "n": 0, "song": None, "job": None, "armed": armed,
+                  "remote": {"seq": 0, "playing": False, "t": 0.0, "at": _now()}, "tick": None, "live": None, "started": _now()}
+
+
 def start(pid, target, base):
-    """Begin a TV session for one screen. target: {kind, id} (kind browser or phone needs no id)."""
+    """Begin a TV session for one screen. target: {kind, id} (kind browser or phone needs no id).
+    AirPlay from this device ("phone") keeps a session that is already there (prepared before the tap, or on before a
+    reload of the page), with its video and link, so Safari's AirPlay list can open with the video already behind it."""
     kind = target.get("kind")
     if kind not in ("airplay", "cast", "dlna", "browser", "phone"): raise ValueError("unknown kind of screen")
-    tg = {"kind": kind, "id": target.get("id") or kind, "name": {"browser": "TV browser", "phone": "AirPlay from this device"}.get(kind, "")}
+    tg = {"kind": kind, "id": target.get("id") or kind, "name": {"browser": "TV browser", "phone": "AirPlay"}.get(kind, "")}
     if kind in ("airplay", "cast", "dlna"):
         g = _screen(kind, target.get("id"))
         if not g: raise LookupError("That screen isn't on the list any more: look again.")
         tg.update(g)
-    if kind == "phone" and target.get("name"):          # an Apple TV picked from the list: its name, for the banner
+    if kind == "phone" and target.get("name"):          # an Apple TV's name, when the page knows it: for the banner
         tg["name"] = str(target["name"])[:60]
+    s = S["s"]
+    if kind == "phone" and s and s["pid"] == pid and s["target"]["kind"] == "phone":
+        with _lock:
+            s["armed"] = False
+            if target.get("name"): s["target"]["name"] = tg["name"]
+        return state()
     stop()
-    with _lock:
-        # the TV-browser way: a short code, because it's typed with a TV remote (wrong tries lock out, see server.py)
-        tok = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6)) if kind == "browser" else secrets.token_urlsafe(16)
-        S["s"] = {"token": tok, "pid": pid, "target": tg, "base": base, "n": 0, "song": None, "job": None,
-                  "remote": {"seq": 0, "playing": False, "t": 0.0, "at": _now()}, "tick": None, "live": None, "started": _now()}
+    _new(pid, tg, base)
+    if kind == "dlna": S["s"]["one_file"] = True
     return state()
 
 
+def prepare(pid):
+    """Safari's AirPlay: a session made before the tap, so its video is ready (or nearly) when Apple's list opens.
+    Nothing changes when something is already showing on a TV."""
+    s = S["s"]
+    if s and not s.get("armed"): return False
+    if not (s and s["pid"] == pid):
+        stop()
+        _new(pid, {"kind": "phone", "id": "phone", "name": "AirPlay"}, None, armed=True)
+    return True
+
+
 def song(path_full, rel, title, artist, lines, offset, dur, overlay):
-    """The next song for the TV: draw its video (not for the browser TV page, which draws by itself) and send it."""
+    """The next song for the TV: draw its video (not for the browser TV page, which draws by itself) and send it.
+    The same song again (a prepared video, or the page asking twice) keeps the video that's there."""
     s = S["s"]
     if not s: raise LookupError("nothing is showing on a TV")
     with _lock:
         old = s.get("job")
+        if old and (s.get("song") or {}).get("path") == rel and not old.get("error") and not old.get("cancel"): return state()
         if old:
             old["cancel"] = True
+            _log(s, old)
             p = old.get("proc")
             if p and p.poll() is None:
                 try: p.kill()
                 except Exception: pass
-        s["n"] += 1; s["sent"] = False; s["error"] = None
+        s["n"] += 1; s["sent"] = False; s["sending"] = False; s["error"] = None
         s["song"] = {"path": rel, "title": title, "artist": artist, "secs": dur}
         s["remote"] = {"seq": s["remote"]["seq"] + 1, "playing": False, "t": 0.0, "at": _now()}
         s["tick"] = None
@@ -472,7 +661,9 @@ def song(path_full, rel, title, artist, lines, offset, dur, overlay):
             s["job"] = None; s["lyrics"] = {"lines": lines, "offset": offset}; s["file"] = path_full
             return state()
         job = {"dir": os.path.join(_tv_root(s["pid"]), s["token"], str(s["n"])), "song": path_full, "lines": lines, "offset": offset,
-               "dur": dur, "title": title, "artist": artist, "overlay": overlay}
+               "dur": dur, "title": title, "artist": artist, "overlay": overlay, "one_file": bool(s.get("one_file")),
+               "t0": _now(), "times": {}}
+        if s.get("tap") and _now() - s["tap"] < 5: job["times"]["tap"] = s["tap"] - job["t0"]
         s["job"] = job; s["file"] = path_full
     threading.Thread(target=_render, args=(job,), daemon=True, name="tv-render").start()
     if s["target"]["kind"] in ("airplay", "cast", "dlna"):
@@ -485,10 +676,9 @@ def _send_when_ready(s, job):
     tg, kind = s["target"], s["target"]["kind"]
     end = _now() + 300
     while _now() < end and not job.get("cancel") and S["s"] is s:
-        segs, ended = segments(job)
         if job.get("error"): return
-        if (kind == "dlna" and job.get("done")) or (kind != "dlna" and (segs >= 3 or ended)): break
-        time.sleep(0.4)
+        if (kind == "dlna" and job.get("done")) or (kind != "dlna" and _ready(job)): break
+        time.sleep(0.3)
     else: return
     if job.get("cancel") or S["s"] is not s: return
     base = "%s/tv/%s/%d/" % (s["base"], s["token"], s["n"])
@@ -500,8 +690,9 @@ def _send_when_ready(s, job):
         elif kind == "airplay": HELP.ask(timeout=30, op="play", kind="airplay", id=tg["id"], address=tg.get("address"), url=base + "index.m3u8",
                                          creds=_pairs().get(tg["id"]) or {})
         s["sent"] = True
+        job["times"].setdefault("tv_playing", _now() - job["t0"])
     except Exception as e:
-        s["error"] = str(e)
+        s["error"] = "%s didn't take the video: %s" % (tg.get("name") or "The TV", _plain_err(str(e)))
     if S["s"] is not s: _stop_tv(s)      # Stop was pressed while the TV was being told to play
 
 
@@ -530,7 +721,7 @@ def tick(token, t, playing):
 def status():
     """Where the TV is in the song now: {t, playing, at} (the host's player follows it, muted)."""
     s = S["s"]
-    if not s: return {"on": False}
+    if not s or s.get("armed"): return {"on": False}
     kind = s["target"]["kind"]
     if kind == "browser":
         k = s.get("tick")
@@ -584,6 +775,7 @@ def stop():
     if not s: return {"on": False}
     job = s.get("job")
     if job:
+        _log(s, job)
         job["cancel"] = True
         p = job.get("proc")
         if p and p.poll() is None:

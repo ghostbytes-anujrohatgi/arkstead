@@ -2772,7 +2772,7 @@ def api_unknown_songs(qs):
     return {"groups": out, "count": sum(len(g["songs"]) for g in out), "key_set": _acoustid_key_set()}
 
 
-GET.update({"/api/perf-stats": perfstats.stats, "/api/perf-runs": perfstats.runs, "/api/perf-run": perfstats.run, "/api/perf-profile": perfstats.profile})
+GET.update({"/api/perf-stats": perfstats.stats, "/api/perf-runs": perfstats.runs, "/api/perf-run": perfstats.run, "/api/perf-profile": perfstats.profile, "/api/perf-tv": perfstats.tv_stats})
 POST.update({"/api/perf": perfstats.save})
 GET.update({"/api/discinfo": api_discinfo, "/api/disc-search": api_disc_search, "/api/review": api_review, "/api/unknown-songs": api_unknown_songs})
 POST.update({"/api/review": api_review_post, "/api/identify": api_identify})
@@ -3069,10 +3069,14 @@ class H(BaseHTTPRequestHandler):
             except PermissionError as e: self._send(403, {"error": str(e)})
             return True
         tok = parts[1] if len(parts) > 1 else ""
-        if people._locked(ip): self._send(429, {"error": people._wait_msg()}); return True
+        # Wrong tries count only for the short code typed on a TV remote. The long secret links of a video (AirPlay,
+        # Cast, DLNA) can't be guessed, and a TV or phone still asking for the last song's video after Stop must not
+        # lock that address out: the next Show on TV to the same TV would fail without a word.
+        short = len(tok) <= 8
+        if short and people._locked(ip): self._send(429, {"error": people._wait_msg()}); return True
         s_now = tvcast.S["s"]
         if not s_now or not secrets.compare_digest(str(s_now["token"]), tok):
-            people._fail(ip)
+            if short: people._fail(ip)
             if len(parts) <= 2: self._send(410, _guest_gone_page("No karaoke on this TV right now", "The code may be mistyped, or Show on TV was stopped. Pick “Any TV with a browser” on the phone again and type the new address."), "text/html; charset=utf-8")
             else: self._send(410, {"error": "This TV link has ended. Start Show on TV again on the phone."})
             return True
@@ -3083,13 +3087,13 @@ class H(BaseHTTPRequestHandler):
             if len(parts) == 3 and parts[2] == "state": self._send(200, tvcast.tv_view(tok)); return True
             if len(parts) == 3 and parts[2] == "audio": self._stream(tvcast.tv_file(tok, 0, "audio")); return True
             if len(parts) == 4:
-                full = tvcast.tv_file(tok, parts[2], parts[3])
+                if re.fullmatch(r"s\d{4}\.ts", parts[3]): tvcast.wait_piece(tok, parts[2], parts[3])     # made in a moment
                 if parts[3] == "index.m3u8":
-                    with open(full, "rb") as f: body = f.read()
+                    body = tvcast.playlist(tok, parts[2])     # the whole list at once, even while the video is being made
                     self.send_response(200); self.send_header("Content-Type", "application/vnd.apple.mpegurl")
                     self.send_header("Content-Length", str(len(body))); self.send_header("Cache-Control", "no-store")
                     self.send_header("Access-Control-Allow-Origin", "*"); self.end_headers(); self.wfile.write(body); return True
-                return self._send_tv_file(full) or True
+                return self._send_tv_file(tvcast.tv_file(tok, parts[2], parts[3])) or True
         except PermissionError as e: self._send(410, {"error": str(e)}); return True
         except (LookupError, ValueError, OSError) as e: self._send(404, {"error": str(e)}); return True
         self._send(404, {"error": "not found"}); return True
@@ -5276,6 +5280,10 @@ def api_party_post(b, w=OWNER_HERE):
             r["can_setup"] = (w or {}).get("role") == "owner"
             return r
         if a == "tv-pair": return tvcast.pair(str(b.get("id") or ""), b.get("pin"))
+        if a == "tv-prepare":         # Safari's AirPlay: make the video before the tap (nothing changes if a TV is on)
+            if b.get("path") and tvcast.prepare(PARTY_PLUGIN): return _tv_song(b["path"], w)
+            return tvcast.state()
+        if a == "tv-mark": tvcast.mark(str(b.get("what") or "")); return {"ok": True}
         if a == "tv-start":
             kind = (b.get("target") or {}).get("kind")
             base = None
@@ -5283,8 +5291,11 @@ def api_party_post(b, w=OWNER_HERE):
                 n = api_network({})
                 base = next((u["url"] for u in n["urls"] if u["kind"] == "ip"), None)
                 if not (n["running"] and base):
-                    raise ValueError("The TV has to reach this Mac: turn on network access in Settings › Network first (it needs the owner passphrase).")
+                    raise ValueError("The TV has to reach this Mac, and network access is off. " + (
+                        "Turn it on in Settings › Network (it needs the owner passphrase)." if (w or {}).get("role", "owner") == "owner"
+                        else "Ask the owner to turn it on in Settings › Network. AirPlay from an iPhone works without it."))
             r = tvcast.start(PARTY_PLUGIN, b.get("target") or {}, base)
+            tvcast.mark("tap")
             media.audit("karaoke-tv", reason="show on TV: %s (%s)" % (r["target"].get("name"), r["target"].get("kind")), by=(w or {}).get("name"))
             if b.get("path"): return _tv_song(b["path"], w)
             return r
@@ -5308,7 +5319,7 @@ def _tv_song(rel, w):
     lines = ly["lines"] if ly.get("synced") else []
     row = lyrics._row(rel)
     return tvcast.song(full, rel, ly.get("title") or "", ly.get("artist") or "", lines, ly.get("offset") or 0,
-                       float(row.get("duration") or 240), _tv_overlay())
+                       float(row.get("duration") or tvcast.probe_secs(full) or 240), _tv_overlay())
 
 
 def _pg_party_guest(qs, w):

@@ -5,7 +5,9 @@ spent waiting: for the drive, for a lock, or for Python to let this thread run w
 The numbers stay in memory (a rolling window), and the browser also sees them in a Server-Timing header.
 
 Runs of the speed test page (/perf) are saved to <data folder>/perf/<date-time>.json, one file per run, so a
-run can be compared with the last one. Nothing in the archive is read or changed by any of this."""
+run can be compared with the last one. Karaoke's Show on TV adds one line per song to <data folder>/perf/tv.jsonl:
+how long the lyric pictures, the first playable video and the whole video took, and (when the page saw them) the tap,
+the TV being picked and the TV playing. Nothing in the archive is read or changed by any of this."""
 import json, os, re, threading, time, datetime as dt
 from collections import deque
 
@@ -95,6 +97,43 @@ def save(body):
     with open(tmp, "w") as f: json.dump(body, f, indent=1)
     os.replace(tmp, os.path.join(PERF_DIR, name))
     return {"ok": True, "file": name, "path": os.path.join(PERF_DIR, name), "compare": body["compare"]}
+
+
+TV_LOG = os.path.join(PERF_DIR, "tv.jsonl")
+TV_KEEP = 1000                        # lines kept in tv.jsonl (oldest dropped)
+
+
+def tv_record(rec):
+    """One Show on TV song's timings (see tvcast._record)."""
+    os.makedirs(PERF_DIR, exist_ok=True)
+    with _lock:
+        with open(TV_LOG, "a") as f: f.write(json.dumps(rec, separators=(",", ":")) + "\n")
+        try:
+            if os.path.getsize(TV_LOG) > 400_000:
+                lines = open(TV_LOG).read().splitlines()[-TV_KEEP:]
+                with open(TV_LOG + ".tmp", "w") as f: f.write("\n".join(lines) + "\n")
+                os.replace(TV_LOG + ".tmp", TV_LOG)
+        except OSError: pass
+
+
+def tv_stats(qs=None):
+    """The last Show on TV songs (newest first) and the median of each step, for the /perf page."""
+    try: n = max(1, min(500, int(((qs or {}).get("n") or ["50"])[0])))
+    except ValueError: n = 50
+    try: lines = open(TV_LOG).read().splitlines()[-n:]
+    except OSError: lines = []
+    recs = []
+    for ln in lines:
+        try: recs.append(json.loads(ln))
+        except ValueError: pass
+    recs.reverse()
+    def med(get):
+        xs = [v for v in (get(r) for r in recs if not r.get("error")) if isinstance(v, (int, float))]
+        return round(_pct(xs, 0.5), 2) if xs else None
+    steps = {"first_picture": lambda r: r["t"].get("first_picture"), "ready": lambda r: r["t"].get("ready"),
+             "pictures_done": lambda r: r["t"].get("pictures_done"), "video_done": lambda r: r["t"].get("video_done"),
+             "tap_to_ready": lambda r: r.get("tap_to_ready"), "tap_to_tv_playing": lambda r: r.get("tap_to_tv_playing")}
+    return {"file": TV_LOG, "songs": recs, "median": {k: med(f) for k, f in steps.items()}, "count": len(recs)}
 
 
 _IDLE = re.compile(r"\b(sleep|wait|select|accept|recv|recv_into|readline|poll|serve_forever|get_request|communicate|_wait_for_tstate_lock|kqueue|control)\b")

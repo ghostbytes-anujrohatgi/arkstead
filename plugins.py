@@ -695,8 +695,12 @@ def page_html(pid):
 
     sites = " ".join("https://" + re.sub(r"[^a-z0-9.\-:]", "", str(x).lower()) for x in (m.get("network") or []) if str(x).strip()) \
         if "network" in perms(m) else ""
+    # "tv": the page's AirPlay video (Safari opens its AirPlay list only from a tap on the page that has the video) may
+    # play Arkstead's own TV links, /tv/<secret>/... and nothing else. Arkstead's page puts in its own address
+    # (ARK_TV_MEDIA) when it makes the frame, since the page doesn't know which address the browser used.
+    tv = " ARK_TV_MEDIA" if "tv" in perms(m) else ""
     rule = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; "
-            "media-src blob: data:; connect-src %s; form-action 'none'; base-uri 'none'" % (sites or "'none'"))
+            "media-src blob: data:%s; connect-src %s; form-action 'none'; base-uri 'none'" % (tv, sites or "'none'"))
     meta = '<meta http-equiv="Content-Security-Policy" content="%s">' % rule
     hm = re.search(r"<head\b[^>]*>", doc, re.I)
     doc = doc[:hm.end()] + meta + doc[hm.end():] if hm else meta + doc
