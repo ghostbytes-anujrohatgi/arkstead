@@ -2955,6 +2955,27 @@ class H(BaseHTTPRequestHandler):
         if w: w = dict(w, _key=hashlib.sha256(("k:" + sid).encode()).hexdigest()[:16])     # a guest's own songs in the queue
         return w
 
+    def _rp_host(self):
+        """The host name the browser used (no port): a passkey's RP ID. Behind a proxy on this Mac (e.g. an https front),
+        the name the browser used is in X-Forwarded-Host."""
+        h = self.headers.get("Host") or ""
+        peer = (self.client_address[0] or "").replace("::ffff:", "")
+        if peer in ("127.0.0.1", "::1") and self.headers.get("X-Forwarded-Host"): h = self.headers["X-Forwarded-Host"].split(",")[0]
+        h = h.strip().lower()
+        h = h[1:h.index("]")] if h.startswith("[") and "]" in h else h.rsplit(":", 1)[0] if h.count(":") == 1 else h
+        return h.rstrip(".")
+
+    def _passkeys(self, w, body=None):
+        """GET (body None) or POST /api/passkeys for anyone signed in: their own passkeys (the owner: everyone's)."""
+        if w is None: self._send(401, {"error": "Sign in first."}); return True
+        if w.get("scope"): self.close_connection = True; self._send(403, {"error": "Passkeys aren't available here."}); return True
+        rp = self._rp_host()
+        try: self._send(200, api_passkeys(w, rp) if body is None else api_passkeys_post(w, rp, body))
+        except PermissionError as e: self._send(403, {"error": str(e)})
+        except (ValueError, TypeError, LookupError) as e: self._send(400, {"error": str(e)})
+        except Exception as e: self._send(500, {"error": str(e)})
+        return True
+
     def _redirect(self, where):
         self.send_response(302); self.send_header("Location", where)
         if getattr(self, "_cookie", None): self.send_header("Set-Cookie", self._cookie); self._cookie = None
@@ -2972,7 +2993,8 @@ class H(BaseHTTPRequestHandler):
                 self._redirect("/?why=" + quote(str(e)))
             return True
         if u.path == "/api/signin":
-            self._send(200, {"people": [{"id": p["id"], "name": p["name"]} for p in people.listeners()], "owner": people.owner_set(), "me": _me(w) if w else None})
+            self._send(200, {"people": [{"id": p["id"], "name": p["name"]} for p in people.listeners()], "owner": people.owner_set(), "me": _me(w) if w else None,
+                             "passkeys": people.passkeys_here(self._rp_host()), "passkeys_any": bool(people.passkeys())})
             return True
         if w is None:
             if u.path in ("/", "/index.html", "/signin"):
@@ -3022,11 +3044,15 @@ class H(BaseHTTPRequestHandler):
         ip, agent = (self.client_address[0] or "").replace("::ffff:", ""), self.headers.get("User-Agent") or ""
         if path == "/api/signin":
             n = int(self.headers.get("Content-Length") or 0)
-            try: b = json.loads(self.rfile.read(min(n, 4096)) or b"{}")
+            try: b = json.loads(self.rfile.read(min(n, 16384)) or b"{}")
             except ValueError: b = {}
             try:
                 if b.get("action") == "signout":
                     people.sign_out(self._sid()); self._set_session(None, None); self._send(200, {"ok": True}); return True
+                if b.get("kind") == "passkey-options": self._send(200, people.signin_options(self._rp_host())); return True
+                if b.get("kind") == "passkey":
+                    sid, exp = people.sign_in_passkey(b.get("credential") or {}, self._rp_host(), ip, agent)
+                    self._set_session(sid, exp); self._send(200, {"ok": True}); return True
                 if b.get("kind") == "owner": sid, exp = people.sign_in_owner(b.get("pass"), ip, agent)
                 else: sid, exp = people.sign_in_listener(int(b.get("id") or 0), b.get("pin"), ip, agent)
                 self._set_session(sid, exp); self._send(200, {"ok": True})
@@ -3131,6 +3157,7 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path.startswith(("/k/", "/tv/")) and self._karaoke_get(u): return
         w = self._who()
+        if u.path == "/api/passkeys": return self._passkeys(w)
         if w is not OWNER_HERE and self._people_get(u, w): return
         if u.path in ("/", "/index.html"):          # re-checked on every load (304 when unchanged), so updates show at once
             return self._send_file_cached(os.path.join(HERE, "ui", "index.html"), "text/html; charset=utf-8", revalidate=True)
@@ -3219,6 +3246,12 @@ class H(BaseHTTPRequestHandler):
             return self._send(403, {"error": "forbidden"})
         if urlparse(self.path).path.startswith("/tv/"): return self._tv_post(urlparse(self.path).path)
         w = self._who()
+        if urlparse(self.path).path == "/api/passkeys":
+            if w is None: self.close_connection = True
+            n = int(self.headers.get("Content-Length") or 0) if w else 0
+            try: b = json.loads(self.rfile.read(min(n, 65536)) or b"{}") if w else {}
+            except ValueError: b = {}
+            return self._passkeys(w, b if isinstance(b, dict) else {})
         if w is not OWNER_HERE and self._people_post(urlparse(self.path).path, w): return
         if urlparse(self.path).path == "/api/recorder/photo":       # a sleeve or J-card photo: the body is the photo
             import recorder
@@ -5372,7 +5405,7 @@ def _pass_link(token):
 
 def api_people(qs):
     return {"owner_set": people.owner_set(), "listeners": people.listeners(), "passes": people.passes(),
-            "now": people.sessions_now(), "kinds": people.PASS_KINDS, "network": _net_settings()["enabled"]}
+            "now": people.sessions_now(), "kinds": people.PASS_KINDS, "network": _net_settings()["enabled"], "passkeys": people.passkeys()}
 
 
 def _pdec(title, did, undo):
@@ -5428,6 +5461,8 @@ def _undo_people(e):
     if op == "add": p = people.get(u["id"]); people.update(u["id"], removed=people._iso()); return "%s removed again" % p["name"]
     if op == "pass": r = people.set_pass_revoked(u["id"], True); return "Pass for %s taken back" % r["label"]
     if op == "pass-revoke": r = people.set_pass_revoked(u["id"], False); return "Pass for %s works again" % r["label"]
+    if op == "passkey-add": p = people.set_passkey_removed(u["id"], True); return "Passkey “%s” removed again" % p["label"]
+    if op == "passkey-remove": p = people.set_passkey_removed(u["id"], False); return "Passkey “%s” works again" % p["label"]
     b = u.get("before") or {}
     if op == "rename": people.update(u["id"], name=b["name"]); return "Called %s again" % b["name"]
     if op == "pin": people.update(u["id"], pin_hash=b["pin"]); return "%s's old PIN works again" % b["name"]
@@ -5435,6 +5470,28 @@ def _undo_people(e):
     if op == "plugins": people.update(u["id"], plugins=[x for x in (b.get("plugins") or "").split(",") if x]); return "%s: plugins as before" % b["name"]
     if op == "remove": people.update(u["id"], removed=None); return "%s is back" % b["name"]
     raise ValueError("this decision can't be undone")
+
+
+def api_passkeys(w, rp):
+    return {"passkeys": people.passkeys(w), "rp_id": rp, "rp_ok": people.rp_ok(rp)}
+
+
+def api_passkeys_post(w, rp, b):
+    """options / add {credential, label} / remove {id}. Adding and removing are logged in the Audit log and Decisions."""
+    a, by = b.get("action"), (w.get("name") or w["role"]) if not w.get("local") else "owner (web UI)"
+    if a == "options": return people.register_options(w, rp)
+    if a == "add":
+        p = people.add_passkey(w, rp, b.get("credential") or {}, b.get("label"))
+        whose = people.passkey_owner_name(p)
+        return {"ok": True, "passkey": p, "decision": _pdec("Passkey “%s” added for %s" % (p["label"], whose),
+                "signs in on %s without a %s (added by %s)" % (rp, "passphrase" if p["role"] == "owner" else "PIN" if p["role"] == "listener" else "link", by),
+                {"op": "passkey-add", "id": p["id"]})}
+    if a == "remove":
+        p = people.owns_passkey(w, str(b.get("id") or ""))
+        people.set_passkey_removed(p["id"], True)
+        return {"ok": True, "decision": _pdec("Passkey “%s” removed for %s" % (p["label"], people.passkey_owner_name(p)),
+                "it can't sign in any more (removed by %s)" % by, {"op": "passkey-remove", "id": p["id"]})}
+    raise ValueError("unknown action")
 
 
 GET.update({"/api/people": api_people, "/api/party": api_party, "/api/party/guest": lambda qs: _pg_party_guest(qs, dict(OWNER_HERE, _key="host"))})
