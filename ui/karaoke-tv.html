@@ -77,7 +77,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:rgba(255,255,255,.94);
 .starpop i{font-style:normal;color:rgba(255,255,255,.25);text-shadow:none}
 #backdrop,#critters{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 #ov[hidden],#duet[hidden],#meter[hidden],#board[hidden]{display:none!important}
-#backdrop .stg-cover{left:3vw;right:auto;top:auto;bottom:4vh;width:18vh}
+#coverMini{position:fixed;left:3vw;bottom:4vh;width:16vh;aspect-ratio:1;border-radius:1.2vh;background:center/cover;box-shadow:0 1vh 3vh rgba(0,0,0,.6);z-index:3}
+.cvbig{width:30vh;height:30vh;border-radius:1.6vh;background:center/cover;box-shadow:0 1.4vh 5vh rgba(0,0,0,.6);margin-bottom:1vh}
 body[data-theme="neon"] .sc,body[data-theme="neon"] #ov{background:rgba(20,6,40,.75);border-radius:1.4vh}
 body[data-theme="neon"] .l.cur{filter:drop-shadow(0 0 1.2vh color-mix(in srgb,var(--gold) 55%,transparent))}
 body[data-theme="stage"] .sc,body[data-theme="stage"] #ov{background:rgba(40,8,10,.72);border-radius:.8vh}
@@ -90,6 +91,7 @@ body[data-theme="arcade"] .sc,body[data-theme="arcade"] #ov{background:#0d1a0d;b
 <body>
 <div id="backdrop" aria-hidden="true"></div>
 <div id="critters" aria-hidden="true"></div>
+<div id="coverMini" hidden role="img" aria-label="Album cover"></div>
 <div id="head"></div>
 <div id="scores" aria-live="off"></div>
 <div id="meter" hidden><span>Crowd</span><span class="m"><u></u></span></div>
@@ -136,14 +138,17 @@ function apply() {
   if (r.playing && au.paused) au.play().catch(() => {}); else if (!r.playing && !au.paused) au.pause();
 }
 let last = "";
+function cvShown(big) { const m = $("#coverMini"); if (m) m.style.visibility = big ? "hidden" : ""; }      // one cover at a time
 function draw(i, frac, force) {
   const key = i + "|" + Math.round(frac * 40);
   if (key === last && !force) return; last = key;
   const box = $("#lyr");
   if (i < 0) {
-    box.innerHTML = S && S.song ? `<div class="big">${esc(S.song.title)}</div><div class="l n1">${esc(S.song.artist)}</div>${L[0] ? `<div class="l">${esc(L[0].s)}</div>` : ""}` : `<div class="l n1">Waiting for a song…</div>`;
+    cvShown(true);
+    box.innerHTML = S && S.song ? `${S.look && S.look.cover ? `<div class="cvbig" role="img" aria-label="Album cover" style="background-image:url('/tv/${tok}/cover?n=${n}')"></div>` : ""}<div class="big">${esc(S.song.title)}</div><div class="l n1">${esc(S.song.artist)}</div>${L[0] ? `<div class="l">${esc(L[0].s)}</div>` : ""}` : `<div class="l n1">Waiting for a song…</div>`;
     return;
   }
+  cvShown(false);
   const row = (k, cls) => L[k] ? `<div class="l ${cls}"${cls === "cur" ? ` style="--w:${(frac * 100).toFixed(1)}%"` : ""}>${esc(L[k].s || "♪")}</div>` : "";
   box.innerHTML = row(i - 1, "") + row(i, "cur") + row(i + 1, "n1") + row(i + 2, "");
 }
@@ -186,13 +191,15 @@ function lookApply(lk) {
   }
   if (key === lookKey) return; lookKey = key;
   document.body.dataset.theme = look.theme;
+  // the song's own album cover (served by /tv/<token>/cover), small in the corner with every look; big at song start
+  const cm = $("#coverMini"); cm.hidden = !has.cover; if (has.cover) cm.style.backgroundImage = `url('/tv/${tok}/cover?n=${n}')`;
   const t = window.Stage ? Stage.theme(look.theme) : { hi: "#ffd166" };
   document.documentElement.style.setProperty("--gold", t.hi);
   const box = $("#backdrop"); box.textContent = ""; vizCv = null; vidEl = null;
   if (bg === "theme" && window.Stage) Stage.scene(box, look.theme);
   else if (bg === "cover") {
     const u = `/tv/${tok}/cover?n=${n}`;
-    box.innerHTML = `<div class="stg-cover-bg" style="background-image:url('${u}')"></div><div class="stg-cover" style="background-image:url('${u}')"></div>`;
+    box.innerHTML = `<div class="stg-cover-bg" style="background-image:url('${u}')"></div>`;
   } else if (bg === "video") {
     const v = document.createElement("video"); v.className = "stg-video"; v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute("muted", "");
     v.src = `/tv/${tok}/video?n=${n}`; box.appendChild(v); vidEl = v;

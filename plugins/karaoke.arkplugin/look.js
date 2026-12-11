@@ -27,6 +27,7 @@ async function lookSong(s, force) {
   if (!force && s && lookFor === s.path) return;
   lookFor = s ? s.path : null;
   const seq = ++lookSeq, box = $("#backdrop");
+  if (!force || !s) lookCover(s);
   if (lookUrl) { URL.revokeObjectURL(lookUrl); lookUrl = null; }
   lookVid = null; lookCv = null; lookPcm = null;
   let want = S.bg in Stage.BGS ? S.bg : "auto";
@@ -59,9 +60,7 @@ async function lookSong(s, force) {
     if (!c || !c.data) return theme();
     box.textContent = "";
     const bg = document.createElement("div"); bg.className = "stg-cover-bg"; bg.style.backgroundImage = `url("${c.data}")`;
-    const sm = document.createElement("div"); sm.className = "stg-cover"; sm.style.backgroundImage = `url("${c.data}")`;
-    sm.setAttribute("role", "img"); sm.setAttribute("aria-label", "Album cover");
-    box.append(bg, sm); lookUsed = "cover"; return;
+    box.append(bg); lookUsed = "cover"; return;                // the sharp one is #coverMini, shown with every look
   }
   if (want === "viz") {
     box.textContent = "";
@@ -74,6 +73,26 @@ async function lookSong(s, force) {
     } catch (e) { lookPcm = null; }
   }
 }
+// the song's own album cover from the archive (the frame can't fetch: ark.cover hands it over as data). Big above the
+// title card before the words start; small in the top-right corner while singing, below the notes strip if it shows,
+// so it never sits on the line being sung. With every look, not only "Album cover".
+let coverSeq = 0;
+async function lookCover(s) {
+  const seq = ++coverSeq, mini = $("#coverMini"), big = $("#card .cv");
+  mini.hidden = true; big.hidden = true;
+  if (!s) return;
+  let c = null; try { c = await ark.cover(s.path); } catch (e) {}
+  if (seq !== coverSeq || !c || !c.data) return;
+  const u = `url("${c.data}")`;
+  mini.style.backgroundImage = u; big.style.backgroundImage = u; mini.hidden = false; big.hidden = false; coverPlace();
+}
+function coverPlace() {
+  const mini = $("#coverMini"), hw = $("#hwBox");
+  const r = hw && !hw.hidden ? hw.getBoundingClientRect() : null;       // the notes strip: tuck the cover into its far corner
+  if (r && r.height) { const z = Math.max(36, Math.min(64, r.height - 14)); mini.style.top = Math.round(r.top + 7) + "px"; mini.style.right = Math.round(innerWidth - r.right + 7) + "px"; mini.style.width = z + "px"; }
+  else { mini.style.top = "12px"; mini.style.right = "12px"; mini.style.width = ""; }
+}
+setInterval(coverPlace, 700); addEventListener("resize", coverPlace);
 function lookVideoStep() {
   const v = lookVid; if (!v) return;
   if (playing && v.el.paused) v.el.play().catch(() => {});

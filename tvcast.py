@@ -362,15 +362,18 @@ def frame_items(L, st, title, artist, overlay, look=None):
         for x in th["scene"]: it.append(dict(x, c1=_rgba(x["c1"]), c2=_rgba(x["c2"])))
     elif look.get("bg") == "cover" and look.get("cover_blur"):
         it.append({"t": "image", "path": look["cover_blur"], "x": 0, "y": 0, "w": W, "h": H})
-        it.append({"t": "image", "path": look["cover"], "x": W - 24 - 132, "y": 24, "w": 132, "h": 132, "r": 10})
     elif look.get("bg") in ("video", "viz"):          # behind the words, ffmpeg's: a dark veil keeps the words readable
         it.append({"t": "box", "x": 0, "y": 200, "w": W, "h": 330, "color": [0, 0, 0, .35], "r": 0})
     it += [{"t": "text", "s": "%s%s" % (title, " · " + artist if artist else ""), "x": 40, "y": 40, "size": 20, "color": [1, 1, 1, .55], "align": "left", "maxw": 760}]
-    if i < 0:
-        it += [{"t": "text", "s": title, "x": W / 2, "y": 300, "size": 58, "bold": True, "color": white},
-               {"t": "text", "s": artist, "x": W / 2, "y": 370, "size": 32, "color": mid}]
-        if L: it.append({"t": "text", "s": L[0][1], "x": W / 2, "y": 470, "size": 34, "color": dim})
+    cover = look.get("cover") if look.get("cover") and os.path.isfile(look["cover"]) else None
+    if i < 0:                                       # the title card: the song's cover big above the title
+        dy = 0
+        if cover: it.append({"t": "image", "path": cover, "x": W / 2 - 100, "y": 70, "w": 200, "h": 200, "r": 14}); dy = 60
+        it += [{"t": "text", "s": title, "x": W / 2, "y": 300 + dy, "size": 58, "bold": True, "color": white},
+               {"t": "text", "s": artist, "x": W / 2, "y": 370 + dy, "size": 32, "color": mid}]
+        if L: it.append({"t": "text", "s": L[0][1], "x": W / 2, "y": 470 + dy, "size": 34, "color": dim})
     else:
+        if cover: it.append({"t": "image", "path": cover, "x": W - 24 - 120, "y": 24, "w": 120, "h": 120, "r": 10})   # small, top right: clear of the words
         if i > 0: it.append({"t": "text", "s": L[i - 1][1], "x": W / 2, "y": 250, "size": 34, "color": dim})
         it.append({"t": "text", "s": L[i][1] or "♪", "x": W / 2, "y": 340, "size": 58, "bold": True, "color": white, "wipe": frac, "hi": gold})
         for k, y in ((1, 430), (2, 495)):

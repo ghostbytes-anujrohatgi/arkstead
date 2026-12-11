@@ -37,6 +37,22 @@ class Look(unittest.TestCase):
         self.assertTrue(any(x["t"] == "box" for x in veil))
 
 
+    def test_the_songs_cover_shows_with_every_look(self):
+        import tvcast
+        cv = os.path.join(tempfile.mkdtemp(prefix="ark-look-cover-"), "cover.jpg"); open(cv, "wb").write(b"x")
+        L = [(1.0, "A made-up line"), (4.0, "Another made-up line")]
+        for bg in ("theme", "video", "viz", "plain"):
+            look = tvcast.resolve_look({"theme": "neon", "bg": bg, "cover": cv, "video": "/v.mp4" if bg == "video" else None})
+            card = tvcast.frame_items(L, (-1, 0), "Song", "Band", None, look)
+            song = tvcast.frame_items(L, (0, 0.5), "Song", "Band", None, look)
+            big = [x for x in card if x["t"] == "image" and x["path"] == cv]
+            small = [x for x in song if x["t"] == "image" and x["path"] == cv]
+            self.assertEqual(len(big), 1, bg); self.assertEqual(len(small), 1, bg)
+            self.assertGreater(big[0]["w"], small[0]["w"])
+            sung = [x for x in song if x.get("wipe") is not None][0]                    # never on the line being sung
+            self.assertTrue(small[0]["y"] + small[0]["h"] < sung["y"] - 40, bg)
+
+
 class Plugin(unittest.TestCase):
     """The karaoke plugin's server part, with a stand-in for Arkstead's plugin api."""
     def setUp(self):
