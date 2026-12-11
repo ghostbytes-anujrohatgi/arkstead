@@ -224,40 +224,47 @@ async function qLoop() {
 }
 const qNow = () => ark.party.view().then(d => { Q = d; qRev = d.rev; qRender(); }).catch(() => {});
 function qRender() {
-  const on = !!(Q && Q.on), n = on ? Q.queue.length : 0;
-  $("#bQueue").querySelector(".tx").textContent = on ? `Queue ${n}` : "Guests";
-  $("#bQueue").classList.toggle("on", on);
-  $("#bNext").hidden = !(on && n);
+  const on = !!(Q && Q.on), n = Q && Q.queue ? Q.queue.length : 0;
+  $("#bQueue").querySelector(".tx").textContent = n ? `Up next ${n}` : "Up next";
+  $("#bQueue").classList.toggle("on", on || n > 0);
+  $("#bNext").hidden = !n;
+  $("#msgQueue").hidden = !n;                                   // nothing playing yet: start the queue
   // the small Up next box on this screen (and on a TV that mirrors it)
   const ov = $("#ov"), j = Q && Q.join;
-  if (on && Q.settings.overlay && $("#queue").hidden) {
+  if ((on || n) && Q.settings.overlay && $("#queue").hidden) {
     ov.hidden = false;
-    ov.innerHTML = `<div class="t"><span class="k">${n ? "UP NEXT" : "SING NEXT"}</span>${n ? Q.queue.slice(0, 3).map((e, i) => i ? `<span>${esc(e.who)} — ${esc(e.title)}</span>` : `<b>${esc(e.who)} — ${esc(e.title)}</b>`).join("") : "<b>Scan to add your song</b>"}${j ? `<span class="j">${esc(j.short)}</span>` : ""}</div>${j && j.network ? `<div class="qr">${j.qr_svg}</div>` : ""}`;
+    ov.innerHTML = `<div class="t"><span class="k">${n ? "UP NEXT" : "SING NEXT"}</span>${n ? Q.queue.slice(0, 3).map((e, i) => i ? `<span>${esc(e.who)} — ${esc(e.title)}</span>` : `<b>${esc(e.who)} — ${esc(e.title)}</b>`).join("") : "<b>Scan to add your song</b>"}${j ? `<span class="j">${esc(j.short)}</span>` : ""}</div>${on && j && j.network ? `<div class="qr">${j.qr_svg}</div>` : ""}`;
   } else ov.hidden = true;
   if (!$("#queue").hidden) qPanel();
 }
 function qPanel() {
   const box = $("#qBody"), on = !!(Q && Q.on);
-  $("#qSet").hidden = !on; $("#qSkip").hidden = !(on && (Q.now || Q.queue.length));
+  $("#qSet").hidden = !on; $("#qSkip").hidden = !(Q && Q.now);       // nothing on: "Sing what's up next" starts the queue
   if (qErr && !Q) { box.innerHTML = `<div class="note">${esc(qErr)}</div>${qNeedOk ? `<button id="qOk" class="it">Approve…<span class="r">›</span></button>` : ""}`;
     const ok = $("#qOk"); if (ok) ok.onclick = () => approveFor("guests"); return; }
   if (!Q) { box.innerHTML = `<div class="note">Loading…</div>`; return; }
+  const row = (e, label, cls, i) => `<div class="qe ${cls}"><span class="p">${label}</span><span class="w"><b>${esc(e.title)}</b><small>${esc(e.who)}${e.artist ? " · " + esc(e.artist) : ""}</small></span>
+    ${cls === "now" ? "" : `<span class="x"><button data-q="up" data-id="${esc(e.id)}" aria-label="Move ${esc(e.title)} up"${i === 0 ? " disabled" : ""}>↑</button><button data-q="down" data-id="${esc(e.id)}" aria-label="Move ${esc(e.title)} down"${i === Q.queue.length - 1 ? " disabled" : ""}>↓</button><button data-q="more" data-id="${esc(e.id)}" aria-label="More for ${esc(e.title)}">⋯</button></span>`}</div>`;
+  const list = () => `${Q.now ? row(Q.now, "Now singing", "now", -1) : ""}
+    ${Q.queue.map((e, i) => row(e, i === 0 ? "Up next" : ordn(i + 1), i === 0 ? "next" : "", i)).join("") || `<div class="note">Nothing queued yet. ${on ? "Guests scan the code; you" : "You"} can add songs here, or from ⋯ on any song in the list.</div>`}
+    <div class="qadd"><button id="qAdd" class="it">＋ Add a song<span class="r">›</span></button>${Q.queue.length ? `<button id="qClear" class="it">Clear the queue</button>` : ""}</div>`;
+  const wireList = () => {
+    $("#qAdd").onclick = () => { pickHook = r => { queueAdd([r.path], false, "", r.title); return true; }; openPick(); };
+    const c = $("#qClear"); if (c) c.onclick = () => ark.party.act("clear").then(qNow).catch(er => ark.toast(er.message));
+  };
   if (!on) {
-    box.innerHTML = `<div class="qintro"><b>Let guests add songs from their phones</b><p>They scan a QR code (no app), type their name once, search songs that have timed lyrics and tap Queue it. They see where they are in the queue. Private songs never show.</p>
+    box.innerHTML = list() + `<details class="qintro"><summary>Let guests add songs from their phones</summary><p>They scan a QR code (no app), type their name once, search songs that have timed lyrics and tap Queue it. They see where they are in the queue. Private songs never show.</p>
       <p>You can reorder, skip, take off and lock everything; guests move or take off only their own songs. Ending karaoke signs every guest out.</p>
       ${Q.network ? "" : `<p class="warn">Guests' phones reach this Mac over your home network: turn on network access in Arkstead's Settings › Network first.</p>`}
-      <button id="qStart" class="primary"${Q.network ? "" : " disabled"}>Let guests join</button></div>`;
+      <button id="qStart" class="primary"${Q.network ? "" : " disabled"}>Let guests join</button></details>`;
+    wireList();
     const b = $("#qStart"); if (b) b.onclick = () => ark.party.act("guests-start").then(qNow).catch(e => ark.needsApproval(e) ? approveFor("guests", () => b.click()) : ark.toast(permMsg(e, "guests")));
     return;
   }
   const j = Q.join || {}, s = Q.settings;
-  const row = (e, label, cls, i) => `<div class="qe ${cls}"><span class="p">${label}</span><span class="w"><b>${esc(e.title)}</b><small>${esc(e.who)}${e.artist ? " · " + esc(e.artist) : ""}</small></span>
-    ${cls === "now" ? "" : `<span class="x"><button data-q="up" data-id="${esc(e.id)}" aria-label="Move ${esc(e.title)} up"${i === 0 ? " disabled" : ""}>↑</button><button data-q="down" data-id="${esc(e.id)}" aria-label="Move ${esc(e.title)} down"${i === Q.queue.length - 1 ? " disabled" : ""}>↓</button><button data-q="more" data-id="${esc(e.id)}" aria-label="More for ${esc(e.title)}">⋯</button></span>`}</div>`;
   box.innerHTML = `<div class="join">${j.network ? `<div class="qr">${j.qr_svg}</div>` : ""}<span>Guests join here, no app:<br><b>${esc(j.short || "")}</b><br><small>${Q.guests.length} guest${Q.guests.length === 1 ? "" : "s"} · ${s.limit} song${s.limit === 1 ? "" : "s"} each at most${s.locked ? " · locked" : ""}</small>${j.network ? "" : `<br><small class="warn">Network access is off: guests can't reach this Mac.</small>`}</span></div>
-    ${Q.now ? row(Q.now, "Now singing", "now", -1) : ""}
-    ${Q.queue.map((e, i) => row(e, i === 0 ? "Up next" : ordn(i + 1), i === 0 ? "next" : "", i)).join("") || `<div class="note">Nothing queued yet. Guests scan the code; you can add songs too.</div>`}
-    <button id="qAdd" class="it">＋ Add a song<span class="r">›</span></button>`;
-  $("#qAdd").onclick = () => { pickHook = r => { ark.party.act("add", { path: r.path, name: "Host" }).then(() => { ark.toast(`“${r.title}” is in the queue.`); qNow(); }).catch(e => ark.toast(e.message)); return true; }; openPick(); };
+    ${list()}`;
+  wireList();
 }
 $("#qBody").addEventListener("click", e => {
   const b = e.target.closest("[data-q]"); if (!b) return;
@@ -297,8 +304,8 @@ async function qNext(skip) {          // the next queued song starts (skip: the 
     qNow();
   } catch (e) { ark.toast(e.message); }
 }
-function partyEnded() { if (Q && Q.on && Q.queue.length) qNext(false); }     // a song finished: the queue goes on
-function partyWants() { return !!(Q && Q.on); }
+function partyEnded() { if (Q && Q.queue && Q.queue.length) qNext(false); }     // a song finished: the queue goes on (with or without guests)
+function partyWants() { return !!(Q && (Q.on || (Q.queue && Q.queue.length))); }
 function openQueue() { closePick(); closePop(); $("#queue").hidden = false; $("#ov").hidden = true; wake(); if (!Q) qNow(); qPanel(); }
 function closeQueue() { $("#queue").hidden = true; qRender(); }
 $("#bTV").onclick = () => tvMenu();
@@ -307,6 +314,7 @@ $("#qClose").onclick = closeQueue;
 $("#qSet").onclick = () => qSettings();
 $("#qSkip").onclick = () => qNext(true);
 $("#bNext").onclick = () => qNext(!!(Q && Q.now && playing));
+$("#msgQueue").onclick = () => qNext(false);
 (async () => {
   try { const st = await ark.tv.state(); if (st && st.on) { tvSt = st; tvRender(); } tvLook(false); } catch (e) {}     // look for TVs now: it takes a while
   qLoop();

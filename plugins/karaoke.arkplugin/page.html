@@ -47,6 +47,8 @@
   .qe.now { border-color: color-mix(in srgb, var(--good) 50%, transparent); background: color-mix(in srgb, var(--good) 10%, transparent); } .qe.now .p { color: var(--good); }
   .qe.next { border-color: color-mix(in srgb, var(--hi) 50%, transparent); background: color-mix(in srgb, var(--hi) 10%, transparent); } .qe.next .p { color: var(--hi); }
   #qBody .it { border: 0; background: transparent; justify-content: space-between; min-height: 44px; } #qBody .note { font-size: 13px; color: var(--dim); padding: 6px 4px; }
+  .qadd { display: flex; flex-wrap: wrap; } .qadd .it { flex: 1; }
+  details.qintro { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 8px; } details.qintro summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-weight: 600; } details.qintro summary::after { content: "›"; margin-left: auto; color: var(--dim); font-size: 18px; } details.qintro[open] summary::after { transform: rotate(90deg); }
   .qintro { font-size: 14px; line-height: 1.5; } .qintro p { color: var(--dim); margin: 6px 0; } .qintro .primary { margin-top: 8px; }
   button.primary { background: var(--hi); color: #111; border-color: var(--hi); font-weight: 600; }
   body.idle #ov { opacity: .85; }
@@ -120,7 +122,7 @@
   #bar .tag { font-size: 10px; font-weight: 750; letter-spacing: .08em; color: var(--bg); background: var(--hi); border-radius: 5px; padding: 3px 6px; }
   body.idle #bar { opacity: 0; }
   body.idle { cursor: none; }
-  @media (max-width: 600px) { #bar .np, #bar .tx, #bFull { display: none; } #bar { gap: 4px; padding: 0 6px; } #bar button { padding: 6px 8px; } #stage { padding: 8px 8px 6px; } }
+  @media (max-width: 600px) { #bar .np, #bar .tx { display: none; } #bar { gap: 4px; padding: 0 6px; overflow-x: auto; scrollbar-width: none; } #bar button { padding: 6px 8px; flex: none; } body.full #bClose { display: none; } #bFull { order: -1; } #stage { padding: 8px 8px 6px; } }
 
   /* pop-overs: tap to open, tap outside to close */
   #pop { position: absolute; z-index: 20; width: min(300px, calc(100vw - 16px)); max-height: calc(100vh - 72px); overflow-y: auto; border-radius: 12px; background: var(--pop);
@@ -176,6 +178,24 @@
   .row b { display: block; font-size: 14px; font-weight: 600; }
   .row span { display: block; font-size: 12px; color: var(--dim); margin-top: 2px; }
   .row em { font-style: normal; font-size: 11px; color: var(--hi); margin-left: 6px; }
+  #pickTabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; margin: 10px 12px 0; padding: 3px; border-radius: 9px; background: rgba(255,255,255,.06); }
+  #pickTabs[hidden] { display: none; }
+  #pickTabs button { border: 0; background: none; border-radius: 7px; min-height: 34px; justify-content: center; color: var(--dim); }
+  #pickTabs button.on { background: rgba(255,255,255,.14); color: inherit; font-weight: 600; }
+  #pickQ[hidden] { display: none; }
+  .prow { display: flex; align-items: center; gap: 2px; }
+  .prow .row { flex: 1; min-width: 0; }
+  .prow .more { flex: none; width: 44px; height: 44px; justify-content: center; border: 0; background: none; color: var(--dim); font-size: 18px; padding: 0; }
+  .row.off b { color: var(--dim); }
+  .row:disabled { opacity: .45; }
+  .row .ly { font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .ly mark { background: none; color: var(--lo); font-weight: 700; font-style: normal; text-decoration: underline; text-decoration-color: var(--hi); text-underline-offset: 2px; }
+  .row .why { font-size: 11px; }
+  .row.grp { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; }
+  .row.grp b, .row.grp span { grid-column: 1; } .row.grp i { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-style: normal; color: var(--dim); font-size: 18px; }
+  .alhd { padding: 8px 10px 12px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+  .alhd b { display: block; font-size: 16px; } .alhd span { display: block; font-size: 12px; color: var(--dim); margin-top: 2px; }
+  .alhd .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 @media (max-width: 600px) { #ov { display: none !important; } }     /* a phone is the remote: the TV shows Up next */
 
   /* ---- the fun bits (fx.js) */
@@ -263,7 +283,7 @@
     <div id="track" hidden></div>
     <div id="gap" hidden><span class="brk">♪</span><div class="dots" id="gapDots"></div></div>
     <div id="card" hidden><div class="t"></div><div class="a"></div><div class="dots" id="cardDots"></div></div>
-    <div id="msg" hidden><div class="big"></div><div class="small"></div><div style="display:flex;gap:8px"><button id="msgFind" hidden>Find lyrics…</button><button id="msgPick">Choose a song with lyrics</button></div></div>
+    <div id="msg" hidden><div class="big"></div><div class="small"></div><div style="display:flex;gap:8px"><button id="msgFind" hidden>Find lyrics…</button><button id="msgQueue" hidden>Sing what's up next</button><button id="msgPick">Choose a song with lyrics</button></div></div>
     <div id="plain" hidden></div>
   </div>
   <div id="singers" hidden></div>
@@ -279,7 +299,7 @@
   <button id="bLoop" hidden title="Sing the same line again and again">Loop line</button>
   <button id="bNext" hidden title="The next song in the queue" aria-label="Next song in the queue"><svg viewBox="0 0 24 24"><path d="M5 5v14l10-7zM19 5v14"/></svg></button>
   <button id="bTV" title="Show on TV" aria-label="Show on TV"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg><span class="tx">TV</span></button>
-  <button id="bQueue" title="Guests' song queue"><svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><circle cx="18.5" cy="16.5" r="2.5"/><path d="M21 16.5V9"/></svg><span class="tx">Guests</span></button>
+  <button id="bQueue" title="Up next: the song queue (yours and guests')"><svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><circle cx="18.5" cy="16.5" r="2.5"/><path d="M21 16.5V9"/></svg><span class="tx">Up next</span></button>
   <button id="bAdd" title="Add a singer with a microphone"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="tx">Singer</span></button>
   <button id="bMore" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
   <button id="bFull" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -288,13 +308,14 @@
 <div id="ov" hidden aria-label="Up next"></div>
 <div id="res" hidden></div>
 <div id="pick" hidden>
-  <header><b>Songs with lyrics</b><button id="pickClose" aria-label="Close the list">Close</button></header>
-  <input id="pickQ" type="search" placeholder="Find a song, artist or album" autocomplete="off">
+  <header><button id="pickBack" hidden aria-label="Back">‹ Back</button><b id="pickTitle">Songs with lyrics</b><button id="pickClose" aria-label="Close the list">Close</button></header>
+  <div id="pickTabs" role="tablist" aria-label="Browse by"><button data-t="songs" role="tab" class="on">Songs</button><button data-t="albums" role="tab">Albums</button><button data-t="artists" role="tab">Artists</button></div>
+  <input id="pickQ" type="search" placeholder="Song, artist, album or words from it" autocomplete="off" enterkeyhint="search">
   <div id="pickSum"></div>
   <div id="pickList"></div>
 </div>
-<div id="queue" hidden role="dialog" aria-label="Guests' song queue">
-  <header><b>Queue</b><button id="qSkip" hidden>Skip song</button><button id="qSet" hidden aria-label="Queue settings"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button><button id="qClose" aria-label="Close the queue">Close</button></header>
+<div id="queue" hidden role="dialog" aria-label="Up next: the song queue">
+  <header><b>Up next</b><button id="qSkip" hidden>Skip song</button><button id="qSet" hidden aria-label="Queue settings"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button><button id="qClose" aria-label="Close the queue">Close</button></header>
   <div id="qBody"></div>
 </div>
 <div id="pop" hidden role="dialog"></div>

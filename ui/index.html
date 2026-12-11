@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arkstead">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Arkstead</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%230b1220'/%3E%3Cpath d='M32 10 L32 36 L13 36 Z' fill='%235cc8ff'/%3E%3Cpath d='M32 10 L32 36 L51 36 Z' fill='%235cc8ff' fill-opacity='0.6'/%3E%3Cpath d='M6 36 H58 L48 52 H16 Z' fill='%23eef3fa'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1065,6 +1069,7 @@ button,.btnlike{white-space:nowrap}
 .plugpage.plugfill{position:fixed;inset:0;z-index:2147483000;margin:0;border:0;border-radius:0;animation:none;background:#07080c;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .plugpage.plugfill .plugframe{height:100%!important;min-height:0!important}html.plugfilled,html.plugfilled body{overflow:hidden;overscroll-behavior:none}
+html.plugfilled .toastpop{z-index:2147483001}     /* messages stay above a page that fills the window */
 .plugpage:fullscreen .plugframe{height:100vh}.plugpage:fullscreen{border-radius:0;background:var(--bg)}.plugpage:-webkit-full-screen .plugframe{height:100vh}.plugpage:-webkit-full-screen{border-radius:0;background:var(--bg)}.side img.plugico{width:20px;height:20px}
 .mkb{display:inline-flex;align-items:center;gap:3px;vertical-align:-2px;margin-left:5px;font-size:12px;font-weight:700;color:var(--bad)}.mkb svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}.mkb.tired{color:#9fb3ff}
 .gtile .gmk{position:absolute;right:6px;top:6px;display:flex;gap:3px}.gtile .gmk .mkb{margin:0;width:22px;height:22px;border-radius:7px;background:rgba(0,0,0,.6);justify-content:center}
@@ -13422,25 +13427,34 @@ plOn("timeupdate", () => { const n = performance.now(); if (n - plugTimeAt < 200
   if (plugSafeItem(plQ[plI])) plugSend("time", { t: plEl().currentTime, playing: !plEl().paused }); });
 ["play", "pause", "ended"].forEach(ev => plOn(ev, () => { if (plugSafeItem(plQ[plI])) plugSend("state", { playing: !plEl().paused, ended: ev === "ended" }); }));
 // Full screen for a plugin's page. iPhones have no full screen for pages (only for videos), so there the page fills the
-// whole window instead, above Arkstead's own bars; turning the phone or unfolding it just reflows it.
-function plugFillSet(el, on) {
+// whole window instead, above Arkstead's own bars; turning the phone or unfolding it just reflows it. A browser whose
+// full screen never answers (some embedded ones) gets the same after 1.5 s. Back (or the back swipe) and Escape leave
+// it and stay on the page.
+function plugFillSet(el, on, fromBack) {
   if (!el) return;
+  const was = el.classList.contains("plugfill");
   el.classList.toggle("plugfill", on);
   document.documentElement.classList.toggle("plugfilled", !!document.querySelector(".plugfill"));
+  if (on && !was) history.pushState({ plugfill: 1 }, "", location.href);
+  if (!on && was && !fromBack && history.state && history.state.plugfill) history.back();
   PLUG_FRAMES.forEach((f, w) => { if (el.contains(f.fr)) { try { w.postMessage({ ark: 1, event: "fill", data: { on } }, "*"); } catch (e) {} } });
 }
 const plugFs = el => {
   if (!el) return Promise.reject(new Error("no full screen here"));
   const go = el.requestFullscreen || el.webkitRequestFullscreen;
   if (!go) { plugFillSet(el, true); return Promise.resolve(); }
-  try { return Promise.resolve(go.call(el)).catch(() => plugFillSet(el, true)); } catch (e) { plugFillSet(el, true); return Promise.resolve(); }
+  let p; try { p = Promise.resolve(go.call(el)); } catch (e) { plugFillSet(el, true); return Promise.resolve(); }
+  return Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("no answer")), 1500))])
+    .catch(() => { if (!(document.fullscreenElement || document.webkitFullscreenElement)) plugFillSet(el, true); });
 };
 const plugFsEl = () => document.fullscreenElement || document.webkitFullscreenElement || document.querySelector(".plugfill");
 const plugFsExit = () => {
   document.querySelectorAll(".plugfill").forEach(el => plugFillSet(el, false));
   return document.fullscreenElement ? document.exitFullscreen() : document.webkitFullscreenElement ? Promise.resolve(document.webkitExitFullscreen()) : Promise.resolve();
 };
-addEventListener("hashchange", () => setTimeout(() => document.querySelectorAll(".plugfill").forEach(el => { if (el.dataset.page !== curPage) plugFillSet(el, false); }), 0));
+addEventListener("hashchange", () => setTimeout(() => document.querySelectorAll(".plugfill").forEach(el => { if (el.dataset.page !== curPage) plugFillSet(el, false, true); }), 0));
+addEventListener("popstate", () => document.querySelectorAll(".plugfill").forEach(el => plugFillSet(el, false, true)));
+addEventListener("keydown", e => { if (e.key === "Escape" && document.querySelector(".plugfill")) plugFsExit(); });
 function plugBtnsRender() {
   const it = plQ[plI], btns = (plugList || []).filter(p => p.status === "on" && p.adds.playerButton && (it && (p.adds.playerButton.music_only ? !!plugSafeItem(it) : !it.nsfw)));
   $("#plgPlug").hidden = !btns.length;
@@ -13854,7 +13868,8 @@ window.addEventListener("message", async e => {
             const what = String((a.args || {}).title || "this song").slice(0, 80);
             if (!(await ask(act === "skip" ? `Skip “${what}”?\n\nIt's logged; Decisions can put it back in the queue.` : `Take “${what}” off the queue?\n\nIt's logged; Decisions can put it back.`, { ok: act === "skip" ? "Skip" : "Take off" }))) return reply(false);
           }
-          if (act === "guests-end" && !(await ask("End karaoke for guests?\n\nEvery guest phone is signed out at once and the queue is emptied.", { ok: "End for guests", danger: true }))) return reply(false);
+          if (act === "guests-end" && !(await ask("End karaoke for guests?\n\nEvery guest phone is signed out at once. The queue stays.", { ok: "End for guests", danger: true }))) return reply(false);
+          if (act === "clear" && !(await ask("Clear the whole queue?\n\nIt's logged; Decisions can put every song back.", { ok: "Clear the queue" }))) return reply(false);
           return reply(await post("/api/party", args, { quiet: true }));
         }
         throw new Error("unknown queue request");
@@ -13931,7 +13946,7 @@ window.addEventListener("message", async e => {
       case "openLyrics": need("play"); if (!plugSafeItem(plQ[plI])) throw new Error("nothing is playing that a plugin can follow");
         await plugFsExit(); await lyrOpen(); return reply(true);
       case "openSearch": location.hash = "#/search"; sq = { q: String(a.q || "") || undefined }; loadSearch(); return reply(true);
-      case "fullscreen": await plugFs(f.fr.closest("section")); return reply(true);
+      case "fullscreen": await plugFs(f.fr.closest("section")); return reply(true);     // the browser's own, else (iPhone) the page fills the window
       case "exitFullscreen": await plugFsExit(); return reply(true);
       case "close": await plugFsExit(); history.length > 1 ? history.back() : (location.hash = "#/library"); return reply(true);
       case "theme": { const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();

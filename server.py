@@ -4218,7 +4218,7 @@ def api_plugins(qs):
     return plugins.listing()
 
 
-def api_plugins_post(body):
+def api_plugins_post(body, see=None):
     import plugins
     a = body.get("action")
     if a in ("on", "off"):
@@ -4237,7 +4237,7 @@ def api_plugins_post(body):
         _review_cache["v"] = None
         return r
     if a == "ask":                          # a plugin's page asking through the bridge (the page knows which frame asked)
-        return {"result": plugins.ask_from_page(str(body.get("id") or ""), str(body.get("fn") or ""), body.get("args") or {})}
+        return {"result": plugins.ask_from_page(str(body.get("id") or ""), str(body.get("fn") or ""), body.get("args") or {}, see)}
     if a == "publish":                      # Arkstead's own page asked you first; a plugin's frame can't send requests
         return plugins.publish(str(body.get("id") or ""), str(body.get("file") or ""), body.get("info") or {})
     if a == "set-aside":
@@ -5297,7 +5297,7 @@ def _pp_plays(b, w):
 
 def _pp_plugins(b, w):
     if b.get("action") != "ask" or str(b.get("id") or "") not in _plugins_for(w): raise PermissionError("not available")
-    return api_plugins_post(b)
+    return api_plugins_post(b, see=lambda p: _may_see(w, p))
 
 
 # POST routes: path -> (roles, handler(body, who)). Guests change nothing: a play from a guest is simply not counted.
@@ -5367,14 +5367,15 @@ def _song_ok(w):
 
 
 def _guest_search(q, w):
-    words = [x for x in str(q or "").lower().split() if x]
-    rows = []
-    for x in _karaoke_songs().values():
-        if not _may_see(w, x["path"]): continue
-        if words and not all(t in ("%s %s %s" % (x["title"], x["artist"], x["album"])).lower() for t in words): continue
-        rows.append({"path": x["path"], "title": x["title"], "artist": x["artist"], "secs": x.get("secs") or 0})
-    rows.sort(key=lambda r: (r["title"].lower(), r["artist"].lower()))
-    return {"songs": rows[:60], "total": len(rows)}
+    """Guests' search: the same as the host's (title, artist, album, and the words of the lyrics, with why each
+    matched), only songs with timed lyrics, only what this guest may see (never anything private)."""
+    import plugins
+    plugins._SEE.f = lambda p: _may_see(w, p)
+    try: r = plugins._lyric_songs(str(q or "")[:200], 60, synced_only=True)
+    finally: plugins._SEE.f = None
+    rows = [{"path": x["path"], "title": x["title"], "artist": x["artist"], "secs": x.get("secs") or 0, "why": x.get("why") or "", "line": x.get("line") or ""} for x in r["songs"]]
+    if not str(q or "").strip(): rows.sort(key=lambda r: (r["title"].lower(), r["artist"].lower()))
+    return {"songs": rows, "total": r["total"]}
 
 
 _JOIN = {"t": 0, "n": None}
@@ -5445,7 +5446,7 @@ def api_party_post(b, w=OWNER_HERE):
         return {"ok": True, "code": d["code"], "join": _join_link()}
     if a == "guests-end":
         party.end(lambda pid: people.set_pass_revoked(pid, True))
-        _party_log(w)("Karaoke guests ended", "every guest phone was signed out and the queue emptied", {})
+        _party_log(w)("Karaoke guests ended", "every guest phone was signed out; the queue stays", {})
         return {"ok": True}
     if a.startswith("tv-"):
         _party_need("tv")
@@ -5480,8 +5481,7 @@ def api_party_post(b, w=OWNER_HERE):
         if a == "tv-stop":
             r = tvcast.stop(); media.audit("karaoke-tv", reason="stopped showing on TV", by=(w or {}).get("name")); return r
         raise ValueError("unknown TV request")
-    _party_need("guests")
-    return party.host(a, b, _song_ok(w), _party_log(w))
+    return party.host(a, b, _song_ok(w), _party_log(w))     # the host's own queue needs no guests (or their permission)
 
 
 def _tv_song(rel, w):
