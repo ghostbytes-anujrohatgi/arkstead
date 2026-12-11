@@ -2267,7 +2267,6 @@ html[data-role=listener] .side [data-hubsub=library] a[data-route=played]{displa
   [data-page=library] .tablewrap{border:0!important;border-radius:0!important;background:none!important}
   [data-page=library].card,[data-page=search].card{border:0!important;background:none!important;padding:0!important;border-radius:0!important;box-shadow:none!important}
   /* the mini player: one slim bar, always just above the bottom bar */
-  #player .plbardock,#plBarDock{display:none!important}
   #player:not(.vid):not(.sheet){padding:6px 8px 9px!important}
   #player:not(.vid):not(.sheet) .plcov{flex-basis:38px!important;height:38px!important}
   #player:not(.vid):not(.sheet) .plmpp{width:40px!important;height:40px!important;flex-basis:40px!important}
@@ -2327,7 +2326,34 @@ html[data-role=listener] .side [data-hubsub=library] a[data-route=played]{displa
   body:has(.plugpage:not([hidden]):not(.plugfill)) .wrap{padding-bottom:var(--barh)!important}
   body:has(.plugpage:not([hidden]):not(.plugfill)) main{padding-bottom:0!important}     /* the page itself never scrolls under a plugin */
   html:has(.plugpage:not([hidden]):not(.plugfill)),html:has(.plugpage:not([hidden]):not(.plugfill)) body{overscroll-behavior:none}
+  /* Home on a phone: big tiles like a game menu, covers in one swipeable row, no paragraphs */
+  .hmtiles{display:grid!important}
+  [data-page=overview] .hgrid,[data-page=overview] .hsec:has(#ovHealth),[data-page=overview] .hsec:has(#ovRecent),#ovAddK{display:none!important}
+  body:has([data-page=overview]:not([hidden])) #sub,body:has([data-page=overview]:not([hidden])) #pageActs{display:none!important}
+  #phNote,#phPkNote{display:none!important}
+  .phome .hadded,.home .hadded{display:flex!important;align-items:flex-start;overflow-x:auto;gap:12px;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0;padding:0 0 4px}
+  .phome .hadded::-webkit-scrollbar,.home .hadded::-webkit-scrollbar{display:none}
+  .phome .hadded>*,.home .hadded>*{flex:0 0 132px;width:132px;scroll-snap-align:start}
+  .phome .hadded .art,.home .hadded .art{width:132px;height:132px}
+  .phome .hadded>*>b,.home .hadded>*>b,.home .hadded .hmeta b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+  .phome .hadded>* small,.home .hadded>* small,.home .hadded .hmeta em{display:none}
+  #phPlayed>:nth-child(n+5){display:none}
+  .phome .hsec,.home .hsec{margin-top:18px}
+  .phome .hh h2,.home .hh h2{font-size:17px}
 }
+.hmtiles{display:none;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 6px}
+.hmt{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-height:104px;padding:14px;border-radius:18px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink);text-decoration:none;font:inherit;text-align:left;cursor:pointer;position:relative;overflow:hidden}
+.hmt:active{transform:scale(.97)}
+.hmt svg{width:26px;height:26px;flex:none}
+.hmt b{font-size:30px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.hmt span{font-size:15px;font-weight:600}
+.hmt small{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hmt:not(.big):last-child:nth-child(even){grid-column:1/-1}
+.hmt.big{grid-column:1/-1;min-height:92px;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px}
+.hmt.go{background:var(--accent);color:var(--accent-ink,#0b1220);border-color:transparent}.hmt.go small{color:inherit;opacity:.8}
+.hmt.warn{border-color:var(--warn,#f5b53d)}.hmt.warn b{color:var(--warn,#f5b53d)}
+.hmt .pb{position:absolute;left:0;bottom:0;height:4px;background:var(--accent)}
 </style>
 </head>
 <body>
@@ -2899,6 +2925,7 @@ html[data-role=listener] .side [data-hubsub=library] a[data-route=played]{displa
 
   <!-- ======== Home (step 2: one dashboard) ======== -->
   <section class="span12 home" data-page="overview">
+    <div class="hmtiles" id="hmTiles" aria-label="Home"></div>
     <div class="hgrid">
       <div class="hcol"><div class="hh"><h2>Needs you</h2><b class="hn" id="ovNeedN" hidden></b><a href="#/review">See all</a></div>
         <div id="ovAttention" class="small muted">Nothing right now.</div></div>
@@ -2917,6 +2944,7 @@ html[data-role=listener] .side [data-hubsub=library] a[data-route=played]{displa
   <section class="span12 phome" data-page="phome" hidden>
     <div class="phhead"><h2 id="phHi">Welcome</h2><span style="flex:1"></span><button class="small" id="phOut">Sign out</button></div>
     <p class="small muted" id="phNote" style="margin:-8px 0 0"></p>
+    <div class="hmtiles" id="phTiles" aria-label="Home"></div>
     <div class="hsec"><div class="hh"><h2>Albums</h2><a href="#/library">All albums</a></div><div class="hadded" id="phAlbums"><p class="muted small">Loading…</p></div></div>
     <div class="hsec" id="phPlayedSec" hidden><div class="hh"><h2>You played lately</h2><a href="#/played">Listening</a></div><div class="phsongs" id="phPlayed"></div></div>
     <div class="hsec" id="phLikedSec" hidden><div class="hh"><h2>Songs you like</h2></div><div class="phsongs" id="phLiked"></div></div>
@@ -4921,7 +4949,7 @@ function showPeek(h, focus) {
 }
 HUBS.forEach(h => {
   h.el.addEventListener("click", e => { if (!sideMini() && innerWidth > 640) return;
-    if (isPhone() && h.id !== "more" && (PEOPLE || hubPages(h).length < 2)) { closePeek(); return; }     // listeners, guests and Find: straight to the page, its tabs do the rest
+    if (isPhone() && h.id !== "more" && hubPages(h).length < 2) { closePeek(); return; }     // a place with one page (Find): straight there; the rest open a pop-over by the thumb
     e.preventDefault(); peekFor === h.id ? closePeek() : showPeek(h, true); });
   h.el.addEventListener("keydown", e => { if (sideMini() && (e.key === "ArrowRight" || e.key === "ArrowDown")) { e.preventDefault(); showPeek(h, true); } });
 });
@@ -5019,6 +5047,7 @@ async function loadOverview() {
   const [lib, au, rt] = await Promise.all([get("/api/library"), get("/api/audit?limit=8"), get("/api/retry")]);
   const o = state.overview || {}, a = (o.drives || []).find(d => d.archive) || {};
   const shelf = k => lib.albums.filter(x => x.shelf === k).length;
+  hmAlbums = lib.albums.length;
   $("#ovTiles").innerHTML = [
     ["Archive free", a.free != null ? fmt(a.free) : "—"], ["Albums", num(lib.albums.length)],
     ...LAYOUT.shelves.filter(x => ["cd", "hires", "lossy"].includes(x.key) || shelf(x.name)).map(x => [x.label, num(shelf(x.name))]), ["Photos", num(lib.photos.files)],
@@ -5044,7 +5073,7 @@ async function loadOverview() {
   const nSubj = new Set(ovItems.map(x => x.id)).size;
   if (ovItems.length) att.push(rvCards(ovItems, 4));
   if (nSubj > 4) att.push(`<div style="padding-top:10px"><a href="#/review">All ${nSubj} on Needs you →</a></div>`);
-  $("#ovNeedN").hidden = !nSubj; $("#ovNeedN").textContent = nSubj; ovNeed = nSubj;
+  $("#ovNeedN").hidden = !nSubj; $("#ovNeedN").textContent = nSubj; ovNeed = nSubj; renderHomeTiles();
   if (curPage === "overview") { $("#sub").textContent = homeSub(o); $("#pageActs").innerHTML = PAGE_ACTS.overview(); }
   if (false) rt.forEach(r => att.push(`<div class="row" style="padding:8px 0;border-bottom:1.5px solid var(--line)"><span><b class="mono">${esc(r.id)}</b> ${esc(r.notes || r.log || r.state)}</span><span class="chip ${r.state === "partial" ? "bad" : "warn"}">${esc(r.state)}</span></div>`));
   if (false) (state.discs || []).filter(d => d.state === "review").forEach(d => att.push(`<div class="row" style="padding:8px 0;border-bottom:1.5px solid var(--line)"><span><b class="mono">${esc(d.id)}</b> unidentified — name it from the sleeve</span><span class="chip warn">review</span></div>`));
@@ -5174,9 +5203,9 @@ document.addEventListener("click", e => {
   const r = e.target.closest("[data-tgreview]"); if (r) return openTags(r.dataset.tgreview);
 });
 // ---------- Home (step 2): greeting line, Running now, Just added
-let ovNeed = 0, ovAdd = null, ovAddAt = 0, ovKind = "";
+let ovNeed = null, ovAdd = null, ovAddAt = 0, ovKind = "";
 const homeSub = o => { const h = new Date().getHours(), g = h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
-  return `${g} · ${ovNeed ? `${ovNeed} thing${ovNeed === 1 ? "" : "s"} need${ovNeed === 1 ? "s" : ""} you` : "nothing needs you"} · ${num((o || {}).archived)} files archived`; };
+  return `${g} · ${ovNeed == null ? "…" : ovNeed ? `${ovNeed} thing${ovNeed === 1 ? "" : "s"} need${ovNeed === 1 ? "s" : ""} you` : "nothing needs you"} · ${num((o || {}).archived)} files archived`; };
 const PAGE_ACTS = {
   cassettes: () => `<button onclick="$('[data-qcopen]').click()" title="Everything by an artist, an album, or a genre, in one go">⚡ Quick cassette</button><button class="primary" onclick="$('#cxNew').click()">+ New cassette</button>
     <details class="kmenu"><summary aria-label="More for Cassettes" title="More">⋯</summary><div class="kpop" role="menu"><button data-cxread="1">Open a shared cassette…</button><button onclick="$('#cxExportAll').click()">Export this list… (CSV)</button></div></details>`,
@@ -5187,7 +5216,51 @@ const PAGE_ACTS = {
   movies: () => `<button onclick="location.hash='#/import'">Import a movie file</button>`,
   overview: () => `<button onclick="location.hash='#/import'">Import files</button>${ovNeed ? `<button class="primary" onclick="location.hash='#/review'">Review next</button>` : ""}`,
 };
+// Home on a phone: a few big tiles (a game-menu feel), numbers and pictures instead of sentences
+const HMI = {
+  need: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
+  disc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>',
+  shuf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h4l10 12h4M3 18h4l3-3.6M14 9.6 17 6h4M18 3l3 3-3 3M18 15l3 3-3 3"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  lib: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-1 3 15.5-3.5 1z"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.6C1.4 7.2 3.9 4 7.3 4c2 0 3.7 1.1 4.7 2.7C13 5.1 14.7 4 16.7 4c3.4 0 5.9 3.2 4.6 6.9-1.8 5-9.3 9.6-9.3 9.6z"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+};
+let hmAlbums = null;
+const hasKaraoke = () => !!document.querySelector('.side a[href="#/x_karaoke"]');
+function renderHomeTiles() {
+  const box = $("#hmTiles"); if (!box || curPage !== "overview" || PEOPLE) return;
+  const { disc } = ($("#actPill") || {})._data || {}, pct = disc ? +disc.pct || 0 : 0;
+  const albums = hmAlbums;
+  box.innerHTML = [
+    `<a class="hmt big ${ovNeed ? "warn" : ""}" href="#/review">${HMI.need}<b>${ovNeed == null ? "…" : num(ovNeed)}</b><span>${ovNeed ? "Needs you" : "All done"}</span></a>`,
+    `<a class="hmt" href="#/disc">${HMI.disc}<span>${disc ? esc(disc.disc) : "Discs"}</span><small>${disc ? esc(disc.state) + (pct ? " · " + pct + "%" : "") : "Ready"}</small>${disc ? `<i class="pb" style="width:${pct}%"></i>` : ""}</a>`,
+    `<button class="hmt go" data-hmshuf="1">${HMI.shuf}<span>Shuffle</span><small>All music</small></button>`,
+    hasKaraoke() ? `<a class="hmt" href="#/x_karaoke">${HMI.mic}<span>Karaoke</span><small>Sing</small></a>` : "",
+    `<a class="hmt" href="#/library">${HMI.lib}<span>Library</span><small>${albums != null ? num(albums) + (albums === 1 ? " album" : " albums") : ""}</small></a>`,
+  ].join("");
+}
+async function renderPhTiles() {
+  const box = $("#phTiles"); if (!box) return;
+  const t = [`<button class="hmt big go" data-hmshuf="1">${HMI.shuf}<span>Shuffle all</span></button>`];
+  if (hasKaraoke()) t.push(`<a class="hmt" href="#/x_karaoke">${HMI.mic}<span>Karaoke</span><small>Sing</small></a>`);
+  t.push(`<a class="hmt" href="#/library">${HMI.lib}<span>Albums</span><small>${lib && lib.albums ? num(lib.albums.length) : ""}</small></a>`);
+  if (ME.role === "listener") t.push(`<a class="hmt" href="#/liked">${HMI.heart}<span>Liked</span><small></small></a>`, `<a class="hmt" href="#/played">${HMI.clock}<span>Played</span><small></small></a>`);
+  box.innerHTML = t.join("");
+}
+document.addEventListener("click", async e => {
+  if (!e.target.closest("[data-hmshuf]")) return;
+  try {
+    const r = await get(`/api/search?limit=500&p=${encodeURIComponent(JSON.stringify({ type: ["music"], group: "track", sort: "name" }))}`);
+    const xs = r.rows.map(x => x.path).sort(() => Math.random() - .5).slice(0, 200);
+    if (!xs.length) return toast("No music yet");
+    const pl = await get("/api/playlist?" + xs.map(x => "p=" + encodeURIComponent(x)).join("&") + "&exact=1");
+    if (!pl.items.length) return toast("Nothing playable");
+    dkPark(); plQ = pl.items; plI = 0; plStart();
+  } catch (er) { toast(er.message); }
+});
 function renderHomeRun() {
+  renderHomeTiles();
   const box = $("#ovRun"); if (!box || curPage !== "overview") return;
   const { disc, run } = ($("#actPill") || {})._data || {}, rows = [];
   const bar = p => `<div class="pbar ${p == null ? "indet" : ""}"><i style="width:${p || 0}%"></i></div>`;
@@ -5228,7 +5301,8 @@ async function loadPHome() {
     : "Your likes, dislikes and plays are your own.";
   $("#phOut").hidden = !!ME.local;
   if (!ME.local) pkHome();
-  let L; try { L = await get("/api/library"); lib = L; } catch (e) { $("#phAlbums").innerHTML = `<p class="muted small">${esc(e.message)}</p>`; return; }
+  renderPhTiles();
+  let L; try { L = await get("/api/library"); lib = L; renderPhTiles(); } catch (e) { $("#phAlbums").innerHTML = `<p class="muted small">${esc(e.message)}</p>`; return; }
   const al = L.albums.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 12);
   $("#phAlbums").innerHTML = al.map(a => `<button class="hadd" data-ralb="${esc(a.path)}" title="Open album"><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<i>${esc((a.album || "?").slice(0, 2))}</i>`}</span><b>${esc(a.album || "Untitled")}</b><small>${esc(a.artist || "")}${a.year ? " · " + esc(a.year) : ""}</small></button>`).join("")
     || `<p class="muted small" style="margin:0">No albums yet.</p>`;
@@ -11004,8 +11078,8 @@ let plDocked = false; try { plDocked = localStorage.getItem("plDocked") === "1";
 function plDockSet(on) { plDocked = on; try { localStorage.setItem("plDocked", on ? "1" : "0"); } catch (e) {} plDockApply(); if (!on) $("#plDock").focus(); }
 function plDockApply() {
   const onPlug = !!PLUG_PAGES[curPage];          // a plugin's page fills the screen: the player waits in the top bar
-  // phones: just above the bottom bar, except on a plugin's page (Karaoke has its own play controls): there it docks in the top bar
-  const it = plQ[plI], active = !!it && !$("#player").hidden, dock = (onPlug || (!plPhone() && plDocked)) && active && it.kind !== "video" && !$("#player").classList.contains("sheet");
+  // docked in the top bar when chosen, and always on a plugin's page (Karaoke has its own play controls)
+  const it = plQ[plI], active = !!it && !$("#player").hidden, dock = (plDocked || onPlug) && active && it.kind !== "video" && !$("#player").classList.contains("sheet");
   $("#player").classList.toggle("docked", dock); $("#abPl").hidden = !dock; $("#abPlUndock").hidden = onPlug; if (dock) { abPlRender(); deckRender(); }
 }
 function abPlRender() {
@@ -11682,7 +11756,7 @@ async function loadReviewBadge(fresh) {
     const r = await get("/api/review" + (fresh ? "?fresh=1" : ""));
     const b = $("#rvBadge");
     const have = new Set((r.items || []).map(it => it.id));
-    const planN = (state.overview?.sources || []).filter(s => { const c = planCounts(s); return (c.pending || c.approved) && !have.has(s.name); }).length;
+    const planN = (state.overview?.sources || []).filter(s => { const c = planCounts(s); return (c.pending || c.approved || c.clash || c.error) && !have.has(s.name); }).length;     // the same to-dos Home counts
     r.count = (r.count || 0) + planN;
     b.hidden = !r.count; b.textContent = r.count > 99 ? "99+" : r.count;
     b.classList.toggle("info", !r.urgent);
@@ -13312,7 +13386,7 @@ $("#plPin").onclick = () => {
 window.addEventListener("hashchange", () => {
   const it = plQ[plI];
   if ($("#player").hidden || !it || it.kind === "video" || plDocked) return;
-  if (plPhone()) { plSheetDock = false; return plSheet(false); }
+  if (plPhone()) { plSheetDock = false; plSheet(false); return plDockSet(true); }
   if (plPinned || plWide()) return;
   plDockSet(true);
 });
@@ -13320,7 +13394,7 @@ window.addEventListener("hashchange", () => {
 let plSheetDock = false;     // the sheet was opened from the docked pill: ⌄ puts it back in the top bar
 function plSheet(on) {
   const p = $("#player"); if (on && (!plPhone() || p.classList.contains("vid") || p.hidden)) return;
-  if (!on && p.classList.contains("sheet") && plSheetDock && !p.hidden && !plPhone()) { plSheetDock = false; p.classList.remove("sheet"); document.body.classList.remove("plsheet"); return plDockSet(true); }
+  if (!on && p.classList.contains("sheet") && plSheetDock && !p.hidden) { plSheetDock = false; p.classList.remove("sheet"); document.body.classList.remove("plsheet"); return plDockSet(true); }
   if (on && p.classList.contains("docked")) { p.classList.remove("docked"); $("#abPl").hidden = true; }     // the sheet opens from the docked pill
   p.classList.toggle("sheet", !!on); document.body.classList.toggle("plsheet", !!on);
   if (!on) plDockApply();          // back from the full-screen player on a plugin's page: into the top bar again
@@ -13347,7 +13421,7 @@ function psMenuRender() {
     <button type="button" data-ps="share">Share this song</button><button type="button" data-ps="open">Open in your player</button>
     ${it.path && wsFiled(it.path) ? `<button type="button" data-ps="wrong">Wrong song…</button>` : ""}
     ${it.path ? `<div class="psmarks"><span>Your marks</span>${markBtns(it.path, it.name).replaceAll('class="favb', 'class="ib favb')}</div>` : ""}
-    <hr>${plPhone() ? "" : `<button type="button" data-ps="dock">Move to the top bar</button>`}<button type="button" data-ps="close">Close player</button>`;
+    <hr><button type="button" data-ps="dock">Move to the top bar</button><button type="button" data-ps="close">Close player</button>`;
 }
 $("#psMore").addEventListener("toggle", () => { if ($("#psMore").open) psMenuRender(); });
 $("#psMenu").addEventListener("click", e => {
