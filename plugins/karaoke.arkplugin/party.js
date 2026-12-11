@@ -220,11 +220,11 @@ async function qLoop() {
     try {
       const d = await ark.party.view(qRev == null ? undefined : qRev, qRev == null ? 0 : 15);
       qErr = "";
-      if (d.rev !== qRev || !Q) { Q = d; qRev = d.rev; qRender(); if (typeof crowdTake === "function") crowdTake(d); }
+      if (d.rev !== qRev || !Q) { Q = d; qRev = d.rev; qRender(); if (typeof crowdTake === "function") crowdTake(d); if (typeof boardTake === "function") boardTake(d); }
     } catch (e) { qErr = permMsg(e, "guests"); qNeedOk = ark.needsApproval(e); Q = Q || null; qRender(); await new Promise(r => setTimeout(r, qNeedOk ? 3000 : 8000)); }
   }
 }
-const qNow = () => ark.party.view().then(d => { Q = d; qRev = d.rev; qRender(); if (typeof crowdTake === "function") crowdTake(d); }).catch(() => {});
+const qNow = () => ark.party.view().then(d => { Q = d; qRev = d.rev; qRender(); if (typeof crowdTake === "function") crowdTake(d); if (typeof boardTake === "function") boardTake(d); }).catch(() => {});
 function qRender() {
   const on = !!(Q && Q.on), n = Q && Q.queue ? Q.queue.length : 0;
   $("#bQueue").querySelector(".tx").textContent = n ? `Up next ${n}` : "Up next";
@@ -235,7 +235,7 @@ function qRender() {
   const ov = $("#ov"), j = Q && Q.join;
   if ((on || n) && Q.settings.overlay && $("#queue").hidden) {
     ov.hidden = false;
-    ov.innerHTML = `<div class="t"><span class="k">${n ? "UP NEXT" : "SING NEXT"}</span>${n ? Q.queue.slice(0, 3).map((e, i) => i ? `<span>${esc(e.who)} — ${esc(e.title)}</span>` : `<b>${esc(e.who)} — ${esc(e.title)}</b>`).join("") : "<b>Scan to add your song</b>"}${j ? `<span class="j">${esc(j.short)}</span>` : ""}</div>${on && j && j.network ? `<div class="qr">${j.qr_svg}</div>` : ""}`;
+    ov.innerHTML = `<div class="t"><span class="k">${n ? "UP NEXT" : "SING NEXT"}</span>${n ? Q.queue.slice(0, 3).map((e, i) => (e.av ? `<span class="ovr">${Avatars.el("av/", e.av, i ? 20 : 28).outerHTML}` : "<span class=\"ovr\">") + (i ? `<span>${esc(e.who)} — ${esc(e.title)}</span>` : `<b>${esc(e.who)} — ${esc(e.title)}</b>`) + "</span>").join("") : "<b>Scan to add your song</b>"}${j ? `<span class="j">${esc(j.short)}</span>` : ""}</div>${on && j && j.network ? `<div class="qr">${j.qr_svg}</div>` : ""}`;
   } else ov.hidden = true;
   if (!$("#queue").hidden) qPanel();
 }
@@ -245,7 +245,7 @@ function qPanel() {
   if (qErr && !Q) { box.innerHTML = `<div class="note">${esc(qErr)}</div>${qNeedOk ? `<button id="qOk" class="it">Approve…<span class="r">›</span></button>` : ""}`;
     const ok = $("#qOk"); if (ok) ok.onclick = () => approveFor("guests"); return; }
   if (!Q) { box.innerHTML = `<div class="note">Loading…</div>`; return; }
-  const row = (e, label, cls, i) => `<div class="qe ${cls}"><span class="p">${label}</span><span class="w"><b>${esc(e.title)}</b><small>${esc(e.who)}${e.artist ? " · " + esc(e.artist) : ""}</small></span>
+  const row = (e, label, cls, i) => `<div class="qe ${cls}"><span class="p">${label}</span>${e.av ? Avatars.el("av/", e.av, 30, e.who).outerHTML : `<span class="noav"></span>`}<span class="w"><b>${esc(e.title)}</b><small>${esc(e.who)}${e.artist ? " · " + esc(e.artist) : ""}</small></span>
     ${cls === "now" ? "" : `<span class="x"><button data-q="up" data-id="${esc(e.id)}" aria-label="Move ${esc(e.title)} up"${i === 0 ? " disabled" : ""}>↑</button><button data-q="down" data-id="${esc(e.id)}" aria-label="Move ${esc(e.title)} down"${i === Q.queue.length - 1 ? " disabled" : ""}>↓</button><button data-q="more" data-id="${esc(e.id)}" aria-label="More for ${esc(e.title)}">⋯</button></span>`}</div>`;
   const list = () => `${Q.now ? row(Q.now, "Now singing", "now", -1) : ""}
     ${Q.queue.map((e, i) => row(e, i === 0 ? "Up next" : ordn(i + 1), i === 0 ? "next" : "", i)).join("") || `<div class="note">Nothing queued yet. ${on ? "Guests scan the code; you" : "You"} can add songs here, or from ⋯ on any song in the list.</div>`}
@@ -303,7 +303,7 @@ function qSettings() {
         return ark.party.act("settings", { cheer_off: [...off] }).then(d => { Q.settings = d.settings; reopen(); qSettings(); }).catch(er => ark.toast(er.message));
       }
       const k = b.dataset.s;
-      if (k === "end") { closePop(); return ark.party.act("guests-end").then(qNow).catch(er => ark.toast(er.message)); }
+      if (k === "end") { closePop(); return ark.party.act("guests-end").then(ok => { qNow(); if (ok !== false && typeof openBoard === "function") openBoard("end"); }).catch(er => ark.toast(er.message)); }
       if (k) ark.party.act("settings", { [k]: k === "cheers" ? s.cheers === false : !s[k] }).then(d => { Q.settings = d.settings; reopen(); qSettings(); qRender(); }).catch(er => ark.toast(er.message));
     });
 }

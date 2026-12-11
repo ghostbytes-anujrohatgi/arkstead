@@ -97,7 +97,14 @@ function duetDraw() {
   el.hidden = false;
   const share = a / (a + b);
   el.style.setProperty("--a", two[0].color); el.style.setProperty("--b", two[1].color);
-  el.innerHTML = `<span class="n" style="color:${two[0].color}">${esc(two[0].name)}</span><span class="bar" role="meter" aria-label="Duet: ${esc(two[0].name)} ${Math.round(share * 100)}%, ${esc(two[1].name)} ${100 - Math.round(share * 100)}%"><u style="width:${(share * 100).toFixed(1)}%"></u><i style="left:${(share * 100).toFixed(1)}%"></i></span><span class="n" style="color:${two[1].color}">${esc(two[1].name)}</span>`;
+  const key = two.map(g => g.name + JSON.stringify(g.avatar)).join("|");
+  if (el.dataset.k !== key) {               // the characters are made once, so they keep moving
+    el.dataset.k = key; el.textContent = "";
+    el.append(Avatars.el(CROWD_AV, two[0].avatar, 30), document.createElement("span"), Avatars.el(CROWD_AV, two[1].avatar, 30));
+  }
+  el.children[1].className = "duo"; el.children[1].innerHTML = `<span class="n" style="color:${two[0].color}">${esc(two[0].name)}</span><span class="bar" role="meter" aria-label="Duet: ${esc(two[0].name)} ${Math.round(share * 100)}%, ${esc(two[1].name)} ${100 - Math.round(share * 100)}%"><u style="width:${(share * 100).toFixed(1)}%"></u><i style="left:${(share * 100).toFixed(1)}%"></i></span><span class="n" style="color:${two[1].color}">${esc(two[1].name)}</span>`;
+  el.classList.toggle("lead", Math.abs(share - .5) > .02);
+  const lead = share >= .5 ? 0 : 2; [0, 2].forEach(i => el.children[i].classList.toggle("ahead", i === lead && Math.abs(share - .5) > .02));
 }
 setInterval(duetDraw, 250);
 
@@ -156,5 +163,6 @@ function showCheer(c) {
 // what the TV page needs to show the same: the characters, stars, the meter and recent cheers
 function crowdLive() {
   decay();
-  return { meter: Math.round(meter * 100) / 100, cheers: crowdRecent.filter(c => Date.now() - c.at < 20000), duet: !practice && S.score && singers.length === 2 };
+  return { meter: Math.round(meter * 100) / 100, cheers: crowdRecent.filter(c => Date.now() - c.at < 20000), duet: !practice && S.score && singers.length === 2,
+           board: typeof boardNow !== "undefined" ? boardNow : null };
 }

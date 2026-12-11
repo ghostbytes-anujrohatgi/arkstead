@@ -42,6 +42,14 @@
     panda: { head: [600, 85, 260, 4], ear: [790, 90, 200, 20], eyes: [575, 355, 430, 0], neck: [560, 620, 480, 0] },
     husky: { head: [486, 110, 250, 0], ear: [700, 150, 190, 18], eyes: [494, 330, 400, 0], neck: [510, 560, 470, 0] },
   };
+  // Parts that move inside a character's own picture (measured from its SVG, in the 1024 box). What's worn on
+  // those spots goes in a layer that moves the same way, so a hat stays on a tilting head.
+  const MOTION = {
+    cat: [{ slots: ["head", "eyes", "ear"], anim: "arkAvTilt5 1.6s ease-in-out infinite", o: [513, 569] }],
+    husky: [{ slots: ["ear"], anim: "arkAvTilt5 2.5s ease-in-out infinite", o: [494, 277] }],
+    bunny: [{ slots: ["ear"], anim: "arkAvFlop 1.8s ease-in-out .3s infinite reverse", o: [676, 319] }],
+    octopus: [{ slots: ["head", "ear"], anim: "arkAvRiseHd 2s ease-in-out infinite" }, { slots: ["eyes"], anim: "arkAvRiseFc 2s ease-in-out infinite" }],
+  };
   const HUES = [0, 40, 90, 150, 210, 300];
   const MAX_WEAR = 3;
   const byId = Object.fromEntries(CHARS.map(c => [c.id, c]));
@@ -76,6 +84,7 @@
 .ark-av-b{position:absolute;inset:0;transform-origin:50% 100%}
 .ark-av img{position:absolute;display:block;max-width:none;pointer-events:none;user-select:none;-webkit-user-drag:none}
 .ark-av .ch{left:0;top:0;width:100%;height:100%}
+.ark-av-m{position:absolute;inset:0}
 .ark-av-b.bob{animation:arkAvBob 2.2s ease-in-out infinite}.ark-av-b.hop{animation:arkAvHop 1.1s cubic-bezier(.3,0,.4,1) infinite}.ark-av-b.sway{animation:arkAvSway 2s ease-in-out infinite}
 .ark-av.dance .ark-av-b{animation:arkAvDance .5s ease-in-out 6}.ark-av.cheer .ark-av-b{animation:arkAvCheer .45s cubic-bezier(.3,0,.4,1) 4}
 .ark-av.still .ark-av-b{animation:none}
@@ -84,7 +93,11 @@
 @keyframes arkAvSway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
 @keyframes arkAvDance{0%,100%{transform:rotate(-12deg) translateY(0)}25%{transform:rotate(10deg) translateY(-14%) scaleX(-1)}50%{transform:rotate(12deg) translateY(0) scaleX(-1)}75%{transform:rotate(-10deg) translateY(-14%)}}
 @keyframes arkAvCheer{0%,100%{transform:translateY(0) scale(1)}15%{transform:translateY(0) scale(1.08,.9)}50%{transform:translateY(-22%) scale(.96,1.06)}}
-@media (prefers-reduced-motion:reduce){.ark-av-b,.ark-av.dance .ark-av-b,.ark-av.cheer .ark-av-b{animation:none!important}}`;
+@keyframes arkAvTilt5{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes arkAvFlop{0%,100%{transform:rotate(0)}50%{transform:rotate(-12deg)}}
+@keyframes arkAvRiseHd{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5%)}}
+@keyframes arkAvRiseFc{0%,100%{transform:translateY(0)}50%{transform:translateY(-.43%)}}
+@media (prefers-reduced-motion:reduce){.ark-av-m,.ark-av-b,.ark-av.dance .ark-av-b,.ark-av.cheer .ark-av-b{animation:none!important}}`;
     document.head.appendChild(s);
   }
   const pc = v => (v / 10.24).toFixed(2) + "%";
@@ -103,11 +116,13 @@
     const ax = bx + bw / 2, ay = A.anchor === "bottom" ? by + bh : A.anchor === "top" ? by : by + bh / 2;
     const left = x - ax * k, top = y - ay * k, size = 1024 * k;
     const im = document.createElement("img");
-    im.src = url(base, "acc-" + a); im.alt = ""; im.draggable = false;
+    im.src = url(base, "acc-" + a); im.alt = ""; im.draggable = false; retry(im);
     Object.assign(im.style, { left: pc(left), top: pc(top), width: pc(size), height: pc(size) });
     if (r) { im.style.transformOrigin = `${((x - left) / size * 100).toFixed(2)}% ${((y - top) / size * 100).toFixed(2)}%`; im.style.transform = `rotate(${r}deg)`; }
     return im;
   }
+  // a picture that didn't arrive (a phone on busy Wi-Fi) is asked for once more
+  function retry(im) { im.addEventListener("error", function again() { im.removeEventListener("error", again); if (/^data:/.test(im.src)) return; const u = im.src; setTimeout(() => { im.src = u + (u.includes("?") ? "&" : "?") + "r=1"; }, 400); }); }
   function el(base, av, px, label) {
     style();
     av = clean(av);
@@ -116,10 +131,21 @@
     if (label) { box.setAttribute("role", "img"); box.setAttribute("aria-label", label); } else box.setAttribute("aria-hidden", "true");
     const b = document.createElement("span"); b.className = "ark-av-b " + byId[av.c].move;
     av.acc.filter(a => ACC[a].behind).forEach(a => b.appendChild(wear(base, av.c, a)));
-    const ch = document.createElement("img"); ch.className = "ch"; ch.alt = ""; ch.draggable = false; ch.src = url(base, av.c);
+    const ch = document.createElement("img"); ch.className = "ch"; ch.alt = ""; ch.draggable = false; ch.src = url(base, av.c); retry(ch);
     if (av.hue) ch.style.filter = `hue-rotate(${av.hue}deg)`;
     b.appendChild(ch);
-    av.acc.filter(a => !ACC[a].behind).forEach(a => b.appendChild(wear(base, av.c, a)));
+    const layers = (MOTION[av.c] || []).map(m => {
+      const l = document.createElement("span"); l.className = "ark-av-m"; l.style.animation = m.anim;
+      if (m.o) l.style.transformOrigin = `${pc(m.o[0])} ${pc(m.o[1])}`;
+      return { m, l };
+    });
+    av.acc.filter(a => !ACC[a].behind).forEach(a => {
+      const hit = layers.find(x => x.m.slots.includes(ACC[a].slot));
+      (hit ? hit.l : b).appendChild(wear(base, av.c, a));
+    });
+    layers.forEach(x => { if (x.l.childNodes.length) b.appendChild(x.l); });
+    // the picture's own motion starts when it has loaded: start the layers again then, so they move in step
+    if (layers.length) ch.addEventListener("load", () => layers.forEach(x => { x.l.style.animation = "none"; void x.l.offsetWidth; x.l.style.animation = x.m.anim; }), { once: true });
     box.appendChild(b);
     return box;
   }

@@ -28,12 +28,30 @@ Cheers, hits, streaks and three-star lines fill it, and it slowly empties. When 
 cheers, there's confetti, and it drops back to a third.
 
 ## Duet battle bar
-With exactly two singers scoring (not in practice), a tug-of-war bar shows each singer's share of the points.
+With exactly two singers scoring (not in practice), a tug-of-war bar shows each singer's share of the points,
+with each singer's character at their end; whoever is ahead is drawn a little bigger.
 
 ## Line stars
 When a lyric line ends, each singer gets 0–3 stars for the notes they hit in it (85 % = ★★★, 60 % = ★★,
 30 % = ★). Lines with fewer than two notes aren't judged. The total is on the card, on the TV, in the results
 and in the saved run.
 
-## Not yet
-The end-of-night leaderboard and the "You're on!" call wait for the owner's review.
+## Characters wear their things everywhere
+Worn things move with the part they sit on: the cat's hat and glasses tilt with its head, the husky's and
+bunny's ear clips follow the ears, the octopus's hat bobs with its head. Characters show on the singer cards,
+the picker, results, cheers, the TV chips, the duet bar, the queue (host, phones, the TV's Up next), the
+leaderboard and "You're on!". A song the host queued has no character; its row keeps the same spacing.
+
+## End-of-night leaderboard
+⋯ › Tonight's leaderboard, and by itself when the host ends karaoke for guests. Tonight is every scored run
+(practice doesn't count) from the last day, back to the first break of three hours or more. Points add up per
+singer. Badges are for fun moments, not just top scores, and everyone who sang gets at least one: longest
+streak, most in tune, most line stars, most songs, first song of the night, or a grade on their best song. The
+winner's character wears the crown when their head is free. While it's open, the TV shows it too.
+
+## "You're on!" and After your song
+When a guest's song starts, their phone shows their character, "You're on!", the song, and buzzes once (phones
+that allow it). It shows once per song, even if the page reloads. "Cheer them on" is hidden during your own
+song. When the song ends, the host page sends that guest their points, grade and one badge ("Best score so far
+tonight", "Longest streak so far tonight", …), which their phone shows as "After your song". It's kept in memory
+only, for 30 minutes, and is gone when karaoke for guests ends.
