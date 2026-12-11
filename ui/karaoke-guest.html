@@ -81,31 +81,30 @@ dialog p{margin:0 0 12px;color:var(--dim);font-size:14px}
 </style>
 </head>
 <body>
-<div class="top"><span id="myAv"></span><div class="t"><h1>Karaoke tonight</h1><small id="sub">Guest pass · ends when the host ends karaoke</small></div><button id="nameBtn" hidden aria-label="Change your name"></button></div>
+<div class="top"><span id="myAv"></span><div class="t"><h1>Karaoke tonight</h1><small id="sub">🎟️ Guest</small></div><button id="nameBtn" hidden aria-label="Change your name"></button></div>
 <main class="wrap" id="main">
   <div class="me off" id="me" aria-live="polite"><b>Loading…</b></div>
   <div class="after" id="after" hidden></div>
   <section class="cheer" id="cheer" hidden aria-label="Cheer the singers on">
-    <div class="hd"><b>Cheer them on</b><small id="cheerNow"></small></div>
+    <div class="hd"><b>Cheer</b><small id="cheerNow"></small></div>
     <div class="cg" id="cheerBtns"></div>
     <div class="says" id="says" hidden></div>
     <div class="wait" id="cheerWait" aria-live="polite"></div>
   </section>
   <div id="singBits">
-  <input type="search" id="q" placeholder="Song, artist or words from it" aria-label="Search karaoke songs" autocomplete="off" enterkeyhint="search">
+  <input type="search" id="q" placeholder="Find a song" aria-label="Search karaoke songs" autocomplete="off" enterkeyhint="search">
   <div class="res" id="res"></div>
   <div class="note" id="limitNote"></div>
   </div>
-  <h2>Queue · updates by itself</h2>
+  <h2>Queue</h2>
   <div class="q" id="queue"></div>
 </main>
 <dialog id="nameDlg">
   <form method="dialog" id="nameForm">
     <h3>What's your name?</h3>
-    <p>It shows next to your songs and your cheers, on the queue and the TV. This phone remembers it.</p>
     <input type="text" id="nameIn" maxlength="30" autocomplete="nickname" required aria-label="Your name">
     <div class="lab">I'm here to</div>
-    <div class="mode" role="radiogroup" aria-label="I'm here to"><button type="button" data-mode="sing">Sing and cheer</button><button type="button" data-mode="cheer">Just cheer</button></div>
+    <div class="mode" role="radiogroup" aria-label="I'm here to"><button type="button" data-mode="sing">🎤 Sing</button><button type="button" data-mode="cheer">👏 Cheer</button></div>
     <div class="lab">Your character</div><div class="avs" id="avPick"></div><div class="hues" id="huePick"></div>
     <div class="row"><button type="submit" class="primary">Save</button></div>
   </form>
@@ -121,7 +120,7 @@ let cheerOnly = localStorage.getItem("arkKaraokeMode") === "cheer", myAv = null,
 try { myAv = JSON.parse(localStorage.getItem("arkKaraokeAv") || "null"); } catch (e) {}
 if (window.Avatars) myAv = Avatars.clean(myAv, Avatars.CHARS[Math.floor(Math.random() * Avatars.CHARS.length)].id);
 const AVB = "/k/av/", ICON = { dance: "💃", say: "💬", confetti: "🎉", hearts: "❤️", spotlight: "🔦", clap: "👏" };
-const WORD = { dance: "Make them dance", say: "Say something", confetti: "Confetti", hearts: "Hearts", spotlight: "Spotlight", clap: "Clap" };
+const WORD = { dance: "Dance", say: "Shout", confetti: "Confetti", hearts: "Hearts", spotlight: "Spotlight", clap: "Clap" };
 const ord = n => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
 const mins = m => m <= 1 ? "about a minute" : `about ${m} min`;
 function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 3200); }
@@ -134,7 +133,7 @@ async function api(path, body) {
 }
 function endedNow() {
   ended = true;
-  $("#main").innerHTML = `<div class="ended"><h2 style="font-size:18px;color:#fff">Karaoke has ended</h2><p>Thanks for singing! The host has ended karaoke for guests.</p></div>`;
+  $("#main").innerHTML = `<div class="ended"><h2 style="font-size:18px;color:#fff">Karaoke has ended</h2><p>Thanks for singing!</p></div>`;
   $("#nameBtn").hidden = true;
 }
 function el(tag, attrs, ...kids) { const e = document.createElement(tag); Object.assign(e, attrs || {}); kids.forEach(k => k != null && e.append(k)); return e; }
@@ -151,22 +150,21 @@ function render() {
   const mine = q.filter(e => e.mine), box = $("#me");
   box.className = "me" + (mine.length || (V.now && V.now.mine) ? "" : " off");
   box.textContent = "";
-  if (V.now && V.now.mine) { box.append(el("b", { textContent: "You're singing now!" }), el("span", { textContent: `${V.now.title}. Have fun.` })); youreOn(V.now); }
+  if (V.now && V.now.mine) { box.append(el("b", { textContent: "You're singing now!" }), el("span", { textContent: V.now.title })); youreOn(V.now); }
   else if (cheerOnly && !mine.length) {
     box.className = "me";
-    box.append(el("b", { textContent: V.now ? `${V.now.who} is singing “${V.now.title}”` : "You're here to cheer" }),
-      el("span", { textContent: V.now ? "Cheer them on below." : "When someone sings, cheer them on below. " }),
-      el("button", { className: "tosing", textContent: "I want to sing too", onclick: () => setMode(false) }));
+    box.append(el("b", { textContent: V.now ? `🎤 ${V.now.who}` : "👏 Cheering" }),
+      el("span", { textContent: V.now ? V.now.title : "" }),
+      el("button", { className: "tosing", textContent: "Sing too", onclick: () => setMode(false) }));
   }
   else if (mine.length) {
     const f = mine[0];
     box.append(el("b", { textContent: f.pos === 1 ? "You're up next" : `You're ${ord(f.pos)}` }),
-      el("span", { textContent: `${f.title} · in ${mins(f.wait_min)}.` + (mine[1] ? ` Your other song is ${ord(mine[1].pos)}, ${mins(mine[1].wait_min)}.` : "") }));
-  } else box.append(el("b", { textContent: V.settings.locked ? "The queue is locked for now" : "Pick a song to sing" }),
-    el("span", { textContent: V.settings.locked ? "The host will open it again soon." : `Search below and tap Queue it. ${q.length ? `${q.length} song${q.length === 1 ? "" : "s"} waiting.` : "Nobody's waiting: you'd be next."}` }));
+      el("span", { textContent: `${f.title} · ⏱ ${mins(f.wait_min)}` + (mine[1] ? ` · then ${ord(mine[1].pos)}` : "") }));
+  } else box.append(el("b", { textContent: V.settings.locked ? "🔒 Queue locked" : "Pick a song" }),
+    el("span", { textContent: V.settings.locked ? "" : q.length ? `🎵 ${q.length} waiting` : "You'd be next" }));
   drawAfter(me.last, V.now && V.now.mine);
-  $("#limitNote").textContent = V.settings.locked ? "The host has locked the queue: no new songs for now."
-    : `You can have ${me.limit} song${me.limit === 1 ? "" : "s"} waiting at a time.` + (me.waiting >= me.limit ? ` You have ${me.waiting}, so Queue it comes back when one is sung.` : "");
+  $("#limitNote").textContent = V.settings.locked ? "" : `🎵 ${me.waiting} of ${me.limit}` + (me.waiting >= me.limit ? " · full" : "");
   document.querySelectorAll("#res [data-path]").forEach(b => b.disabled = !me.can_add);
   // the queue
   const list = $("#queue"); list.textContent = "";
@@ -197,7 +195,7 @@ async function act(action, body) {
 }
 function confirmRemove(e) {
   const dl = el("dialog", {});
-  const f = el("form", { method: "dialog" }, el("h3", { textContent: `Take “${e.title}” off?` }), el("p", { textContent: "You lose its place in the queue." }));
+  const f = el("form", { method: "dialog" }, el("h3", { textContent: `Take “${e.title}” off?` }), el("p", { textContent: "It loses its place." }));
   const row = el("div", { className: "row" }, el("button", { value: "no", textContent: "Keep it" }), el("button", { value: "yes", className: "primary", textContent: "Take it off" }));
   f.append(row); dl.append(f); document.body.append(dl);
   dl.addEventListener("close", () => { if (dl.returnValue === "yes") act("remove", { id: e.id }); dl.remove(); });
@@ -220,7 +218,7 @@ async function search() {
   let r; try { r = await api("/api/party/guest?search=1&q=" + encodeURIComponent(q)); } catch (e) { return; }
   if (seq !== searchSeq) return;
   const box = $("#res"); box.textContent = "";
-  if (!r.songs.length) { box.append(el("div", { className: "note", textContent: q ? "No song with timed lyrics matches that." : "No songs to sing yet." })); return; }
+  if (!r.songs.length) { box.append(el("div", { className: "note", textContent: q ? "No match" : "No songs yet" })); return; }
   const queued = new Set((V && V.queue || []).filter(e => e.mine).map(e => e.title + "|" + e.artist));
   r.songs.slice(0, q ? 30 : 8).forEach(s => {
     const b = el("button", { textContent: queued.has(s.title + "|" + s.artist) ? "Queued ✓" : "Queue it", disabled: !(V && V.me && V.me.can_add) });
@@ -246,7 +244,7 @@ function youreOn(now) {
   const o = $("#on"); o.textContent = "";
   if (window.Avatars) { const a = Avatars.el(AVB, myAv, 120, "Your character"); o.append(a); setTimeout(() => Avatars.act(a, "cheer"), 300); }
   o.append(el("h2", { textContent: "You're on!" }), el("div", { className: "s", textContent: now.title + (now.artist ? " · " + now.artist : "") }),
-    el("div", { className: "h", textContent: "Grab the mic: your words are on the big screen." }),
+    el("div", { className: "h", textContent: "🎤 Grab the mic" }),
     el("button", { textContent: "Let's go", onclick: () => { o.hidden = true; } }));
   for (let i = 0; i < 14; i++) { const sp = el("i"); const a = i / 14 * Math.PI * 2; sp.style.left = "50%"; sp.style.top = "34%";
     sp.style.setProperty("--x", Math.cos(a) * 150 + "px"); sp.style.setProperty("--y", Math.sin(a) * 150 + "px"); sp.style.animationDelay = (i % 4) * 0.25 + "s"; o.append(sp); }
@@ -292,7 +290,7 @@ function toggleSays() { $("#says").hidden = !$("#says").hidden; }
 function coolDown() {
   const left = Math.max(0, cheerAt - Date.now()), w = $("#cheerWait");
   document.querySelectorAll("#cheer button").forEach(b => b.disabled = left > 0);
-  w.textContent = left > 0 ? `Next cheer in ${Math.ceil(left / 1000)} s` : "Your cheers show on the big screen and fill the crowd meter.";
+  w.textContent = left > 0 ? `⏱ ${Math.ceil(left / 1000)} s` : "";
   clearTimeout(cheerT); if (left > 0) cheerT = setTimeout(coolDown, Math.min(1000, left));
 }
 async function cheer(kind, say) {

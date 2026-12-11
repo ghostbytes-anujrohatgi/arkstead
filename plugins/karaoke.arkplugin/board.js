@@ -61,14 +61,14 @@ async function openBoard(why) {
   boardNow = { songs: new Set(runs.map(r => r.title + "|" + r.when.slice(0, 16))).size, head: `${win.name} takes the crown 👑`,
                rows: b.people.slice(0, 8).map((p, i) => ({ rank: i + 1, name: p.name, color: p.color, pts: p.pts, sang: p.songs, badges: p.badges, avatar: i ? p.avatar : crownOn(p.avatar) })) };
   const box = $("#board");
-  box.innerHTML = `<div class="top"><div class="tt"><span class="kick">TONIGHT'S LEADERBOARD · ${boardNow.songs} SONG${boardNow.songs === 1 ? "" : "S"} SUNG</span>
+  box.innerHTML = `<div class="top"><div class="tt"><span class="kick">TONIGHT · 🎵 ${boardNow.songs}</span>
       <h1>${esc(boardNow.head)}</h1></div><button data-b="close">Close</button></div>
     ${boardNow.rows.map((r, i) => `<div class="lr${i ? "" : " win"}" style="--c:${r.color};--d:${i * 90}ms">
       <b class="rk">${r.rank}</b><span class="avs" data-i="${i}"></span>
       <div class="who"><b>${esc(r.name)}</b><div class="bd">${r.badges.map(x => `<span>🏅 ${esc(x)}</span>`).join("")}</div></div>
       <b class="pt">${r.pts ? r.pts.toLocaleString() : `<small>${r.sang} song${r.sang === 1 ? "" : "s"}</small>`}</b></div>`).join("")}
-    ${b.people.length > 8 ? `<div class="note">…and ${b.people.length - 8} more who sang.</div>` : ""}
-    <div class="note">Badges are for fun moments, not just top scores: everyone who sang gets at least one. ${why === "end" ? "Karaoke for guests has ended; " : ""}Showing on the TV while this is open.</div>`;
+    ${b.people.length > 8 ? `<div class="note">+${b.people.length - 8} more</div>` : ""}
+    <div class="note tiprow">📺 On the TV too ${tip("Badges are for fun moments, not just top scores: everyone who sang gets at least one.", "About badges")}</div>`;
   box.querySelectorAll(".avs").forEach(sp => { const r = boardNow.rows[+sp.dataset.i]; sp.replaceWith(Avatars.el("av/", r.avatar, sp.dataset.i === "0" ? 64 : 48, r.name)); });
   box.hidden = false;
   const first = box.querySelector(".lr.win .ark-av"); if (first) setTimeout(() => Avatars.act(first, "cheer"), 500);

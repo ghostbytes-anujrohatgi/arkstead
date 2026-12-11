@@ -74,6 +74,7 @@
   #who .go { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
   button.big { font-size: 17px; padding: 12px 24px; min-height: 52px; border-radius: 14px; font-weight: 700; }
   #who .small { margin: 0; color: var(--dim); font-size: 14px; max-width: 460px; }
+  .who-g { min-height: 140px; } .who-g b { font-size: 17px; } .who-g small { font-size: 13px; }
   body.who-on #hwBox { display: none; }
   /* themes */
   body[data-theme="neon"] .sg { background: rgba(20,6,40,.72); border-radius: 14px; border-width: 1.5px; }
@@ -265,6 +266,19 @@
                  border-radius: 18px 18px 0 0; border-bottom: 0; box-shadow: 0 0 0 100vmax rgba(0,0,0,.55), 0 -10px 40px rgba(0,0,0,.5); }
   }
   @media (max-width: 440px) { #crowd { display: none !important; } }     /* a small phone: every button fits; the crowd meter is on the TV */
+  /* "?": a short explanation that opens in place */
+  button.qm { width: 22px; height: 22px; min-height: 22px; min-width: 22px; padding: 0; border-radius: 50%; justify-content: center; font-size: 12px; font-weight: 800;
+              color: var(--dim); background: rgba(255,255,255,.08); border: 1px solid var(--line); vertical-align: middle; margin-left: 4px; flex: none; }
+  button.qm[aria-expanded="true"] { color: var(--bg); background: var(--hi); border-color: var(--hi); }
+  .tiprow { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .tvit.tiprow { flex-wrap: nowrap; } .tvit.tiprow .tvw { flex: 1; text-align: left; align-items: flex-start; }
+  .tipx { margin: 2px 8px 8px; padding: 8px 10px; border-radius: 10px; font-size: 13px; line-height: 1.4; color: var(--lo); background: rgba(255,255,255,.06); border: 1px solid var(--line); }
+  /* Look: big tiles, a picture and one word */
+  .bgt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 6px 6px; }
+  .bgt button { flex-direction: column; gap: 2px; min-height: 64px; justify-content: center; font-size: 13px; }
+  .bgt button .e { font-size: 22px; line-height: 1; } .bgt button small { font-size: 10.5px; color: var(--dim); }
+  #pop .seg.two { padding-top: 4px; } #pop .seg.two button { min-height: 48px; }
+  .thm button { min-height: 48px; font-size: 14px; }
   /* End song */
   #bEnd svg rect { fill: currentColor; stroke: none; }
   #bEnd { color: #ffb3b3; }
@@ -409,7 +423,7 @@
     <div id="track" hidden></div>
     <div id="gap" hidden><span class="brk">♪</span><div class="dots" id="gapDots"></div></div>
     <div id="card" hidden><div class="cv" hidden role="img" aria-label="Album cover"></div><div class="t"></div><div class="a"></div><div class="dots" id="cardDots"></div></div>
-    <div id="msg" hidden><div class="big"></div><div class="small"></div><div style="display:flex;gap:8px"><button id="msgFind" hidden>Find lyrics…</button><button id="msgQueue" hidden>Sing what's up next</button><button id="msgPick">Choose a song with lyrics</button></div></div>
+    <div id="msg" hidden><div class="big"></div><div class="small"></div><div style="display:flex;gap:8px"><button id="msgFind" hidden>Find lyrics</button><button id="msgQueue" hidden>Sing next</button><button id="msgPick" class="primary">Choose a song</button></div></div>
     <div id="plain" hidden></div>
     <div id="who" hidden></div>
   </div>
