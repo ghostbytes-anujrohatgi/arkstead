@@ -13,7 +13,7 @@ const KIND = { airplay: "AirPlay", cast: "Google Cast", dlna: "DLNA" };
 let tvDrawn = 0, tvPressOn = -1;
 let tvSt = { on: false }, tvList = null, tvNotes = [], tvLooking = false, tvErr = "", tvNeedOk = false;
 let tvSetup = "", tvCanSetup = false, tvHelp = null, tvHelpT = 0, tvPhone = null, tvQR = false;
-let tvHere = !!window.WebKitPlaybackTargetAvailabilityEvent;      // Safari (iPhone, iPad, Mac): its own AirPlay picker can reach Apple TVs
+let tvHere = ark.tv.canAirPlay;      // Safari (iPhone, iPad, Mac): its own AirPlay picker can reach Apple TVs
 let Q = null, qRev = null, qPoll = false, qErr = "", qNeedOk = false;
 // When something needs a permission that isn't approved yet, Arkstead offers to approve it right here (only the owner can).
 const PERM_WORDS = { tv: "show songs on a TV", guests: "let guests queue songs from their phones", mic: "listen to microphones", "files:own": "keep its own files" };
@@ -31,15 +31,20 @@ ark.onApproved(() => {                    // approved here or in Settings: whate
 
 // ---------------------------------------------------------------- Show on TV
 async function tvLook(fresh) {
-  tvLooking = true; tvErr = ""; tvNeedOk = false; if (popFor === $("#bTV")) { reopen(); tvMenu(); }
+  tvLooking = true; tvErr = ""; tvNeedOk = false; tvScanShow();
   try {
     const r = await ark.tv.screens(fresh);
     tvList = r.screens || []; tvNotes = r.notes || []; tvSetup = r.setup || ""; tvCanSetup = !!r.can_setup; tvPhone = r.phone_link || null;
-    if (r.here_airplay != null) tvHere = !!r.here_airplay;
     if (tvSetup && tvCanSetup) helpWatch();
   } catch (e) { tvErr = permMsg(e, "tv"); tvNeedOk = ark.needsApproval(e); }
   tvLooking = false;
-  if (popFor === $("#bTV")) { reopen(); tvMenu(); }
+  if (tvErr) { if (popFor === $("#bTV") && !tvQR) { reopen(); tvMenu(); } } else tvScanShow();
+}
+function tvScanShow() {          // the scan's rows only: the AirPlay row above them stays put under the finger
+  const box = document.querySelector("#pop #tvScan");
+  if (!box || popFor !== $("#bTV") || tvQR) return;
+  box.innerHTML = tvScanHtml(); tvDrawn++;
+  const sm = document.querySelector('#pop [data-tk="phone"] small'); if (sm && tvHere) sm.textContent = tvAirSub();
 }
 // The AirPlay & Cast parts: the owner sets them up from here with one button; it runs in the background
 async function helpWatch() {
@@ -62,7 +67,7 @@ function tvPhoneMenu(name) {
   const l = tvPhone;
   reopen();
   openPop($("#bTV"), `<div class="lab tvhd"><span>Send to ${esc(name || "your Apple TV")} from your iPhone</span><span></span></div>
-    ${l ? `<div class="tvqr">${l.network ? `<div class="qr">${l.qr_svg}</div>` : ""}<div class="note">Scan this with the iPhone or iPad camera (or open it in Safari)${l.network ? "" : " once network access is on"}:<br><b class="url">${esc(l.short)}</b><br>Sign in, open Show on TV there and pick ${esc(name || "your Apple TV")}. That phone becomes the remote.</div></div>
+    ${l ? `<div class="tvqr">${l.network ? `<div class="qr">${l.qr_svg}</div>` : ""}<div class="note">Scan this with the iPhone or iPad camera (or open it in Safari)${l.network ? "" : " once network access is on"}:<br><b class="url">${esc(l.short)}</b><br>Sign in, open Show on TV there, tap AirPlay to a TV and pick ${esc(name || "your Apple TV")}. That phone becomes the remote.</div></div>
       ${l.network ? "" : `<div class="note hi">Phones reach this Mac over your home network: turn on network access in Arkstead's Settings › Network first.</div>`}`
       : `<div class="note">Getting the link…</div>`}
     <div class="note">Why: Apple TVs only take Karaoke's video from Safari's AirPlay picker, on an iPhone, iPad or Mac. This browser doesn't have it.</div>
@@ -71,52 +76,88 @@ function tvPhoneMenu(name) {
       if (b.dataset.tdo === "back") { tvQR = false; reopen(); tvMenu(); }
     });
 }
+// Safari (iPhone, iPad, Mac) can AirPlay the video itself: one row, "AirPlay to a TV", opens Apple's AirPlay list on the
+// first tap. The video is prepared as soon as this list opens (and again when the song changes), so it's usually ready
+// before the TV is picked. Apple TVs aren't listed on their own there: they'd be picked twice.
+let tvPrep = null, tvPrepT = 0, tvArmed = false, tvLast = null, tvStageKey = "", tvStageAt = 0, tvSlowT = 0;
+const tvAppleNames = () => [...new Set((tvList || []).filter(g => g.kind === "airplay" && /apple ?tv/i.test(g.model || "")).map(g => g.name))];
+const tvMaking = s => !s ? "" : s.step === "pictures" ? `drawing the lyrics (${s.done} of ${s.total})` : s.step === "video" ? `making the first part of the video (${s.secs} of ${s.need} s)` : "";
+function tvAirSub() {
+  if (!song) return "Pick a song first, then AirPlay it";
+  const n = tvAppleNames(), who = n.length ? n.join(" or ") : "your Apple TV";
+  const p = tvPrep, s = p && p.stage;
+  const vid = !p ? "" : p.error ? " · the video had a problem: tap to try again" : s && /ready|done/.test(s.step) ? " · video ready" : tvMaking(s) ? ` · ${tvMaking(s)}` : "";
+  return `Opens Apple's AirPlay list: pick ${who} there${vid}`;
+}
+async function tvPrepare(poll) {           // make the video now, before the tap (nothing changes if a TV is on)
+  clearTimeout(tvPrepT);
+  if (!ark.tv.canAirPlay || tvSt.on || !song) return;
+  tvArmed = true;
+  try { const r = poll ? await ark.tv.state() : await ark.tv.prepare(); tvPrep = r && r.prepared || (r && r.on ? null : tvPrep); } catch (e) { tvPrep = null; }
+  const sm = document.querySelector('#pop [data-tk="phone"] small');
+  if (sm) sm.textContent = tvAirSub();
+  if (tvPrep && !(tvPrep.stage && /ready|done|error/.test(tvPrep.stage.step)) && popFor === $("#bTV")) tvPrepT = setTimeout(() => tvPrepare(true), 800);
+}
+ark.player.onTrack(() => { tvPrep = null; if (tvArmed && !tvSt.on) setTimeout(tvPrepare, 300); });
+function tvAir() {                         // straight from a tap: Apple's AirPlay list opens now, no waiting before it
+  const n = tvAppleNames(), name = n.length === 1 ? n[0] : "";
+  const p = ark.tv.airplay(name);
+  tvSt = Object.assign({}, tvSt.on ? tvSt : tvPrep || {}, { on: true, target: { kind: "phone", name: name || "AirPlay" }, airplay: ark.tv.airplayState() });
+  tvRender();
+  p.then(st => { if (st && st.on) { tvSt = st; tvRender(); } })
+   .catch(e => { tvSt = { on: false }; tvRender(); if (ark.needsApproval(e)) return approveFor("tv"); ark.toast(permMsg(e, "tv")); });
+}
+function tvScanHtml() {
+  const list = (tvList || []).filter(g => !(tvHere && g.kind === "airplay"));      // in Safari, Apple TVs are in Apple's own list
+  const cur = tvSt.on && tvSt.target || {};
+  return `${list.map(g => tvRow(cur, g.kind, g.id, g.name, g.kind === "airplay" ? `${/apple ?tv/i.test(g.model || "") ? "Apple TV" : "AirPlay screen"} · open on your iPhone to send here` : `${KIND[g.kind]} · video with lyrics`)).join("")}
+    ${tvLooking ? `<div class="note">Looking for ${tvHere ? "Google Cast and DLNA TVs" : "TVs"} on your network…</div>` : ""}
+    ${tvList && !list.length && !tvLooking && !tvNotes.length && tvSetup !== "missing" ? `<div class="note">${tvHere ? "No Google Cast or DLNA TVs found. For an Apple TV, use AirPlay to a TV above." : "No TVs found on your network. Check that the TV is on and on the same Wi-Fi."}</div>` : ""}
+    ${tvNotes.length && !tvLooking ? `<div class="note">${tvNotes.map(esc).join("<br>")}</div>` : ""}
+    ${tvLooking ? "" : tvSetupHtml()}`;
+}
+const tvRow = (cur, kind, id, name, sub, extra) => `<button class="it tvit${cur.kind === kind && (cur.id || kind) === (id || kind) ? " sel" : ""}" data-tk="${kind}" data-tid="${esc(id || "")}"${extra || ""}>
+      <span class="ic">${TVI[kind === "phone" && tvHere ? "airplay" : kind]}</span><span class="tvw"><b>${esc(name)}</b><small>${esc(sub)}</small></span><span class="r">${cur.kind === kind && (cur.id || kind) === (id || kind) ? "✓" : ""}</span></button>`;
 function tvMenu() {
   tvQR = false;
   const cur = tvSt.on && tvSt.target || {};
-  const row = (kind, id, name, sub, extra) => `<button class="it tvit${cur.kind === kind && (cur.id || kind) === (id || kind) ? " sel" : ""}" data-tk="${kind}" data-tid="${esc(id || "")}"${extra || ""}>
-      <span class="ic">${TVI[kind]}</span><span class="tvw"><b>${esc(name)}</b><small>${esc(sub)}</small></span><span class="r">${cur.kind === kind && (cur.id || kind) === (id || kind) ? "✓" : ""}</span></button>`;
-  const list = tvList || [];
-  openPop($("#bTV"), `<div class="lab tvhd"><span>Show on TV</span><span>${tvLooking ? "Looking on your network…" : ""}</span></div>
+  openPop($("#bTV"), `<div class="lab tvhd"><span>Show on TV</span><span></span></div>
     ${tvErr ? `<div class="note">${esc(tvErr)}</div>${tvNeedOk ? `<button class="it" data-tdo="approve">Approve…<span class="r">›</span></button>` : ""}` : ""}
-    ${tvHere ? row("phone", "", "AirPlay from this device", "Pick your Apple TV in this device's AirPlay list")
-      : row("phone", "", "Apple TV: send from your iPhone", "This browser can't AirPlay video. Open Karaoke on an iPhone or iPad")}
-    ${row("browser", "", "Any TV with a browser", "Open a link on the TV · shows scores too")}
+    ${tvHere ? tvRow(cur, "phone", "", "AirPlay to a TV", tvAirSub(), song ? "" : " disabled")
+      : tvRow(cur, "phone", "", "Apple TV: send from your iPhone", "This browser can't AirPlay video: open Karaoke on an iPhone or iPad. Tap for a code to scan")}
+    ${tvRow(cur, "browser", "", "Any TV with a browser", "Open a link on the TV · shows scores too")}
     <div class="sep"></div>
-    ${list.map(g => g.kind === "airplay"
-        ? row("airplay", g.id, g.name, `${/apple ?tv/i.test(g.model || "") ? "Apple TV" : "AirPlay screen"} · ${tvHere ? "through this device's AirPlay" : "open on your iPhone to send here"}`)
-        : row(g.kind, g.id, g.name, `${KIND[g.kind]} · video with lyrics`)).join("")}
-    ${tvList && !list.length && !tvLooking && !tvNotes.length && tvSetup !== "missing" ? `<div class="note">No TVs found on your network. Check that the TV is on and on the same Wi-Fi.</div>` : ""}
-    ${tvNotes.length && !tvLooking ? `<div class="note">${tvNotes.map(esc).join("<br>")}</div>` : ""}
-    ${tvLooking ? "" : tvSetupHtml()}
+    <div id="tvScan">${tvScanHtml()}</div>
     <div class="sep"></div>
     <div class="it tvit" style="cursor:default"><span class="ic">${TVI.mirror}</span><span class="tvw"><small>No setup at all: iPhone Control Centre › Screen Mirroring, then make this page full screen.</small></span></div>
     <div class="note hi">Live scores and mic waves show on the TV only with “Any TV with a browser”. With AirPlay, Cast or DLNA the TV gets the song with its lyrics; scores stay on this screen.</div>
     <button class="it" data-tdo="look">Look again<span class="r">↻</span></button>
     ${tvSt.on ? `<button class="it warn" data-tdo="stop">Stop showing on TV</button>` : ""}`, p => {
-      const drawn = ++tvDrawn;
-      p.onpointerdown = () => { tvPressOn = drawn; };
+      ++tvDrawn;
+      p.onpointerdown = () => { tvPressOn = tvDrawn; };
       p.onclick = e => {
-      const b = e.target.closest("button"); if (!b) return;
-      if (tvPressOn !== drawn) return;          // the list changed under the finger: nothing is picked
+      const b = e.target.closest("button"); if (!b || b.disabled) return;
+      // AirPlay to a TV: first thing in the tap, or Safari won't open its list. It never moves, so no redraw check.
+      if (b.dataset.tk === "phone" && tvHere) { tvAir(); closePop(); return; }
+      if (tvPressOn !== tvDrawn) return;        // the list changed under the finger: nothing is picked
       if (tvLooking && b.dataset.tk && b.dataset.tid) return;
       if (b.dataset.tdo === "look") return tvLook(true);
       if (b.dataset.tdo === "approve") { closePop(); return approveFor("tv"); }
       if (b.dataset.tdo === "setup") { closePop(); return ark.helpers.setup().then(r => { if (r && r.started) helpWatch(); else if (r && r.message) ark.toast(r.message); }).catch(er => ark.toast(er.message)); }
       if (b.dataset.tdo === "stop") { closePop(); ark.tv.stop().then(st => { tvSt = st || { on: false }; tvRender(); }).catch(er => ark.toast(er.message)); return; }
       if (!b.dataset.tk) return;
-      const g = list.find(x => x.kind === b.dataset.tk && x.id === b.dataset.tid);
+      const g = (tvList || []).find(x => x.kind === b.dataset.tk && x.id === b.dataset.tid);
       // Apple TVs don't take a video sent straight from Arkstead (tested: tvOS accepts the request, then never loads
-      // it), so they go through this device's own AirPlay picker, with the TV's name as a hint. A browser without
-      // that picker hands over to an iPhone instead (a QR code to this page).
-      if ((b.dataset.tk === "airplay" || b.dataset.tk === "phone") && !tvHere) { tvPressOn = -1; return tvPhoneMenu(g ? g.name : ""); }
+      // it): only Safari's own AirPlay list reaches them. A browser without it hands over to an iPhone (a QR code).
+      if (b.dataset.tk === "airplay" || b.dataset.tk === "phone") { tvPressOn = -1; return tvPhoneMenu(g ? g.name : ""); }
       closePop();
-      if (b.dataset.tk === "airplay") return tvGo({ kind: "phone", name: g ? g.name : "" });
       tvGo({ kind: b.dataset.tk, id: b.dataset.tid || undefined });
     }; });
   if (!tvList && !tvLooking && !tvErr) tvLook(false);      // not again after a failure: Look again (or Approve…) does that
+  if (tvHere) tvPrepare();
 }
 async function tvGo(target) {
+  tvLast = target;
   tvSt = { on: true, target: { kind: target.kind, name: "…" }, ready: false }; tvRender();
   try { tvSt = await ark.tv.start(target); }
   catch (e) { tvSt = { on: false }; tvRender(); if (ark.needsApproval(e)) return approveFor("tv", () => tvGo(target)); ark.toast(permMsg(e, "tv")); }
@@ -126,18 +167,44 @@ function tvRender() {
   const on = !!tvSt.on, b = $("#tvBan");
   $("#bTV").classList.toggle("on", on);
   b.hidden = !on;
+  clearTimeout(tvSlowT);
   if (!on) return;
-  const t = tvSt.target || {}, k = t.kind;
-  let msg = "";
-  if (tvSt.error) msg = /^PAIR:/.test(tvSt.error) ? "This Apple TV wants pairing: open the TV list and pick it again." : tvSt.error;
+  const t = tvSt.target || {}, k = t.kind, ap = tvSt.airplay || {}, s = tvSt.stage || null;
+  const key = JSON.stringify([k, tvSt.n, s, tvSt.ready, ap.wireless, ap.playing, tvSt.playing_on_tv]);
+  if (key !== tvStageKey) { tvStageKey = key; tvStageAt = Date.now(); }
+  const stuck = Date.now() - tvStageAt > 30000;             // no step forward for 30 s: say so, and offer a way on
+  const tvName = t.name && !/^AirPlay|^…$/.test(t.name) ? t.name : "";
+  let head = `Showing on <b>${esc(tvName || KIND[k] || "the TV")}</b>`, msg = "", acts = "";
+  const again = ark.tv.canAirPlay ? `<button id="tvAgain">AirPlay again</button>` : "";
+  if (k === "phone") {
+    if (!ap.wireless) head = `<b>AirPlay</b>`;
+    if (ap.error || tvSt.error) { msg = esc(ap.error || tvSt.error); acts = again; }
+    else if (!ap.wireless) {
+      msg = ap.picking ? `Pick ${esc(tvName || "your TV")} in Apple's AirPlay list.` : "Not on a TV yet: tap AirPlay again and pick your TV.";
+      if (tvMaking(s)) msg += ` Meanwhile, ${tvMaking(s)}…`;
+      acts = again;
+    }
+    else if (ap.playing) msg = "Playing on the TV. This screen is the remote.";
+    else if (!tvSt.ready) msg = stuck ? "The video is taking longer than it should. Stop and try again." : `Starting on the TV: ${tvMaking(s) || "getting the video"}…`;
+    else { msg = stuck ? "The TV hasn't started. Check that it's on, then AirPlay again." : "Starting on the TV…"; if (stuck) acts = again; }
+  }
+  else if (tvSt.error) { msg = /^PAIR:/.test(tvSt.error) ? "This TV wants pairing: open the TV list and pick it again." : esc(tvSt.error); if (tvLast && tvLast.kind === k) acts = `<button id="tvRetry">Try again</button>`; }
   else if (k === "browser") msg = tvSt.page ? `On the TV's web browser, open <b class="url">${esc(tvSt.page.replace(/^https?:\/\//, ""))}</b>, then press Start the sound.` : "";
-  else if (k === "phone") msg = tvSt.ready ? `Tap Choose the TV in the box below, then pick ${t.name && t.name !== "AirPlay from this device" ? esc(t.name) : "your Apple TV"}.` : "Getting the video ready…";
   else if (!song) msg = "Pick a song: it plays on the TV.";
-  else msg = !tvSt.ready ? "Getting the video ready…" : !tvSt.playing_on_tv ? "Sending it to the TV…" : "This screen is the remote.";
-  b.innerHTML = `<span class="ic">${TVI[k] || TVI.browser}</span><span class="tvw">Showing on <b>${esc(t.name || KIND[k] || "the TV")}</b>${msg ? ` · <span class="m">${msg}</span>` : ""}</span><button id="tvStop">Stop</button>`;
+  else if (!tvSt.ready || (k === "dlna" && !tvSt.rendered)) {
+    msg = stuck ? "The video is taking longer than it should." : tvMaking(s) ? tvMaking(s)[0].toUpperCase() + tvMaking(s).slice(1) + "…"
+      : k === "dlna" ? `Making the whole video: DLNA TVs need all of it${s && s.secs ? ` (${s.secs} of ${s.total_secs} s)` : ""}…` : "Getting the video ready…";
+    if (stuck && tvLast) acts = `<button id="tvRetry">Try again</button>`;
+  }
+  else if (!tvSt.playing_on_tv) { msg = stuck ? `${esc(tvName || "The TV")} hasn't answered. Check that it's on.` : `Starting on ${esc(tvName || "the TV")}…`; if (stuck && tvLast) acts = `<button id="tvRetry">Try again</button>`; }
+  else msg = "Playing on the TV. This screen is the remote.";
+  b.innerHTML = `<span class="ic">${TVI[k === "phone" ? "airplay" : k] || TVI.browser}</span><span class="tvw">${head}${msg ? ` · <span class="m">${msg}</span>` : ""}</span>${acts}<button id="tvStop">Stop</button>`;
   $("#tvStop").onclick = () => ark.tv.stop().then(st => { tvSt = st || { on: false }; tvRender(); }).catch(e => ark.toast(e.message));
+  const ag = $("#tvAgain"); if (ag) ag.onclick = () => tvAir();
+  const rt = $("#tvRetry"); if (rt) rt.onclick = () => tvGo(tvLast);
+  if (!stuck) tvSlowT = setTimeout(tvRender, 30500 - (Date.now() - tvStageAt));
 }
-ark.tv.onState(st => { tvSt = st && st.on ? Object.assign({}, tvSt, st) : { on: false }; tvRender(); });
+ark.tv.onState(st => { tvSt = st && st.on ? Object.assign({}, tvSt, st) : { on: false }; if (st && st.prepared) tvPrep = st.prepared; tvRender(); });
 setInterval(() => {                       // scores for the TV page (only the TV-browser way can show them)
   if (!tvSt.on || !tvSt.target || tvSt.target.kind !== "browser") return;
   ark.tv.live({ singers: singers.filter(g => g.state === "on").map(g => ({ name: g.name, color: g.color, score: Math.round(g.run ? g.run.pts : 0), streak: g.run ? g.run.streak : 0, level: Math.min(1, (g.level || 0) * 6) })) }).catch(() => {});

@@ -44,6 +44,9 @@
     <table id="res"><thead><tr><th>Page</th><th class="num">First content</th><th class="num">Ready</th><th class="num">vs last</th><th class="num">Calls</th><th class="num">Data</th><th class="num">Busy screen</th><th class="num">Page size</th><th>Slowest answers (server ms · waiting · size)</th></tr></thead><tbody></tbody></table>
     <h2 style="margin-top:18px">Earlier runs</h2>
     <div class="runs" id="runs"></div>
+    <h2 style="margin-top:18px">Karaoke: Show on TV</h2>
+    <p class="muted" style="margin:0 0 6px">One line per song sent to a TV, newest first, kept in <code>perf/tv.jsonl</code>. Seconds from when Arkstead started making that song's video; “tap → playing” is from the TV tap to the TV playing (AirPlay: as this device saw it). “Made before the tap” means the video was being made before Show on TV was pressed.</p>
+    <div class="runs" id="tvruns"></div>
   </div>
   <div><iframe id="app" title="Arkstead under test"></iframe></div>
 </main>
@@ -245,6 +248,16 @@ async function runAll() {
 }
 $("#go").onclick = runAll;
 showRuns();
+async function showTv() {
+  let r; try { r = await (await fetch("/api/perf-tv?n=40")).json(); } catch (e) { return; }
+  const s = v => v == null ? "" : (+v).toFixed(1) + " s", m = r.median || {};
+  const kind = { phone: "AirPlay (this device)", cast: "Google Cast", dlna: "DLNA", airplay: "AirPlay", browser: "TV browser" };
+  $("#tvruns").innerHTML = (r.songs || []).length ? `<table><thead><tr><th>When</th><th>Way</th><th class="num">Song</th><th class="num">Pictures</th><th class="num">First picture</th><th class="num">Video playable</th><th class="num">All pictures</th><th class="num">Whole video</th><th class="num">Tap → playable</th><th class="num">Tap → playing</th><th></th></tr></thead><tbody>
+    <tr><td colspan="4"><b>Median of ${r.count}</b></td><td class="num">${s(m.first_picture)}</td><td class="num">${s(m.ready)}</td><td class="num">${s(m.pictures_done)}</td><td class="num">${s(m.video_done)}</td><td class="num">${s(m.tap_to_ready)}</td><td class="num">${s(m.tap_to_tv_playing)}</td><td></td></tr>
+    ${r.songs.map(x => `<tr><td>${esc((x.at || "").replace("T", " "))}</td><td>${esc(kind[x.kind] || x.kind)}</td><td class="num">${Math.floor((x.song_secs || 0) / 60)}:${String((x.song_secs || 0) % 60).padStart(2, "0")}</td><td class="num">${x.pictures ?? ""}</td><td class="num">${s(x.t.first_picture)}</td><td class="num">${s(x.t.ready)}</td><td class="num">${s(x.t.pictures_done)}</td><td class="num">${s(x.t.video_done)}</td><td class="num">${s(x.tap_to_ready)}</td><td class="num">${s(x.tap_to_tv_playing)}</td><td>${x.error ? `<span title="${esc(x.error)}">failed</span>` : x.cancelled ? "stopped early" : x.prepared ? "made before the tap" : ""}</td></tr>`).join("")}</tbody></table>`
+    : `<span class="muted">No songs sent to a TV yet.</span>`;
+}
+showTv();
 const qs = new URLSearchParams(location.search);
 if (qs.get("label")) $("#label").value = qs.get("label");
 if (qs.get("auto") === "1") runAll(); else fr.src = "/#/overview";

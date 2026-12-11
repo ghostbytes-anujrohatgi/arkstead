@@ -4,7 +4,7 @@
 
 | Kind | How | Live scores on the TV |
 |---|---|---|
-| Apple TV (AirPlay) | Through the AirPlay picker of the device you're on: Safari on an iPhone, iPad or Mac plays Arkstead's video of the song with its lyrics, and AirPlay sends it to the Apple TV. No pairing; the phone stays the remote. Apple TVs found on the network are listed, and picking one opens this way with its name as a hint. | No |
+| Apple TV (AirPlay) | One row, **AirPlay to a TV**: its tap opens Safari's own AirPlay list at once (iPhone, iPad or Mac), and the TV is picked there, once. The video sits in the plugin's frame (Safari opens the list only from a tap on the page that has the video) and is made as soon as the TV list opens, so it's usually ready before the TV is picked. No pairing; the phone stays the remote. In Safari, Apple TVs aren't listed on their own. | No |
 | Google Cast (Chromecast, Google TV) | pychromecast tells the Default Media Receiver to play the HLS video. No Cast sender SDK and no hosted receiver. | No |
 | DLNA (many Samsung, LG, Sony TVs) | SSDP finds MediaRenderers that take video; Arkstead sends `SetAVTransportURI` and `Play` with an MPEG-TS file made once the song is ready. | No |
 | Any TV with a browser | The TV opens a short link (`http://<mac>:<port>/tv/ABC123`); the page plays the song and follows the phone. Wrong codes count towards the same lock-out as sign-ins. | Yes |
@@ -20,8 +20,25 @@ Why not straight from the Mac to an Apple TV: tested on an Apple TV 4K (December
 from pyatv (after pairing) but never loads the video, with an HLS stream or a plain MP4 alike. The code for it is kept
 in `tvcast.py`/`tv_helper.py`, but the picker no longer offers it.
 
+What the banner says, in order: "Pick your TV in Apple's AirPlay list" (with the video's progress: drawing the
+lyrics n of N, making the first part) → "Starting on the TV…" → "Playing on the TV. This screen is the remote."
+"Not on a TV yet" offers AirPlay again; Stop is always there. A step that doesn't move on for 30 s says so and offers a
+way on (Try again, AirPlay again).
+
+The video: lyric pictures are drawn by up to 6 JXA drawers in song order into a temporary folder on the Mac's own
+disk and piped to ffmpeg as they appear (5 pictures a second, x264 ultrafast, 6 s HLS pieces), so the first pieces
+are ready in about 2 s, not after every picture. The playlist handed out is the whole song from the first moment
+(every piece is 6 s and the length is known), so players see an ordinary video that starts at 0 and can be moved in;
+a piece that isn't made yet is waited for. DLNA's single file is only made for DLNA.
+
+Timings: each song sent to a TV adds a line to `<data>/perf/tv.jsonl` (first picture, playable, all pictures, whole
+video, and tap → playable / TV picked / playing as the page saw them). The /perf page shows them with medians.
+
+The secret links of a video (`/tv/<long secret>/…`) never count as wrong sign-in tries: a TV or phone still asking for
+the last video after Stop used to lock its address out for 10 minutes. The short code typed on a TV still does.
+
 Everything stays on the local network: discovery is mDNS/SSDP, and videos are served by Arkstead to the TV.
-Videos are made in `_Plugin Files/karaoke/TV/` and deleted when the song changes or the TV stops (and at start-up).
+Videos (only the HLS pieces) are made in `_Plugin Files/karaoke/TV/` and deleted when the song changes or the TV stops (and at start-up).
 The lyric pictures are drawn with macOS's own text drawing (JXA), so no font or subtitle library is needed in ffmpeg.
 
 ## Setup

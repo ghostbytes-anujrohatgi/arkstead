@@ -85,8 +85,13 @@ Show on TV (`tv`) and the guests' queue (`guests`):
 
 ```js
 const { screens } = await arkstead.tv.screens();    // [{kind: "airplay"|"cast"|"dlna", id, name, needs_pair}]
-await arkstead.tv.start({ kind: "cast", id });      // or {kind: "browser"} (a link to open on the TV) or {kind: "phone"} (this device's AirPlay)
-arkstead.tv.onState(st => …);                        // {on, target, ready, playing_on_tv, error, page}
+await arkstead.tv.start({ kind: "cast", id });      // or {kind: "browser"} (a link to open on the TV)
+arkstead.tv.onState(st => …);                        // {on, target, ready, playing_on_tv, error, page, stage: {step, done, total, secs}, airplay}
+// AirPlay from this device (Safari): the video lives in your page's frame, because Safari opens its AirPlay list only
+// from a tap on the page that has the video. Prepare when your TV list opens, then call airplay() first thing in a tap.
+if (arkstead.tv.canAirPlay) await arkstead.tv.prepare();          // {on: false, prepared: {stage, ready, hls}}
+button.onclick = () => arkstead.tv.airplay("MovieRoom");          // opens Apple's AirPlay list now; the name is for the banner
+arkstead.tv.airplayState();                                      // {here, on, wireless, playing, picking, error}
 arkstead.tv.live({ singers: [{ name, color, score, streak, level }] });   // scores for the TV-browser page only
 await arkstead.tv.stop();
 
