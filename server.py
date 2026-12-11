@@ -2497,6 +2497,16 @@ def _review(qs):
                           "why": "Restore or keep longer in System › Trash · " + ", ".join("a private item" if "NSFW" in (x["orig"] + (x.get("came_from") or "")) else x["name"] for x in soon[:3]) + (" and %d more" % (len(soon) - 3) if len(soon) > 3 else "")})
     except Exception:
         pass
+    try:                                     # duplicate songs found by the archive check (Needs you › Duplicate songs)
+        import dupscan
+        dr = dupscan.results()
+        if dr["groups"]:
+            n = len(dr["groups"])
+            items.append({"id": "Duplicate songs", "group": "archive", "kind": "lib-dups", "tone": "warn", "action": "dups", "when": dr.get("scanned"),
+                          "title": "Duplicate songs · %d song%s kept more than once" % (n, "" if n == 1 else "s"),
+                          "why": "The same recording is in the archive under different names. Compare them and keep one, or keep all"})
+    except Exception:
+        pass
     import hashlib
     dis = _review_dismissed()
     shown, cleared = [], []
@@ -4412,6 +4422,7 @@ def api_decisions(qs):
             else: r["note"] = "the disc has changed since"
         elif e["kind"] == "people": r["way"] = "undo"
         elif e["kind"] == "dup-choice": r["way"] = "undo"
+        elif e["kind"] == "archive-dups": r["way"] = "undo"
         elif e["kind"] == "away-access": r["way"] = "undo"
         elif e["kind"] == "home-https":
             if e["undo"].get("op") == "setup": r["way"] = "undo"
@@ -4525,6 +4536,12 @@ def api_decisions_post(b):
         import genres
         n = genres.undo(e["undo"].get("file") or "")
         msg = "%d song%s back to their earlier genres" % (n, "" if n == 1 else "s")
+    elif e["kind"] == "archive-dups":
+        import dupscan
+        msg = dupscan.undo(e)
+        back = [t["path"] for t in e["undo"].get("trash") or []]
+        if back: _reindex(back)
+        _review_cache.update(t=0)
     elif e["kind"] == "dup-choice":
         import clash
         msg = clash.undo(e); _cache.pop("overview", None)
@@ -4622,6 +4639,28 @@ def api_arktrash_post(b):
     raise ValueError("unknown action")
 
 
+def api_dups(qs):
+    import dupscan
+    return dupscan.results()
+
+
+def api_dups_post(b):
+    import dupscan
+    a = b.get("action")
+    if a == "scan":
+        if b.get("wait"):
+            r = dupscan.scan(); _review_cache.update(t=0)
+            n = len(r["groups"])
+            return {"ok": True, "groups": n, "checked": r["checked"], "msg": "%d duplicate song%s found" % (n, "" if n == 1 else "s")}
+        threading.Thread(target=dupscan.scan, daemon=True).start(); return {"ok": True}
+    if a == "resolve":
+        msg, e = dupscan.resolve(b.get("id") or "", b.get("keep") or "")
+        _review_cache.update(t=0)
+        for k in [k for k in list(_cache) if k in ("library", "overview") or k.startswith("recent:")]: _cache.pop(k, None)
+        return {"ok": True, "msg": msg, "decision": e["id"]}
+    raise ValueError("unknown action")
+
+
 def api_clash(qs):
     """Files that couldn't be copied because a different file already has their name, each compared with it."""
     import clash
@@ -4636,8 +4675,8 @@ def api_clash_post(b):
     return {"ok": True, "msg": msg, "decision": e["id"]}
 
 
-GET.update({"/api/decisions": api_decisions, "/api/decision-preview": api_decision_preview, "/api/arktrash": api_arktrash, "/api/clash": api_clash})
-POST.update({"/api/decisions": api_decisions_post, "/api/arktrash": api_arktrash_post, "/api/clash": api_clash_post})
+GET.update({"/api/decisions": api_decisions, "/api/decision-preview": api_decision_preview, "/api/arktrash": api_arktrash, "/api/clash": api_clash, "/api/dups": api_dups})
+POST.update({"/api/decisions": api_decisions_post, "/api/arktrash": api_arktrash_post, "/api/clash": api_clash_post, "/api/dups": api_dups_post})
 
 
 # ---------------- local network access (phones and other computers on the same Wi-Fi) ----------------
@@ -5169,6 +5208,7 @@ TASK_KINDS = {   # kind -> (POST path, what it's called on Running now)
     "helper-env": ("/api/helper-env", "Setting up AirPlay & Cast"),
     "home-https": ("/api/home-https", "Setting up the secure address"),
     "home-https-renew": ("/api/home-https", "Renewing the secure address"),
+    "dup-scan": ("/api/dups", "Checking the archive for duplicate songs"),
 }
 
 
