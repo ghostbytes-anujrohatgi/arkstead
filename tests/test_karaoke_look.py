@@ -5,6 +5,7 @@ Run:  /opt/homebrew/bin/python3.12 -m unittest tests.test_karaoke_look -v
 Uses throwaway folders; nothing else is touched.
 """
 import importlib.util, os, sys, tempfile, unittest
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
@@ -94,3 +95,28 @@ class MusicVideo(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PhoneFixes(unittest.TestCase):
+    """What an iPhone showed: no way to end a song, a confusing add-singer pop-over, a floating mini player."""
+    K = Path(__file__).resolve().parent.parent / "plugins" / "karaoke.arkplugin"
+    UI = Path(__file__).resolve().parent.parent / "ui"
+
+    def test_end_song_reaches_arkstead_player(self):
+        page, js = (self.K / "page.html").read_text(), (self.K / "karaoke.js").read_text()
+        self.assertIn('id="bEnd"', page)
+        self.assertIn("ark.player.stop()", js)
+        self.assertIn('stop: () => call("player", { do: "stop" })', (self.UI / "plugin-kit.js").read_text())
+        self.assertIn('a.do === "stop"', (self.UI / "index.html").read_text())
+
+    def test_singer_forms_are_sheets_with_a_big_button(self):
+        js = (self.K / "karaoke.js").read_text()
+        self.assertIn('title: "Add a singer", done: "Add singer"', js)
+        self.assertIn('done: "Done"', js)
+
+    def test_no_zoom_and_no_strip_without_a_mic(self):
+        page, js = (self.K / "page.html").read_text(), (self.K / "karaoke.js").read_text()
+        import re
+        for m in re.finditer(r"#(pop|pick) input \{[^}]*\}", page):
+            self.assertIn("font-size: 16px", m.group(0))   # iPhone zooms the page in on smaller text fields
+        self.assertIn("singers.some(g => !g.nomic)", js)

@@ -170,7 +170,9 @@ function whoStage() {
   const q = typeof Q !== "undefined" && Q && Q.queue && Q.queue.length;
   box.innerHTML = `<h1>Who's singing?</h1><div class="cast"></div>
     <div class="go"><button id="whoPick" class="primary big">Choose a song</button>${q ? `<button id="whoQueue" class="big">Sing what's up next (${Q.queue.length})</button>` : ""}</div>
-    <p class="small">${singers.length ? "Tap someone to change their name, character or mic." : "Add everyone who's singing: a name and a character. A mic is only needed for scores."}</p>`;
+    <p class="small">${singers.length ? "Tap someone to change their name, character or mic." : "Add everyone who's singing: a name and a character. A mic is only needed for scores."}</p>
+    ${typeof castUndo !== "undefined" && castUndo && !singers.length ? `<button id="whoUndo" class="big">Undo start over (${castUndo.length} singer${castUndo.length === 1 ? "" : "s"})</button>`
+      : singers.length ? `<button id="whoOver" class="lnkbtn">Start over: everyone off the stage</button>` : ""}`;
   const cast = box.querySelector(".cast");
   singers.forEach((g, k) => {
     const b = document.createElement("button"); b.className = "who-g"; b.style.setProperty("--c", g.color); b.dataset.k = k;
@@ -182,6 +184,8 @@ function whoStage() {
   $("#whoPick").onclick = () => openPick();
   const wq = $("#whoQueue"); if (wq) wq.onclick = () => qNext(false);
   const wa = $("#whoAdd"); if (wa) wa.onclick = () => addMenu(wa);
+  const wo = $("#whoOver"); if (wo) wo.onclick = () => startOverMenu(wo);
+  const wu = $("#whoUndo"); if (wu) wu.onclick = () => undoStartOver();
   cast.querySelectorAll(".who-g[data-k]").forEach(b => { b.onclick = () => singerMenu(singers[+b.dataset.k], b); setTimeout(() => Avatars.act(b.querySelector(".ark-av"), "cheer"), 300 + 250 * +b.dataset.k); });
 }
 

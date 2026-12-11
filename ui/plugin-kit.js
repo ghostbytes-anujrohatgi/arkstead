@@ -130,6 +130,7 @@
       current: () => call("player", { do: "current" }),
       play: () => call("player", { do: "play" }),
       pause: () => call("player", { do: "pause" }),
+      stop: () => call("player", { do: "stop" }),          // end the song: Arkstead's player closes, onTrack(null) follows
       seek: t => call("player", { do: "seek", t }),
       playSongs: (paths, start = 0) => call("player", { do: "playSongs", paths, start }),   // replace the queue with these songs
       onTrack: fn => on("track", fn),          // the song changed: {path, title, artist, album, secs} or null
