@@ -2186,6 +2186,10 @@ html[data-role=guest] .markb,html[data-role=guest] .favb,html[data-role=guest] #
 .pecard .perow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--line)}.pecard .perow.penudge{border:1.5px solid var(--warn);border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--warn) 9%,transparent)}
 .pecard .perow .pename{flex:1;min-width:160px}
 .pecard .perow .pename small{display:block;color:var(--muted)}
+.pkl{display:flex;flex-direction:column;margin:2px 0 4px 14px}.pkl:empty{display:none}
+.pkrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-bottom:1px dashed var(--line)}.pkrow:last-child{border-bottom:0}
+.pkrow .pkn{flex:1;min-width:160px}.pkrow .pkn small{display:block;color:var(--muted)}
+.pkadd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 4px 14px}
 .peqr{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
 .peqr svg{width:200px;height:200px;background:#fff;border-radius:8px;padding:8px;flex:none}
 .peqr .mono{word-break:break-all}
@@ -2756,6 +2760,7 @@ html[data-role=guest] .markb,html[data-role=guest] .favb,html[data-role=guest] #
     <div class="hsec"><div class="hh"><h2>Albums</h2><a href="#/library">All albums</a></div><div class="hadded" id="phAlbums"><p class="muted small">Loading…</p></div></div>
     <div class="hsec" id="phPlayedSec" hidden><div class="hh"><h2>You played lately</h2><a href="#/played">Listening</a></div><div class="phsongs" id="phPlayed"></div></div>
     <div class="hsec" id="phLikedSec" hidden><div class="hh"><h2>Songs you like</h2></div><div class="phsongs" id="phLiked"></div></div>
+    <div class="hsec pecard" id="phPkSec" hidden><div class="hh"><h2>Passkeys</h2></div><p class="small muted" id="phPkNote" style="margin:0 0 4px"></p><div class="pkl" id="phPk" style="margin-left:0"></div><div class="pkadd" id="phPkAdd" style="margin-left:0"></div></div>
   </section>
 
   <!-- ======== Artists / Movies / Tags (step 3b) ======== -->
@@ -3604,8 +3609,8 @@ try { $("#hidensfw").checked = localStorage.getItem("hidensfw") === "1"; } catch
 const showNsfw = () => !$("#hidensfw").checked;
 
 // Listeners and guests: only the listening routes are asked for (the server refuses the rest; this just keeps it quiet)
-const PEOPLE_GET = new RegExp("^/api/(me|layout|ui-version|search|library|album|playlist|lyrics(?!\\?status)|marks|favorites|plays" + ((ME.plugins || []).length ? "|plugins" : "") + ((ME.plugins || []).includes("karaoke") ? "|party" : "") + "|player-eq)(?![\\w-])");
-const PEOPLE_POST = ME.role === "listener" ? /^\/api\/(marks|favorite|plays|plugins|party|lyrics)$/ : /^\/api\/plays$/;
+const PEOPLE_GET = new RegExp("^/api/(me|layout|ui-version|search|library|album|playlist|lyrics(?!\\?status)|marks|favorites|plays|passkeys" + ((ME.plugins || []).length ? "|plugins" : "") + ((ME.plugins || []).includes("karaoke") ? "|party" : "") + "|player-eq)(?![\\w-])");
+const PEOPLE_POST = ME.role === "listener" ? /^\/api\/(marks|favorite|plays|plugins|party|lyrics|passkeys)$/ : /^\/api\/(plays|passkeys)$/;
 async function get(path) { if (PEOPLE && !PEOPLE_GET.test(path)) throw new Error("That part of Arkstead is for the owner."); const r = await fetch(path); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; }
 // ---------- Long jobs: shown in the top bar from every page. "lane" = what they touch: two jobs in one lane wait for each other.
 // server: true runs on the Mac by itself (you can close the tab); otherwise it runs from this page (switch pages freely, keep Arkstead open).
@@ -5017,6 +5022,7 @@ async function loadPHome() {
   $("#phNote").textContent = ME.role === "guest" ? `Guest pass${ends ? " · works until " + ends.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : ""} · you can listen; nothing you do changes the library.`
     : "Your likes, dislikes and plays are your own.";
   $("#phOut").hidden = !!ME.local;
+  if (!ME.local) pkHome();
   let L; try { L = await get("/api/library"); lib = L; } catch (e) { $("#phAlbums").innerHTML = `<p class="muted small">${esc(e.message)}</p>`; return; }
   const al = L.albums.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 12);
   $("#phAlbums").innerHTML = al.map(a => `<button class="hadd" data-ralb="${esc(a.path)}" title="Open album"><span class="art">${a.cover ? `<img loading="lazy" alt="" src="/api/cover?path=${encodeURIComponent(a.cover)}">` : `<i>${esc((a.album || "?").slice(0, 2))}</i>`}<em>♪ Album</em></span><b>${esc(a.album || "Untitled")}</b><small>${esc(a.artist || "")}${a.year ? " · " + esc(a.year) : ""}</small></button>`).join("")
@@ -5402,21 +5408,81 @@ async function loadPeople() {
   $("#peBadge").innerHTML = d.owner_set ? `<span class="chip ok">owner sign-in set</span>` : `<span class="chip warn">no owner sign-in yet</span>`;
   const peNudge = !d.owner_set && (d.listeners.length || d.network);     // others can sign in, but the owner can't yet
   $("#peOwner").innerHTML = `<div class="perow${peNudge ? " penudge" : ""}"><div class="pename"><b>You (owner)</b><small>${d.owner_set ? "Your other devices sign in with the owner passphrase." : peNudge ? "No owner passphrase yet, so your phone's sign-in page only offers listeners. Set one to use the whole app from your phone." : "Set an owner passphrase before letting other devices in: it's how you sign in from your phone, and network access needs it."}</small></div>
-    <button class="small${peNudge ? " primary" : ""}" data-peowner="1">${d.owner_set ? "Change passphrase…" : "Set owner passphrase…"}</button>${ME.local ? "" : `<button class="small" data-peout="1">Sign out on this device</button>`}</div>`;
+    <button class="small${peNudge ? " primary" : ""}" data-peowner="1">${d.owner_set ? "Change passphrase…" : "Set owner passphrase…"}</button>${ME.local ? "" : `<button class="small" data-peout="1">Sign out on this device</button>`}</div>
+    <div class="pkl">${pkRows(pkOf(d, "owner"))}</div>
+    <div class="pkadd">${ME.local ? `<span class="small muted">Passkeys: sign in on your phone or another computer without typing the passphrase. Add one from that device, signed in as the owner, in Settings › People.</span>` : pkAddCtl("Add a passkey…")}</div>`;
   $("#peList").innerHTML = d.listeners.map(p => `<div class="perow"><div class="pename"><b>${esc(p.name)}</b><small>${p.allow_private ? "May see private items" : "Private items hidden"}${p.plugins.length ? " · plugins: " + esc(p.plugins.join(", ")) : ""}${p.seen ? " · last here " + esc(peWhen(p.seen)) : " · not signed in yet"}</small></div>
     <details class="kmenu"><summary aria-label="More for ${esc(p.name)}" title="More">⋯</summary><div class="kpop" role="menu">
       <button data-peact="rename" data-peid="${p.id}">Rename…</button><button data-peact="pin" data-peid="${p.id}">New PIN…</button>
       <button data-peact="private" data-peid="${p.id}" data-peon="${p.allow_private ? 0 : 1}">${p.allow_private ? "Hide private items" : "Let them see private items…"}</button>
       ${pePlugins.map(g => { const on = p.plugins.includes(g.id); return `<button data-peact="plugin" data-peid="${p.id}" data-peplug="${esc(g.id)}" data-peon="${on ? 0 : 1}">${on ? "Take away" : "Allow"} ${esc(g.name)}</button>`; }).join("")}
-      <button data-peact="remove" data-peid="${p.id}" class="trashb">Remove…</button></div></details></div>`).join("") || `<p class="small muted" style="margin:4px 0">No listeners yet.</p>`;
+      <button data-peact="remove" data-peid="${p.id}" class="trashb">Remove…</button></div></details></div><div class="pkl">${pkRows(pkOf(d, "listener", p.id))}</div>`).join("") || `<p class="small muted" style="margin:4px 0">No listeners yet.</p>`;
   const live = d.passes.filter(x => x.state === "active"), old = d.passes.filter(x => x.state !== "active").slice(0, 5);
   $("#pePasses").innerHTML = live.map(x => `<div class="perow"><div class="pename"><b>${esc(x.label)}</b><small>${esc(x.kind === "karaoke" ? "Karaoke guests" : d.kinds[x.kind] || x.kind)} · works until ${esc(peWhen(x.expires))}${x.devices ? ` · on ${x.devices} device${x.devices === 1 ? "" : "s"}` : ""}</small></div>
-    <button class="small" data-peshow="${x.id}">Show QR code</button><button class="small trashb" data-perevoke="${x.id}" data-pelabel="${esc(x.label)}">Take back…</button></div>`).join("")
+    <button class="small" data-peshow="${x.id}">Show QR code</button><button class="small trashb" data-perevoke="${x.id}" data-pelabel="${esc(x.label)}">Take back…</button></div><div class="pkl">${pkRows(pkOf(d, "guest", x.id))}</div>`).join("")
     + old.map(x => `<div class="perow"><div class="pename"><span class="muted">${esc(x.label)}</span><small>${x.state === "revoked" ? "taken back" : "ran out"} · ${esc(peWhen(x.revoked || x.expires))}</small></div></div>`).join("")
     || `<p class="small muted" style="margin:4px 0">No guest passes.</p>`;
   $("#peNow").innerHTML = d.now.map(x => `<div>${esc(x.name)} <span class="muted">· ${esc(x.role)} · ${esc(peWhen(x.seen))}</span></div>`).join("") || `<span class="muted">Nobody from another device in the last two hours.</span>`;
   if (!d.network) $("#peQr").dataset.warn = "1";
 }
+// ---------- Passkeys (WebAuthn): the owner instead of the passphrase, a listener instead of the PIN, a guest instead of
+// the pass link. A passkey works only on the address it was added on, and browsers allow them only on a secure address
+// (https, or localhost on this Mac). The server checks everything (webauthn.py); this page only carries the bytes.
+const pkReady = () => !!(window.PublicKeyCredential && window.isSecureContext && !/^[\d.]+$|:/.test(location.hostname));
+const PK_HTTPS = "Passkeys need the secure address (https)";
+const b64uEnc = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64uDec = s => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4)), c => c.charCodeAt(0));
+const pkOf = (d, role, id) => (d.passkeys || []).filter(k => k.role === role && (role === "owner" || (role === "listener" ? k.person : k.pass) === id));
+const pkGuess = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "iPad" : /Android/.test(u) ? "Android phone" : /Macintosh/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows computer" : "This device"; };
+function pkRows(list) {
+  return list.map(k => `<div class="pkrow"><span class="pkn"><b>Passkey: ${esc(k.label)}</b><small>added ${esc(peWhen(k.created))} · ${k.last_used ? "last used " + esc(peWhen(k.last_used)) : "not used yet"}${k.rp_id !== location.hostname ? " · works on " + esc(k.rp_id) : ""}</small></span>
+    <button class="small trashb" data-pkrm="${esc(k.id)}" data-pklabel="${esc(k.label)}">Remove…</button></div>`).join("");
+}
+const pkAddCtl = text => pkReady() ? `<button class="small" data-pkadd="1">${esc(text)}</button>` : `<span class="small muted">${PK_HTTPS}</span>`;
+function pkErr(err) {
+  if (err && err.name === "NotAllowedError") return "No passkey was added: it was cancelled or took too long. Nothing changed.";
+  if (err && err.name === "InvalidStateError") return "This device already has a passkey for you on this address.";
+  return (err && err.message) || String(err);
+}
+async function pkAdd() {
+  const who = ME.role === "owner" ? "the owner" : ME.role === "guest" ? "this guest pass" : ME.name;
+  const label = await askText(`Add a passkey on this device\n\nYour device asks for Face ID, Touch ID or its code, then remembers ${who} for Arkstead on ${location.hostname}. Next time, pick “Sign in with a passkey” on the sign-in page.${ME.role === "guest" ? " It works only while your pass does." : ""}\n\nWhat should this passkey be called?`, pkGuess(), { ok: "Continue" });
+  if (label == null) return false;
+  try {
+    const o = await post("/api/passkeys", { action: "options" });
+    const pub = Object.assign({}, o, { challenge: b64uDec(o.challenge), user: Object.assign({}, o.user, { id: b64uDec(o.user.id) }),
+      excludeCredentials: (o.excludeCredentials || []).map(c => Object.assign({}, c, { id: b64uDec(c.id) })) });
+    const c = await navigator.credentials.create({ publicKey: pub });
+    const r = await post("/api/passkeys", { action: "add", label, credential: { id: c.id, rawId: b64uEnc(c.rawId), type: c.type,
+      response: { clientDataJSON: b64uEnc(c.response.clientDataJSON), attestationObject: b64uEnc(c.response.attestationObject) } } });
+    const msg = `Passkey “${r.passkey.label}” added. Next time, pick “Sign in with a passkey”`;
+    if (ME.role === "owner") toastUndo(msg, [r.decision]); else toast(msg);
+    return true;
+  } catch (err) { alert(pkErr(err)); return false; }
+}
+async function pkRemove(id, label) {
+  const own = ME.role !== "owner" || !peData || pkOf(peData, "owner").some(k => k.id === id);
+  if (!await ask(`Remove the passkey “${label}”?\n\n${own ? "You" : "They"} can't sign in with it any more; ${own ? "your" : "their"} other ways to sign in still work. The device may still list it among its passwords; it just won't open Arkstead.${ME.role === "owner" ? " Undo puts it back." : ""}`, { ok: "Remove" })) return false;
+  try {
+    const r = await post("/api/passkeys", { action: "remove", id });
+    if (ME.role === "owner") toastUndo(`Passkey “${label}” removed`, [r.decision]); else toast(`Passkey “${label}” removed`);
+    return true;
+  } catch (err) { alert(err.message); return false; }
+}
+async function pkHome() {
+  if (ME.role !== "listener" && ME.role !== "guest") return;
+  let d; try { d = await get("/api/passkeys"); } catch (e) { return; }
+  $("#phPkSec").hidden = false;
+  $("#phPkNote").textContent = ME.role === "guest" ? "Save a passkey to come back on this device without the link, until your pass ends." : "Sign in on this device with Face ID, Touch ID or its code instead of your PIN.";
+  $("#phPk").innerHTML = pkRows(d.passkeys);
+  $("#phPkAdd").innerHTML = pkAddCtl(d.passkeys.length ? "Add another passkey…" : "Add a passkey on this device…");
+}
+document.addEventListener("click", async e => {
+  const inHome = !!e.target.closest("#phPkSec");
+  if (e.target.closest("[data-pkadd]")) { if (await pkAdd()) inHome ? pkHome() : loadPeople(); return; }
+  const rm = e.target.closest("[data-pkrm]");
+  if (rm && await pkRemove(rm.dataset.pkrm, rm.dataset.pklabel)) inHome ? pkHome() : loadPeople();
+});
 function peQr(r, label) {
   const q = $("#peQr"); q.hidden = false;
   q.innerHTML = `<div class="peqr">${r.qr_svg}<div style="flex:1;min-width:200px"><b>${esc(label || "Guest pass")}</b>

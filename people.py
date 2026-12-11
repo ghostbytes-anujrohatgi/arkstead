@@ -8,8 +8,11 @@ Three roles, always checked on the server (never only by hiding buttons):
   guest     a one-off pass (QR code or link) that runs out: tonight, a weekend or a week. Browse, search and
             play only, read-only, never anything private.
 
+Anyone signed in may also add a passkey (WebAuthn) on their device and sign in with it next time: the owner instead of
+the passphrase, a listener instead of the PIN, a guest instead of the pass link while the pass is live.
+
 Everything lives in people.db next to Arkstead's other data. PINs, passphrases, pass tokens and session cookies are
-stored only as salted hashes. Every change the owner makes is logged in the Audit log and in Decisions (undoable).
+stored only as salted hashes; passkeys only as their public keys. Every change the owner makes is logged in the Audit log and in Decisions (undoable).
 """
 import datetime as dt
 import hashlib
@@ -20,6 +23,7 @@ import sqlite3
 import threading
 import time
 
+import webauthn
 from paths import SYSTEM
 
 DB = os.path.join(SYSTEM, "people.db")
@@ -51,6 +55,8 @@ def db():
       CREATE TABLE IF NOT EXISTS favorites(person INT, path TEXT, at TEXT, PRIMARY KEY(person, path));
       CREATE TABLE IF NOT EXISTS plays(person INT, path TEXT, at TEXT, secs REAL);
       CREATE INDEX IF NOT EXISTS plays_p ON plays(person, at);
+      CREATE TABLE IF NOT EXISTS passkeys(id TEXT PRIMARY KEY, cose BLOB NOT NULL, sign_count INT DEFAULT 0, rp_id TEXT NOT NULL,
+        role TEXT NOT NULL, person INT, pass INT, label TEXT, created TEXT, last_used TEXT, removed TEXT);
     """)
     return c
 
@@ -313,6 +319,201 @@ def sessions_now():
         return [dict(r) for r in c.execute("""SELECT s.role, s.seen, s.ip, s.agent, COALESCE(p.name, g.label, 'Owner') name
                  FROM sessions s LEFT JOIN people p ON p.id=s.person LEFT JOIN passes g ON g.id=s.pass
                  WHERE s.expires > ? AND s.seen > ? ORDER BY s.seen DESC""", (_iso(), _iso(_now() - dt.timedelta(hours=2))))]
+
+
+# ------------------------------------------------------------------ passkeys (WebAuthn; the checks are in webauthn.py)
+# A passkey belongs to one account (the owner, a listener, or a guest pass) and to the host name it was made on (the
+# RP ID): it's only offered and accepted there. Challenges are kept here, in memory, for two minutes and used once.
+PK_TTL = 120
+_challenges = {}                 # base64url challenge -> {purpose, rp_id, role, person, pass, t}
+
+
+def rp_ok(rp_id):
+    """A host name passkeys can use: not empty and not a bare IP address (WebAuthn doesn't allow those)."""
+    h = str(rp_id or "")
+    if not h or len(h) > 253 or ":" in h: return False
+    return not all(x.isdigit() for x in h.split("."))
+
+
+def _need_rp(rp_id):
+    if not rp_ok(rp_id): raise ValueError("Passkeys need the secure address (https).")
+
+
+def _challenge(purpose, rp_id, role=None, person=None, pass_id=None):
+    now = time.time()
+    with _lock:
+        for k in [k for k, v in _challenges.items() if now - v["t"] > PK_TTL]: _challenges.pop(k, None)
+        for k in sorted(_challenges, key=lambda k: _challenges[k]["t"])[:max(0, len(_challenges) - 499)]: _challenges.pop(k, None)
+        ch = secrets.token_bytes(32)
+        _challenges[webauthn.b64u(ch)] = {"purpose": purpose, "rp_id": rp_id, "role": role, "person": person, "pass": pass_id, "t": now}
+    return ch
+
+
+def _take_challenge(cred, purpose, rp_id):
+    """Find and use up the challenge the page answered (single use). Returns (challenge bytes, what it was for)."""
+    try:
+        import json
+        cd = json.loads(webauthn.unb64u(((cred or {}).get("response") or {}).get("clientDataJSON")).decode("utf-8"))
+        key = str(cd.get("challenge") or "")
+    except (ValueError, UnicodeDecodeError, AttributeError):
+        raise PermissionError("That passkey answer was garbled.")
+    with _lock: c = _challenges.pop(key, None)
+    if not c or time.time() - c["t"] > PK_TTL or c["purpose"] != purpose or c["rp_id"] != rp_id:
+        raise PermissionError("That took too long, or the page was open from before. Try again.")
+    return webauthn.unb64u(key), c
+
+
+def _user_handle(role, person=None, pass_id=None):
+    """The same handle for the same account, so a device keeps one passkey per account; it says nothing about who."""
+    with db() as c:
+        r = c.execute("SELECT v FROM owner WHERE k='pk_secret'").fetchone()
+        if not r:
+            c.execute("INSERT OR IGNORE INTO owner VALUES('pk_secret', ?)", (secrets.token_hex(32),))
+            r = c.execute("SELECT v FROM owner WHERE k='pk_secret'").fetchone()
+    acct = "owner" if role == "owner" else "p%s" % person if role == "listener" else "g%s" % pass_id
+    return hmac.new(bytes.fromhex(r["v"]), acct.encode(), hashlib.sha256).digest()[:16]
+
+
+def _acct_sql(role, person, pass_id):
+    if role == "owner": return "role='owner'", ()
+    if role == "listener": return "role='listener' AND person=?", (int(person),)
+    return "role='guest' AND pass=?", (int(pass_id),)
+
+
+def register_options(w, rp_id):
+    """What the page hands to navigator.credentials.create() for the signed-in person w ({role, person, pass, name})."""
+    _need_rp(rp_id)
+    role = w["role"]
+    if role not in ("owner", "listener", "guest") or w.get("scope"): raise PermissionError("Passkeys aren't available here.")
+    ch = _challenge("register", rp_id, role, w.get("person"), w.get("pass"))
+    where, args = _acct_sql(role, w.get("person"), w.get("pass"))
+    with db() as c:
+        have = [r[0] for r in c.execute("SELECT id FROM passkeys WHERE removed IS NULL AND rp_id=? AND " + where, (rp_id,) + args)]
+    name = "Owner" if role == "owner" else w.get("name") or ("Guest" if role == "guest" else "Listener")
+    return {"challenge": webauthn.b64u(ch), "rp": {"id": rp_id, "name": "Arkstead"},
+            "user": {"id": webauthn.b64u(_user_handle(role, w.get("person"), w.get("pass"))), "name": name,
+                     "displayName": name + (" (guest)" if role == "guest" else "")},
+            "pubKeyCredParams": [{"type": "public-key", "alg": a} for a in webauthn.ALGS],
+            "timeout": PK_TTL * 1000, "attestation": "none",
+            "authenticatorSelection": {"residentKey": "required", "requireResidentKey": True, "userVerification": "required"},
+            "excludeCredentials": [{"type": "public-key", "id": i} for i in have]}
+
+
+def add_passkey(w, rp_id, cred, label=""):
+    """Check the new passkey and keep it. Returns the stored row (without the key)."""
+    _need_rp(rp_id)
+    ch, c0 = _take_challenge(cred, "register", rp_id)
+    if (c0["role"], c0["person"], c0["pass"]) != (w["role"], w.get("person"), w.get("pass")):
+        raise PermissionError("That passkey was started by someone else. Try again.")
+    try: r = webauthn.verify_registration(cred, ch, rp_id)
+    except webauthn.Invalid as e: raise PermissionError(str(e))
+    label = " ".join(str(label or "").split())[:40] or "Passkey"
+    pid = webauthn.b64u(r["cred_id"])
+    with db() as c:
+        old = c.execute("SELECT removed FROM passkeys WHERE id=?", (pid,)).fetchone()
+        if old and not old["removed"]: raise ValueError("That passkey is already added.")
+        c.execute("INSERT OR REPLACE INTO passkeys(id, cose, sign_count, rp_id, role, person, pass, label, created) VALUES(?,?,?,?,?,?,?,?,?)",
+                  (pid, r["cose_key"], r["sign_count"], rp_id, w["role"], w.get("person"), w.get("pass"), label, _iso()))
+    return passkey(pid)
+
+
+def signin_options(rp_id):
+    _need_rp(rp_id)
+    return {"challenge": webauthn.b64u(_challenge("signin", rp_id)), "rpId": rp_id, "timeout": PK_TTL * 1000,
+            "userVerification": "required", "allowCredentials": []}
+
+
+def _usable(c, r):
+    """Is the account behind a passkey row still allowed in? Returns (ok, why not)."""
+    if r["role"] == "owner": return True, ""
+    if r["role"] == "listener":
+        p = c.execute("SELECT 1 FROM people WHERE id=? AND removed IS NULL", (r["person"],)).fetchone()
+        return (True, "") if p else (False, "That person can't sign in here any more.")
+    g = c.execute("SELECT revoked, expires FROM passes WHERE id=?", (r["pass"],)).fetchone()
+    if not g: return False, "That guest pass doesn't exist."
+    if g["revoked"]: return False, "That guest pass was taken back."
+    if g["expires"] <= _iso(): return False, "That guest pass has run out."
+    return True, ""
+
+
+def sign_in_passkey(cred, rp_id, ip="", agent=""):
+    if _locked(ip): raise PermissionError(_wait_msg())
+    _need_rp(rp_id)
+    ch, _c = _take_challenge(cred, "signin", rp_id)
+    pid = str((cred or {}).get("rawId") or (cred or {}).get("id") or "")[:1400]
+    with db() as c:
+        r = c.execute("SELECT * FROM passkeys WHERE id=? AND rp_id=? AND removed IS NULL", (pid, rp_id)).fetchone()
+        if not r: _fail(ip); raise PermissionError("Arkstead doesn't know that passkey (it may have been removed). Sign in another way.")
+        key = "owner" if r["role"] == "owner" else "p%s" % r["person"] if r["role"] == "listener" else "g%s" % r["pass"]
+        if _locked(key): raise PermissionError(_wait_msg())
+        ok, why = _usable(c, r)
+        if not ok: raise PermissionError(why)
+        uh = ((cred.get("response") or {}).get("userHandle"))
+        try:
+            if uh and webauthn.unb64u(uh) != _user_handle(r["role"], r["person"], r["pass"]): raise webauthn.Invalid("That passkey is for someone else.")
+            n = webauthn.verify_assertion(cred, ch, rp_id, r["cose"], r["sign_count"])
+        except webauthn.Invalid as e:
+            _fail(ip, key); raise PermissionError(str(e))
+        c.execute("UPDATE passkeys SET sign_count=?, last_used=? WHERE id=?", (n, _iso(), pid))
+        if r["role"] == "owner": return _new_session(c, "owner", expires=_now() + dt.timedelta(days=30), ip=ip, agent=agent)
+        if r["role"] == "listener": return _new_session(c, "listener", person=r["person"], expires=_now() + dt.timedelta(days=90), ip=ip, agent=agent)
+        g = c.execute("SELECT expires FROM passes WHERE id=?", (r["pass"],)).fetchone()
+        return _new_session(c, "guest", pass_id=r["pass"], expires=dt.datetime.fromisoformat(g["expires"]), ip=ip, agent=agent)
+
+
+_PK_COLS = "id, rp_id, role, person, pass, label, created, last_used, removed"
+
+
+def passkey(pid):
+    with db() as c:
+        r = c.execute("SELECT %s FROM passkeys WHERE id=?" % _PK_COLS, (str(pid),)).fetchone()
+    if not r: raise ValueError("No such passkey.")
+    return dict(r)
+
+
+def passkeys(w=None):
+    """Live passkeys: all of them for the owner (w None or the owner), otherwise only w's own."""
+    where, args = "removed IS NULL", ()
+    if w and w["role"] != "owner":
+        s, a = _acct_sql(w["role"], w.get("person"), w.get("pass")); where += " AND " + s; args = a
+    with db() as c:
+        return [dict(r) for r in c.execute("SELECT %s FROM passkeys WHERE %s ORDER BY created" % (_PK_COLS, where), args)]
+
+
+def passkeys_here(rp_id):
+    """How many passkeys could sign someone in on this host right now (for the sign-in page's button)."""
+    if not rp_ok(rp_id): return 0
+    with db() as c:
+        return sum(1 for r in c.execute("SELECT * FROM passkeys WHERE removed IS NULL AND rp_id=?", (rp_id,)) if _usable(c, r)[0])
+
+
+def owns_passkey(w, pid):
+    p = passkey(pid)
+    if w["role"] == "owner": return p
+    if p["role"] == w["role"] and (p["person"] if w["role"] == "listener" else p["pass"]) == (w.get("person") if w["role"] == "listener" else w.get("pass")):
+        return p
+    raise PermissionError("That passkey isn't yours.")
+
+
+def set_passkey_removed(pid, on):
+    p = passkey(pid)
+    with db() as c:
+        if on:
+            if p["removed"]: raise ValueError("That passkey was already removed.")
+            c.execute("UPDATE passkeys SET removed=? WHERE id=?", (_iso(), p["id"]))
+        else:
+            c.execute("UPDATE passkeys SET removed=NULL WHERE id=?", (p["id"],))
+    return p
+
+
+def passkey_owner_name(p):
+    """Whose passkey this is, in words."""
+    if p["role"] == "owner": return "the owner"
+    with db() as c:
+        if p["role"] == "listener":
+            r = c.execute("SELECT name FROM people WHERE id=?", (p["person"],)).fetchone(); return r["name"] if r else "a listener"
+        r = c.execute("SELECT label FROM passes WHERE id=?", (p["pass"],)).fetchone()
+        return "guest pass %s" % (r["label"] if r else "?")
 
 
 # ------------------------------------------------------------------ each listener's own marks, favourites and plays (step 4)
