@@ -12577,7 +12577,7 @@ function rvPickBar() {
   const unk = rows.filter(r => (pick[r.f] || {}).how === "unk").length, open = rows.length - nm - unk;
   bar.innerHTML = `<span class="small"><b>${num(nm)}</b> to name · <b>${num(unk)}</b> Unknown · <span class="${open ? "" : "muted"}">${num(open)} left</span></span><span style="flex:1"></span>
     ${open && rows.length - nm > 0 ? `<button class="small" data-rvunkrest="1">Unknown for ${num(open)} left</button>` : ""}
-    <button class="small primary" data-rvsave="1" ${nm || (unk && !open) ? "" : "disabled"}>${nm ? `Save ${num(nm)} name${nm === 1 ? "" : "s"}${unk && !open ? ` · keep ${num(unk)} as Unknown` : ""}` : `Keep ${num(unk)} as Unknown songs`}</button>`;
+    <button class="small primary" data-rvsave="1" ${nm || (unk && !open) ? "" : "disabled"}>${nm ? `Save ${num(nm)} name${nm === 1 ? "" : "s"}${unk && !open ? ` · keep ${num(unk)} as Unknown` : ""}` : unk ? `Keep ${num(unk)} as Unknown songs` : "Save"}</button>`;
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest("#rvBody [data-rvpick]");
