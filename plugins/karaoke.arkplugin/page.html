@@ -47,7 +47,11 @@
   /* the look (look.js, av/stage.js): backdrop and stage characters behind and around the stage */
   #backdrop, #critters { position: absolute; inset: 0 0 56px 0; pointer-events: none; overflow: hidden; }
   #backdrop { z-index: 0; } #stage { z-index: 1; } #critters { z-index: 2; }
-  body:has(#hwBox:not([hidden])) #backdrop .stg-cover { display: none; }
+  /* the song's own album cover: big above the title before the words start, small in a corner while singing */
+  #card .cv { width: min(34vmin, 220px); aspect-ratio: 1; border-radius: 12px; background: center/cover; box-shadow: 0 10px 40px rgba(0,0,0,.6); margin-bottom: 1vh; }
+  #coverMini { position: absolute; right: 12px; top: 12px; width: clamp(52px, 11vmin, 110px); aspect-ratio: 1; border-radius: 9px; background: center/cover;
+               box-shadow: 0 6px 24px rgba(0,0,0,.55); z-index: 2; pointer-events: none; transition: top .3s; }
+  body.who-on #coverMini, body.card-on #coverMini { display: none; }
   body[data-theme] { background: var(--bg); }
   #pop .it .sub { display: block; font-size: 11.5px; color: var(--dim); margin-top: 1px; }
   #pop .it.sel { color: var(--hi); } #pop .it { flex-wrap: wrap; } #pop .it > small.sub { flex: 1 0 100%; order: 2; margin: -8px 0 6px; }
@@ -375,7 +379,7 @@
   <div id="view">
     <div id="track" hidden></div>
     <div id="gap" hidden><span class="brk">♪</span><div class="dots" id="gapDots"></div></div>
-    <div id="card" hidden><div class="t"></div><div class="a"></div><div class="dots" id="cardDots"></div></div>
+    <div id="card" hidden><div class="cv" hidden role="img" aria-label="Album cover"></div><div class="t"></div><div class="a"></div><div class="dots" id="cardDots"></div></div>
     <div id="msg" hidden><div class="big"></div><div class="small"></div><div style="display:flex;gap:8px"><button id="msgFind" hidden>Find lyrics…</button><button id="msgQueue" hidden>Sing what's up next</button><button id="msgPick">Choose a song with lyrics</button></div></div>
     <div id="plain" hidden></div>
     <div id="who" hidden></div>
@@ -402,6 +406,7 @@
   <button id="bClose" title="Close Karaoke" aria-label="Close Karaoke"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
 <div id="critters" aria-hidden="true"></div>
+<div id="coverMini" hidden role="img" aria-label="Album cover"></div>
 <div id="ov" hidden aria-label="Up next"></div>
 <div id="res" hidden></div>
 <div id="board" hidden></div>

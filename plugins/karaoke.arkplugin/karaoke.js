@@ -96,7 +96,7 @@ function dots(el, left) {           // three dots that go out one a second befor
 
 // ---------------------------------------------------------------- what's on screen
 function view(which) {
-  $("#card").hidden = which !== "card"; $("#track").hidden = which !== "lines";
+  $("#card").hidden = which !== "card"; $("#track").hidden = which !== "lines"; document.body.classList.toggle("card-on", which === "card");
   $("#msg").hidden = which !== "msg"; $("#plain").hidden = which !== "plain";
   if (which !== "lines") $("#gap").hidden = true;
 }

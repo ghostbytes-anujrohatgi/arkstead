@@ -97,3 +97,16 @@ opens on its own when Karaoke opens.
 The TV page measures its own sound for the visualizer (after its Start button); the host page reads the song once to
 measure it and never plays it twice. On AirPlay, Cast and DLNA the video is made with the chosen look (ffmpeg's
 `showfreqs` for the visualizer, the music video looped underneath, or the blurred cover).
+
+## The album cover, on every screen
+
+The song's own cover from the archive (the picture in its album folder) shows with every look, not only with the
+"Album cover" background, and never on the line being sung: big above the title before the words start, then small
+in a corner while singing.
+
+* Karaoke page (host): the frame can't fetch, so `ark.cover` (a server ask, `index:read`, private songs refused)
+  hands the picture over as data, shrunk when big. Small in the top-right corner, tucked into the corner of the
+  notes strip when that shows.
+* TV in its browser: loaded from `/tv/<token>/cover` (only the current song's cover, only for that TV link).
+  Small in the bottom-left corner.
+* AirPlay, Cast and DLNA: drawn into the video's pictures on this Mac (big on the title card, then 120 px top right).
