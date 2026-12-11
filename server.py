@@ -2482,6 +2482,8 @@ def _review(qs):
     except Exception: pass
     try: items += _plugins_asking()            # a plugin that's on asks for more since an update
     except Exception: pass
+    try: items += _home_https_cards()          # the secure address at home: renewal failed, or the home address moved
+    except Exception: pass
     try: items += _songs_marked_wrong()         # songs the owner said "Not sure" about, one card
     except Exception: pass
     try:                                     # Arkstead's Trash: say so 3 days before anything is deleted for good
@@ -2943,6 +2945,9 @@ class H(BaseHTTPRequestHandler):
         return client_ip(self._peer(), self.headers)
 
     def _https(self):
+        """True when this request came over https: the secure address at home (its own TLS listener), or Tailscale
+        Serve's https address passed on by the proxy on this Mac."""
+        if getattr(self.server, "secure", False): return True
         return self._proxied() and ((self.headers.get("X-Forwarded-Proto") or "").lower() == "https"
                                     or (self.headers.get("Host") or "").split(":")[0].lower().rstrip(".").endswith(".ts.net"))
 
@@ -2957,6 +2962,7 @@ class H(BaseHTTPRequestHandler):
         if h in ("127.0.0.1", "localhost"): return True
         # Through Tailscale Serve (Use Arkstead away from home): the Mac's own https name on the tailnet.
         if h.endswith(".ts.net") and self._proxied() and (h == _ts_host() or not _ts_host()): return True
+        if getattr(self.server, "secure", False) and h == HOME_HTTPS["name"]: return True     # the secure address at home, on its own listener
         # On the local network listener, also this Mac's own names and plain IP addresses. A web page
         # elsewhere can't make a browser send those, so the DNS-rebinding guard still holds.
         if not LAN["srv"]: return False
@@ -3021,7 +3027,7 @@ class H(BaseHTTPRequestHandler):
             return True
         if u.path == "/api/signin":
             self._send(200, {"people": [{"id": p["id"], "name": p["name"]} for p in people.listeners()], "owner": people.owner_set(), "me": _me(w) if w else None,
-                             "passkeys": people.passkeys_here(self._rp_host()), "passkeys_any": bool(people.passkeys())})
+                             "passkeys": people.passkeys_here(self._rp_host()), "passkeys_any": bool(people.passkeys()), "secure": _secure_url()})
             return True
         if w is None:
             if u.path in ("/", "/index.html", "/signin"):
@@ -3180,6 +3186,8 @@ class H(BaseHTTPRequestHandler):
         except PermissionError as e: return self._send(410, {"error": str(e)})
 
     def do_GET(self):
+        if not self._https() and HOME_HTTPS["url"] and self._rp_host() == HOME_HTTPS["name"]:
+            return self._redirect(HOME_HTTPS["url"] + self.path)          # http://<name>:port/... → the secure address
         if not self._host_ok(): return self._send(403, {"error": "forbidden"})
         u = urlparse(self.path)
         if u.path.startswith(("/k/", "/tv/")) and self._karaoke_get(u): return
@@ -4396,6 +4404,9 @@ def api_decisions(qs):
             else: r["note"] = "the disc has changed since"
         elif e["kind"] == "people": r["way"] = "undo"
         elif e["kind"] == "away-access": r["way"] = "undo"
+        elif e["kind"] == "home-https":
+            if e["undo"].get("op") == "setup": r["way"] = "undo"
+            else: r["note"] = "set it up again to bring it back"
         elif e["kind"] == "karaoke-queue": r["way"] = "undo" if (e.get("undo") or {}).get("op") else None
         elif e["kind"] == "replaygain": r["way"] = "undo"
         elif e["kind"] == "archive-move": r["way"] = "undo"
@@ -4534,6 +4545,8 @@ def api_decisions_post(b):
         import plugins
         plugins.put_back(e["item"], e["undo"].get("was"))
         msg = "Back to what was approved before" if e["undo"].get("was") else "Turned off again"
+    elif e["kind"] == "home-https":
+        msg = _undo_home_https(e)
     elif e["kind"] == "helper-env":
         import helperenv
         msg = helperenv.undo(e["undo"]); media.audit("helper-env", reason="undo: " + msg)
@@ -4603,6 +4616,8 @@ POST.update({"/api/decisions": api_decisions_post, "/api/arktrash": api_arktrash
 
 # ---------------- local network access (phones and other computers on the same Wi-Fi) ----------------
 NET_FILE = os.path.join(SYSTEM, "status", "_network.json")
+import homehttps  # noqa: E402  (secure address at home)
+HOME_HTTPS_TEST_PORT = int(os.environ.get("ARKSTEAD_HH_PORT") or 0) if homehttps.TEST else 0
 LAN = {"srv": None, "error": None, "lock": threading.Lock()}
 
 def _net_settings():
@@ -4667,6 +4682,12 @@ def lan_apply():
         print("Arkstead also on the local network, port %d" % cfg["port"], flush=True)
         return None
 
+
+def lan_apply_all():
+    err = lan_apply()
+    home_https_apply()
+    return err
+
 def _firewall():
     try:
         t = subprocess.run(["/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate"], capture_output=True, text=True, timeout=3).stdout
@@ -4687,6 +4708,8 @@ def api_network(qs):
     sec = tailnet.secure_url()
     if sec:                                            # the phone's mic works only on https: prefer it
         urls.insert(0, {"url": sec, "kind": "secure"}); first = sec
+    if HOME_HTTPS["url"] and LAN["srv"]:                # the secure address at home: phones' mics work there, guests' too
+        urls.insert(0, {"url": HOME_HTTPS["url"], "kind": "secure", "home": True}); first = HOME_HTTPS["url"]
     svg = None
     if first:
         m = qr.encode(first); svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' + qr.svg_rects(m, 0, 0, 200) + "</svg>"
@@ -4707,7 +4730,7 @@ def api_network_post(b):
     tmp = NET_FILE + ".tmp"; json.dump(cfg, open(tmp, "w")); os.replace(tmp, NET_FILE)
     try: import archiver as ar; ar.audit_file("network-access", enabled=cfg["enabled"], port=cfg["port"])
     except Exception: pass
-    err = lan_apply()
+    err = lan_apply_all()
     r = api_network({})
     if err: r["error"] = err
     return r
@@ -4764,6 +4787,184 @@ def _undo_away(e):
 
 GET.update({"/api/away": api_away})
 POST.update({"/api/away": api_away_post})
+# ---- Secure address at home: https on the home Wi-Fi with a real certificate (homehttps.py, docs/HOME-HTTPS.md)
+HOME_HTTPS = {"srv": None, "error": None, "url": None, "name": None, "lock": threading.Lock()}
+
+
+class _SecureServer(_DualStack):
+    """The same app as the network listener, over TLS. The handshake happens in the request's own thread, so one
+    slow phone can't hold up the others."""
+    secure = True
+    lan = True
+    def process_request_thread(self, request, client_address):
+        try:
+            request.settimeout(20)
+            request = self.ctx.wrap_socket(request, server_side=True)
+            request.settimeout(None)
+        except Exception:
+            try: request.close()
+            except Exception: pass
+            return
+        super().process_request_thread(request, client_address)
+
+
+def home_https_apply():
+    """Open, reopen or close the https listener to match the settings. Returns (url, error)."""
+    with HOME_HTTPS["lock"]:
+        old = HOME_HTTPS["srv"]; HOME_HTTPS.update(srv=None, url=None, name=None, error=None)
+        if old:
+            try: old.shutdown(); old.server_close()
+            except Exception: pass
+        d = homehttps.load()
+        if not d.get("on") or "cert" not in (d.get("steps") or {}): return None, None
+        if not (_net_settings()["enabled"] and LAN["srv"]):
+            HOME_HTTPS["error"] = "Turn on network access above first: the secure address is for devices on your Wi-Fi."
+            return None, HOME_HTTPS["error"]
+        try: ctx = homehttps.ssl_context()
+        except Exception as e: ctx = None; HOME_HTTPS["error"] = "The certificate couldn't be read: %s" % e
+        if not ctx:
+            HOME_HTTPS["error"] = HOME_HTTPS["error"] or "There's no certificate yet."
+            return None, HOME_HTTPS["error"]
+        want = int(d.get("port_pref") or 443)
+        ports = [want] + [p for p in (443, 8443, 9443) if p != want]
+        if HOME_HTTPS_TEST_PORT: ports = [HOME_HTTPS_TEST_PORT]
+        srv, last = None, None
+        for port in ports:
+            try:
+                try: srv = _SecureServer(("::", port), H)
+                except OSError as e6:
+                    if e6.errno in (48, 13): raise
+                    srv = type("_S4", (_SecureServer,), {"address_family": __import__("socket").AF_INET})(("0.0.0.0", port), H)
+                break
+            except OSError as e:
+                last = e; srv = None
+        if not srv:
+            HOME_HTTPS["error"] = "Couldn't open a secure port (%s)." % (last.strerror if last else "unknown")
+            return None, HOME_HTTPS["error"]
+        srv.ctx = ctx; srv.daemon_threads = True
+        port = srv.server_address[1]
+        HOME_HTTPS.update(srv=srv, name=d["name"], url="https://%s%s" % (d["name"], "" if port == 443 else ":%d" % port))
+        threading.Thread(target=srv.serve_forever, daemon=True, name="https").start()
+        print("Arkstead also on %s" % HOME_HTTPS["url"], flush=True)
+        return HOME_HTTPS["url"], None
+
+
+def home_https_reload():
+    """A renewed certificate: new connections get it, nobody is dropped."""
+    srv = HOME_HTTPS["srv"]
+    if srv:
+        ctx = homehttps.ssl_context()
+        if ctx: srv.ctx = ctx
+    else:
+        home_https_apply()
+
+
+def api_home_https(qs):
+    st = homehttps.status()
+    st.update(listening=bool(HOME_HTTPS["srv"]), url=HOME_HTTPS["url"], listen_error=HOME_HTTPS["error"],
+              network=_net_settings()["enabled"] and bool(LAN["srv"]), owner_set=people.owner_set(),
+              task=next((_task_view(t) for t in reversed(_TASKS) if t["kind"] in ("home-https", "home-https-renew") and t["state"] in ("queued", "running")), None))
+    if (qs.get("check") or [""])[0] and st["on"]:        # Check again (the router, the A record)
+        r = homehttps.dns_check(); homehttps.update(dns=r); st["dns"] = r
+        if r["state"] == "ok" and HOME_HTTPS["srv"] and not any(s["key"] == "home" and s["done"] for s in st["steps"]):
+            homehttps._step_done("home", "the router answers with this Mac's address"); homehttps.update(error=None)
+            st = api_home_https({})
+        if homehttps.load().get("moved") and homehttps.follow_address() in ("moved", "matched"): st = api_home_https({})
+    return st
+
+
+def _hh_queue(kind, label, force=False):
+    with _task_cv:
+        if any(t["kind"] in ("home-https", "home-https-renew") and t["state"] in ("queued", "running") for t in _TASKS):
+            raise ValueError("The secure address is already being worked on.")
+        t = {"id": "t%d" % int(time.time() * 1000), "kind": kind, "subject": "Secure address at home", "label": label,
+             "body": {"action": "renew", "force": force} if kind == "home-https-renew" else {"action": "run"}, "state": "queued", "t0": time.time()}
+        _TASKS.append(t); _task_cv.notify()
+    return _task_view(t)
+
+
+def api_home_https_post(b):
+    import decisions as D
+    a = b.get("action")
+    if a == "setup":                                       # the owner typed name, provider and token, and confirmed
+        if not people.owner_set(): raise ValueError("Set an owner passphrase in Settings › People first.")
+        if not (_net_settings()["enabled"] and LAN["srv"]): raise ValueError("Turn on network access above first: the secure address is for devices on your Wi-Fi.")
+        before = homehttps.configure(b.get("name"), b.get("provider"), b.get("fields") or {}, b.get("lego_code"), b.get("other_env"))
+        try: homehttps.verify_token()
+        except RuntimeError as e:
+            homehttps._step_clear("token"); homehttps.update(error={"step": "token", "msg": str(e), "at": homehttps._now()})
+            raise ValueError(str(e))
+        n = homehttps.load()["name"]
+        media.audit("home-https", reason="set up", provider=b.get("provider"))
+        dec = D.log("home-https", "Secure address at home", "Secure address at home set up for %s" % n,
+                    "the token is kept on this Mac only; the name points at this Mac; Let's Encrypt certificates; https for devices on the Wi-Fi",
+                    {"op": "setup", "before": before})
+        return {**api_home_https({}), "ok": True, "decision": dec["id"], "task": _hh_queue("home-https", "Setting up %s" % n)}
+    if a == "retry":
+        if not homehttps.load().get("on"): raise ValueError("Set it up first.")
+        return {**api_home_https({}), "ok": True, "task": _hh_queue("home-https", "Setting up %s" % homehttps.load()["name"])}
+    if a == "renew-now":
+        if not homehttps.load().get("on"): raise ValueError("Set it up first.")
+        return {**api_home_https({}), "ok": True, "task": _hh_queue("home-https-renew", "Renewing the certificate", force=True)}
+    if a == "port":
+        port = int(b.get("port") or 443)
+        if port not in (443, 8443, 9443): raise ValueError("Pick 443 (no port in the address) or 8443.")
+        homehttps.update(port_pref=port); url, err = home_https_apply()
+        return dict(api_home_https({}), error=err)
+    if a == "off":
+        was = homehttps.load().get("name")
+        gone = homehttps.turn_off(); home_https_apply()
+        media.audit("home-https", reason="turned off")
+        D.log("home-https", "Secure address at home", "Secure address at home turned off%s" % (" (%s)" % was if was else ""),
+              "; ".join(gone) + ". To bring it back, set it up again with a token", {"op": "off"})
+        return {**api_home_https({}), "ok": True, "gone": gone}
+    if a in ("run", "renew") and homehttps.JOB["running"]: raise ValueError("The secure address is already being worked on.")
+    if a == "run":                                         # from the task queue (Running now)
+        return homehttps.run_setup(home_https_apply)
+    if a == "renew":
+        return homehttps.renew(home_https_reload, force=bool(b.get("force")))
+    raise ValueError("unknown action")
+
+
+def _undo_home_https(e):
+    if e["undo"].get("op") != "setup": raise ValueError("Set it up again to bring it back.")
+    if not homehttps.load().get("on"): return "It was already off"
+    gone = homehttps.turn_off(); home_https_apply()
+    media.audit("home-https", reason="undo: turned off")
+    return "Secure address turned off: " + "; ".join(gone)
+
+
+def _home_https_cards():
+    """Needs you: a renewal that keeps failing, or a home address that moved while the A record is set by hand."""
+    d = homehttps.load(); out = []
+    if not d.get("on"): return out
+    if d.get("renew_error"):
+        info = homehttps.cert_info("live") or {}
+        out.append({"id": "Secure address at home", "group": "network", "kind": "home-https-renew", "tone": "bad", "action": "home-https", "when": d["renew_error"].get("at"),
+                    "title": "The secure address's certificate couldn't be renewed",
+                    "why": "%s It still works until %s. Try again, or look at Settings › Local network access." % (d["renew_error"]["msg"], (info.get("expires") or "?")[:10])})
+    mv = d.get("moved")
+    if mv:
+        out.append({"id": "Secure address at home ", "group": "network", "kind": "home-https-moved", "tone": "warn", "action": "home-https", "when": mv.get("at"),
+                    "title": "This Mac's home address changed to %s" % mv["ip"],
+                    "why": (mv.get("msg") + " " if mv.get("msg") else "") + "Set the A record for %s to %s at %s, then press Check again. To stop this happening, give the Mac a fixed address in your router (often called a DHCP reservation)." % (d.get("name"), mv["ip"], (homehttps._BY_ID.get(d.get("provider")) or {}).get("name", "your DNS provider"))})
+    return out
+
+
+def _home_https_watch():
+    """Every 5 minutes: follow the Mac's home address; once a day-ish, renew the certificate when it's due."""
+    time.sleep(120)
+    while True:
+        try:
+            homehttps.follow_address()
+            if homehttps.due() == "renew": _hh_queue("home-https-renew", "Renewing the certificate")
+        except Exception as e:
+            print("home https watch:", e, flush=True)
+        time.sleep(300)
+
+
+GET.update({"/api/home-https": api_home_https, "/api/home-https-log": lambda qs: {"lines": homehttps.log_tail(80)}})
+POST.update({"/api/home-https": api_home_https_post})
 
 
 
@@ -4940,6 +5141,8 @@ TASK_KINDS = {   # kind -> (POST path, what it's called on Running now)
     "finish-disc": ("/api/disc", "Listing what was read"),
     "file-named": ("/api/identify", "Filing songs"),
     "helper-env": ("/api/helper-env", "Setting up AirPlay & Cast"),
+    "home-https": ("/api/home-https", "Setting up the secure address"),
+    "home-https-renew": ("/api/home-https", "Renewing the secure address"),
 }
 
 
@@ -4974,6 +5177,8 @@ def _task_step(t):
     if t["kind"] == "helper-env" and t["state"] == "running":
         import helperenv
         return helperenv._job.get("step") or None
+    if t["kind"] in ("home-https", "home-https-renew") and t["state"] == "running":
+        return homehttps.JOB.get("step") or None
     return None
 
 
@@ -5161,6 +5366,9 @@ def _me(w):
 
 
 def _secure_url():
+    """The https address to send someone on plain http to: the secure address at home first (phones at home reach
+    it, guests too), else the Tailscale one."""
+    if HOME_HTTPS["url"]: return HOME_HTTPS["url"]
     try:
         import tailnet
         return tailnet.secure_url()
@@ -5389,13 +5597,15 @@ def _join_link():
         except Exception: _JOIN["n"] = {"urls": [], "running": False}
         _JOIN["t"] = time.time()
     n = _JOIN["n"]
-    ip = next((u["url"] for u in n["urls"] if u["kind"] == "ip"), None)
+    ip = next((u["url"] for u in n["urls"] if u["kind"] == "secure" and u.get("home")), None) \
+        or next((u["url"] for u in n["urls"] if u["kind"] == "ip"), None)
     name = next((u["url"] for u in n["urls"] if u["kind"] == "name"), None)
     sec = next((u["url"] for u in n["urls"] if u["kind"] == "secure"), None)
     if sec and not (n.get("running") and ip):          # away from home: guests on the owner's Tailscale use https
         ip = name = sec
     url = (ip or "http://localhost:%d" % PORT) + "/k/" + d["code"]
     m = qr.encode(url)
+    if ip and ip.startswith("https://"): name = ip                 # the secure name is short enough to type
     return {"url": url, "short": ((name or ip or "").replace("http://", "").replace("https://", "")) + "/k/" + d["code"], "code": d["code"], "network": bool((n.get("running") or sec) and ip),
             "qr_svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' + qr.svg_rects(m, 0, 0, 200) + "</svg>",
             "qr_rows": ["".join("1" if c else "0" for c in r) for r in m]}
@@ -5535,6 +5745,8 @@ def _lan_base(secure_first=True):
     usually aren't on the owner's Tailscale: the home network first, https only when that's off."""
     try:
         n = api_network({})
+        home = next((x["url"] for x in n["urls"] if x["kind"] == "secure" and x.get("home")), None)
+        if home and n["running"]: return home, True        # the secure address at home: everyone here reaches it
         sec = next((x["url"] for x in n["urls"] if x["kind"] == "secure"), None)
         u = next((x["url"] for x in n["urls"] if x["kind"] == "ip"), None)
         if sec and (secure_first or not (n["running"] and u)): return sec, True
@@ -5683,7 +5895,8 @@ if __name__ == "__main__":
     print("Arkstead on http://127.0.0.1:%d" % PORT, flush=True)
     import integrity as _ic; _ic.watcher()     # re-reads a slice of the archive each day; weekly mirror check
     import decisions as _dec; _dec.watcher()   # deletes Trash items whose 30 days are up
-    lan_apply()              # the local network listener, if it's turned on in Settings
+    lan_apply_all()          # the local network listener (and the secure address at home), if they're on in Settings
+    threading.Thread(target=_home_https_watch, daemon=True, name="https-watch").start()
     try: media.init()        # new index columns exist before the first search
     except Exception as e: print("index init:", e)
     media.watcher(first=90)  # keeps the search index and auto-updating views current (first pass after the pages are warm)
