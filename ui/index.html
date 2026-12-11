@@ -605,7 +605,7 @@ header{padding-top:16px}
 .dkrow .dkmini{width:52px;height:auto;flex:0 0 52px;display:block;align-self:center}.dkrow .dkmini svg{width:52px;height:auto;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
 .dkrow .dkcn{display:flex;flex-direction:column;min-width:0;line-height:1.25}.dkrow .dkcn b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dkrow .dkcn small{font-size:12px;color:var(--muted)}
 /* ---- Needs you: list + detail */
-.rvpage{padding:0;overflow:hidden}
+.rvpage{padding:0;overflow:hidden;overflow:clip}
 .rvlist{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .rvtop{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.rvtop input{width:min(300px,100%);min-height:38px}
 .rvtable{border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
@@ -644,7 +644,7 @@ header{padding-top:16px}
 .rvgt{border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
 .rvgt{container-type:inline-size}
 @container (max-width:860px){.rvgt .rvgrid{grid-template-columns:minmax(0,1fr)!important;gap:6px;padding:10px 12px}.rvgt .rvgrid.h{display:none}.rvgt .rvacts{flex-wrap:wrap!important}}
-.rvgrid>.stp{justify-self:start}.qv{min-width:0;line-height:17px}.qv b{white-space:nowrap}.qv small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qv .best{color:var(--good)}
+.rvgrid>.stp{justify-self:start}.rvgrid.picked{box-shadow:inset 3px 0 0 var(--accent)}.rvpickbar{position:sticky;bottom:0;z-index:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-top:10px;background:var(--panel);border:1.5px solid var(--line-strong);border-radius:14px}.qv{min-width:0;line-height:17px}.qv b{white-space:nowrap}.qv small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qv .best{color:var(--good)}
 .qv summary{list-style:none;cursor:pointer;border-radius:8px;padding:2px 6px;margin:-2px -6px}.qv summary::-webkit-details-marker{display:none}.qv summary:hover{background:var(--sunk)}
 .qv[open] summary{background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:inset 0 0 0 1.5px var(--accent)}
 .qpop{margin-top:6px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--accent);background:var(--panel);display:flex;flex-direction:column;gap:6px;white-space:normal}
@@ -654,7 +654,7 @@ header{padding-top:16px}
  .rvth{display:none}.rvtr{grid-template-columns:minmax(0,1fr);grid-template-areas:"id" "st" "nx";gap:6px 10px;padding:10px 12px}
  .rvtr .idw{grid-area:id}.rvtr .nx{grid-area:nx}
  .rvtr .s1,.rvtr .s2,.rvtr .s3{display:none}.rvtr .mst{grid-area:st;display:flex;gap:6px;flex-wrap:wrap}.rvstepbar{overflow-x:auto}.rvstepbar button{min-width:120px}.rvstepbar .arr{display:none}
- .rvsteps3{margin-left:0;width:100%}.rvlist{padding:8px;gap:8px}.rvtop{flex-wrap:nowrap}.rvtop>span:first-child{display:none}.rvtop input{flex:1;width:auto}.rvstepbar button{min-width:96px;min-height:40px;padding:5px 10px}.rvtr .mst .stp{font-size:11.5px;padding:2px 7px}.rvnav{padding:10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px}.rvnav .crumb,.rvnav h3 .chip{display:none}.rvnav h3{font-size:16px;grid-row:1;grid-column:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rvnav>span:last-child{grid-row:1;grid-column:3}.rvsteps3{grid-row:2;grid-column:1/-1;justify-content:space-between}.rvsteps3 span{font-size:11px;padding:2px 6px}.rvdbody{padding:10px}.rvkey{display:none}.rvgrid{grid-template-columns:1fr!important}.rvgrid.h{display:none}
+ .rvsteps3{margin-left:0;width:100%}.rvlist{padding:8px;gap:8px}.rvtop{flex-wrap:nowrap}.rvtop>span:first-child{display:none}.rvtop input{flex:1;width:auto}.rvstepbar button{min-width:96px;min-height:40px;padding:5px 10px}.rvtr .mst .stp{font-size:11.5px;padding:2px 7px}.rvnav{padding:10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px}.rvnav .crumb,.rvnav h3 .chip{display:none}.rvnav h3{font-size:16px;grid-row:1;grid-column:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rvnav>span:last-child{grid-row:1;grid-column:3}.rvsteps3{grid-row:2;grid-column:1/-1;justify-content:space-between}.rvsteps3 span{font-size:11px;padding:2px 6px}.rvdbody{padding:10px}.rvkey{display:none}.rvpickbar{bottom:calc(64px + env(safe-area-inset-bottom))}.rvgrid{grid-template-columns:1fr!important}.rvgrid.h{display:none}
 }
 .rvchips{display:flex;flex-wrap:wrap;gap:6px}
 .rvchip{min-height:30px;padding:0 10px;border-radius:99px;font-size:12px;font-weight:600;border:1.5px solid var(--line);background:none;color:var(--muted);transform:none!important}
@@ -12355,7 +12355,7 @@ function rvKindOf(t) {
   if (/^(set aside|skip|not it|take it back|turn off)/.test(t)) return "skip";
   if (/put it back|re-?insert|listen again|try again|try the|^review|check again|play it|^use the disc|^use disc/.test(t)) return "back";
   if (/^(keep|use it|it's fine|the name is right|accept|choose|keep both)/.test(t)) return "keep";
-  if (/^(identify|name|titles|type|use name|apply|save|file |file$|check|approve|copy|list the|set owner|see where|see files|look up|fix|renew|look$|open$)/.test(t)) return "name";
+  if (/^(identify|name|titles|type|use$|use name|apply|save|file |file$|check|approve|copy|list the|set owner|see where|see files|look up|fix|renew|look$|open$)/.test(t)) return "name";
   return "";
 }
 function rvPaint(root) {
@@ -12531,34 +12531,88 @@ async function rvDiscSongs(sj) {
     + sj.its.filter(x => !["disc-songs", "disc-name"].includes(x.kind)).map(it => `<div class="rvsteps2">${rvStep(it, false)}</div>`).join("");
   discMark();
 }
+function rvGuess(f) {          // what the file name says: "Artist - Title", "01 - Title", "Nena . 99 Red Balloons"
+  let s = f.replace(/\.[^.]+$/, "").replace(/_+/g, " ").replace(/\s*\((?:\d+|[^)]*\d{4,}[^)]*)\)/g, " ").replace(/\s+/g, " ").trim();
+  s = s.replace(/^\d{1,3}\s*[-.)]\s*|^0\d\s+/, "").replace(/[\s-]+$/, "").trim();
+  if (!s || /^track\s*\d+$/i.test(s)) return null;
+  const p = s.split(/\s+(?:-{1,3}|–|—|\.|:|~)\s+/).map(x => x.trim()).filter(Boolean);
+  if (p.length >= 2) return { artist: p[0], title: p.slice(1).join(" - ") };
+  return s.split(" ").length >= 3 ? { artist: "", title: s } : null;
+}
+const rvUnnamed = x => { const a = String(x.artist || "").trim(); return !a || /^<?unknown>?$/i.test(a) || /^track\s*\d+$/i.test(String(x.name || "").trim()); };
 async function rvLibSongs(sj) {
   const path = sj.id; let res = { tracks: null };
   try { res = await post("/api/identify", { action: "results", path }); } catch (e) {}
   const items = await discItems(path).catch(() => []);
   const body = $("#rvBody"); if (!body || body.dataset.for !== path) return;
   const busy = tkOf(path), heard = {}; (res.tracks || []).forEach(t => heard[t.file] = t);
-  const files = items.map(x => x.path.split("/").pop()), got = files.filter(f => heard[f] && heard[f].heard), sure = got.filter(f => heard[f].heard.score >= 0.9);
-  let ans;
-  const lsIt = sj.its.find(x => x.kind === "lib-songs") || {}, lk = lsIt.key;
-  const cardN = (String(lsIt.title || "").match(/· ([\d,]+)(?: of [\d,]+)? songs? with no name/) || [])[1];   // the card's own count of unnamed songs
-  const miss = cardN ? Math.max(0, +cardN.replace(/,/g, "") - sure.length) : files.length - sure.length;
-  const keepBtn = lk && (res.tracks || []).length && miss ? `<button data-rvunnamed="${esc(lk)}" data-rvid="${esc(path)}" data-n="${miss}" title="Finish this: they stay where they are and are listed in Library › Unknown songs. Undo any time in Decisions.">Keep ${sure.length ? `the other ${num(miss)} ` : ""}as Unknown songs</button>` : "";
-  if (busy) ans = rvBusyBox(busy, files.length);
-  else if (!sj.its[0].key_set && !got.length) ans = rvKeyBox(path);
-  else if (got.length) ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>${num(got.length)} of ${num(files.length)} songs recognised</b><small>Apply writes the title, artist, album and year into each song's tags, then files each song into its own artist and album folder, like any other song (one disc can hold several albums). The sound is checked unchanged, and every change is in the audit log.</small></div>
-      <div class="rvacts"><button data-rvlhear="${esc(path)}">Listen again</button>${keepBtn}<button class="primary" data-rvlapply="${esc(path)}" ${sure.length ? "" : "disabled"}>Apply ${num(sure.length)} that are 90%+ sure</button></div></div>`;
-  else if ((res.tracks || []).length) ans = `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>None of the songs were recognised</b><small>AcoustID doesn't know these recordings. Play them and name any you know with Name it… below, or keep them as Unknown songs: that finishes this, and you can still name them any time in Library › Unknown songs.</small></div>
-      <div class="rvacts"><button data-discplay="${esc(path)}|0" data-whole="1">▶ Play them</button>${keepBtn.replace("<button ", '<button class="primary" ')}</div></div>`;
-  else ans = `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>These songs have no names</b><small>Identify each one by its sound, or listen first. Nothing is written until you press Apply.</small></div></div>
-    <div class="rvacts"><button class="primary" data-rvlhear="${esc(path)}">Identify each song by sound</button>${files.length ? `<button data-discplay="${esc(path)}|0" data-whole="1">▶ Play them</button>` : ""}<a class="btnlink" href="#/floating">Open Unknown songs</a></div>`;
-  const rows = files.map((f, i) => { const h = heard[f] && heard[f].heard;
-    return `<tr><td><button class="plib" data-discplay="${esc(path)}|${i}" aria-label="Play ${esc(f)}">▶</button></td><td class="mono small">${esc(f)}</td>
-      <td>${h ? `<b>${esc(h.title)}</b> <span class="muted">· ${esc(h.artist || "")}</span>` : `<span class="muted">${busy && /^hear/.test(busy.kind) ? "listening…" : heard[f] ? "not recognised" : ""}</span>`}</td><td class="muted">${h ? esc((h.album || "") + (h.year ? ` (${h.year})` : "")) : ""}</td>
-      <td>${h ? `<span class="rvconf ${h.score >= 0.9 ? "hi" : "mid"}">${Math.round(h.score * 100)}%</span>` : ""}</td><td>${h ? `<button class="small" data-rvlapply1="${esc(path)}" data-file="${esc(f)}">Apply</button>` : `<button class="small" data-sgedit="${esc(path + "/" + f)}" title="Type its title and artist">Name it…</button>`}</td></tr>`; }).join("");
-  body._heard = heard;
-  body.innerHTML = sj.its.filter(x => x.kind === "lib-file").map(it => `<div class="rvsteps2">${rvStep(it, true)}</div>`).join("") + ans + `<div class="tablewrap rvtw"><table class="rvtt"><thead><tr><th></th><th>File</th><th>Heard as</th><th>From</th><th>Sure</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="muted small">No songs found in this folder.</td></tr>`}</tbody></table></div>`;
-  discMark();
+  const all = items.map((x, i) => ({ x, i, f: x.path.split("/").pop() })), todo = all.filter(r => rvUnnamed(r.x)), named = all.length - todo.length;
+  const lsIt = sj.its.find(x => x.kind === "lib-songs") || {};
+  const pick = body._pick && body._pickFor === path ? body._pick : {};
+  todo.forEach(r => { r.h = heard[r.f] && heard[r.f].heard; r.g = rvGuess(r.f); if (!pick[r.f] && r.h && r.h.score >= 0.9) pick[r.f] = { how: "heard" }; });
+  body._pick = pick; body._pickFor = path; body._rows = todo; body._key = lsIt.key; body._heardMap = heard;
+  const nHeard = todo.filter(r => r.h).length, nGuess = todo.filter(r => r.g).length;
+  let top;
+  if (busy) top = rvBusyBox(busy, todo.length);
+  else if (!lsIt.key_set && !(res.tracks || []).length) top = rvKeyBox(path);
+  else top = `<div class="row small" style="gap:8px;flex-wrap:wrap;align-items:center"><b>${num(todo.length)} song${todo.length === 1 ? "" : "s"} with no name</b>
+    <span class="muted">· ${(res.tracks || []).length ? `${num(nHeard)} recognised by sound` : "not listened to yet"} · ${num(nGuess)} named in the file name${named ? ` · ${num(named)} already named` : ""}</span><span style="flex:1"></span>
+    <button class="small" data-rvlhear="${esc(path)}">${(res.tracks || []).length ? "Listen again" : "Identify each song by sound"}</button>${todo.length ? `<button class="small" data-discplay="${esc(path)}|${todo[0].i}" data-whole="1">▶ Play them</button>` : ""}</div>`;
+  const G = "grid-template-columns:34px minmax(150px,1fr) minmax(170px,1.2fr) minmax(170px,1.2fr) 268px";
+  const cand = (r, how, c, extra) => c ? `<span style="min-width:0;line-height:17px;display:flex;gap:8px;align-items:center"><button class="small ${pick[r.f] && pick[r.f].how === how ? "primary" : ""}" data-rvpick="${esc(r.f)}" data-how="${how}">Use</button><span style="min-width:0"><b>${esc(c.title)}</b><br><span class="muted xs" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(c.artist || "")}">${esc(c.artist || "no artist")}${extra || ""}</span></span></span>` : `<span class="muted xs">${how === "heard" ? (busy && /^hear/.test(busy.kind) ? "listening…" : heard[r.f] ? "not recognised" : "not listened to yet") : "nothing to go on"}</span>`;
+  const row = r => { const p = pick[r.f] || {}, q = [(r.x.codec || r.x.ext || "").toUpperCase().replace(/^PCM.*/, "WAV"), r.x.kbps ? r.x.kbps + " kbps" : ""].filter(Boolean).join(" · ");
+    const typed = p.how === "type" ? `<span class="row" style="gap:6px;flex:1;min-width:0"><input class="small" data-rvtype="${esc(r.f)}" data-k="title" placeholder="Title" value="${esc(p.title || "")}" style="width:96px;flex:1"><input class="small" data-rvtype="${esc(r.f)}" data-k="artist" placeholder="Artist" value="${esc(p.artist || "")}" style="width:80px;flex:1"></span>` : "";
+    return `<div class="rvgrid${p.how ? " picked" : ""}" style="${G}" data-rvrow="${esc(r.f)}"><button class="plib" data-discplay="${esc(path)}|${r.i}" aria-label="Play ${esc(r.f)}">▶</button>
+      <span style="min-width:0;line-height:17px"><span class="mono small" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.f)}">${esc(r.f)}</span><span class="muted xs">${esc(q)}</span></span>
+      ${cand(r, "heard", r.h, r.h ? ` · <span class="rvconf ${r.h.score >= 0.9 ? "hi" : "mid"}">${Math.round(r.h.score * 100)}%</span>${r.h.album ? " · " + esc(r.h.album) : ""}` : "")}${cand(r, "name", r.g)}
+      <span class="rvacts" style="flex-wrap:nowrap">${typed || `<button class="small ${p.how === "type" ? "primary" : ""}" data-rvpick="${esc(r.f)}" data-how="type">Type it…</button>`}<button class="small ${p.how === "unk" ? "primary" : ""}" data-rvpick="${esc(r.f)}" data-how="unk">Unknown</button></span></div>`; };
+  body.innerHTML = sj.its.filter(x => x.kind === "lib-file").map(it => `<div class="rvsteps2">${rvStep(it, true)}</div>`).join("") + top
+    + (todo.length ? `<div class="rvgt"><div class="rvgrid h" style="${G}"><span></span><span>Song now</span><span>Heard by sound</span><span>File name says</span><span>Or</span></div>${todo.map(row).join("")}</div><div id="rvPickBar" class="rvpickbar"></div>` : `<p class="small muted">Every song here has a name.</p>`);
+  rvPickBar(); discMark();
 }
+function rvPickBar() {
+  const body = $("#rvBody"), bar = $("#rvPickBar"); if (!body || !bar) return;
+  const pick = body._pick || {}, rows = body._rows || [];
+  const nm = rows.filter(r => { const p = pick[r.f]; return p && (p.how === "heard" || p.how === "name" || (p.how === "type" && (p.title || "").trim())); }).length;
+  const unk = rows.filter(r => (pick[r.f] || {}).how === "unk").length, open = rows.length - nm - unk;
+  bar.innerHTML = `<span class="small"><b>${num(nm)}</b> to name · <b>${num(unk)}</b> Unknown · <span class="${open ? "" : "muted"}">${num(open)} left</span></span><span style="flex:1"></span>
+    ${open && rows.length - nm > 0 ? `<button class="small" data-rvunkrest="1">Unknown for ${num(open)} left</button>` : ""}
+    <button class="small primary" data-rvsave="1" ${nm || (unk && !open) ? "" : "disabled"}>${nm ? `Save ${num(nm)} name${nm === 1 ? "" : "s"}${unk && !open ? ` · keep ${num(unk)} as Unknown` : ""}` : `Keep ${num(unk)} as Unknown songs`}</button>`;
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("#rvBody [data-rvpick]");
+  if (b) { const body = $("#rvBody"), f = b.dataset.rvpick, how = b.dataset.how, pick = body._pick, cur = pick[f];
+    if (cur && cur.how === how && how !== "type") delete pick[f];
+    else if (how === "type") { const r = (body._rows || []).find(x => x.f === f) || {}, c = (cur && cur.how === "type" ? cur : cur && cur.how === "heard" ? r.h : cur && cur.how === "name" ? r.g : r.h || r.g) || {}; pick[f] = { how, title: c.title || "", artist: c.artist || "" }; }
+    else pick[f] = { how };
+    const sj = rvSubj.find(x => x.id === body.dataset.for); if (sj) await rvLibSongs(sj);
+    if (how === "type") { const i = document.querySelector(`#rvBody [data-rvtype="${CSS.escape(f)}"][data-k="title"]`); if (i) { i.focus(); i.select(); } } return; }
+  if (e.target.closest("#rvBody [data-rvunkrest]")) { const body = $("#rvBody"); (body._rows || []).forEach(r => { if (!body._pick[r.f]) body._pick[r.f] = { how: "unk" }; });
+    const sj = rvSubj.find(x => x.id === body.dataset.for); if (sj) rvLibSongs(sj); return; }
+  const sv = e.target.closest("#rvBody [data-rvsave]"); if (!sv) return;
+  const body = $("#rvBody"), path = body.dataset.for, pick = body._pick || {}, rows = body._rows || [];
+  const its = rows.map(r => { const p = pick[r.f]; if (!p) return null;
+    if (p.how === "heard" && r.h) return Object.assign({ file: r.f }, r.h);
+    if (p.how === "name" && r.g) return { file: r.f, title: r.g.title, artist: r.g.artist };
+    if (p.how === "type" && (p.title || "").trim()) return { file: r.f, title: p.title.trim(), artist: (p.artist || "").trim() };
+    return null; }).filter(Boolean);
+  const unk = rows.filter(r => (pick[r.f] || {}).how === "unk").length, open = rows.length - its.length - unk, rest = unk > 0 && !open, name = path.split("/").pop();
+  if (!its.length) {
+    if (!rest || !body._key) return;
+    if (!await ask(`Keep ${num(unk)} song${unk === 1 ? "" : "s"} in ${name} as Unknown songs?\n\nNothing moves. They stay in Library › Unknown songs. Undo in Decisions.`)) return;
+    sv.disabled = true;
+    try { const r = await post("/api/review", { action: "unnamed", key: body._key }); toastUndo(`Done · ${name} kept unnamed`, r.decisions || []); loadReview(); loadReviewBadge(true); } catch (er) { sv.disabled = false; alert(er.message); }
+    return; }
+  const noArt = its.filter(x => !x.artist).length;
+  if (!await ask(`Save ${num(its.length)} name${its.length === 1 ? "" : "s"} in ${name}?\n\nThe names go into each song's tags, then each song is filed by its own name${noArt ? ` (${num(noArt)} with no artist go to Unknown album)` : ""}.${rest ? ` The other ${num(unk)} stay as Unknown songs.` : open ? ` ${num(open)} not decided stay in Needs you.` : ""}\n\nThe audio is checked unchanged. Undo in Decisions.`)) return;
+  body._pick = {};
+  return tkStart("save-names", path, `${name}: save ${num(its.length)} name${its.length === 1 ? "" : "s"}${rest ? `, ${num(unk)} Unknown` : ""}`, { action: "apply", path, items: its, rest_unknown: rest }, !open);
+});
+document.addEventListener("input", e => {
+  const i = e.target.closest("#rvBody [data-rvtype]"); if (!i) return;
+  const body = $("#rvBody"), p = body._pick[i.dataset.rvtype]; if (!p) return;
+  p[i.dataset.k] = i.value; rvPickBar();
+});
 function rvHear(id) {
   const lib = id.includes("/");
   return tkStart(lib ? "hear-folder" : "hear-disc", id, `${lib ? id.split("/").pop() : id}: identify each song by sound`, lib ? { path: id } : { action: "identify-tracks", id });
@@ -13731,6 +13785,7 @@ function tkFinished(t) {
   else if (t.kind === "dup-scan") { toast(`Duplicate check done: ${r.msg || "finished"}`); if (curPage === "review") { loadReview(); } }
   else if (t.kind === "file-disc") toast(r.disc ? `${name} filed to ${r.disc.dest}. Audio checked unchanged` : `${name} filed`);
   else if (t.kind === "finish-disc") toast(`${name}: what was read is listed${r.waiting ? ` · ${num(r.waiting)} file${r.waiting === 1 ? "" : "s"} ready to copy, in Needs you` : r.copied ? ` · ${num(r.copied)} already in the archive` : ""}`);
+  else if (t.kind === "save-names" && (r.decisions || []).length) toastUndo(`Names saved into ${num(r.applied || 0)} song${r.applied === 1 ? "" : "s"} in ${name}; the rest kept as Unknown songs`, r.decisions);
   else if (t.kind === "save-names") toast(`Names saved into ${num(r.applied || 0)} song${r.applied === 1 ? "" : "s"} in ${name}${(r.failed || []).length ? `; ${num(r.failed.length)} couldn't be changed: ${r.failed[0].error}` : ""}`);
   else if (r.state === "no-key") { toast("Identifying by sound needs a free AcoustID application key"); rvSubj.forEach(x => x.its.forEach(i => i.key_set = false)); }
   else if (r.state === "bad-key") toast("AcoustID says the saved key isn't valid. It needs an application key, not your user key (acoustid.org/new-application).");

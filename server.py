@@ -2637,6 +2637,13 @@ def api_identify(body):
         if r.get("applied") and not body.get("song_only"):      # songs first: a named song is filed like any other song
             r["filed"] = _file_floating(folder_rel, [str(it.get("file") or "") for it in body.get("items") or []]) \
                 if folder_rel.endswith(("/" + LOOSE_FOLDER, "/Floating songs")) else _file_named(folder_rel)
+        if body.get("rest_unknown"):                             # the owner chose Unknown for every song left: finish the card now
+            try:
+                for it in api_review({"fresh": ["1"]})["items"]:
+                    if it["kind"] == "lib-songs" and it["id"] == folder_rel:
+                        r["decisions"] = api_review_post({"action": "unnamed", "key": it["key"]}).get("decisions") or []
+            except Exception as e:
+                r["unknown_error"] = str(e)[:200]
         return r
     if act == "file":                                            # songs named earlier, still in _Unidentified
         return {"ok": True, "filed": _file_named(folder_rel)}
