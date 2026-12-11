@@ -3162,7 +3162,7 @@ class H(BaseHTTPRequestHandler):
                 tvcast.tv_view(tok)
                 self._send_file_cached(os.path.join(HERE, "ui", "karaoke-tv.html"), "text/html; charset=utf-8", revalidate=True); return True
             if len(parts) == 3 and parts[2] == "state": self._send(200, tvcast.tv_view(tok)); return True
-            if len(parts) == 3 and parts[2] == "audio": self._stream(tvcast.tv_file(tok, 0, "audio")); return True
+            if len(parts) == 3 and parts[2] in ("audio", "cover", "video"): self._stream(tvcast.tv_file(tok, 0, parts[2])); return True
             if len(parts) == 4:
                 if re.fullmatch(r"s\d{4}\.ts", parts[3]): tvcast.wait_piece(tok, parts[2], parts[3])     # made in a moment
                 if parts[3] == "index.m3u8":
@@ -5770,7 +5770,25 @@ def _tv_song(rel, w):
     lines = ly["lines"] if ly.get("synced") else []
     row = lyrics._row(rel)
     return tvcast.song(full, rel, ly.get("title") or "", ly.get("artist") or "", lines, ly.get("offset") or 0,
-                       float(row.get("duration") or tvcast.probe_secs(full) or 240), _tv_overlay())
+                       float(row.get("duration") or tvcast.probe_secs(full) or 240), _tv_overlay(), _tv_look(rel))
+
+
+def _tv_look(rel):
+    """What's behind the words on the TV: the karaoke theme and background the host picked (kept in Karaoke's own
+    settings), the song's album cover and a music video of it, if the archive has them (nothing is fetched from outside)."""
+    import plugins
+    try:
+        with open(os.path.join(ARCHIVE, "_Plugin Files", PARTY_PLUGIN, "settings.json"), encoding="utf-8") as f: st = json.load(f)
+    except (OSError, ValueError): st = {}
+    look = {"theme": str(st.get("theme") or "neon"), "bg": str(st.get("bg") or "auto"), "cover": None, "video": None}
+    try:
+        cv = plugins.cover_for(rel)
+        if cv: look["cover"] = os.path.join(ARCHIVE, cv)
+        if look["bg"] in ("auto", "video"):
+            mv = plugins.music_video_for(rel)
+            if mv: look["video"] = os.path.join(ARCHIVE, mv["path"])
+    except Exception: pass
+    return look
 
 
 def _pg_party_guest(qs, w):

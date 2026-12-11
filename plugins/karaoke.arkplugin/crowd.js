@@ -52,7 +52,7 @@ function meterAdd(x) {
     meterFullAt = performance.now(); meter = 0.35;
     everyone("cheer");
     if (!FX_CALM.matches) fxConfetti(singers.map(g => g.color).concat(["#ffd166", "#ff6fae"]));
-    const st = fxView(); fxBit("mile", `<b style="font-size:clamp(28px,6vw,60px)">🎉</b><span>The crowd goes wild!</span>`, st.width / 2, st.height * 0.72, "#ffd166", 1800);
+    const st = fxView(); fxBit("mile", `<b style="font-size:clamp(28px,6vw,60px)">🎉</b><span>${esc(typeof lookWords === "function" ? lookWords().wild : "The crowd goes wild!")}</span>`, st.width / 2, st.height * 0.72, "#ffd166", 1800);
     crowdRecent.push({ id: "wild" + Date.now(), at: Date.now(), kind: "wild" });
   }
   meterShow();
@@ -91,8 +91,10 @@ function fxStars(g, n, k) {
 // ---------------------------------------------------------------- the duet battle bar
 function duetDraw() {
   const el = $("#duet"); if (!el) return;
-  const two = !practice && S.score && singers.length === 2 ? singers : null;
-  const a = two && two[0].run.pts, b = two && two[1].run.pts;
+  // two singers on one song: by points, or by cheers (👏 on their cards) when neither is scoring (no mics)
+  const two = !practice && singers.length === 2 && song ? singers : null;
+  let a = two && S.score ? two[0].run.pts : 0, b = two && S.score ? two[1].run.pts : 0;
+  if (two && !(a + b)) { a = two[0].claps || 0; b = two[1].claps || 0; }
   if (!two || !(a + b)) { el.hidden = true; return; }
   el.hidden = false;
   const share = a / (a + b);
@@ -163,6 +165,6 @@ function showCheer(c) {
 // what the TV page needs to show the same: the characters, stars, the meter and recent cheers
 function crowdLive() {
   decay();
-  return { meter: Math.round(meter * 100) / 100, cheers: crowdRecent.filter(c => Date.now() - c.at < 20000), duet: !practice && S.score && singers.length === 2,
+  return { meter: Math.round(meter * 100) / 100, cheers: crowdRecent.filter(c => Date.now() - c.at < 20000), duet: !practice && singers.length === 2,
            board: typeof boardNow !== "undefined" ? boardNow : null };
 }

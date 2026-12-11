@@ -411,6 +411,52 @@ def _audio(m, fn, a):
     raise ValueError("Arkstead doesn't offer “%s”" % fn)
 
 
+_WORD = re.compile(r"[^0-9a-z]+")
+
+
+def _tnorm(t):
+    """A title for matching: lower case, no brackets ((Live), [Remastered]), no punctuation."""
+    t = re.sub(r"[\(\[].*?[\)\]]", " ", str(t or "").lower())
+    return " ".join(_WORD.sub(" ", t).split())
+
+
+def cover_for(rel):
+    """The album cover next to a song (cover.jpg, folder.jpg...), as an archive path, or None."""
+    import media
+    folder = os.path.dirname(str(rel or "").strip("/"))
+    return media.covers_in(folder) if folder else None
+
+
+def music_video_for(rel, max_bytes=None):
+    """A video in the library of the same song (its title, and its artist when the song has one), or None.
+    Never a private or NSFW video. Only what's already in the archive: nothing is looked up anywhere else."""
+    import media
+    rel = str(rel or "").strip("/")
+    c = media.db(ro=True)
+    try:
+        row = c.execute("SELECT title, artist, name FROM items WHERE path=?", (rel,)).fetchone()
+        if not row: return None
+        title = _tnorm(row["title"] or os.path.splitext(row["name"] or "")[0])
+        artist = _tnorm(row["artist"])
+        if len(title) < 2: return None
+        like = "%" + title.split(" ")[0] + "%"
+        cands = c.execute("SELECT path, title, artist, name, size, duration FROM items WHERE type='video' AND nsfw=0 AND "
+                          "(lower(title) LIKE ? OR lower(name) LIKE ?) LIMIT 400", (like, like)).fetchall()
+    finally: c.close()
+    best = None
+    for v in cands:
+        if _private(v["path"]): continue
+        if max_bytes and (v["size"] or 0) > max_bytes: continue
+        words = " %s %s " % (_tnorm(v["title"]), _tnorm(os.path.splitext(v["name"] or "")[0]))
+        if " %s " % title not in words: continue
+        if artist and artist not in words and artist not in _tnorm(v["artist"]) and artist not in _tnorm(v["path"]): continue
+        k = (len(words), v["path"])
+        if not best or k < best[0]: best = (k, v)
+    if not best: return None
+    v = best[1]
+    return {"path": v["path"], "title": v["title"] or os.path.splitext(v["name"] or "")[0], "bytes": v["size"] or 0, "secs": v["duration"] or 0}
+
+
 def _ask(m, fn, a, via="process"):
     """A plugin asking Arkstead for something. Permissions are checked here, in Arkstead's own process.
     via: "page" when its page asked (through the bridge in Arkstead's page), "process" when its server part did."""
@@ -455,6 +501,34 @@ def _ask(m, fn, a, via="process"):
     if fn == "lyric_album":
         need("index:read")
         return _lyric_album(a.get("folder"))
+    if fn == "cover":
+        # the song's album cover as a picture the page can show (pages can't fetch anything themselves)
+        need("index:read")
+        rel = str(a.get("path") or "").strip("/")
+        if _private(rel): raise PermissionError("that song is private")
+        cv = cover_for(rel)
+        if not cv: return None
+        import base64, tempfile
+        full = os.path.join(ARCHIVE, cv)
+        ext = os.path.splitext(cv)[1].lower()
+        data = None
+        if os.path.getsize(full) > 600 << 10:              # big covers are shrunk first (macOS sips, into a temporary file)
+            with tempfile.TemporaryDirectory() as td:
+                out = os.path.join(td, "c.jpg")
+                try:
+                    subprocess.run(["/usr/bin/sips", "-Z", "800", "-s", "format", "jpeg", full, "--out", out], capture_output=True, timeout=20)
+                    with open(out, "rb") as f: data = f.read(); ext = ".jpg"
+                except (OSError, subprocess.SubprocessError): data = None
+        if data is None:
+            if os.path.getsize(full) > 4 << 20: return None
+            with open(full, "rb") as f: data = f.read()
+        mime = "image/png" if ext == ".png" else "image/jpeg"
+        return {"data": "data:%s;base64,%s" % (mime, base64.b64encode(data).decode())}
+    if fn == "music_video":
+        need("index:read")
+        rel = str(a.get("path") or "").strip("/")
+        if _private(rel): raise PermissionError("that song is private")
+        return music_video_for(rel, int(a.get("max_bytes") or 0) or None)
     if fn == "stream_url":
         need("play")
         if _private(a.get("path")): raise PermissionError("that song is private")

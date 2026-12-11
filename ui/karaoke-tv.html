@@ -75,10 +75,21 @@ html,body{margin:0;height:100%;background:var(--bg);color:rgba(255,255,255,.94);
 @keyframes rise{0%{opacity:0;transform:scale(.6)}15%{opacity:1}100%{opacity:0;transform:translateY(-40vh) scale(1.2)}}
 .starpop{position:fixed;font:900 3.4vh/1 system-ui;color:var(--gold);letter-spacing:.3vw;text-shadow:0 0 1.4vh rgba(255,209,102,.7);z-index:8;animation:pop 1.6s ease-out forwards}
 .starpop i{font-style:normal;color:rgba(255,255,255,.25);text-shadow:none}
+#backdrop,#critters{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#ov[hidden],#duet[hidden],#meter[hidden],#board[hidden]{display:none!important}
+#backdrop .stg-cover{left:3vw;right:auto;top:auto;bottom:4vh;width:18vh}
+body[data-theme="neon"] .sc,body[data-theme="neon"] #ov{background:rgba(20,6,40,.75);border-radius:1.4vh}
+body[data-theme="neon"] .l.cur{filter:drop-shadow(0 0 1.2vh color-mix(in srgb,var(--gold) 55%,transparent))}
+body[data-theme="stage"] .sc,body[data-theme="stage"] #ov{background:rgba(40,8,10,.72);border-radius:.8vh}
+body[data-theme="arcade"],body[data-theme="arcade"] .l{font-family:ui-monospace,Menlo,monospace}
+body[data-theme="arcade"] .sc,body[data-theme="arcade"] #ov{background:#0d1a0d;border-radius:0;border-width:.3vh}
+.sc.nomic{border-style:dashed}.sc .nm{color:var(--mid);font-size:1.6vh}
 @media (prefers-reduced-motion: reduce){.pop,.starpop{animation:fade 4s forwards}.parade,.fall,.rise{display:none}#meter u,#duet .bar u,#duet .bar i{transition:none}@keyframes fade{0%,80%{opacity:1}100%{opacity:0}}}
 </style>
 </head>
 <body>
+<div id="backdrop" aria-hidden="true"></div>
+<div id="critters" aria-hidden="true"></div>
 <div id="head"></div>
 <div id="scores" aria-live="off"></div>
 <div id="meter" hidden><span>Crowd</span><span class="m"><u></u></span></div>
@@ -90,13 +101,14 @@ html,body{margin:0;height:100%;background:var(--bg);color:rgba(255,255,255,.94);
 <div id="gone"></div>
 <audio id="au" preload="auto"></audio>
 <script src="/k/av/avatars.js"></script>
+<script src="/k/av/stage.js"></script>
 <script>
 "use strict";
 const tok = location.pathname.split("/")[2], au = document.getElementById("au");
 let S = null, n = -1, seq = -1, L = [], off = 0, clockSkew = 0, started = false;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-$("#go").onclick = () => { started = true; $("#start").remove(); au.play().catch(() => {}); au.pause(); apply(true); };
+$("#go").onclick = () => { started = true; $("#start").remove(); au.play().catch(() => {}); au.pause(); apply(true); lookKey = ""; };
 async function pull() {
   try {
     const r = await fetch(`/tv/${tok}/state`, { cache: "no-store" });
@@ -113,7 +125,7 @@ function newSong() {
   n = S.n; L = ((S.lyrics && S.lyrics.lines) || []).filter(x => x[0] != null).map(x => ({ t: x[0], s: x[1] || "", w: x[2] }));
   off = ((S.lyrics && S.lyrics.offset) || 0) / 1000;
   $("#head").textContent = S.song ? `${S.song.title}${S.song.artist ? " · " + S.song.artist : ""}` : "";
-  au.src = `/tv/${tok}/audio?n=${n}`; seq = -1;
+  au.src = `/tv/${tok}/audio?n=${n}`; seq = -1; lookKey = "";
   draw(-1, 0, true);
 }
 function apply() {
@@ -153,10 +165,62 @@ const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches, MILES = [5,
 const shown = new Map(), lastStreak = new Map();
 function callout(g) {                   // a big "×10 Unstoppable!" in the singer's colour
   const d = document.createElement("div"); d.className = "mile"; d.style.setProperty("--c", g.color);
-  d.innerHTML = `<b>×${g.streak}</b><span>${esc(g.name)} · ${g.streak >= 20 ? "on fire!" : g.streak >= 10 ? "unstoppable!" : "nice streak!"}</span>`;
+  const w = window.Stage ? Stage.words(look.theme) : { m5: "Nice streak!", m10: "Unstoppable!", m20: "On fire!" };
+  d.innerHTML = `<b>×${g.streak}</b><span>${esc(g.name)} · ${esc(g.streak >= 20 ? w.m20 : g.streak >= 10 ? w.m10 : w.m5)}</span>`;
+  if (crit) crit.react(`×${g.streak}`, null, g.color);
   document.body.appendChild(d); setTimeout(() => d.remove(), 1800);
 }
+// the look the host picked (theme, what's behind the words, stage characters): the same as on the Karaoke page
+let look = { theme: "neon", bg: "auto", chars: true }, lookKey = "", crit = null, vizCv = null, an = null, vidEl = null;
+function lookApply(lk) {
+  look = Object.assign({ theme: "neon", bg: "auto", chars: true }, lk || {});
+  const has = (S && S.look) || {};
+  let bg = look.bg;
+  if (CALM && (bg === "viz" || bg === "video")) bg = "cover";
+  if (bg === "video" && !has.video || bg === "cover" && !has.cover) bg = "auto";
+  if (bg === "auto") bg = has.video && !CALM ? "video" : has.cover ? "cover" : "theme";
+  const key = [look.theme, bg, n, started].join("|");
+  if (window.Stage) {
+    if (!crit) crit = Stage.Critters($("#critters"), "/k/av/", { size: Math.round(innerHeight * 0.1), floor: innerHeight * 0.02 });
+    look.chars ? crit.start() : crit.stop();
+  }
+  if (key === lookKey) return; lookKey = key;
+  document.body.dataset.theme = look.theme;
+  const t = window.Stage ? Stage.theme(look.theme) : { hi: "#ffd166" };
+  document.documentElement.style.setProperty("--gold", t.hi);
+  const box = $("#backdrop"); box.textContent = ""; vizCv = null; vidEl = null;
+  if (bg === "theme" && window.Stage) Stage.scene(box, look.theme);
+  else if (bg === "cover") {
+    const u = `/tv/${tok}/cover?n=${n}`;
+    box.innerHTML = `<div class="stg-cover-bg" style="background-image:url('${u}')"></div><div class="stg-cover" style="background-image:url('${u}')"></div>`;
+  } else if (bg === "video") {
+    const v = document.createElement("video"); v.className = "stg-video"; v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute("muted", "");
+    v.src = `/tv/${tok}/video?n=${n}`; box.appendChild(v); vidEl = v;
+    const veil = document.createElement("div"); veil.className = "stg-veil"; box.appendChild(veil);
+  } else if (bg === "viz") {
+    vizCv = document.createElement("canvas"); vizCv.className = "stg-viz"; box.appendChild(vizCv);
+    if (started && !an) {                       // the TV's own sound, measured as it plays (after the start button)
+      try { const ac = new (window.AudioContext || window.webkitAudioContext)(), src = ac.createMediaElementSource(au); an = ac.createAnalyser(); an.fftSize = 2048; src.connect(an); an.connect(ac.destination); }
+      catch (e) { an = null; }
+    }
+  }
+}
+setInterval(() => {                             // the video plays along (in step when it's as long as the song)
+  if (!vidEl) return;
+  if (!au.paused && vidEl.paused) vidEl.play().catch(() => {}); if (au.paused && !vidEl.paused) vidEl.pause();
+  if (vidEl.duration && au.duration && Math.abs(vidEl.duration - au.duration) < 8 && Math.abs(vidEl.currentTime - au.currentTime) > 0.6) vidEl.currentTime = au.currentTime;
+}, 700);
+let vizB = new Array(40).fill(0), vizBuf = null;
+(function vizLoop() {
+  requestAnimationFrame(vizLoop);
+  if (!vizCv || !window.Stage) return;
+  if (an) { vizBuf = vizBuf || new Uint8Array(an.frequencyBinCount); an.getByteFrequencyData(vizBuf);
+    const N = vizB.length, lo = 2, hi = vizBuf.length; vizB = vizB.map((v, b) => { const a = Math.floor(lo * Math.pow(hi / lo, b / N)), z = Math.max(a + 1, Math.floor(lo * Math.pow(hi / lo, (b + 1) / N))); let m = 0; for (let k = a; k < z; k++) m = Math.max(m, vizBuf[k]); return Math.max(m / 255, v * 0.85); }); }
+  else vizB = vizB.map((v, b) => au.paused ? v * 0.9 : 0.15 + 0.25 * Math.abs(Math.sin(performance.now() / 400 + b / 3)));
+  Stage.drawViz(vizCv, vizB, look.theme);
+})();
 function live(d) {
+  lookApply(d && d.look);
   const sc = $("#scores");
   const singers = (d && d.singers) || [];
   singers.forEach(g => {
@@ -174,7 +238,8 @@ function live(d) {
   }
   singers.forEach((g, k) => {
     const c = sc.children[k]; if (!c) return;
-    c.className = `sc${g.bump && !CALM ? " bump" : ""}${g.streak >= 10 ? " hot" : ""}`; c.style.borderColor = g.color + "80"; c.style.setProperty("--c", g.color);
+    c.className = `sc${g.bump && !CALM ? " bump" : ""}${g.streak >= 10 ? " hot" : ""}${g.nomic ? " nomic" : ""}`; c.style.borderColor = g.color + "80"; c.style.setProperty("--c", g.color);
+    if (g.nomic) { c.querySelector(".tx").innerHTML = `${esc(g.name)} <span class="nm">${g.claps ? "👏 " + (+g.claps) : "singing"}</span>`; return; }
     c.querySelector(".tx").innerHTML = `${esc(g.name)} <b style="color:${esc(g.color)}">${g.show.toLocaleString()}</b>${g.streak > 2 ? ` ×${g.streak}` : ""}${g.stars ? ` <span class="st">★${g.stars}</span>` : ""} <span class="lv"><u style="width:${Math.round(Math.min(1, g.level || 0) * 100)}%;background:${esc(g.color)}"></u></span>`;
   });
   crowd(d || {}, singers);
@@ -198,10 +263,13 @@ function avFor(g) {
 const allAvs = what => { if (window.Avatars) document.querySelectorAll("#scores .ark-av").forEach(e => Avatars.act(e, what)); };
 function crowd(d, singers) {
   const mt = $("#meter"); mt.hidden = !(d.meter > 0.02); mt.querySelector("u").style.width = Math.round((d.meter || 0) * 100) + "%";
-  const du = $("#duet"), two = d.duet && singers.length === 2 ? singers : null, tot = two ? Number(two[0].score || 0) + Number(two[1].score || 0) : 0;
+  const du = $("#duet"), two = d.duet && singers.length === 2 ? singers : null;
+  let va = two ? Number(two[0].score || 0) : 0, vb = two ? Number(two[1].score || 0) : 0;
+  if (two && !(va + vb)) { va = Number(two[0].claps || 0); vb = Number(two[1].claps || 0); }      // nobody scoring: by cheers
+  const tot = va + vb;
   du.hidden = !tot;
   if (tot) {
-    const sh = Number(two[0].score || 0) / tot * 100;
+    const sh = va / tot * 100;
     du.style.setProperty("--a", two[0].color); du.style.setProperty("--b", two[1].color);
     const dk = two.map(g => g.name + JSON.stringify(g.avatar || {})).join("|");
     if (du.dataset.k !== dk) {               // made once, so the characters keep moving
@@ -224,12 +292,12 @@ function crowd(d, singers) {
     const r = chip.getBoundingClientRect(), p = document.createElement("div"); p.className = "starpop";
     p.innerHTML = "★★★".slice(0, ls.n) + `<i>${"★★★".slice(ls.n)}</i>`; p.style.left = r.left + "px"; p.style.top = r.bottom + 6 + "px";
     document.body.appendChild(p); setTimeout(() => p.remove(), 1700);
-    if (ls.n === 3) { const a = chip.querySelector(".ark-av"); if (a && window.Avatars) Avatars.act(a, "cheer"); }
+    if (ls.n === 3) { const a = chip.querySelector(".ark-av"); if (a && window.Avatars) Avatars.act(a, "cheer"); if (crit) crit.react("★★★", g.avatar, g.color); }
   });
   drawBoard(d.board);
   (d.cheers || []).forEach(c => {
     if (cheersSeen.has(c.id)) return; cheersSeen.add(c.id);
-    if (!cheersFirst) tvCheer(c);
+    if (!cheersFirst) { tvCheer(c); if (crit) { if (c.kind === "dance" || c.kind === "wild") crit.party(c.kind === "wild" ? 5 : 3); else if (Math.random() < 0.4) crit.react(c.kind === "say" ? (c.say || "Woo!") : "Woo!", c.av); } }
   });
   cheersFirst = false;
 }
@@ -239,7 +307,7 @@ function drawBoard(b) {
   const k = JSON.stringify(b); if (el.dataset.k === k) return; el.dataset.k = k;
   el.innerHTML = `<span class="kick">TONIGHT'S LEADERBOARD · ${+b.songs || 0} SONG${b.songs === 1 ? "" : "S"} SUNG</span><h1>${esc(b.head)}</h1>` +
     b.rows.slice(0, 6).map((r, i) => `<div class="lr${i ? "" : " win"}" style="--c:${esc(r.color)};--d:${i * 120}ms"><b class="rk">${+r.rank}</b><span class="avs" data-i="${i}"></span>
-      <div class="who"><b>${esc(r.name)}</b><div class="bd">${(r.badges || []).map(x => `<span>🏅 ${esc(x)}</span>`).join("")}</div></div><b class="pt">${Number(r.pts || 0).toLocaleString()}</b></div>`).join("");
+      <div class="who"><b>${esc(r.name)}</b><div class="bd">${(r.badges || []).map(x => `<span>🏅 ${esc(x)}</span>`).join("")}</div></div><b class="pt">${r.pts ? Number(r.pts).toLocaleString() : `<small>${+r.sang || 0} song${r.sang === 1 ? "" : "s"}</small>`}</b></div>`).join("");
   el.querySelectorAll(".avs").forEach(sp => { const r = b.rows[+sp.dataset.i]; sp.replaceWith(window.Avatars ? Avatars.el("/k/av/", r.avatar, sp.dataset.i === "0" ? "10vh" : "7vh", r.name) : document.createElement("span")); });
   el.hidden = false;
   const w = el.querySelector(".lr.win .ark-av"); if (w && window.Avatars) setTimeout(() => Avatars.act(w, "cheer"), 600);

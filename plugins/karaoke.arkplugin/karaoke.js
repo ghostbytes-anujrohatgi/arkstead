@@ -14,7 +14,7 @@ const ms = x => x == null || isNaN(x) ? "–" : (x >= 0 ? "+" : "−") + Math.ab
 let song = null, lyr = null, L = [], secs = 0;
 let t0 = 0, at = performance.now(), playing = false;
 let nudge = 0, plainUser = 0, pickRows = [];
-const S = { focus: 2, size: 1, score: true, tolerance: 1, singers: [] };       // kept in Karaoke's own folder
+const S = { focus: 2, size: 1, score: true, tolerance: 1, singers: [], theme: "neon", bg: "auto", chars: {}, sound: false };       // kept in Karaoke's own folder
 let singers = [];
 let tune = null, tuneState = "none", tuneProg = 0, tuneErr = "";
 let practice = false, ghost = null, runsList = [], loopS = -1, holdNext = false, lastRes = null, pendingPrac = null;
@@ -27,8 +27,9 @@ function setTime(t, p) { t0 = +t || 0; at = performance.now(); if (p != null) pl
 // ---------------------------------------------------------------- settings
 let saveT = 0;
 function saveSettings() {
-  S.singers = singers.map(g => ({ name: g.name, color: g.color, avatar: g.avatar, device: g.device, deviceName: g.deviceName, kind: g.kind, channel: g.channel, delay: g.delay }));
-  clearTimeout(saveT); saveT = setTimeout(() => ark.post("settings", { focus: S.focus, size: S.size, score: S.score, tolerance: S.tolerance, singers: S.singers }).catch(() => {}), 600);
+  S.singers = singers.map(g => ({ name: g.name, color: g.color, avatar: g.avatar, device: g.device, deviceName: g.deviceName, kind: g.kind, channel: g.channel, delay: g.delay, nomic: !!g.nomic }));
+  clearTimeout(saveT); saveT = setTimeout(() => ark.post("settings", { focus: S.focus, size: S.size, score: S.score, tolerance: S.tolerance, singers: S.singers,
+    theme: S.theme, bg: S.bg, chars: S.chars, sound: S.sound }).catch(() => {}), 600);
 }
 function applySize() { document.documentElement.style.setProperty("--size", S.size); requestAnimationFrame(() => place(curS, true)); }
 
@@ -143,12 +144,13 @@ requestAnimationFrame(frame);
 async function setSong(s) {
   const same = s && song && s.path === song.path;
   if (same && lyr) { song = s; return; }
-  if (song && !same) { if (scoredAny() && !holdNext) finish(true); }
+  if (song && !same) { if (scoredAny() && !holdNext) finish(true); sungKeep(song); }
   if (holdNext && s && !same) { holdNext = false; ark.player.pause().catch(() => {}); }
   song = s; $("#np").textContent = s ? [s.title, s.artist].filter(Boolean).join(" · ") : "";
   lyr = null; L = []; shown = ""; curS = -2; secs = (s && s.secs) || 0; tune = null; tuneState = "none"; ghost = null; runsList = []; loopS = -1; $("#bLoop").classList.remove("on");
   singers.forEach(newRun); hwShow(); renderSingers();
-  if (!s) return message("Play a song to sing along", "Karaoke follows what Arkstead is playing. Private songs and videos stay out of it.");
+  if (typeof lookSong === "function") lookSong(s);
+  if (!s) { view("none"); return; }                     // the "Who's singing?" stage (look.js) shows instead
   $("#card .t").textContent = s.title || "Untitled"; $("#card .a").textContent = [s.artist, s.album].filter(Boolean).join(" · ");
   view("card"); shown = "card"; $("#cardDots").style.visibility = "hidden";
   try { lyr = await ark.lyrics(s.path); } catch (e) { if (song === s) message("Can't sing along with this one", e.message); return; }
@@ -176,7 +178,7 @@ async function setSong(s) {
 }
 
 // ---------------------------------------------------------------- the notes to sing
-const needTune = () => lyr && lyr.synced && S.score && (singers.length > 0 || practice);
+const needTune = () => lyr && lyr.synced && S.score && (singers.some(g => !g.nomic) || practice);
 function spansOf() {          // when someone sings, in the song's own time (the lyrics file may be shifted)
   const sh = -(LEAD + (((lyr && lyr.offset) || 0) / 1000)), sp = [];
   L.forEach(l => {
@@ -225,6 +227,16 @@ function noteAt(t) {           // the last note that starts at or before t
 const refAt = t => { const i = noteAt(t); return i >= 0 ? tune.notes[i].m : tune && tune.notes.length ? tune.notes[0].m : 60; };
 
 // ---------------------------------------------------------------- singers
+// singers without a mic sang this song if it played a while with them on stage: kept for tonight's leaderboard
+let sungSecs = 0, sungTick = 0, sungDone = "";
+setInterval(() => { const t = performance.now(); if (playing && song && lyr && lyr.has) sungSecs += Math.min(2, (t - (sungTick || t)) / 1000); sungTick = t; }, 1000);
+function sungKeep(s) {
+  const who = singers.filter(g => g.nomic), played = sungSecs; sungSecs = 0;
+  if (!s || !who.length || practice || played < 30 || sungDone === s.path + "@" + Math.round(performance.now() / 60000)) return;
+  sungDone = s.path + "@" + Math.round(performance.now() / 60000);
+  ark.post("sung", { path: s.path, title: s.title, artist: s.artist, singers: who.map(g => ({ name: g.name, color: g.color, avatar: g.avatar, cheers: g.claps || 0 })) }).catch(() => {});
+  who.forEach(g => { g.claps = 0; }); renderSingers();
+}
 function newRun(g) {         // where scoring starts is set by the first sound heard (the song may be anywhere by then)
   g.run = { st: [], sm: [], grid: new Map(), marks: [], ni: 0, pts: 0, streak: 0, best: 0, lastT: null, lk: -1, stars: new Map() };
 }
@@ -232,10 +244,11 @@ const firstNoteAfter = t => { let ni = 0; while (tune && ni < tune.notes.length 
 function makeSinger(o) {
   const g = Object.assign({ name: "", color: COLORS[0], device: "", deviceName: "", channel: -1, delay: null, avatar: null }, o);
   g.avatar = Avatars.clean(g.avatar, nextChar());
-  g.mic = null; g.state = "off"; g.err = ""; g.level = 0; g.spec = null; g.lastM = null; g.lastAt = 0;
+  g.mic = null; g.state = g.nomic ? "nomic" : "off"; g.err = ""; g.level = 0; g.spec = null; g.lastM = null; g.lastAt = 0; g.claps = 0;
   newRun(g); return g;
 }
 async function openMic(g) {
+  if (g.nomic) { g.state = "nomic"; renderSingers(); return; }
   if (g.mic) { ark.mic.close(g.mic.id).catch(() => {}); g.mic = null; }
   g.state = "opening"; g.err = ""; renderSingers();
   try {
@@ -257,6 +270,28 @@ function addSinger(mic) {
   singers.push(g); openMic(g); hwShow();
   if (lyr && song && tuneState === "none") loadTune(song);
 }
+// a singer without a mic: a name and a character. They're on stage, in the queue, in the duet and on the leaderboard
+// (for songs they sang); only scoring needs a mic.
+function addNoMic(name, avatar) {
+  const used = singers.map(g => g.color), color = COLORS.find(c => !used.includes(c)) || COLORS[singers.length % COLORS.length];
+  const g = makeSinger({ name: name || "Singer " + (singers.length + 1), color, nomic: true, avatar });
+  singers.push(g); renderSingers(); saveSettings();
+  if (typeof critters !== "undefined") critters.react("Hi " + g.name + "!", g.avatar, g.color);
+  return g;
+}
+function noMicForm(anchor, note) {
+  let av = Avatars.clean(null, nextChar());
+  openPop(anchor, `${note || ""}<div class="lab">Add a singer</div><input id="nmName" maxlength="40" placeholder="Their name" aria-label="Singer's name" value="Singer ${singers.length + 1}">
+    <button class="it primary" data-do="add" style="margin-top:6px">Add to the stage<span class="r">›</span></button>
+    <div class="lab">Character</div><div class="avpick" id="nmAv"></div>
+    <div class="note">No mic needed: they're on stage, in the duet and on tonight's leaderboard. Scores need a mic; add one later from their card.</div>`, p => {
+      avPicker(p.querySelector("#nmAv"), av, a => { av = a; });
+      const nm = p.querySelector("#nmName"); setTimeout(() => { nm.focus(); nm.select(); }, 30);
+      const go = () => { closePop(); addNoMic(nm.value.trim().slice(0, 40), av); };
+      nm.onkeydown = e => { if (e.key === "Enter") go(); };
+      p.onclick = e => { const b = e.target.closest("[data-do]"); if (b && b.dataset.do === "add") go(); if (b && b.dataset.secure) ark.mic.goSecure().catch(er => ark.toast(er.message)); };
+    });
+}
 // one 2-channel device, two singers: left = this singer, right = a new one
 function splitSinger(g) {
   g.channel = 0; openMic(g);
@@ -272,7 +307,8 @@ function removeSinger(g) {
 let cardRefs = new Map();
 function renderSingers() {
   const box = $("#singers"); cardRefs = new Map();
-  box.hidden = !singers.length && !practice;
+  box.hidden = (!singers.length && !practice) || (!song && !practice);
+  if (typeof whoStage === "function") whoStage();
   if (practice) {
     const g = singers[0];
     box.innerHTML = `<div class="pc" style="--c:${g ? g.color : "#fff"};border-color:${g ? g.color + "80" : "var(--line)"}"><span class="k">${g ? esc(g.name) + ", this run" : "Add a singer to practise"}</span><span class="v" id="pcYou">–</span><span id="pcYouSt"></span></div>
@@ -283,23 +319,35 @@ function renderSingers() {
   }
   box.innerHTML = "";
   singers.forEach((g, k) => {
-    const b = document.createElement("button"); b.className = "sg" + (g.state === "on" ? "" : " off"); b.style.setProperty("--c", g.color); b.dataset.k = k;
+    const b = document.createElement("button"); b.className = "sg" + (g.state === "on" ? "" : g.nomic ? " nomic" : " off"); b.style.setProperty("--c", g.color); b.dataset.k = k;
     b.setAttribute("aria-label", `${g.name}: microphone, delay and colour`);
-    const micTx = g.state === "on" && g.held ? "Tap here to start listening" : g.state === "on" ? `${g.deviceName}${g.channel === 0 && g.mic && g.mic.channels === 2 ? " · left" : g.channel === 1 && g.mic && g.mic.channels === 2 ? " · right" : ""}${g.delay ? ` · ${g.delay} ms` : ""}` : g.state === "opening" ? "Opening the mic…" : g.err ? g.err : "Tap to pick a mic";
+    const micTx = g.nomic ? "No mic: singing along" : g.state === "on" && g.held ? "Tap here to start listening" : g.state === "on" ? `${g.deviceName}${g.channel === 0 && g.mic && g.mic.channels === 2 ? " · left" : g.channel === 1 && g.mic && g.mic.channels === 2 ? " · right" : ""}${g.delay ? ` · ${g.delay} ms` : ""}` : g.state === "opening" ? "Opening the mic…" : g.err ? g.err : "Tap to pick a mic";
     b.innerHTML = `<div class="hd"><span class="avs"></span><i class="dot"></i><span class="nm">${esc(g.name)}</span><span class="mic">${esc(micTx)}</span><span class="pts">0</span></div>
       <canvas></canvas><div class="st"><span>Pitch <b>–</b></span><span>Timing <b>–</b></span><span class="sk"></span></div>`;
     const av = avOf(g, 34); b.querySelector(".avs").replaceWith(av);
     b.querySelector(".st").insertAdjacentHTML("beforeend", `<span class="stars" title="Line stars">★ <b>0</b></span>`);
+    if (g.nomic) { b.querySelector(".st").innerHTML = `<span class="hint">Add a mic to score</span><span class="clap" role="button" data-clap="${k}" title="Cheer for ${esc(g.name)}">👏 <b>${g.claps || 0}</b></span>`; b.querySelector("canvas").remove(); b.querySelector(".pts").textContent = ""; }
     box.append(b);
     cardRefs.set(g, { pts: b.querySelector(".pts"), cv: b.querySelector("canvas"), st: b.querySelectorAll(".st b"), sk: b.querySelector(".sk"), av, stars: b.querySelector(".stars b") });
   });
 }
 $("#singers").addEventListener("click", e => {
+  const c = e.target.closest("[data-clap]");
+  if (c) { const g = singers[+c.dataset.clap]; if (g) clapFor(g); return; }
   const b = e.target.closest(".sg"); if (!b) return;
   const g = singers[+b.dataset.k];
   if (g && g.held) { ark.mic.resume().catch(() => {}); return; }
   singerMenu(g, b);
 });
+
+// a cheer for a singer without a mic (from the 👏 on their card): it fills the duet bar when nobody is scoring
+function clapFor(g) {
+  g.claps = (g.claps || 0) + 1;
+  const r = cardRefs.get(g); if (r && r.av) Avatars.act(r.av, "cheer");
+  const el = document.querySelector(`[data-clap="${singers.indexOf(g)}"] b`); if (el) el.textContent = g.claps;
+  if (typeof meterAdd === "function") meterAdd(0.03);
+  if (typeof lookSound === "function") lookSound("cheer");
+}
 
 // live frames from Arkstead: one slice of sound per mic, ~40 a second
 ark.mic.onFrame(f => {
@@ -672,6 +720,7 @@ function moreMenu() {
   openPop($("#bMore"), `<div class="lab">Lines in focus</div><div class="seg">${[1, 2, 3, 4].map(n => `<button data-focus="${n}" class="${S.focus === n ? "on" : ""}" aria-pressed="${S.focus === n}">${n}</button>`).join("")}</div>
     <div class="lab">Word size</div><div class="row3"><button data-size="-1" aria-label="Smaller words">A−</button><span>${Math.round(S.size * 100)}%</span><button data-size="1" aria-label="Bigger words">A+</button></div>
     <div class="lab">Words timing (only while this is open)</div><div class="row3"><button data-nudge="-1">Later</button><span>${offTx}</span><button data-nudge="1">Sooner</button></div>
+    <button class="it" data-do="look">Look: ${esc(Stage.theme(S.theme).name)}<span class="r">›</span><small class="sub">Theme, what's behind the words, stage characters, sounds</small></button>
     <button class="it" data-do="score">Score singers<span class="r">${S.score ? "On" : "Off"}</span></button>
     <button class="it" data-do="practice">${practice ? "Stop practising" : "Practise with a ghost"}<span class="r">${practice ? "" : "›"}</span></button>
     ${scoredAny() ? '<button class="it" data-do="finish">See how we did so far<span class="r">›</span></button>' : lastRes ? '<button class="it" data-do="last">Last results<span class="r">›</span></button>' : ""}
@@ -691,6 +740,7 @@ function moreMenu() {
       else if (d === "last") showResults(lastRes);
       else if (d === "songs") openPick();
       else if (d === "board") openBoard("menu");
+      else if (d === "look") setTimeout(() => lookMenu($("#bMore")), 0);
       else if (d === "full") fullToggle();
       else if (d === "take") setTimeout(takeMenu, 0);
     });
@@ -706,32 +756,34 @@ function insecureNote(w) {
   return `<div class="lab">Microphones need the secure address</div><div class="note">Phones only allow the microphone on https pages, and this page is plain http, so the mics stay off here.${w.url ? "" : " The owner can turn on an https address in Settings › Local network access › Use Arkstead away from home (it uses your Tailscale)."}</div>`
     + (w.url ? `<button class="it" data-secure="1">Open the secure address<span class="r">›</span></button><div class="note">${esc(w.url)}</div>` : "");
 }
-async function addMenu() {
-  openPop($("#bAdd"), `<div class="lab">Pick a microphone</div><div class="note">Looking for microphones…</div>`);
+const NOMIC_BTN = `<button class="it" data-nomic="1">Add a singer without a mic<span class="r">›</span></button>`;
+async function addMenu(anchor) {
+  const A = anchor && anchor.nodeType ? anchor : $("#bAdd");
+  if (singers.length >= MAX_SINGERS) { openPop(A, `<div class="note">That's ${MAX_SINGERS} singers, as many as fit.</div>`); return; }
+  openPop(A, `${NOMIC_BTN}<div class="lab">Or pick a microphone</div><div class="note">Looking for microphones…</div>`, p => p.onclick = e => { if (e.target.closest("[data-nomic]")) noMicForm(A); });
   const w = await micWhere();
   if (w && !w.secure) {
-    if (popFor !== $("#bAdd")) return;
-    reopen(); openPop($("#bAdd"), insecureNote(w), p => p.onclick = e => { if (e.target.closest("[data-secure]")) ark.mic.goSecure().catch(er => ark.toast(er.message)); });
+    if (popFor !== A) return;
+    reopen(); openPop(A, NOMIC_BTN + insecureNote(w), p => p.onclick = e => { if (e.target.closest("[data-nomic]")) { reopen(); noMicForm(A); } else if (e.target.closest("[data-secure]")) ark.mic.goSecure().catch(er => ark.toast(er.message)); });
     return;
   }
   let list;
   try { list = await ark.mic.list(); }
   catch (e) {
-    if (popFor !== $("#bAdd")) return;
+    if (popFor !== A) return;
     const ok = ark.needsApproval(e);         // not approved yet: offer it right here (only the owner can)
-    openPop((reopen(), $("#bAdd")), `<div class="lab">Microphones</div><div class="note">${esc(ok ? "Karaoke needs your OK to listen to microphones." : e.message)}</div>${ok ? `<button class="it" data-ok="1">Approve…<span class="r">›</span></button>` : ""}`,
-      p => p.onclick = ev => { if (!ev.target.closest("[data-ok]")) return; closePop(); ark.askApproval("mic").then(r => r && r.approved ? addMenu() : r && r.message && r.message !== "Not approved." && ark.toast(r.message)).catch(er => ark.toast(er.message)); });
+    openPop((reopen(), A), `${NOMIC_BTN}<div class="lab">Microphones</div><div class="note">${esc(ok ? "Karaoke needs your OK to listen to microphones." : e.message)}</div>${ok ? `<button class="it" data-ok="1">Approve…<span class="r">›</span></button>` : ""}`,
+      p => p.onclick = ev => { if (ev.target.closest("[data-nomic]")) { reopen(); return noMicForm(A); } if (!ev.target.closest("[data-ok]")) return; closePop(); ark.askApproval("mic").then(r => r && r.approved ? addMenu(A) : r && r.message && r.message !== "Not approved." && ark.toast(r.message)).catch(er => ark.toast(er.message)); });
     return;
   }
-  if (popFor !== $("#bAdd")) return;
+  if (popFor !== A) return;
   const kind = k => ({ usb: "USB", bluetooth: "Bluetooth", builtin: "Built-in" }[k] || "");
-  const html = singers.length >= MAX_SINGERS ? `<div class="note">That's ${MAX_SINGERS} singers, as many as fit.</div>`
-    : !list.length ? `<div class="note">No microphones found. Plug one in (USB, or pair a Bluetooth one), then tap Singer again.</div>`
+  const html = NOMIC_BTN + (!list.length ? `<div class="note">No microphones found. Plug one in (USB, or pair a Bluetooth one), then tap Singer again.</div>`
     : `<div class="lab">Pick a microphone for the new singer</div>` + list.map((m, i) => {
         const by = singers.filter(g => g.device === m.id).map(g => g.name);
         return `<button class="it" data-i="${i}">${esc(m.name)}<span class="r">${esc(kind(m.kind))}${by.length ? " · " + esc(by.join(", ")) : ""}</span></button>`; }).join("") +
-      `<div class="note">Bluetooth mics hear you a little late; Karaoke allows for it, and you can fine-tune it per singer.</div>` + (where && where.ios ? TWO_HINT : "");
-  reopen(); openPop($("#bAdd"), html, p => p.onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; closePop(); addSinger(list[+b.dataset.i]); });
+      `<div class="note">Bluetooth mics hear you a little late; Karaoke allows for it, and you can fine-tune it per singer.</div>` + (where && where.ios ? TWO_HINT : ""));
+  reopen(); openPop(A, html, p => p.onclick = e => { if (e.target.closest("[data-nomic]")) { reopen(); return noMicForm(A); } const b = e.target.closest("[data-i]"); if (!b) return; closePop(); addSinger(list[+b.dataset.i]); });
 }
 async function singerMenu(g, anchor) {
   if (!g) return;
@@ -739,11 +791,11 @@ async function singerMenu(g, anchor) {
   const chs = g.mic && g.mic.channels > 1 ? g.mic.channels : 0;
   if (!where) await micWhere();
   const draw = () => openPop(anchor, `${where && !where.secure ? insecureNote(where) : ""}<div class="lab">Name</div><input id="sgName" value="${esc(g.name)}" maxlength="40" aria-label="Singer's name">
-    <div class="lab">Microphone</div>${list.map((m, i) => `<button class="it${m.id === g.device ? " sel" : ""}" data-mic="${i}">${esc(m.name)}<span class="r">${m.id === g.device ? "✓" : ""}</span></button>`).join("") || `<div class="note">${esc(g.err || "No microphones found.")}</div>`}
+    <div class="lab">Microphone</div>${g.nomic ? `<div class="note">${esc(g.name)} has no mic: on stage and in the duet, no score. Pick one to score.</div>` : ""}${list.map((m, i) => `<button class="it${m.id === g.device ? " sel" : ""}" data-mic="${i}">${esc(m.name)}<span class="r">${m.id === g.device ? "✓" : ""}</span></button>`).join("") || `<div class="note">${esc(g.err || "No microphones found.")}</div>`}
     ${chs ? `<div class="lab">Input</div><div class="seg"><button data-ch="-1" class="${g.channel < 0 ? "on" : ""}">Both</button>${Array.from({ length: Math.min(chs, 4) }, (_, i) => `<button data-ch="${i}" class="${g.channel === i ? "on" : ""}">${chs === 2 ? (i ? "Right" : "Left") : i + 1}</button>`).join("")}</div>` : ""}
     ${chs === 2 && g.channel < 0 && !singers.some(x => x !== g && x.device === g.device) && singers.length < MAX_SINGERS ? `<button class="it" data-do="split">Split: left = ${esc(g.name)}, right = a new singer<span class="r">›</span></button>` : ""}
     ${!chs && g.state === "on" && where && where.ios && g.kind === "usb" ? `<div class="note">This phone gives Karaoke one channel from ${esc(g.deviceName)}, so it's one singer.</div>` : ""}
-    <div class="lab">Delay: how late the mic hears you</div><div class="row3"><button data-dl="-20">−20</button><span>${g.delay || 0} ms</span><button data-dl="20">+20</button></div>
+    ${g.nomic ? "" : `<div class="lab">Delay: how late the mic hears you</div>`}${g.nomic ? "" : `<div class="row3"><button data-dl="-20">−20</button><span>${g.delay || 0} ms</span><button data-dl="20">+20</button></div>`}
     <div class="lab">Colour</div><div class="sw">${COLORS.map(c => `<button data-col="${c}" style="--c:${c}" class="${g.color === c ? "on" : ""}" aria-label="Colour ${c}"></button>`).join("")}</div>
     <div class="lab">Character</div><div class="avpick" id="avPick"></div>
     <button class="it warn" data-do="off">Take ${esc(g.name)} off</button>`, p => {
@@ -753,7 +805,7 @@ async function singerMenu(g, anchor) {
       p.onclick = e => {
         const b = e.target.closest("button"); if (!b) return;
         if (b.dataset.secure) { ark.mic.goSecure().catch(er => ark.toast(er.message)); return; }
-        if (b.dataset.mic != null) { const m = list[+b.dataset.mic]; g.device = m.id; g.deviceName = m.name; g.channel = -1; g.delay = null; closePop(); openMic(g); return; }
+        if (b.dataset.mic != null) { const m = list[+b.dataset.mic]; g.nomic = false; g.device = m.id; g.deviceName = m.name; g.channel = -1; g.delay = null; closePop(); openMic(g); hwShow(); if (lyr && song && tuneState === "none") loadTune(song); return; }
         if (b.dataset.ch != null) { g.channel = +b.dataset.ch; closePop(); openMic(g); return; }
         if (b.dataset.dl) { g.delay = Math.max(0, Math.min(800, (g.delay || 0) + +b.dataset.dl)); saveSettings(); renderSingers(); reopen(); return draw(); }
         if (b.dataset.col) { const other = singers.find(x => x !== g && x.color === b.dataset.col); if (other) other.color = g.color; g.color = b.dataset.col; renderSingers(); saveSettings(); reopen(); return draw(); }
@@ -969,6 +1021,7 @@ ark.player.onTrack(s => { setSong(s); if (!s) { playing = false; playIcon(); } }
 ark.player.onTime(x => { setTime(x.t, x.playing); playIcon(); });
 ark.player.onState(x => {
   setTime(now(), x.playing); playIcon(); wake();
+  if (x.ended) sungKeep(song);
   if (x.ended && scoredAny() && finish(true)) holdNext = true;          // results, and the next song waits
   if (x.ended) partyEnded();                                             // guests' queue: the next queued song
 });
@@ -985,13 +1038,17 @@ ark.player.onState(x => {
       if (st.size) S.size = Math.max(0.6, Math.min(1.8, +st.size || 1));
       if (st.score != null) S.score = !!st.score;
       if (st.tolerance) S.tolerance = +st.tolerance || 1;
+      if (st.theme) S.theme = String(st.theme);
+      if (st.bg) S.bg = String(st.bg);
+      if (st.chars && typeof st.chars === "object") S.chars = st.chars;
+      S.sound = !!st.sound;
       singers = (Array.isArray(st.singers) ? st.singers : []).slice(0, MAX_SINGERS).map(makeSinger);
     }
   } catch (e) {}
   applySize(); playIcon(); fullIcon(); wake(); renderSingers();
-  singers.forEach(g => openMic(g));
+  if (typeof lookTheme === "function") lookTheme();
+  singers.forEach(g => { if (!g.nomic) openMic(g); });
   let cur = null; try { cur = await ark.player.current(); } catch (e) {}
   if (cur) { setTime(cur.t, cur.playing); playIcon(); }
   await setSong(cur);
-  if (!cur) openPick();
 })();

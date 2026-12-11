@@ -207,7 +207,8 @@ function tvRender() {
 ark.tv.onState(st => { tvSt = st && st.on ? Object.assign({}, tvSt, st) : { on: false }; if (st && st.prepared) tvPrep = st.prepared; tvRender(); });
 setInterval(() => {                       // scores for the TV page (only the TV-browser way can show them)
   if (!tvSt.on || !tvSt.target || tvSt.target.kind !== "browser") return;
-  ark.tv.live(Object.assign({ singers: singers.filter(g => g.state === "on").map(g => ({ name: g.name, color: g.color, avatar: g.avatar, score: Math.round(g.run ? g.run.pts : 0),
+  ark.tv.live(Object.assign({ look: { theme: S.theme, bg: S.bg, chars: typeof charsOn === "function" ? charsOn() : false },
+    singers: singers.filter(g => g.state === "on" || g.nomic).map(g => ({ name: g.name, color: g.color, avatar: g.avatar, nomic: !!g.nomic, claps: g.claps || 0, score: Math.round(g.run ? g.run.pts : 0),
     streak: g.run ? g.run.streak : 0, stars: g.run && g.run.stars ? starTotal(g.run) : 0, lastStars: g.lastStars || null, level: Math.min(1, (g.level || 0) * 6) })) },
     typeof crowdLive === "function" ? crowdLive() : {})).catch(() => {});
 }, 600);

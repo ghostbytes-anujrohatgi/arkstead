@@ -54,11 +54,12 @@ function fxNote(g, hit, pts, streak, h, cnt) {
   if (cnt > 0 && h === cnt && streak >= 3 && now - (fxLastWord.get(g) || 0) > 2500) {
     fxLastWord.set(g, now);
     const p = ref && ref.pts ? fxAt(ref.pts) : { x: 120, y: 60 };
-    fxBit("word", "Perfect!", p.x, p.y - 34, g.color, 1100);
+    fxBit("word", typeof lookWords === "function" ? lookWords().perfect : "Perfect!", p.x, p.y - 34, g.color, 1100);
   }
   if (FX_MILESTONES.includes(streak)) {
     const st = fxView();
-    const big = streak >= 20 ? "On fire!" : streak >= 10 ? "Unstoppable!" : "Nice streak!";
+    const w = typeof lookWords === "function" ? lookWords() : { m5: "Nice streak!", m10: "Unstoppable!", m20: "On fire!" };
+    const big = streak >= 20 ? w.m20 : streak >= 10 ? w.m10 : w.m5;
     fxBit("mile", `<b>×${streak}</b><span>${big}</span>`, st.width / 2, st.height * 0.32, g.color, 1700);
     fxBurst(st.width / 2, st.height * 0.32, g.color, streak >= 20 ? 28 : 16);
     if (card) fxRestart(card, "fx-glow");
