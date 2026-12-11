@@ -104,6 +104,8 @@ TS = re.compile(r"^(\d\d:\d\d:\d\d)\s+(.*)$")
 def classify(text):
     t = text.lower()
     if "verified" in t and "verification:" not in t: return "verified"
+    if re.search(r"\bno (read )?errors?\b", t): return "verified"          # "image complete, no read errors"
+    if "jumping" in t and "stuck at" in t: return "warning"                     # a scratched spot skipped for now
     if re.search(r"unreadable|failed|error|could not|stuck|timed out|verify failed", t) and "careful re-read on mismatch" not in t: return "error"
     if re.search(r"read problems|mismatch|careful read|retry|re-read|slow|busy|held by", t) and "rip mode" not in t: return "warning"
     if re.search(r"^toc:|musicbrainz|gnudb|online:|cover from|disc id|named by|track list applied", t): return "identity"
