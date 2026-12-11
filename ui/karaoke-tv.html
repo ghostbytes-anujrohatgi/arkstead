@@ -40,16 +40,41 @@ html,body{margin:0;height:100%;background:var(--bg);color:rgba(255,255,255,.94);
 .mile span{font:800 3.2vh/1 system-ui;color:#fff;text-transform:uppercase;letter-spacing:.12em}
 @keyframes mile{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(-8deg)}22%{opacity:1;transform:translate(-50%,-50%) scale(1.08) rotate(2deg)}35%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%) scale(1.15)}}
 @media (prefers-reduced-motion: reduce){.mile{animation:none;opacity:.95}}
+.sc .ark-av{margin:-1.4vh 0 -1.2vh -.4vw}
+.sc .tx{display:flex;align-items:center;gap:.6vw}
+.sc .st{color:var(--gold);font-weight:700}
+#meter{position:fixed;right:3vw;top:3vh;display:flex;align-items:center;gap:.8vw;font-size:1.8vh;color:var(--mid)}
+#meter .m{width:16vw;height:1.2vh;border-radius:1vh;background:rgba(255,255,255,.12);overflow:hidden}
+#meter u{display:block;height:100%;width:0;border-radius:1vh;background:linear-gradient(90deg,#4fd18b,#ffd166,#ff6fae);transition:width .6s}
+#duet{position:fixed;left:3vw;right:3vw;top:13.5vh;display:flex;align-items:center;gap:1vw;font-size:2vh;font-weight:700}
+#duet .bar{flex:1;position:relative;height:1.4vh;border-radius:1vh;background:var(--b)}
+#duet .bar u{position:absolute;left:0;top:0;bottom:0;border-radius:1vh 0 0 1vh;background:var(--a);transition:width .5s}
+#duet .bar i{position:absolute;top:-.6vh;width:.5vh;height:2.6vh;margin-left:-.25vh;border-radius:.3vh;background:#fff;box-shadow:0 0 1vh #fff;transition:left .5s}
+.pop{position:fixed;display:flex;align-items:center;gap:1vw;padding:1vh 1.6vw 1vh 1vh;border-radius:3vh 3vh 3vh .8vh;background:rgba(20,22,32,.92);border:1px solid rgba(255,255,255,.16);font-size:2.4vh;white-space:nowrap;z-index:8;animation:pop 4s ease-out forwards}
+.pop.say{background:#fff;color:#111;font-size:3.2vh;font-weight:800}.pop small{font-size:1.8vh;color:#777;font-weight:500}
+@keyframes pop{0%{opacity:0;transform:translateY(2vh) scale(.6)}10%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-2vh)}}
+.parade{position:fixed;left:-14vh;bottom:2vh;z-index:7;animation:parade 3.6s linear forwards}
+@keyframes parade{to{transform:translateX(calc(100vw + 28vh))}}
+.fall{position:fixed;top:-3vh;font-size:3vh;z-index:7;animation:fall 2.6s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+.rise{position:fixed;bottom:2vh;font-size:4vh;z-index:7;animation:rise 2.6s ease-out forwards;opacity:0}
+@keyframes rise{0%{opacity:0;transform:scale(.6)}15%{opacity:1}100%{opacity:0;transform:translateY(-40vh) scale(1.2)}}
+.starpop{position:fixed;font:900 3.4vh/1 system-ui;color:var(--gold);letter-spacing:.3vw;text-shadow:0 0 1.4vh rgba(255,209,102,.7);z-index:8;animation:pop 1.6s ease-out forwards}
+.starpop i{font-style:normal;color:rgba(255,255,255,.25);text-shadow:none}
+@media (prefers-reduced-motion: reduce){.pop,.starpop{animation:fade 4s forwards}.parade,.fall,.rise{display:none}#meter u,#duet .bar u,#duet .bar i{transition:none}@keyframes fade{0%,80%{opacity:1}100%{opacity:0}}}
 </style>
 </head>
 <body>
 <div id="head"></div>
 <div id="scores" aria-live="off"></div>
+<div id="meter" hidden><span>Crowd</span><span class="m"><u></u></span></div>
+<div id="duet" hidden></div>
 <div id="lyr" aria-live="polite"></div>
 <div id="ov" hidden></div>
 <div id="start"><div><p>Karaoke from Arkstead. The phone is the remote.</p><button id="go" autofocus>Start the sound</button><p>TVs only play sound after a button press.</p></div></div>
 <div id="gone"></div>
 <audio id="au" preload="auto"></audio>
+<script src="/k/av/avatars.js"></script>
 <script>
 "use strict";
 const tok = location.pathname.split("/")[2], au = document.getElementById("au");
@@ -127,12 +152,75 @@ function live(d) {
     g.show = CALM || real < cur ? real : Math.min(real, cur + Math.max(1, Math.ceil((real - cur) * 0.35)));
     shown.set(g.name, g.show);
   });
-  sc.innerHTML = singers.map(g => `<div class="sc${g.bump && !CALM ? " bump" : ""}${g.streak >= 10 ? " hot" : ""}" style="border-color:${esc(g.color)}80;--c:${esc(g.color)}"><i style="background:${esc(g.color)}"></i>${esc(g.name)} <b style="color:${esc(g.color)}">${g.show.toLocaleString()}</b>${g.streak > 2 ? ` ×${g.streak}` : ""}<span class="lv"><u style="width:${Math.round(Math.min(1, g.level || 0) * 100)}%;background:${esc(g.color)}"></u></span></div>`).join("");
+  const keyAll = singers.map(g => g.name + "|" + JSON.stringify(g.avatar || {})).join(";");
+  if (sc.dataset.k !== keyAll) {             // the chips are made once, so the characters' animations keep going
+    sc.dataset.k = keyAll; sc.textContent = "";
+    singers.forEach(g => { const c = document.createElement("div"); c.append(avFor(g)); const t = document.createElement("span"); t.className = "tx"; c.append(t); sc.append(c); });
+  }
+  singers.forEach((g, k) => {
+    const c = sc.children[k]; if (!c) return;
+    c.className = `sc${g.bump && !CALM ? " bump" : ""}${g.streak >= 10 ? " hot" : ""}`; c.style.borderColor = g.color + "80"; c.style.setProperty("--c", g.color);
+    c.querySelector(".tx").innerHTML = `${esc(g.name)} <b style="color:${esc(g.color)}">${g.show.toLocaleString()}</b>${g.streak > 2 ? ` ×${g.streak}` : ""}${g.stars ? ` <span class="st">★${g.stars}</span>` : ""} <span class="lv"><u style="width:${Math.round(Math.min(1, g.level || 0) * 100)}%;background:${esc(g.color)}"></u></span>`;
+  });
+  crowd(d || {}, singers);
   const o = d && d.overlay, ov = $("#ov");
   if (!o || !(o.next && o.next.length || o.qr)) { ov.hidden = true; return; }
   ov.hidden = false;
   const qr = o.qr ? (() => { const m = o.qr.length; let r = ""; o.qr.forEach((row, y) => { for (let x = 0; x < m; x++) if (row[x] === "1") r += `<rect x="${x}" y="${y}" width="1.02" height="1.02"/>`; }); return `<svg viewBox="0 0 ${m} ${m}" aria-label="QR code to join">${r}</svg>`; })() : "";
   ov.innerHTML = `<div class="t"><span class="k">${o.next && o.next.length ? "UP NEXT" : "SING NEXT"}</span>${(o.next || []).map((x, i) => i ? `<span>${esc(x)}</span>` : `<b>${esc(x)}</b>`).join("") || "<b>Scan to add your song</b>"}${o.join ? `<span style="font-size:1.5vh">${esc(o.join)}</span>` : ""}</div>${qr}`;
+}
+// characters (kept between updates so their animations don't restart), stars, the crowd meter, the duet bar, cheers
+const avs = new Map(), starsSeen = new Map(), cheersSeen = new Set();
+let cheersFirst = true, popsAt = [];
+function avFor(g) {
+  if (!window.Avatars) return document.createElement("span");
+  const key = g.name + "|" + JSON.stringify(g.avatar || {});
+  let e = avs.get(key); if (!e) { e = Avatars.el("/k/av/", g.avatar, "5vh", g.name); avs.set(key, e); }
+  return e;
+}
+const allAvs = what => { if (window.Avatars) document.querySelectorAll("#scores .ark-av").forEach(e => Avatars.act(e, what)); };
+function crowd(d, singers) {
+  const mt = $("#meter"); mt.hidden = !(d.meter > 0.02); mt.querySelector("u").style.width = Math.round((d.meter || 0) * 100) + "%";
+  const du = $("#duet"), two = d.duet && singers.length === 2 ? singers : null, tot = two ? Number(two[0].score || 0) + Number(two[1].score || 0) : 0;
+  du.hidden = !tot;
+  if (tot) {
+    const sh = Number(two[0].score || 0) / tot * 100;
+    du.style.setProperty("--a", two[0].color); du.style.setProperty("--b", two[1].color);
+    du.innerHTML = `<span style="color:${esc(two[0].color)}">${esc(two[0].name)}</span><span class="bar"><u style="width:${sh.toFixed(1)}%"></u><i style="left:${sh.toFixed(1)}%"></i></span><span style="color:${esc(two[1].color)}">${esc(two[1].name)}</span>`;
+  }
+  singers.forEach((g, k) => {                // stars for the line just sung, over the singer's score
+    const ls = g.lastStars;
+    if (!starsSeen.has(g.name)) { starsSeen.set(g.name, ls ? ls.k : null); return; }     // what was there at first look isn't news
+    if (!ls || starsSeen.get(g.name) === ls.k) return;
+    starsSeen.set(g.name, ls.k);
+    const chip = $("#scores").children[k]; if (!chip) return;
+    const r = chip.getBoundingClientRect(), p = document.createElement("div"); p.className = "starpop";
+    p.innerHTML = "★★★".slice(0, ls.n) + `<i>${"★★★".slice(ls.n)}</i>`; p.style.left = r.left + "px"; p.style.top = r.bottom + 6 + "px";
+    document.body.appendChild(p); setTimeout(() => p.remove(), 1700);
+    if (ls.n === 3) { const a = chip.querySelector(".ark-av"); if (a && window.Avatars) Avatars.act(a, "cheer"); }
+  });
+  (d.cheers || []).forEach(c => {
+    if (cheersSeen.has(c.id)) return; cheersSeen.add(c.id);
+    if (!cheersFirst) tvCheer(c);
+  });
+  cheersFirst = false;
+}
+function bit(cls, html, css, ms) { const e = document.createElement("div"); e.className = cls; e.innerHTML = html; Object.assign(e.style, css || {}); document.body.appendChild(e); setTimeout(() => e.remove(), ms); return e; }
+function tvCheer(c) {
+  if (c.kind === "wild") { allAvs("cheer"); const g = { color: "#ffd166", streak: "🎉", name: "The crowd" }; const d = document.createElement("div"); d.className = "mile"; d.style.setProperty("--c", "#ffd166"); d.innerHTML = "<b>🎉</b><span>The crowd goes wild!</span>"; document.body.appendChild(d); setTimeout(() => d.remove(), 1800); return; }
+  const W = { dance: "made everyone dance", confetti: "sent confetti", hearts: "sent hearts", spotlight: "put the spotlight on the singers", clap: "is clapping" };
+  const I = { dance: "💃", confetti: "🎉", hearts: "❤️", spotlight: "🔦", clap: "👏" };
+  const now = Date.now(); popsAt = popsAt.filter(t => now - t < 4000); const slot = popsAt.length % 3; popsAt.push(now);
+  const x = 6 + Math.random() * 40 + "vw", y = 82 - slot * 8 + "vh";      // low on the screen, stacked: never over the line being sung
+  const p = bit("pop" + (c.kind === "say" ? " say" : ""), "", { left: x, top: y }, 4100);
+  if (window.Avatars) p.appendChild(Avatars.el("/k/av/", c.av, "5vh"));
+  p.insertAdjacentHTML("beforeend", c.kind === "say" ? `${esc(c.say || "")} <small>${esc(c.name || "")}</small>` : `${I[c.kind] || ""} <b>${esc(c.name || "Someone")}</b> ${W[c.kind] || ""}`);
+  if (CALM) return;
+  if (c.kind === "dance") { allAvs("dance"); if (window.Avatars) { const pr = bit("parade", "", {}, 3700); const a = Avatars.el("/k/av/", c.av, "14vh"); a.classList.add("dance"); pr.appendChild(a); } }
+  if (c.kind === "confetti") for (let i = 0; i < 40; i++) bit("fall", ["🟦", "🟨", "🟥", "🟩"][i % 4], { left: Math.random() * 100 + "vw", animationDelay: Math.random() * 700 + "ms", fontSize: "1.6vh" }, 3400);
+  if (c.kind === "hearts") for (let i = 0; i < 9; i++) bit("rise", "❤️", { left: 70 + Math.random() * 25 + "vw", animationDelay: i * 120 + "ms" }, 3800);
+  if (c.kind === "clap") for (let i = 0; i < 6; i++) bit("rise", "👏", { left: 8 + Math.random() * 40 + "vw", animationDelay: i * 90 + "ms" }, 3400);
+  if (c.kind === "spotlight") allAvs("cheer");
 }
 async function tick() {
   if (!started) return;

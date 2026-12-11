@@ -1,0 +1,30 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
+  <title>Striped party hat with yellow pom-pom</title>
+  <defs>
+    <clipPath id="cone-clip">
+      <path d="M410 337 Q500 305 598 337 L833 799 C760 904 276 905 178 802 Z" />
+    </clipPath>
+  </defs>
+  <g stroke="#40201c" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+    <g id="brim">
+      <path fill="#ffd452" d="M187 787 C144 803 119 841 120 875 C121 959 266 1006 502 1006 C739 1006 890 958 893 876 C894 839 869 806 831 790 C697 748 325 748 187 787Z" />
+      <path fill="#ffb632" stroke="none" d="M872 835 C823 936 658 982 449 993 C468 994 486 994 505 994 C736 994 878 949 881 875 C881 861 878 847 872 835Z" />
+      <path fill="none" stroke="#fff5d8" stroke-width="45" d="M190 876 Q220 893 266 905" />
+    </g>
+    <g id="hat-cone">
+      <path fill="#ff66a0" d="M410 337 Q500 305 598 337 L833 799 C760 904 276 905 178 802Z" />
+      <g clip-path="url(#cone-clip)" stroke="none">
+        <path fill="#fff3d7" d="M297 510 C416 513 562 454 651 374 L694 471 C576 563 382 640 245 626Z" />
+        <path fill="#fff3d7" d="M202 725 C396 745 638 678 744 567 L790 672 C642 790 384 850 166 825Z" />
+        <path fill="#da3e7e" fill-opacity=".28" d="M538 328 C617 470 668 642 695 865 L856 842 L855 772 L598 326Z" />
+        <path fill="none" stroke="#ffffff" stroke-opacity=".56" stroke-width="47" d="M427 412 L354 548" />
+      </g>
+      <path fill="none" d="M410 337 Q500 305 598 337 L833 799 C760 904 276 905 178 802Z" />
+    </g>
+    <g id="pom-pom">
+      <path fill="#ffdb69" d="M436 75 C450 43 478 26 508 27 C546 27 574 48 583 77 C621 65 651 82 666 113 C682 145 673 175 658 193 C688 214 694 248 681 277 C668 307 639 322 604 321 C586 357 551 371 518 357 L500 352 C465 370 425 359 408 320 C372 324 343 304 330 277 C316 246 324 212 351 191 C330 162 336 126 355 103 C378 76 409 77 436 75Z" />
+      <path fill="#ffb944" stroke="none" d="M646 107 C656 143 635 177 606 187 Q585 190 587 211 C588 243 561 260 532 257 C522 297 496 315 464 303 C450 298 438 286 433 271 C400 291 362 286 340 265 C348 296 374 313 415 306 C430 345 459 359 499 339 C542 357 576 350 593 316 Q597 307 610 309 C642 311 664 294 670 272 C681 241 668 215 644 194 C670 169 669 134 646 107Z" />
+      <path fill="none" stroke="#fff6da" stroke-width="47" d="M403 151 Q417 133 435 121" />
+    </g>
+  </g>
+</svg>

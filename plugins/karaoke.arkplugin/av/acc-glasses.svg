@@ -1,0 +1,48 @@
+<svg viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
+<defs>
+<linearGradient id="pink" x1="0" y1="300" x2="0" y2="740" gradientUnits="userSpaceOnUse"><stop stop-color="#ff689f" /><stop offset="1" stop-color="#fa5898" /></linearGradient>
+<linearGradient id="lens" x1="0" y1="370" x2="0" y2="686" gradientUnits="userSpaceOnUse"><stop stop-color="#8542c8" /><stop offset=".48" stop-color="#9049cd" /><stop offset="1" stop-color="#d88de3" /></linearGradient>
+<clipPath id="left-lens-clip"><path d="M253 382 Q273 349 294 384 L327 440 Q332 451 346 455 L406 474 Q438 483 421 509 L386 560 Q379 570 381 587 L389 656 Q395 692 364 681 L288 654 Q275 649 261 655 L190 681 Q160 693 163 661 L168 588 Q170 574 160 561 L122 512 Q102 487 129 477 L202 454 Q215 450 222 435Z" /></clipPath>
+<clipPath id="right-lens-clip"><path d="M733 382 Q753 349 774 384 L807 440 Q812 451 826 455 L886 474 Q918 483 901 509 L866 560 Q859 570 861 587 L869 656 Q875 692 844 681 L768 654 Q755 649 741 655 L670 681 Q640 693 643 661 L648 588 Q650 574 640 561 L602 512 Q582 487 609 477 L682 454 Q695 450 702 435Z" /></clipPath>
+</defs>
+<g id="temples" stroke="#42112e" stroke-width="14" stroke-linejoin="round" stroke-linecap="round">
+<path d="M109 562 Q54 606 23 666 Q3 702 34 720 Q64 735 81 697 L124 608Z" fill="url(#pink)" />
+<path d="M915 562 Q970 606 1001 666 Q1021 702 990 720 Q960 735 943 697 L900 608Z" fill="url(#pink)" />
+<path d="M105 590 Q61 635 43 679" stroke="#ff80af" stroke-width="19" />
+<path d="M919 590 Q963 635 981 679" stroke="#ff80af" stroke-width="19" />
+</g>
+<g id="bridge">
+<path d="M462 482 Q512 469 562 482 L583 552 Q512 529 441 552Z" fill="url(#pink)" stroke="#42112e" stroke-width="14" stroke-linejoin="round" />
+<path d="M488 496 Q512 491 536 496" stroke="#ffc0db" stroke-width="15" stroke-linecap="round" />
+<path d="M456 534 Q511 514 568 534 L572 542 Q512 525 452 543Z" fill="#e83d82" />
+</g>
+<g id="frames" fill="url(#pink)" stroke="#42112e" stroke-width="14" stroke-linejoin="round">
+<path d="M225 327 Q247 294 271 298 Q297 296 317 329 L363 405 Q397 410 442 426 Q489 442 482 485 Q476 525 430 585 L441 680 Q447 719 420 735 Q401 748 372 736 L275 700 L181 736 Q146 749 126 728 Q110 713 115 678 L123 587 Q88 548 64 514 Q39 480 55 453 Q68 427 110 418 L180 405Z" />
+<path d="M705 327 Q727 294 751 298 Q777 296 797 329 L843 405 Q877 410 922 426 Q969 442 975 475 Q981 514 901 585 L912 680 Q918 719 891 735 Q872 748 843 736 L750 700 L661 736 Q626 749 606 728 Q578 713 583 678 L595 587 Q560 548 548 509 Q530 470 552 446 Q567 427 590 420 L660 405Z" />
+</g>
+<g id="lenses" fill="url(#lens)">
+<path d="M253 382 Q273 349 294 384 L327 440 Q332 451 346 455 L406 474 Q438 483 421 509 L386 560 Q379 570 381 587 L389 656 Q395 692 364 681 L288 654 Q275 649 261 655 L190 681 Q160 693 163 661 L168 588 Q170 574 160 561 L122 512 Q102 487 129 477 L202 454 Q215 450 222 435Z" />
+<path d="M733 382 Q753 349 774 384 L807 440 Q812 451 826 455 L886 474 Q918 483 901 509 L866 560 Q859 570 861 587 L869 656 Q875 692 844 681 L768 654 Q755 649 741 655 L670 681 Q640 693 643 661 L648 588 Q650 574 640 561 L602 512 Q582 487 609 477 L682 454 Q695 450 702 435Z" />
+</g>
+<g id="lens-reflections" fill="#e6b6f8">
+<path d="M119 480 L274 345 L362 461 L164 642Z" opacity=".28" clip-path="url(#left-lens-clip)" />
+<path d="M599 480 L754 345 L842 461 L644 642Z" opacity=".28" clip-path="url(#right-lens-clip)" />
+</g>
+<g id="lens-outlines" stroke="#42112e" stroke-width="10" stroke-linejoin="round">
+<path d="M253 382 Q273 349 294 384 L327 440 Q332 451 346 455 L406 474 Q438 483 421 509 L386 560 Q379 570 381 587 L389 656 Q395 692 364 681 L288 654 Q275 649 261 655 L190 681 Q160 693 163 661 L168 588 Q170 574 160 561 L122 512 Q102 487 129 477 L202 454 Q215 450 222 435Z" />
+<path d="M733 382 Q753 349 774 384 L807 440 Q812 451 826 455 L886 474 Q918 483 901 509 L866 560 Q859 570 861 587 L869 656 Q875 692 844 681 L768 654 Q755 649 741 655 L670 681 Q640 693 643 661 L648 588 Q650 574 640 561 L602 512 Q582 487 609 477 L682 454 Q695 450 702 435Z" />
+</g>
+<g id="frame-shine" stroke="#ffbfdb" stroke-linecap="round">
+<path d="M229 366 Q255 320 270 321 M75 470 Q79 453 134 440 M709 366 Q735 320 750 321 M568 460 Q578 445 625 434" stroke-width="18" />
+</g>
+<g id="glass-shine" fill="#f2d5ff">
+<path d="M178 496 L237 444 Q259 429 271 441 Q285 456 259 480 L202 525 Q181 540 171 525 Q162 512 178 496Z" />
+<path d="M658 496 L717 444 Q739 429 751 441 Q765 456 739 480 L682 525 Q661 540 651 525 Q642 512 658 496Z" />
+<ellipse cx="199" cy="558" rx="18" ry="13" transform="rotate(-43 199 558)" />
+<ellipse cx="679" cy="558" rx="18" ry="13" transform="rotate(-43 679 558)" />
+</g>
+<g id="sparkles" fill="#fffaff">
+<path d="M338 552 C342 581 349 590 375 598 C350 604 342 616 338 642 C332 615 326 604 300 598 C325 590 333 580 338 552Z" />
+<path d="M814 552 C818 581 825 590 851 598 C826 604 818 616 814 642 C808 615 802 604 776 598 C801 590 809 580 814 552Z" />
+</g>
+</svg>

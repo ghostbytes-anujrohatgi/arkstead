@@ -1,0 +1,39 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
+  <defs>
+    <clipPath id="knot-clip">
+      <path d="M414 431C449 411 566 411 603 432C658 463 662 634 610 681C580 709 445 711 410 684C354 641 352 474 414 431Z" />
+    </clipPath>
+  </defs>
+  <g id="bow-tie" stroke-linejoin="round" stroke-linecap="round">
+    <g id="wings">
+      <path d="M410 441C345 349 245 239 153 237C47 230 5 378 22 530C24 551 27 571 32 590C3 705 23 822 113 850C208 882 337 789 412 685L453 566Z" fill="#00bdb6" stroke="#2a1f3d" stroke-width="26" />
+      <path d="M614 441C679 349 779 239 871 237C977 230 1019 378 1002 530C1000 551 997 577 992 596C1021 711 1001 824 911 852C816 884 687 789 612 685L571 566Z" fill="#00bdb6" stroke="#2a1f3d" stroke-width="26" />
+      <path d="M165 438C203 427 299 448 380 491L372 541C298 508 225 472 165 438ZM162 680C217 659 298 627 372 581L384 627C311 664 213 692 162 680Z" fill="#00948e" />
+      <path d="M854 437C816 426 725 448 644 491L652 541C726 508 794 471 854 437ZM856 679C801 658 726 627 652 581L640 627C713 664 805 691 856 679Z" fill="#00948e" />
+      <g id="white-dots" fill="#fff">
+        <ellipse cx="236" cy="362" rx="43" ry="44" />
+        <ellipse cx="76" cy="458" rx="43" ry="44" />
+        <ellipse cx="225" cy="558" rx="42" ry="44" />
+        <ellipse cx="91" cy="678" rx="43" ry="45" />
+        <ellipse cx="252" cy="760" rx="43" ry="43" />
+        <ellipse cx="788" cy="362" rx="43" ry="45" />
+        <ellipse cx="946" cy="458" rx="43" ry="45" />
+        <ellipse cx="796" cy="557" rx="43" ry="44" />
+        <ellipse cx="931" cy="678" rx="44" ry="45" />
+        <ellipse cx="768" cy="760" rx="43" ry="43" />
+      </g>
+      <path d="M64 348C80 307 125 271 166 273C184 273 195 282 192 293C190 303 181 304 168 306C133 311 105 332 84 359C74 374 57 372 64 348Z" fill="#a5f3ed" />
+    </g>
+    <g id="knot">
+      <path d="M414 431C449 411 566 411 603 432C658 463 662 634 610 681C580 709 445 711 410 684C354 641 352 474 414 431Z" fill="#00bdb6" />
+      <g clip-path="url(#knot-clip)" fill="#fff">
+        <circle cx="421" cy="470" r="42" />
+        <circle cx="598" cy="470" r="42" />
+        <circle cx="508" cy="558" r="42" />
+        <circle cx="418" cy="645" r="42" />
+        <circle cx="595" cy="645" r="42" />
+      </g>
+      <path d="M414 431C449 411 566 411 603 432C658 463 662 634 610 681C580 709 445 711 410 684C354 641 352 474 414 431Z" fill="none" stroke="#2a1f3d" stroke-width="26" />
+    </g>
+  </g>
+</svg>

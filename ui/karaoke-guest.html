@@ -53,31 +53,61 @@ dialog p{margin:0 0 12px;color:var(--dim);font-size:14px}
 #toast.on{opacity:1;transform:none}
 .ended{text-align:center;padding:60px 20px;color:var(--dim)}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
+.cheer{padding:12px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.cheer .hd{display:flex;align-items:center;gap:10px}.cheer .hd b{flex:1;font-size:15px}.cheer .hd small{font-size:12px;color:var(--dim)}
+.cg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cg button{min-height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:14px;font-size:13px;font-weight:600}
+.cg button span{font-size:26px;line-height:1}
+.cg button.say{background:rgba(90,169,255,.14);border-color:rgba(90,169,255,.45)}
+.says[hidden],.cheer[hidden]{display:none}.says{display:flex;flex-wrap:wrap;gap:6px}.says button{min-height:36px;border-radius:99px;font-size:14px;background:rgba(90,169,255,.18);border-color:rgba(90,169,255,.4)}
+.wait{font-size:12px;color:var(--dim);text-align:center}
+.mode{display:flex;gap:6px;margin:4px 0 10px}.mode button{flex:1}.mode button.on,.avs button.on{border-color:var(--gold);background:rgba(255,209,102,.16)}
+.avs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:8px}.avs button{padding:2px;min-height:0;min-width:0;display:grid;place-items:center}
+.hues{display:flex;gap:6px;margin-bottom:6px}.hues button{width:30px;min-height:30px;padding:0;border-radius:50%;background:var(--c)}.hues button.on{outline:2px solid #fff;outline-offset:2px}
+.lab{font-size:12px;color:var(--dim);margin:8px 0 4px}
+.tosing{background:none;border:none;color:var(--gold);min-height:32px;padding:0;text-decoration:underline;font-size:13px}
 </style>
 </head>
 <body>
-<div class="top"><div class="t"><h1>Karaoke tonight</h1><small id="sub">Guest pass · ends when the host ends karaoke</small></div><button id="nameBtn" hidden aria-label="Change your name"></button></div>
+<div class="top"><span id="myAv"></span><div class="t"><h1>Karaoke tonight</h1><small id="sub">Guest pass · ends when the host ends karaoke</small></div><button id="nameBtn" hidden aria-label="Change your name"></button></div>
 <main class="wrap" id="main">
   <div class="me off" id="me" aria-live="polite"><b>Loading…</b></div>
+  <section class="cheer" id="cheer" hidden aria-label="Cheer the singers on">
+    <div class="hd"><b>Cheer them on</b><small id="cheerNow"></small></div>
+    <div class="cg" id="cheerBtns"></div>
+    <div class="says" id="says" hidden></div>
+    <div class="wait" id="cheerWait" aria-live="polite"></div>
+  </section>
+  <div id="singBits">
   <input type="search" id="q" placeholder="Song, artist or words from it" aria-label="Search karaoke songs" autocomplete="off" enterkeyhint="search">
   <div class="res" id="res"></div>
   <div class="note" id="limitNote"></div>
+  </div>
   <h2>Queue · updates by itself</h2>
   <div class="q" id="queue"></div>
 </main>
 <dialog id="nameDlg">
   <form method="dialog" id="nameForm">
     <h3>What's your name?</h3>
-    <p>It shows next to your songs on the queue and the TV. This phone remembers it.</p>
+    <p>It shows next to your songs and your cheers, on the queue and the TV. This phone remembers it.</p>
     <input type="text" id="nameIn" maxlength="30" autocomplete="nickname" required aria-label="Your name">
+    <div class="lab">I'm here to</div>
+    <div class="mode" role="radiogroup" aria-label="I'm here to"><button type="button" data-mode="sing">Sing and cheer</button><button type="button" data-mode="cheer">Just cheer</button></div>
+    <div class="lab">Your character</div><div class="avs" id="avPick"></div><div class="hues" id="huePick"></div>
     <div class="row"><button type="submit" class="primary">Save</button></div>
   </form>
 </dialog>
 <div id="toast" role="status"></div>
+<script src="/k/av/avatars.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
 let V = null, rev = null, myName = localStorage.getItem("arkKaraokeName") || "", searchT = 0, searchSeq = 0, ended = false;
+let cheerOnly = localStorage.getItem("arkKaraokeMode") === "cheer", myAv = null, cheerAt = 0, cheerT = 0;
+try { myAv = JSON.parse(localStorage.getItem("arkKaraokeAv") || "null"); } catch (e) {}
+if (window.Avatars) myAv = Avatars.clean(myAv, Avatars.CHARS[Math.floor(Math.random() * Avatars.CHARS.length)].id);
+const AVB = "/k/av/", ICON = { dance: "💃", say: "💬", confetti: "🎉", hearts: "❤️", spotlight: "🔦", clap: "👏" };
+const WORD = { dance: "Make them dance", say: "Say something", confetti: "Confetti", hearts: "Hearts", spotlight: "Spotlight", clap: "Clap" };
 const ord = n => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
 const mins = m => m <= 1 ? "about a minute" : `about ${m} min`;
 function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 3200); }
@@ -101,11 +131,19 @@ function render() {
   const me = V.me || {}, q = V.queue || [];
   if (!myName && me.name) { myName = me.name; localStorage.setItem("arkKaraokeName", myName); }
   $("#nameBtn").hidden = !myName; $("#nameBtn").textContent = (myName || "Name") + " ›";
+  drawMyAv(); drawCheer();
+  $("#singBits").hidden = cheerOnly;
   // where am I
   const mine = q.filter(e => e.mine), box = $("#me");
   box.className = "me" + (mine.length || (V.now && V.now.mine) ? "" : " off");
   box.textContent = "";
   if (V.now && V.now.mine) box.append(el("b", { textContent: "You're singing now!" }), el("span", { textContent: `${V.now.title}. Have fun.` }));
+  else if (cheerOnly && !mine.length) {
+    box.className = "me";
+    box.append(el("b", { textContent: V.now ? `${V.now.who} is singing “${V.now.title}”` : "You're here to cheer" }),
+      el("span", { textContent: V.now ? "Cheer them on below." : "When someone sings, cheer them on below. " }),
+      el("button", { className: "tosing", textContent: "I want to sing too", onclick: () => setMode(false) }));
+  }
   else if (mine.length) {
     const f = mine[0];
     box.append(el("b", { textContent: f.pos === 1 ? "You're up next" : `You're ${ord(f.pos)}` }),
@@ -185,14 +223,72 @@ async function search() {
 }
 $("#q").addEventListener("input", () => { clearTimeout(searchT); searchT = setTimeout(search, 220); });
 
+// character and cheering
+function drawMyAv() {
+  const sp = $("#myAv"); if (!window.Avatars) return;
+  sp.textContent = ""; sp.append(Avatars.el(AVB, myAv, 40, "Your character"));
+}
+function setMode(cheer) {
+  cheerOnly = cheer; localStorage.setItem("arkKaraokeMode", cheer ? "cheer" : "sing");
+  api("/api/party/guest", { action: "hello", name: myName, cheer_only: cheer }).catch(() => {});
+  render(); if (!cheer) search();
+}
+function drawCheer() {
+  const c = V && V.cheer, box = $("#cheer");
+  box.hidden = !(c && c.on && c.kinds.length);
+  if (box.hidden) return;
+  $("#cheerNow").textContent = V.now ? `for ${V.now.who}` : "";
+  const btns = $("#cheerBtns"), key = c.kinds.join(",");
+  if (btns.dataset.k !== key) {
+    btns.dataset.k = key; btns.textContent = "";
+    c.kinds.forEach(k => btns.append(el("button", { className: k === "say" ? "say" : "", onclick: () => k === "say" ? toggleSays() : cheer(k) }, el("span", { textContent: ICON[k] }), WORD[k])));
+    const says = $("#says"); says.textContent = "";
+    (c.sayings || []).forEach((t, i) => says.append(el("button", { textContent: t, onclick: () => { cheer("say", i); says.hidden = true; } })));
+  }
+  if (!c.kinds.includes("say")) $("#says").hidden = true;
+  coolDown();
+}
+function toggleSays() { $("#says").hidden = !$("#says").hidden; }
+function coolDown() {
+  const left = Math.max(0, cheerAt - Date.now()), w = $("#cheerWait");
+  document.querySelectorAll("#cheer button").forEach(b => b.disabled = left > 0);
+  w.textContent = left > 0 ? `Next cheer in ${Math.ceil(left / 1000)} s` : "Your cheers show on the big screen and fill the crowd meter.";
+  clearTimeout(cheerT); if (left > 0) cheerT = setTimeout(coolDown, Math.min(1000, left));
+}
+async function cheer(kind, say) {
+  if (!myName) { askName(); return; }
+  try {
+    const r = await api("/api/party/guest", { action: "cheer", kind, say, name: myName, av: myAv });
+    cheerAt = Date.now() + (r.again_in || 3) * 1000;
+    toast(kind === "say" ? `“${V.cheer.sayings[say]}” is on the screen.` : `${ICON[kind]} Sent!`);
+  } catch (e) {
+    const m = /in (\d+) s/.exec(e.message); if (m) cheerAt = Date.now() + (+m[1]) * 1000;
+    toast(e.message);
+  }
+  coolDown();
+}
+function pickers() {
+  if (!window.Avatars) return;
+  myAv = Avatars.clean(myAv); drawMyAv();
+  const ap = $("#avPick"); ap.textContent = "";
+  Avatars.CHARS.forEach(c => { const b = el("button", { type: "button", className: myAv.c === c.id ? "on" : "", title: c.name, ariaLabel: c.name, onclick: () => { myAv = Avatars.clean(Object.assign({}, myAv, { c: c.id, acc: [] })); pickers(); } });
+    b.append(Avatars.el(AVB, { c: c.id, hue: myAv.hue }, 32)); ap.append(b); });
+  const hp = $("#huePick"); hp.textContent = "";
+  Avatars.HUES.forEach(h => hp.append(el("button", { type: "button", className: myAv.hue === h ? "on" : "", ariaLabel: h ? `Colour shift ${h}°` : "Its own colours",
+    onclick: () => { myAv.hue = h; pickers(); } }))); [...hp.children].forEach((b, i) => b.style.setProperty("--c", `hsl(${(Avatars.HUES[i] + 120) % 360} 70% 60%)`));
+  document.querySelectorAll(".mode button").forEach(b => b.classList.toggle("on", (b.dataset.mode === "cheer") === cheerOnly));
+}
+document.querySelectorAll(".mode button").forEach(b => b.onclick = () => { cheerOnly = b.dataset.mode === "cheer"; pickers(); });
+
 // name
-function askName() { $("#nameIn").value = myName; $("#nameDlg").showModal(); setTimeout(() => $("#nameIn").focus(), 30); }
+function askName() { $("#nameIn").value = myName; pickers(); $("#nameDlg").showModal(); setTimeout(() => $("#nameIn").focus(), 30); }
 $("#nameForm").addEventListener("submit", async ev => {
   const n = $("#nameIn").value.trim().slice(0, 30);
   if (!n) { ev.preventDefault(); return; }
   myName = n; localStorage.setItem("arkKaraokeName", n);
-  try { await api("/api/party/guest", { action: "hello", name: n }); } catch (e) {}
-  render();
+  localStorage.setItem("arkKaraokeMode", cheerOnly ? "cheer" : "sing"); localStorage.setItem("arkKaraokeAv", JSON.stringify(myAv));
+  try { await api("/api/party/guest", { action: "hello", name: n, cheer_only: cheerOnly, av: myAv }); } catch (e) {}
+  render(); if (!cheerOnly) search();
 });
 $("#nameBtn").onclick = askName;
 
@@ -213,7 +309,8 @@ async function poll(now) {
 (async () => {
   await poll(true);
   if (ended) return;
-  if (!myName) askName(); else api("/api/party/guest", { action: "hello", name: myName }).catch(() => {});
+  if (window.Avatars) myAv = Avatars.clean(myAv, Avatars.CHARS[Math.floor(Math.random() * Avatars.CHARS.length)].id);
+  if (!myName) askName(); else api("/api/party/guest", { action: "hello", name: myName, cheer_only: cheerOnly, av: myAv }).catch(() => {});
   search(); poll();
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(true); });
 })();

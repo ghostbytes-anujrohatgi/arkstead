@@ -1,0 +1,72 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><style>@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3%)}}
+@keyframes hop{0%,100%{transform:translateY(0) scaleY(1)}10%{transform:translateY(0) scale(1.06,.9)}45%{transform:translateY(-9%) scale(.97,1.04)}80%{transform:translateY(0)}}
+@keyframes wave{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(16deg)}}
+@keyframes wag{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(14deg)}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes shake{0%,100%{transform:rotate(-12deg)}25%{transform:rotate(12deg)}50%{transform:rotate(-8deg)}75%{transform:rotate(10deg)}}
+@keyframes wiggle{0%,100%{transform:skewX(-4deg)}50%{transform:skewX(4deg)}}
+@keyframes tilt{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes flop{0%,100%{transform:rotate(0)}50%{transform:rotate(-12deg)}}
+@keyframes twinkle{0%,100%{opacity:.3}50%{opacity:1}}
+@keyframes glowp{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+g{transform-box:fill-box}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}#right-arm-with-microphone{transform-origin:20% 80%;animation:wave 1.2s ease-in-out infinite}#eyes{transform-origin:50% 50%;animation:blink 4s infinite}</style>
+  <defs>
+    <linearGradient id="body-grad" x1="350" y1="180" x2="750" y2="935" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" />
+      <stop offset="0.62" stop-color="#fcfaff" />
+      <stop offset="1" stop-color="#e7d7f3" />
+    </linearGradient>
+    <linearGradient id="mic-grad" x1="625" y1="460" x2="748" y2="718" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffb0d7" />
+      <stop offset="1" stop-color="#f45a99" />
+    </linearGradient>
+    <linearGradient id="mouth-grad" x1="526" y1="377" x2="526" y2="513" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#aa315c" />
+      <stop offset="1" stop-color="#e95f90" />
+    </linearGradient>
+  </defs>
+  <g id="body">
+    <path d="M149 453 C134 327 188 215 277 132 C368 47 493 18 603 47 C761 79 830 219 851 364 C865 450 858 511 884 602 C901 657 893 689 873 715 C885 765 910 791 943 819 C985 855 973 896 943 919 C901 951 857 930 810 922 C765 912 750 933 721 959 C673 1004 618 1007 571 982 C540 966 518 941 489 941 C452 941 436 975 386 990 C331 1007 289 986 258 951 C229 918 210 918 170 928 C121 941 78 929 61 890 C42 848 68 814 93 784 C121 750 138 708 146 663 Z" fill="url(#body-grad)" stroke="#2b1829" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M707 105 C803 202 821 340 823 446 C825 522 806 554 789 583 C826 609 858 600 868 559 C850 477 856 419 842 342 C823 235 780 153 707 105Z" fill="#e8daf4" />
+    <path d="M152 654 C141 712 120 758 93 795 C151 769 180 730 203 671 L222 623Z" fill="#e8daf4" />
+    <path d="M70 869 C125 925 278 813 326 742 C325 807 252 905 301 947 C354 991 457 925 491 792 C497 773 498 754 502 743 C516 759 525 892 579 936 C609 961 649 962 674 939 C709 909 706 850 698 794 C735 835 786 868 829 872 C852 874 858 865 839 846 C799 806 767 761 755 714 C798 742 841 738 865 720 C877 772 909 804 938 829 C965 852 959 883 939 901 C905 933 855 913 814 906 C765 898 737 920 710 946 C664 991 616 987 576 965 C546 949 521 924 489 926 C450 928 423 962 380 974 C334 986 300 971 270 939 C232 900 206 905 166 916 C120 927 85 912 74 886Z" fill="#e8daf4" />
+    <path d="M334 155 C363 126 418 103 465 94" fill="none" stroke="#ffffff" stroke-width="35" stroke-linecap="round" />
+    <ellipse cx="289" cy="203" rx="21" ry="29" transform="rotate(43 289 203)" fill="#ffffff" />
+    <g id="cheeks" fill="#ff8fb9">
+      <ellipse cx="299" cy="462" rx="55" ry="37" transform="rotate(-6 299 462)" />
+      <ellipse cx="759" cy="412" rx="51" ry="36" transform="rotate(-12 759 412)" />
+    </g>
+  </g>
+  <g id="eyes">
+    <ellipse cx="363" cy="345" rx="79" ry="83" transform="rotate(15 363 345)" fill="#190f19" />
+    <ellipse cx="681" cy="312" rx="75" ry="81" transform="rotate(-18 681 312)" fill="#190f19" />
+    <ellipse cx="380" cy="310" rx="32" ry="30" transform="rotate(18 380 310)" fill="#ffffff" />
+    <circle cx="331" cy="373" r="15" fill="#ffffff" />
+    <ellipse cx="690" cy="278" rx="32" ry="29" transform="rotate(22 690 278)" fill="#ffffff" />
+    <circle cx="650" cy="340" r="15" fill="#ffffff" />
+  </g>
+  <g id="mouth">
+    <path d="M473 383 C510 389 549 383 581 369 C593 362 594 405 593 421 C592 468 570 511 536 514 C497 519 470 474 465 429 C463 406 459 381 473 383Z" fill="url(#mouth-grad)" />
+    <path d="M477 454 C505 418 550 410 586 447 C578 486 558 511 535 513 C510 515 489 491 477 454Z" fill="#ff91b6" />
+    <path d="M473 383 C510 389 549 383 581 369 C593 362 594 405 593 421 C592 468 570 511 536 514 C497 519 470 474 465 429 C463 406 459 381 473 383Z" fill="none" stroke="#321b2d" stroke-width="15" stroke-linejoin="round" />
+  </g>
+  <g id="left-arm">
+    <path d="M233 533 C217 501 175 461 139 448 C101 432 73 449 58 481 C29 543 76 615 138 653 C150 661 159 665 166 666" fill="url(#body-grad)" stroke="#2b1829" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M72 479 C57 533 121 628 221 624 L202 669 C157 675 89 617 69 577 C48 539 49 508 72 479Z" fill="#e8daf4" />
+    <path d="M139 448 C174 460 216 500 233 533 C234 537 210 524 196 511" fill="#2b1829" />
+  </g>
+  <g id="right-arm-with-microphone">
+    <g id="microphone">
+      <path d="M643 568 L697 720 C701 732 712 738 725 734 L746 727 C759 723 764 714 758 701 L704 549Z" fill="url(#mic-grad)" stroke="#301a2b" stroke-width="15" stroke-linejoin="round" />
+      <path d="M656 581 L708 716 C711 724 716 726 724 723 L739 718 L688 569Z" fill="#ff82b0" />
+      <path d="M615 562 C587 536 598 486 620 461 C642 436 680 434 706 453 C732 471 748 504 735 534 C729 549 720 556 705 560 C679 562 663 579 645 577 C633 576 622 571 615 562Z" fill="url(#mic-grad)" stroke="#301a2b" stroke-width="15" stroke-linejoin="round" />
+      <path d="M608 548 C647 526 693 509 737 504 M645 577 C671 560 698 550 725 549" fill="none" stroke="#301a2b" stroke-width="14" stroke-linecap="round" />
+      <ellipse cx="645" cy="476" rx="22" ry="13" transform="rotate(-39 645 476)" fill="#ffe8f5" />
+    </g>
+    <path d="M842 598 C817 575 778 561 750 565 C713 567 684 594 688 628 C691 654 713 671 741 681 C755 687 755 704 764 711 C791 735 832 736 859 719 C885 703 894 674 891 643" fill="url(#body-grad)" stroke="#2b1829" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M704 652 C740 675 784 690 821 687 C856 684 876 663 882 638 C889 672 878 703 853 716 C827 730 794 724 774 709 C761 699 762 685 745 677 C729 670 714 663 704 652Z" fill="#e8daf4" />
+    <path d="M815 579 C829 586 842 597 849 606 C841 606 823 595 812 590" fill="#2b1829" />
+  </g>
+</svg>

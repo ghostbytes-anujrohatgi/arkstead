@@ -3116,6 +3116,14 @@ class H(BaseHTTPRequestHandler):
         import party, tvcast
         ip, agent = self._ip(), self.headers.get("User-Agent") or ""
         parts = u.path.strip("/").split("/")
+        if parts[0] == "k" and len(parts) == 3 and parts[1] == "av":
+            # the karaoke characters and what they wear, for the guests' phones and the TV page: plain pictures and
+            # the script that puts them together, from the plugin's own av/ folder, only while the plugin is on
+            import plugins
+            if not re.fullmatch(r"[a-z][a-z-]{0,30}\.(svg|js)", parts[2]): self._send(404, {"error": "not found"}); return True
+            try: full, ctype = plugins.ui_file(PARTY_PLUGIN, "av/" + parts[2])
+            except LookupError: self._send(404, {"error": "not found"}); return True
+            self._send_file_cached(full, ctype, revalidate=True, headers={"X-Content-Type-Options": "nosniff"}); return True
         if parts[0] == "k":
             code = parts[1] if len(parts) > 1 else ""
             if not party.code_ok(code):
