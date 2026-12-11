@@ -241,6 +241,9 @@ async function openMic(g) {
     g.mic = await ark.mic.open(g.device, g.channel);
     g.deviceName = g.deviceName || g.mic.name; g.kind = g.kind || g.mic.kind; g.state = "on";
     if (g.delay == null) g.delay = Math.round((g.mic.latencyMs || 0) + (g.kind === "bluetooth" ? 160 : 0));
+    if (g.mic.channels === 2 && g.channel < 0 && !singers.some(x => x !== g && x.device === g.device) && !g.toldSplit) {
+      g.toldSplit = true; ark.toast(`${g.deviceName} has two inputs: tap ${g.name} and choose Split for a second singer`);
+    }
   } catch (e) { g.state = "error"; g.err = e.message || String(e); }
   renderSingers(); saveSettings();
 }
@@ -249,6 +252,14 @@ function addSinger(mic) {
   const g = makeSinger({ name: "Singer " + (singers.length + 1), color, device: mic.id, deviceName: mic.name, kind: mic.kind });
   singers.push(g); openMic(g); hwShow();
   if (lyr && song && tuneState === "none") loadTune(song);
+}
+// one 2-channel device, two singers: left = this singer, right = a new one
+function splitSinger(g) {
+  g.channel = 0; openMic(g);
+  const used = singers.map(x => x.color), color = COLORS.find(c => !used.includes(c)) || COLORS[singers.length % COLORS.length];
+  const h = makeSinger({ name: "Singer " + (singers.length + 1), color, device: g.device, deviceName: g.deviceName, kind: g.kind, channel: 1 });
+  singers.push(h); openMic(h); hwShow();
+  ark.toast(`${g.name} sings into the left input, ${h.name} into the right`);
 }
 function removeSinger(g) {
   if (g.mic) ark.mic.close(g.mic.id).catch(() => {});
@@ -270,18 +281,24 @@ function renderSingers() {
   singers.forEach((g, k) => {
     const b = document.createElement("button"); b.className = "sg" + (g.state === "on" ? "" : " off"); b.style.setProperty("--c", g.color); b.dataset.k = k;
     b.setAttribute("aria-label", `${g.name}: microphone, delay and colour`);
-    const micTx = g.state === "on" ? `${g.deviceName}${g.delay ? ` · ${g.delay} ms` : ""}` : g.state === "opening" ? "Opening the mic…" : g.err ? g.err : "Tap to pick a mic";
+    const micTx = g.state === "on" && g.held ? "Tap here to start listening" : g.state === "on" ? `${g.deviceName}${g.channel === 0 && g.mic && g.mic.channels === 2 ? " · left" : g.channel === 1 && g.mic && g.mic.channels === 2 ? " · right" : ""}${g.delay ? ` · ${g.delay} ms` : ""}` : g.state === "opening" ? "Opening the mic…" : g.err ? g.err : "Tap to pick a mic";
     b.innerHTML = `<div class="hd"><i class="dot"></i><span class="nm">${esc(g.name)}</span><span class="mic">${esc(micTx)}</span><span class="pts">0</span></div>
       <canvas></canvas><div class="st"><span>Pitch <b>–</b></span><span>Timing <b>–</b></span><span class="sk"></span></div>`;
     box.append(b);
     cardRefs.set(g, { pts: b.querySelector(".pts"), cv: b.querySelector("canvas"), st: b.querySelectorAll(".st b"), sk: b.querySelector(".sk") });
   });
 }
-$("#singers").addEventListener("click", e => { const b = e.target.closest(".sg"); if (b) singerMenu(singers[+b.dataset.k], b); });
+$("#singers").addEventListener("click", e => {
+  const b = e.target.closest(".sg"); if (!b) return;
+  const g = singers[+b.dataset.k];
+  if (g && g.held) { ark.mic.resume().catch(() => {}); return; }
+  singerMenu(g, b);
+});
 
 // live frames from Arkstead: one slice of sound per mic, ~40 a second
 ark.mic.onFrame(f => {
   const g = singers.find(x => x.mic && x.mic.id === f.id); if (!g) return;
+  if ((f.live === false) !== !!g.held) { g.held = f.live === false; renderSingers(); }      // the phone is holding the mic back until a tap
   const p = Pitch.live(f.wave, f.rate);
   g.level = p.rms; g.spec = f.spec; g.wave = f.wave;
   if (p.midi != null) { g.lastM = p.midi; g.lastAt = performance.now(); }
@@ -623,6 +640,7 @@ function moreMenu() {
     <button class="it" data-do="practice">${practice ? "Stop practising" : "Practise with a ghost"}<span class="r">${practice ? "" : "›"}</span></button>
     ${scoredAny() ? '<button class="it" data-do="finish">See how we did so far<span class="r">›</span></button>' : lastRes ? '<button class="it" data-do="last">Last results<span class="r">›</span></button>' : ""}
     <button class="it" data-do="songs">Songs with lyrics<span class="r">›</span></button>
+    <button class="it" data-do="take">Take tonight's songs with me<span class="r">›</span></button>
     <button class="it" data-do="full">Full screen<span class="r">F</span></button>
     <div class="note">${esc(tuneTx)}</div>`, p => p.onclick = e => {
       const b = e.target.closest("button"); if (!b) return;
@@ -636,11 +654,28 @@ function moreMenu() {
       else if (d === "last") showResults(lastRes);
       else if (d === "songs") openPick();
       else if (d === "full") fullToggle();
+      else if (d === "take") setTimeout(takeMenu, 0);
     });
 }
 const reopen = () => { popFor = null; };    // redraw the same pop-over in place
+// Which hardware gives two singers. iPhones (and iPads) listen to one input at a time, so two singers need one
+// device with two channels: a 2-input USB-C interface, or a dual wireless receiver set to split left/right.
+const TWO_HINT = `<div class="note">Two singers on a phone: an iPhone listens to one input at a time, so two separate USB mics won't both work. Use a 2-input USB-C audio interface (one mic in each input), or a dual wireless mic receiver set to split left/right. Pick it once, then tap the singer and choose <b>Split</b>: left = singer 1, right = singer 2.</div>`;
+let where = null;
+setTimeout(() => micWhere(), 0);
+async function micWhere() { try { where = await ark.mic.where(); } catch (e) { where = null; } return where; }
+function insecureNote(w) {
+  return `<div class="lab">Microphones need the secure address</div><div class="note">Phones only allow the microphone on https pages, and this page is plain http, so the mics stay off here.${w.url ? "" : " The owner can turn on an https address in Settings › Local network access › Use Arkstead away from home (it uses your Tailscale)."}</div>`
+    + (w.url ? `<button class="it" data-secure="1">Open the secure address<span class="r">›</span></button><div class="note">${esc(w.url)}</div>` : "");
+}
 async function addMenu() {
   openPop($("#bAdd"), `<div class="lab">Pick a microphone</div><div class="note">Looking for microphones…</div>`);
+  const w = await micWhere();
+  if (w && !w.secure) {
+    if (popFor !== $("#bAdd")) return;
+    reopen(); openPop($("#bAdd"), insecureNote(w), p => p.onclick = e => { if (e.target.closest("[data-secure]")) ark.mic.goSecure().catch(er => ark.toast(er.message)); });
+    return;
+  }
   let list;
   try { list = await ark.mic.list(); }
   catch (e) {
@@ -657,16 +692,19 @@ async function addMenu() {
     : `<div class="lab">Pick a microphone for the new singer</div>` + list.map((m, i) => {
         const by = singers.filter(g => g.device === m.id).map(g => g.name);
         return `<button class="it" data-i="${i}">${esc(m.name)}<span class="r">${esc(kind(m.kind))}${by.length ? " · " + esc(by.join(", ")) : ""}</span></button>`; }).join("") +
-      `<div class="note">Bluetooth mics hear you a little late; Karaoke allows for it, and you can fine-tune it per singer.</div>`;
+      `<div class="note">Bluetooth mics hear you a little late; Karaoke allows for it, and you can fine-tune it per singer.</div>` + (where && where.ios ? TWO_HINT : "");
   reopen(); openPop($("#bAdd"), html, p => p.onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; closePop(); addSinger(list[+b.dataset.i]); });
 }
 async function singerMenu(g, anchor) {
   if (!g) return;
   let list = []; try { list = await ark.mic.list(); } catch (e) {}
   const chs = g.mic && g.mic.channels > 1 ? g.mic.channels : 0;
-  const draw = () => openPop(anchor, `<div class="lab">Name</div><input id="sgName" value="${esc(g.name)}" maxlength="40" aria-label="Singer's name">
+  if (!where) await micWhere();
+  const draw = () => openPop(anchor, `${where && !where.secure ? insecureNote(where) : ""}<div class="lab">Name</div><input id="sgName" value="${esc(g.name)}" maxlength="40" aria-label="Singer's name">
     <div class="lab">Microphone</div>${list.map((m, i) => `<button class="it${m.id === g.device ? " sel" : ""}" data-mic="${i}">${esc(m.name)}<span class="r">${m.id === g.device ? "✓" : ""}</span></button>`).join("") || `<div class="note">${esc(g.err || "No microphones found.")}</div>`}
-    ${chs ? `<div class="lab">Input</div><div class="seg"><button data-ch="-1" class="${g.channel < 0 ? "on" : ""}">Both</button>${Array.from({ length: Math.min(chs, 4) }, (_, i) => `<button data-ch="${i}" class="${g.channel === i ? "on" : ""}">${i + 1}</button>`).join("")}</div>` : ""}
+    ${chs ? `<div class="lab">Input</div><div class="seg"><button data-ch="-1" class="${g.channel < 0 ? "on" : ""}">Both</button>${Array.from({ length: Math.min(chs, 4) }, (_, i) => `<button data-ch="${i}" class="${g.channel === i ? "on" : ""}">${chs === 2 ? (i ? "Right" : "Left") : i + 1}</button>`).join("")}</div>` : ""}
+    ${chs === 2 && g.channel < 0 && !singers.some(x => x !== g && x.device === g.device) && singers.length < MAX_SINGERS ? `<button class="it" data-do="split">Split: left = ${esc(g.name)}, right = a new singer<span class="r">›</span></button>` : ""}
+    ${!chs && g.state === "on" && where && where.ios && g.kind === "usb" ? `<div class="note">This phone gives Karaoke one channel from ${esc(g.deviceName)}, so it's one singer.</div>` : ""}
     <div class="lab">Delay: how late the mic hears you</div><div class="row3"><button data-dl="-20">−20</button><span>${g.delay || 0} ms</span><button data-dl="20">+20</button></div>
     <div class="lab">Colour</div><div class="sw">${COLORS.map(c => `<button data-col="${c}" style="--c:${c}" class="${g.color === c ? "on" : ""}" aria-label="Colour ${c}"></button>`).join("")}</div>
     <button class="it warn" data-do="off">Take ${esc(g.name)} off</button>`, p => {
@@ -674,10 +712,12 @@ async function singerMenu(g, anchor) {
       nm.onchange = () => { g.name = nm.value.trim().slice(0, 40) || g.name; renderSingers(); saveSettings(); };
       p.onclick = e => {
         const b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.secure) { ark.mic.goSecure().catch(er => ark.toast(er.message)); return; }
         if (b.dataset.mic != null) { const m = list[+b.dataset.mic]; g.device = m.id; g.deviceName = m.name; g.channel = -1; g.delay = null; closePop(); openMic(g); return; }
         if (b.dataset.ch != null) { g.channel = +b.dataset.ch; closePop(); openMic(g); return; }
         if (b.dataset.dl) { g.delay = Math.max(0, Math.min(800, (g.delay || 0) + +b.dataset.dl)); saveSettings(); renderSingers(); reopen(); return draw(); }
         if (b.dataset.col) { const other = singers.find(x => x !== g && x.color === b.dataset.col); if (other) other.color = g.color; g.color = b.dataset.col; renderSingers(); saveSettings(); reopen(); return draw(); }
+        if (b.dataset.do === "split") { closePop(); splitSinger(g); return; }
         if (b.dataset.do === "off") { closePop(); removeSinger(g); }
       };
     });
@@ -716,7 +756,14 @@ $("#bSongs").onclick = $("#msgPick").onclick = () => openPick();
 $("#msgFind").onclick = () => ark.openLyrics().catch(e => ark.toast(e.message));
 $("#plain").addEventListener("wheel", () => { plainUser = performance.now(); }, { passive: true });
 $("#plain").addEventListener("touchmove", () => { plainUser = performance.now(); }, { passive: true });
-addEventListener("resize", () => place(curS, true));
+// Turning the phone, or the foldable switching screens, changes the frame's size: lay the lines out again at once.
+// Nothing restarts: the song plays in Arkstead's own player, and the mics keep listening.
+let reflowT = 0;
+function reflow() { cancelAnimationFrame(reflowT); reflowT = requestAnimationFrame(() => place(curS, true)); }
+addEventListener("resize", reflow);
+addEventListener("orientationchange", reflow);
+if (window.visualViewport) visualViewport.addEventListener("resize", reflow);
+try { matchMedia("(orientation: portrait)").addEventListener("change", reflow); } catch (e) {}
 
 let idleT = 0;
 function wake() { document.body.classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(() => { if (playing && $("#pick").hidden && $("#pop").hidden) document.body.classList.add("idle"); }, 3000); }

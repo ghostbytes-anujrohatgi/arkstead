@@ -1062,6 +1062,9 @@ button,.btnlike{white-space:nowrap}
 .pgcard.on{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}.pgcard .pghd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pgsec{margin:18px 0 0;font-size:15px}.pgcard .pgsave{font-variant-numeric:tabular-nums}.pgcard ul{margin:2px 0 0;padding-left:18px}.pgcard li.new{color:var(--warn)}.pgsetup{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.pgsetup ul{list-style:none;padding-left:0!important;display:grid;gap:4px;margin-top:4px!important}.pgsetup li{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pgsetup li>span{width:1.1em;text-align:center;font-weight:700}.pgsetup .pgok>span{color:var(--good)}.pgsetup .pgtodo>span{color:var(--warn)}.pgsetup .pgnote{color:var(--muted)}.pgcard .pgact{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .plugpage{padding:0;overflow:hidden}.plugframe{display:block;width:100%;height:calc(100vh - 170px);min-height:420px;border:0;background:transparent}
+.plugpage.plugfill{position:fixed;inset:0;z-index:2147483000;margin:0;border:0;border-radius:0;animation:none;background:#07080c;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.plugpage.plugfill .plugframe{height:100%!important;min-height:0!important}html.plugfilled,html.plugfilled body{overflow:hidden;overscroll-behavior:none}
 .plugpage:fullscreen .plugframe{height:100vh}.plugpage:fullscreen{border-radius:0;background:var(--bg)}.plugpage:-webkit-full-screen .plugframe{height:100vh}.plugpage:-webkit-full-screen{border-radius:0;background:var(--bg)}.side img.plugico{width:20px;height:20px}
 .mkb{display:inline-flex;align-items:center;gap:3px;vertical-align:-2px;margin-left:5px;font-size:12px;font-weight:700;color:var(--bad)}.mkb svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}.mkb.tired{color:#9fb3ff}
 .gtile .gmk{position:absolute;right:6px;top:6px;display:flex;gap:3px}.gtile .gmk .mkb{margin:0;width:22px;height:22px;border-radius:7px;background:rgba(0,0,0,.6);justify-content:center}
@@ -1677,6 +1680,10 @@ form.plchip input{border:0;background:transparent;min-height:30px;padding:0;widt
 @media (max-width:640px){.netgrid{grid-template-columns:1fr}.netqr{justify-self:start}}
 .netsw{display:flex;gap:8px;align-items:center;cursor:pointer}
 .netqr svg{width:170px;height:170px;border-radius:8px;display:block}
+.awaybox{margin-top:18px;padding-top:14px;border-top:1.5px solid var(--line)}
+.awaysteps{margin:0;padding-left:0;list-style:none;display:grid;gap:6px}.awaysteps li{display:flex;gap:8px;align-items:baseline;font-size:14px}
+.awaysteps .ck{flex:0 0 18px;text-align:center;font-weight:700}.awaysteps .ck.ok{color:var(--good,#30a46c)}.awaysteps .ck.no{color:var(--muted)}
+.awaysteps a{text-decoration:underline}
 .neturl{display:flex;gap:8px;align-items:center;margin:4px 0;flex-wrap:wrap}.neturl>span.small{flex-basis:100%;margin-top:-2px}.neturl a{font-family:var(--mono,ui-monospace,monospace);font-size:14px;word-break:break-all}
 .dcl{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:14px}.dcl li{padding-left:22px;position:relative}.dcl li::before{content:"";position:absolute;left:4px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--muted)}.dcl li.ok::before{background:var(--good)}.dcl li.warn::before{background:var(--warn)}.dcl li.undo::before{background:var(--accent)}
 .dcl details summary{cursor:pointer;color:var(--muted)}.dcl details div{max-height:140px;overflow:auto;font-size:12.5px;margin-top:4px}
@@ -2508,6 +2515,19 @@ html[data-role=guest] .markb,html[data-role=guest] .favb,html[data-role=guest] #
         <p class="small muted" style="margin:12px 0 0" id="netPeople">Every other device signs in first: you with the owner passphrase, listeners with their PIN, guests with a pass (Settings › People). Private items never reach guests.</p>
       </div>
       <div id="netQr" class="netqr"></div>
+    </div>
+    <div id="awayBox" class="awaybox">
+      <div class="row"><h3 style="margin:0">Use Arkstead away from home</h3><span id="awayBadge"></span></div>
+      <p class="small muted" style="margin:6px 0 10px">Through your own Tailscale network, your phone gets a private https address for Arkstead wherever it is. Phones only allow the microphone on https pages, so karaoke scoring needs this. Nothing is opened to the internet: only devices signed in to your Tailscale can reach it, and they still sign in to Arkstead.</p>
+      <div class="netgrid">
+        <div>
+          <ol class="awaysteps" id="awaySteps"></ol>
+          <label class="netsw" style="margin-top:10px"><input type="checkbox" id="awayOn"> <b>Give Arkstead an https address on my Tailscale</b></label>
+          <div id="awayErr" class="small" style="color:var(--bad,#e5484d);margin-top:8px"></div>
+          <div id="awayUrl" style="margin-top:10px"></div>
+        </div>
+        <div id="awayQr" class="netqr"></div>
+      </div>
     </div>
   </section>
   <section class="card span12" data-page="settings">
@@ -5568,10 +5588,41 @@ async function loadNetwork() {
   $("#netBadge").innerHTML = n.running ? `<span class="chip ok">on</span>` : n.enabled ? `<span class="chip warn">not running</span>` : `<span class="chip">off</span>`;
   $("#netErr").textContent = n.error || (n.running && n.firewall === "on" ? "The macOS firewall is on: if your phone can't connect, allow incoming connections for Python in System Settings › Network › Firewall." : "");
   $("#netUrls").innerHTML = n.running && n.urls.length
-    ? `<div class="small muted" style="margin-bottom:4px">On your phone, open</div>` + n.urls.map(u => `<div class="neturl"><a href="${esc(u.url)}" target="_blank" rel="noopener">${esc(u.url)}</a><button class="small" data-netcopy="${esc(u.url)}">Copy</button><span class="small muted">${u.kind === "name" ? "by name · iPhone, iPad, Mac" : u.kind === "vpn" ? "over your VPN (e.g. Tailscale), also away from home" : "by address · any phone on this Wi-Fi"}</span></div>`).join("")
+    ? `<div class="small muted" style="margin-bottom:4px">On your phone, open</div>` + n.urls.map(u => `<div class="neturl"><a href="${esc(u.url)}" target="_blank" rel="noopener">${esc(u.url)}</a><button class="small" data-netcopy="${esc(u.url)}">Copy</button><span class="small muted">${u.kind === "name" ? "by name · iPhone, iPad, Mac" : u.kind === "vpn" ? "over your VPN (e.g. Tailscale), also away from home · plain http, so no mic" : u.kind === "secure" ? "https through your Tailscale · the mic works here" : "by address · any phone on this Wi-Fi"}</span></div>`).join("")
     : n.running ? `<div class="small muted">This Mac isn't on a network right now.</div>` : "";
   $("#netQr").innerHTML = n.running && n.qr_svg ? n.qr_svg + `<div class="small muted" style="margin-top:6px">Point your phone's camera here</div>` : "";
 }
+let awayData = null;
+async function loadAway() {
+  let a; try { a = awayData = await get("/api/away"); } catch (e) { $("#awayErr").textContent = e.message; return; }
+  const step = (ok, text) => `<li><span class="ck ${ok ? "ok" : "no"}">${ok ? "✓" : "○"}</span><span>${text}</span></li>`;
+  $("#awaySteps").innerHTML = [
+    step(a.installed, a.installed ? "The Tailscale app is on this Mac." : `Install the Tailscale app on this Mac (<a href="https://tailscale.com/download/mac" target="_blank" rel="noopener">tailscale.com/download</a>).`),
+    step(a.signed_in, a.signed_in ? "This Mac is signed in to your Tailscale." : "Open the Tailscale app on this Mac and sign in (your own account; Arkstead never signs in for you)."),
+    step(a.magic_dns && a.https_ready, a.magic_dns && a.https_ready ? "HTTPS certificates are on for your tailnet." : `On <a href="${esc(a.admin_dns)}" target="_blank" rel="noopener">Tailscale's admin page › DNS</a>, turn on MagicDNS and HTTPS Certificates. Then come back here.`),
+    step(a.owner_set, a.owner_set ? "You have an owner passphrase for signing in from your phone." : "Set an owner passphrase in Settings › People, above on this page."),
+    step(false, "On your iPhone: install Tailscale from the App Store and sign in with the same account. Then open the address below."),
+  ].join("").replace(/<li><span class="ck no">○<\/span><span>On your iPhone/, `<li><span class="ck no">→</span><span>On your iPhone`);
+  const ready = a.installed && a.signed_in && a.https_ready && a.owner_set;
+  $("#awayOn").checked = a.serving; $("#awayOn").disabled = !a.serving && (!ready || a.other_on_443);
+  $("#awayBadge").innerHTML = a.serving ? `<span class="chip ok">on</span>` : `<span class="chip">off</span>`;
+  $("#awayErr").textContent = a.error || (a.other_on_443 ? "Something else on this Mac already uses its Tailscale https address, so Arkstead leaves it alone." : "");
+  $("#awayUrl").innerHTML = a.url ? `<div class="small muted" style="margin-bottom:4px">On your phone (with Tailscale on), open</div><div class="neturl"><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.url)}</a><button class="small" data-netcopy="${esc(a.url)}">Copy</button><span class="small muted">https · the mic works here · also at home</span></div>` : "";
+  $("#awayQr").innerHTML = a.qr_svg ? a.qr_svg + `<div class="small muted" style="margin-top:6px">Point your phone's camera here</div>` : "";
+}
+async function setAway(on) {
+  $("#awayErr").textContent = "";
+  const ok = await ask(on
+    ? "Give Arkstead an https address on your Tailscale?\n\nTailscale on this Mac will pass that address on to Arkstead. Only devices signed in to your Tailscale can reach it, and they still sign in to Arkstead with your passphrase, a PIN or a guest pass."
+    : "Turn off the away-from-home address?\n\nPhones using the https address lose Arkstead until you turn it on again. Your Tailscale itself stays as it is.",
+    { ok: on ? "Turn it on" : "Turn it off" });
+  if (!ok) { $("#awayOn").checked = !on; return; }
+  $("#awayOn").disabled = true; $("#awayErr").textContent = on ? "Asking Tailscale…" : "";
+  try { const r = await post("/api/away", { action: on ? "on" : "off" }); toastUndo(on ? "Away-from-home address is on" : "Away-from-home address is off", [r.decision]); }
+  catch (e) { await loadAway(); $("#awayErr").textContent = e.message; return; }
+  await loadAway(); loadNetwork();
+}
+document.addEventListener("change", e => { if (e.target.id === "awayOn") setAway(e.target.checked); });
 async function saveNetwork(body) {
   $("#netErr").textContent = "";
   let r = {}; try { r = await post("/api/network", body); } catch (e) { r = { error: e.message }; }
@@ -5585,7 +5636,7 @@ document.addEventListener("click", e => {
 async function loadSettings() {
   loadPeople();
   clearTimeout(adPoll);
-  loadNetwork();
+  loadNetwork(); loadAway();
   try { ad = await get("/api/appdata"); } catch (e) { $("#adData").textContent = e.message; return; }
   $("#adData").textContent = ad.data; $("#adArch").textContent = ad.archive;
   $("#adBadge").innerHTML = ad.moved ? `<span class="chip act">moved</span>` : `<span class="chip ok">default place</span>`;
@@ -10405,7 +10456,7 @@ function plStart(pick) {
   $("#plNo").hidden = ok;
   v.hidden = !ok;
   if (!ok) { v.pause(); v.removeAttribute("src"); v.load(); return; }
-  v.src = "/api/play?path=" + encodeURIComponent(it.path);
+  v.src = "/api/play?path=" + encodeURIComponent(it.path) + (it.kind !== "video" && plLight() ? "&light=1" : "");     // the phone's copy first (sw.js)
   eqAttach();
   if (plFadeIn) { plFadeIn = false; const g = eqA && eqA.src && eqA.fade; clearInterval(plFadeT); if (g) g.gain.value = 0; else v.volume = 0; v.addEventListener("playing", () => plFade(1, 700), { once: true }); }
   else { clearInterval(plFadeT); const g = eqA && eqA.fade; if (g) { g.gain.cancelScheduledValues(0); g.gain.value = 1; } v.volume = 1; }
@@ -13370,9 +13421,26 @@ let plugTimeAt = 0;
 plOn("timeupdate", () => { const n = performance.now(); if (n - plugTimeAt < 200 || !PLUG_FRAMES.size) return; plugTimeAt = n;
   if (plugSafeItem(plQ[plI])) plugSend("time", { t: plEl().currentTime, playing: !plEl().paused }); });
 ["play", "pause", "ended"].forEach(ev => plOn(ev, () => { if (plugSafeItem(plQ[plI])) plugSend("state", { playing: !plEl().paused, ended: ev === "ended" }); }));
-const plugFs = el => el ? (el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen ? Promise.resolve(el.webkitRequestFullscreen()) : Promise.reject(new Error("no full screen here"))) : Promise.reject(new Error("no full screen here"));
-const plugFsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-const plugFsExit = () => document.fullscreenElement ? document.exitFullscreen() : document.webkitFullscreenElement ? Promise.resolve(document.webkitExitFullscreen()) : Promise.resolve();
+// Full screen for a plugin's page. iPhones have no full screen for pages (only for videos), so there the page fills the
+// whole window instead, above Arkstead's own bars; turning the phone or unfolding it just reflows it.
+function plugFillSet(el, on) {
+  if (!el) return;
+  el.classList.toggle("plugfill", on);
+  document.documentElement.classList.toggle("plugfilled", !!document.querySelector(".plugfill"));
+  PLUG_FRAMES.forEach((f, w) => { if (el.contains(f.fr)) { try { w.postMessage({ ark: 1, event: "fill", data: { on } }, "*"); } catch (e) {} } });
+}
+const plugFs = el => {
+  if (!el) return Promise.reject(new Error("no full screen here"));
+  const go = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!go) { plugFillSet(el, true); return Promise.resolve(); }
+  try { return Promise.resolve(go.call(el)).catch(() => plugFillSet(el, true)); } catch (e) { plugFillSet(el, true); return Promise.resolve(); }
+};
+const plugFsEl = () => document.fullscreenElement || document.webkitFullscreenElement || document.querySelector(".plugfill");
+const plugFsExit = () => {
+  document.querySelectorAll(".plugfill").forEach(el => plugFillSet(el, false));
+  return document.fullscreenElement ? document.exitFullscreen() : document.webkitFullscreenElement ? Promise.resolve(document.webkitExitFullscreen()) : Promise.resolve();
+};
+addEventListener("hashchange", () => setTimeout(() => document.querySelectorAll(".plugfill").forEach(el => { if (el.dataset.page !== curPage) plugFillSet(el, false); }), 0));
 function plugBtnsRender() {
   const it = plQ[plI], btns = (plugList || []).filter(p => p.status === "on" && p.adds.playerButton && (it && (p.adds.playerButton.music_only ? !!plugSafeItem(it) : !it.nsfw)));
   $("#plgPlug").hidden = !btns.length;
@@ -13395,6 +13463,106 @@ async function plugPage(p) {    // the plugin's page: made the first time it's o
   PLUG_FRAMES.set(fr.contentWindow, { p, subs: new Set(), fr });
   fr.srcdoc = r.html.replace("ARK_TV_MEDIA", location.origin + "/tv/");      // only in the rule at the top (see plugins.page_html)
 }
+// ---------- Offline copies on this phone ("Take tonight's songs with me"). Songs, their lyrics and their scoring tunes
+// are kept in Cache Storage; ui/sw.js answers /api/play from the copy first, then the home server. Only on https
+// (the away-from-home address) or on the Mac itself. Private songs never go to phones.
+const OFF = { cache: "arkstead-offline-v1", list: "/offline/list", job: null, KBPS: 160 };
+const offCan = () => window.isSecureContext && "caches" in window && "serviceWorker" in navigator;
+const offWhy = () => offCan() ? "" : (window.isSecureContext ? "This browser can't keep songs for later."
+  : "Keeping songs on the phone needs the secure address" + (ME.secure_url ? ": " + ME.secure_url : " (Settings › Local network access › Use Arkstead away from home)."));
+async function offReg() { if (!offCan()) return null; try { return await navigator.serviceWorker.register("/sw.js", { scope: "/" }); } catch (e) { return null; } }
+async function offList() { try { if (!await caches.has(OFF.cache)) return { songs: [] }; const r = await (await caches.open(OFF.cache)).match(OFF.list); return r ? await r.json() : { songs: [] }; } catch (e) { return { songs: [] }; } }
+async function offSave(d) { const c = await caches.open(OFF.cache); await c.put(OFF.list, new Response(JSON.stringify(d), { headers: { "Content-Type": "application/json" } })); }
+const offKey = (kind, path) => `/offline/${kind}?path=${encodeURIComponent(path)}`;
+const offEst = secs => Math.round((+secs || 240) * OFF.KBPS * 1000 / 8) + 40000;
+async function offStatus() {
+  const d = offCan() ? await offList() : { songs: [] };
+  let quota = null, usage = null;
+  try { const e = await navigator.storage.estimate(); quota = e.quota; usage = e.usage; } catch (e) {}
+  return { ok: offCan(), why: offWhy(), songs: d.songs, bytes: d.songs.reduce((a, x) => a + (x.bytes || 0), 0), quota, usage,
+           light: offLightMode(), lightNow: plLight(), job: OFF.job ? { done: OFF.job.done, total: OFF.job.total, now: OFF.job.now, errors: OFF.job.errors } : null };
+}
+function offEmit(w) { try { w.postMessage({ ark: 1, event: "offline", data: OFF.job ? { done: OFF.job.done, total: OFF.job.total, now: OFF.job.now, errors: OFF.job.errors, finished: OFF.job.finished } : null }, "*"); } catch (e) {} }
+async function offAdd(p, w, items) {
+  if (!offCan()) throw new Error(offWhy());
+  if (OFF.job && !OFF.job.finished) throw new Error("Still copying the last songs. Wait for them to finish.");
+  items = (Array.isArray(items) ? items : []).filter(x => x && x.path && !isNsfwPath(String(x.path))).slice(0, 300);
+  const d = await offList(), have = new Set(d.songs.map(x => x.path));
+  const todo = items.filter((x, i, a) => !have.has(x.path) && a.findIndex(y => y.path === x.path) === i);
+  if (!todo.length) return offStatus();
+  await offReg();
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+  const job = OFF.job = { done: 0, total: todo.length, now: "", errors: [], finished: false };
+  (async () => {
+    const c = await caches.open(OFF.cache);
+    for (const x of todo) {
+      job.now = x.title || x.path.split("/").pop(); offEmit(w);
+      try {
+        const a = await fetch("/api/play?light=1&path=" + encodeURIComponent(x.path), { headers: { "X-Archive": "1" } });
+        if (!a.ok) throw new Error(a.status === 403 ? "not allowed on phones" : "the server said " + a.status);
+        const blob = await a.blob();
+        await c.put(offKey("audio", x.path), new Response(blob, { headers: { "Content-Type": a.headers.get("Content-Type") || "audio/mp4" } }));
+        let lyr = null, tune = null;
+        try { lyr = (await post("/api/plugins", { action: "ask", id: p.id, fn: "lyrics", args: { path: x.path } }, { quiet: true })).result; } catch (e) {}
+        try { tune = await get(`/api/plugins/${encodeURIComponent(p.id)}/tune?path=${encodeURIComponent(x.path)}`); } catch (e) {}
+        if (lyr) await c.put(offKey("lyrics", x.path), new Response(JSON.stringify(lyr), { headers: { "Content-Type": "application/json" } }));
+        if (tune) await c.put(offKey("tune", x.path), new Response(JSON.stringify(tune), { headers: { "Content-Type": "application/json" } }));
+        const cur = await offList();
+        cur.songs = cur.songs.filter(y => y.path !== x.path).concat({ path: x.path, title: x.title || "", artist: x.artist || "", secs: +x.secs || 0,
+          bytes: blob.size + (lyr ? JSON.stringify(lyr).length : 0) + (tune ? JSON.stringify(tune).length : 0), lyrics: !!lyr, tune: !!(tune && tune.tune), at: new Date().toISOString() });
+        await offSave(cur);
+      } catch (e) { job.errors.push(`${job.now}: ${e.message}`); }
+      job.done++; offEmit(w);
+    }
+    job.finished = true; job.now = ""; offEmit(w);
+  })();
+  return offStatus();
+}
+async function offRemove(paths) {
+  if (!offCan()) return offStatus();
+  const c = await caches.open(OFF.cache), d = await offList(), drop = new Set((paths || []).map(String));
+  for (const x of drop) { for (const k of ["audio", "lyrics", "tune"]) await c.delete(offKey(k, x)); }
+  d.songs = d.songs.filter(x => !drop.has(x.path)); await offSave(d);
+  return offStatus();
+}
+async function offClear() { if (offCan()) { try { await caches.delete(OFF.cache); } catch (e) {} } OFF.job = null; return offStatus(); }
+// network first for lyrics and tunes (they may have been fixed since), the phone's copy when the signal is gone
+async function offOr(kind, path, fetcher) {
+  if (!offCan() || !path) return fetcher();
+  let hit = null;
+  try { hit = await (await caches.open(OFF.cache)).match(offKey(kind, path)); } catch (e) {}
+  if (!hit) return fetcher();
+  try { return await Promise.race([fetcher(), new Promise((_, rej) => setTimeout(() => rej(new Error("slow")), 5000))]); }
+  catch (e) { return await hit.json(); }
+}
+// Lighter streaming: AAC made on the Mac instead of FLAC, for mobile data. Auto: when the phone says it's on mobile
+// data or saving data, or when Arkstead is opened through the away-from-home address.
+function offLightMode() { try { return localStorage.getItem("ark.light") || "auto"; } catch (e) { return "auto"; } }
+function plLight() {
+  const m = offLightMode(); if (m === "on") return true; if (m === "off") return false;
+  const c = navigator.connection || {};
+  return c.type === "cellular" || !!c.saveData || /^(slow-2g|2g|3g)$/.test(c.effectiveType || "") || /\.ts\.net$/i.test(location.hostname);
+}
+if (offCan()) offList().then(d => { if (d.songs.length) offReg(); }).catch(() => {});
+async function plugOffline(p, w, a) {
+  if (a.do === "status") return offStatus();
+  if (a.do === "add") return offAdd(p, w, a.items);
+  if (a.do === "remove") return offRemove(a.paths);
+  if (a.do === "clear") return offClear();
+  if (a.do === "light") { if (!["auto", "on", "off"].includes(a.mode)) throw new Error("auto, on or off"); try { localStorage.setItem("ark.light", a.mode); } catch (e) {} return offStatus(); }
+  if (a.do === "sources") {
+    const q = plQ.filter(x => x && x.kind === "audio" && !x.nsfw && !isNsfwPath(x.path)).slice(0, 300).map(x => ({ path: x.path, title: x.name || x.title || "", artist: x.artist || "", secs: x.secs || 0 }));
+    const cs = ME.role === "owner" ? (((typeof dev !== "undefined" && dev) || await get("/api/devices").catch(() => ({}))).cassettes || []) : [];
+    return { queue: q, playlists: cs.map(c => ({ id: c.id, name: c.name, count: c.count || (c.paths || []).length || null })) };
+  }
+  if (a.do === "playlist") {
+    if (ME.role !== "owner") throw new Error("Cassettes are the owner's.");
+    const v = await post("/api/devices", { action: "cassette-version", id: String(a.id || ""), v: "current" }, { quiet: true });
+    return { songs: (v.items || []).filter(x => x.path && !x.missing && !isNsfwPath(x.path)).map(x => ({ path: x.path, title: x.title || "", artist: x.artist || "", secs: x.secs || x.duration || 0 })) };
+  }
+  throw new Error("unknown offline request");
+}
+
 // Microphones for plugins ("mic"). The plugin's frame can't ask the browser for a mic (it has no origin of its own),
 // so this page listens and hands it short slices of sound, only while its page is the one showing. Nothing is kept.
 // Browsers give pages mics only on https or on this Mac itself (localhost).
@@ -13402,17 +13570,37 @@ const PLUG_MIC = { ctx: null, devs: new Map(), taps: new Map(), timer: 0, n: 0 }
 const plugMicKind = l => /bluetooth|airpods|buds|beats|bose|jabra|sony wh|wf-|headset|hands-?free|\bbt\b/i.test(l) ? "bluetooth"
   : /built-?in|macbook|imac|internal|iphone|ipad|continuity/i.test(l) ? "builtin"
   : /usb|scarlett|focusrite|shure|r[oø]de|yeti|blue |audio-?technica|behringer|zoom|tascam|motu|presonus|apogee|universal audio|interface|ssl|maono|fifine|samson/i.test(l) ? "usb" : "other";
+const plugIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 function plugMicNo() {
+  const sec = ME.secure_url;
   return window.isSecureContext ? "This browser doesn't offer microphones to web pages."
-    : "Browsers only let a page use microphones on this Mac itself (open Arkstead as localhost:" + (location.port || 80) + ") or over https. On plain http from another device they stay off.";
+    : sec ? "Phones only allow the microphone on https pages, and this is plain http. Open Arkstead's secure address instead: " + sec
+    : "Browsers only let a page use microphones on this Mac itself (open Arkstead as localhost:" + (location.port || 80) + ") or over https. On plain http from another device they stay off. "
+      + "The owner can turn on an https address in Settings › Local network access › Use Arkstead away from home.";
 }
+function plugMicErr(e, one) {
+  const n = e && e.name;
+  return n === "OverconstrainedError" || n === "NotFoundError" ? (one ? "That microphone isn't connected now. Tap to pick one." : "No microphone found. Plug one in, then try again.")
+    : n === "NotAllowedError" || n === "SecurityError" ? (plugIOS()
+        ? "The microphone isn't allowed for this page. On iPhone: tap aA in Safari's address bar › Website Settings › Microphone › Allow (and check Settings › Safari › Microphone), then try again."
+        : "The browser said no to the microphone. Allow it for this page in the browser's settings, then try again.")
+    : n === "NotReadableError" ? "That microphone is busy: another app may be using it." : (e && e.message) || "That microphone wouldn't open.";
+}
+// where the page is: is the mic possible here, and the https address to go to when it isn't
+function plugMicWhere() {
+  return { secure: !!window.isSecureContext, url: ME.secure_url || null, ios: plugIOS(), live: !PLUG_MIC.ctx || PLUG_MIC.ctx.state === "running" };
+}
+// iPhones start sound only from a tap on this page; a tap inside the plugin's frame may not count, so try on every tap here too
+["pointerdown", "touchend", "keydown"].forEach(ev => document.addEventListener(ev, () => { const c = PLUG_MIC.ctx; if (c && c.state !== "running") c.resume().catch(() => {}); }, { passive: true, capture: true }));
 async function plugMicList() {
   const md = navigator.mediaDevices;
   if (!md || !md.getUserMedia) throw new Error(plugMicNo());
   const ins = async () => (await md.enumerateDevices()).filter(d => d.kind === "audioinput");
   let ds = await ins();
   if (!ds.some(d => d.label)) {            // names show only once the browser has said yes to a mic
-    const s = await md.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); ds = await ins();
+    let s;
+    try { s = await md.getUserMedia({ audio: true }); } catch (e) { throw new Error(plugMicErr(e)); }
+    s.getTracks().forEach(t => t.stop()); ds = await ins();
   }
   const real = ds.filter(d => d.deviceId !== "default" && d.deviceId !== "communications");
   return (real.length ? real : ds).map(d => { const name = (d.label || "Microphone").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, "");
@@ -13430,12 +13618,7 @@ async function plugMicOpen(w, pid, device, channel) {
     try {
       stream = await md.getUserMedia({ audio: { deviceId: device ? { exact: device } : undefined, channelCount: { ideal: 2 },
         echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    } catch (e) {
-      const n = e && e.name;
-      throw new Error(n === "OverconstrainedError" || n === "NotFoundError" ? "That microphone isn't connected now. Tap to pick one."
-        : n === "NotAllowedError" || n === "SecurityError" ? "The browser said no to the microphone. Allow it for this page in the browser's settings, then try again."
-        : n === "NotReadableError" ? "That microphone is busy: another app may be using it." : (e && e.message) || "That microphone wouldn't open.");
-    }
+    } catch (e) { throw new Error(plugMicErr(e, true)); }
     const tr = stream.getAudioTracks()[0], st = (tr.getSettings && tr.getSettings()) || {};
     const src = ctx.createMediaStreamSource(stream), chs = Math.max(1, Math.min(8, st.channelCount || src.channelCount || 1));
     const split = ctx.createChannelSplitter(Math.max(2, chs)); src.connect(split);
@@ -13468,7 +13651,7 @@ function plugMicPump() {
   PLUG_MIC.taps.forEach((tp, id) => {
     const wave = new Float32Array(tp.an.fftSize), spec = new Uint8Array(256);
     tp.an.getFloatTimeDomainData(wave); tp.an.getByteFrequencyData(spec);
-    try { tp.w.postMessage({ ark: 1, event: "mic", data: { id, t, playing, rate, wave, spec } }, "*", [wave.buffer, spec.buffer]); } catch (e) { plugMicClose(id); }
+    try { tp.w.postMessage({ ark: 1, event: "mic", data: { id, t, playing, rate, wave, spec, live: PLUG_MIC.ctx.state === "running" } }, "*", [wave.buffer, spec.buffer]); } catch (e) { plugMicClose(id); }
   });
 }
 
@@ -13626,10 +13809,15 @@ window.addEventListener("message", async e => {
   try {
     const own = `/api/plugins/${p.id}/${encodeURIComponent(String(a.name || ""))}`;
     switch (m.op) {
-      case "get": return reply(await get(own + (a.params ? "?" + new URLSearchParams(a.params) : "")));
+      case "get": {
+        const url = own + (a.params ? "?" + new URLSearchParams(a.params) : "");
+        if (a.name === "tune" && a.params && a.params.path) return reply(await offOr("tune", String(a.params.path), () => get(url)));
+        return reply(await get(url));
+      }
       case "post": return reply(await post(own, a.body || {}, { quiet: true }));
       case "ask":
         if (a.fn === "audio_monitor" || a.fn === "audio_record") plugMon = p.id;      // its meter stops when you leave its page
+        if (a.fn === "lyrics" && a.args && a.args.path) return reply(await offOr("lyrics", String(a.args.path), async () => (await post("/api/plugins", { action: "ask", id: p.id, fn: a.fn, args: a.args }, { quiet: true })).result));
         return reply((await post("/api/plugins", { action: "ask", id: p.id, fn: a.fn, args: a.args }, { quiet: true })).result);
       case "subscribe": f.subs.add(String(a.event)); return reply(true);
       case "approve": return reply(await plugApproveFrom(p, a.perm ? String(a.perm).slice(0, 40) : ""));
@@ -13671,11 +13859,18 @@ window.addEventListener("message", async e => {
         }
         throw new Error("unknown queue request");
       }
+      case "offline": need("play"); return reply(await plugOffline(p, e.source, a));
       case "mic": {
         if (!plugCan(p, "mic")) throw new Error(`${p.name} didn't ask for “mic”`);
         if (a.do === "list") return reply(await plugMicList());
         if (a.do === "close") return reply(plugMicClose(String(a.id || "")));
         if (a.do === "open") { if (curPage !== plugKey(p.id)) throw new Error("mics are only for the page that's showing"); return reply(await plugMicOpen(e.source, p.id, a.device, a.channel)); }
+        if (a.do === "where") return reply(plugMicWhere());
+        if (a.do === "resume") { if (PLUG_MIC.ctx) { try { await PLUG_MIC.ctx.resume(); } catch (er) {} } return reply(plugMicWhere()); }
+        if (a.do === "secure") {             // go to the same page on the https address (only that address, nothing the plugin names)
+          if (!ME.secure_url || window.isSecureContext) return reply(false);
+          location.href = ME.secure_url.replace(/\/$/, "") + "/" + location.hash; return reply(true);
+        }
         throw new Error("unknown mic request");
       }
       case "player": {

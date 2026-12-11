@@ -1378,6 +1378,16 @@ PLAY_TYPES = {"mp3": "audio/mpeg", "m4a": "audio/mp4", "m4b": "audio/mp4", "aac"
 MEDIA_EXT = media.AUDIO | media.VIDEO
 
 
+def _play_file(rel, light=False):
+    """The file to stream for /api/play: the song itself, or with light=1 its lighter AAC copy (light.py) for phones
+    on mobile data. Private songs never get a lighter copy: those are for phones, and private songs don't go there."""
+    full = archive_file(rel)
+    if not light: return full
+    if ruleset.in_nsfw(os.path.relpath(full, os.path.realpath(ARCHIVE))): raise PermissionError("Private songs don't go to phones.")
+    import light as _light
+    return _light.path_for(full) or full
+
+
 def archive_file(rel, want_dir=False):
     """Resolve a path inside the archive (relative or absolute); refuse anything outside it."""
     p = os.path.realpath(rel if os.path.isabs(rel) else os.path.join(ARCHIVE, rel))
@@ -2922,14 +2932,31 @@ class H(BaseHTTPRequestHandler):
             try: self.connection.sendfile(f, start, end - start + 1)  # the kernel copies file to socket, no Python loop
             except (BrokenPipeError, ConnectionResetError, TimeoutError): self.close_connection = True
 
+    def _peer(self): return (self.client_address[0] or "").replace("::ffff:", "")
+
+    def _proxied(self):
+        """True when the request came through a proxy on this Mac (Tailscale Serve): it's from another device."""
+        return request_is_proxied(self._peer(), self.headers)
+
+    def _ip(self):
+        """The asking device's address: for a request through Tailscale Serve, the phone's, not the proxy's."""
+        return client_ip(self._peer(), self.headers)
+
+    def _https(self):
+        return self._proxied() and ((self.headers.get("X-Forwarded-Proto") or "").lower() == "https"
+                                    or (self.headers.get("Host") or "").split(":")[0].lower().rstrip(".").endswith(".ts.net"))
+
     def _on_this_mac(self):
-        """True when the request comes from this Mac itself (Finder and "open in…" only make sense here)."""
-        ip = (self.client_address[0] or "").replace("::ffff:", "")
-        return ip in ("127.0.0.1", "::1") or ip in _own_ips()
+        """True when the request comes from this Mac itself (Finder and "open in…" only make sense here).
+        A request that a proxy on this Mac passed on (Tailscale Serve) also comes from 127.0.0.1, but it's from
+        another device, so it never counts."""
+        return request_is_local(self._peer(), self.headers, _own_ips())
 
     def _host_ok(self):
         h = (self.headers.get("Host") or "").split(":")[0].lower().rstrip(".")
         if h in ("127.0.0.1", "localhost"): return True
+        # Through Tailscale Serve (Use Arkstead away from home): the Mac's own https name on the tailnet.
+        if h.endswith(".ts.net") and self._proxied() and (h == _ts_host() or not _ts_host()): return True
         # On the local network listener, also this Mac's own names and plain IP addresses. A web page
         # elsewhere can't make a browser send those, so the DNS-rebinding guard still holds.
         if not LAN["srv"]: return False
@@ -2943,9 +2970,9 @@ class H(BaseHTTPRequestHandler):
 
     def _set_session(self, sid, expires):
         if sid is None:
-            self._cookie = "%s=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" % people.COOKIE; return
+            self._cookie = "%s=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0%s" % (people.COOKIE, "; Secure" if self._https() else ""); return
         age = max(60, int((expires - dt.datetime.now()).total_seconds()))
-        self._cookie = "%s=%s; Path=/; HttpOnly; SameSite=Lax; Max-Age=%d" % (people.COOKIE, sid, age)
+        self._cookie = "%s=%s; Path=/; HttpOnly; SameSite=Lax; Max-Age=%d%s" % (people.COOKIE, sid, age, "; Secure" if self._https() else "")
 
     def _who(self):
         """Who is asking: on this Mac the owner, as always; elsewhere whoever their session cookie says, or None."""
@@ -2983,7 +3010,7 @@ class H(BaseHTTPRequestHandler):
 
     def _people_get(self, u, w):
         """GET for someone who isn't the owner (or nobody yet). Returns True when it answered."""
-        ip, agent = (self.client_address[0] or "").replace("::ffff:", ""), self.headers.get("User-Agent") or ""
+        ip, agent = self._ip(), self.headers.get("User-Agent") or ""
         if u.path.startswith("/pass/"):                # a guest pass link (QR code): sign in and open the app
             try:
                 sid, exp = people.sign_in_pass(u.path[len("/pass/"):], ip, agent)
@@ -3021,7 +3048,7 @@ class H(BaseHTTPRequestHandler):
         try:
             if u.path == "/api/play":
                 rel = (q.get("path") or [""])[0]; _need(w, rel)
-                self._stream(archive_file(rel)); return True
+                self._stream(_play_file(rel, (q.get("light") or [""])[0] == "1")); return True
             if u.path == "/api/cover":
                 _need(w, (q.get("path") or [""])[0])
                 return False                           # the usual cover code (Music/ only) answers
@@ -3041,7 +3068,7 @@ class H(BaseHTTPRequestHandler):
 
     def _people_post(self, path, w):
         """POST for someone who isn't the owner (or nobody yet). Returns True when it answered."""
-        ip, agent = (self.client_address[0] or "").replace("::ffff:", ""), self.headers.get("User-Agent") or ""
+        ip, agent = self._ip(), self.headers.get("User-Agent") or ""
         if path == "/api/signin":
             n = int(self.headers.get("Content-Length") or 0)
             try: b = json.loads(self.rfile.read(min(n, 16384)) or b"{}")
@@ -3081,7 +3108,7 @@ class H(BaseHTTPRequestHandler):
         """/k/<code>: a guest joins karaoke (signs in with the karaoke pass). /tv/<secret>/...: the TV's page and video.
         Neither needs a sign-in; both only work while the host has them on, and only with the code or secret."""
         import party, tvcast
-        ip, agent = (self.client_address[0] or "").replace("::ffff:", ""), self.headers.get("User-Agent") or ""
+        ip, agent = self._ip(), self.headers.get("User-Agent") or ""
         parts = u.path.strip("/").split("/")
         if parts[0] == "k":
             code = parts[1] if len(parts) > 1 else ""
@@ -3156,6 +3183,9 @@ class H(BaseHTTPRequestHandler):
         if not self._host_ok(): return self._send(403, {"error": "forbidden"})
         u = urlparse(self.path)
         if u.path.startswith(("/k/", "/tv/")) and self._karaoke_get(u): return
+        if u.path == "/sw.js":                       # the phone's offline copies (Take tonight's songs with me); no secrets in it
+            return self._send_file_cached(os.path.join(HERE, "ui", "sw.js"), "text/javascript; charset=utf-8", revalidate=True,
+                                          headers={"Service-Worker-Allowed": "/"})
         w = self._who()
         if u.path == "/api/passkeys": return self._passkeys(w)
         if w is not OWNER_HERE and self._people_get(u, w): return
@@ -3222,7 +3252,10 @@ class H(BaseHTTPRequestHandler):
                 return self._send_file_cached(full, "image/png" if full.endswith(".png") else "image/jpeg")
             except (LookupError, ValueError, OSError) as e: return self._send(404, {"error": str(e)})
         if u.path == "/api/play":
-            try: return self._stream(archive_file((parse_qs(u.query).get("path") or [""])[0]))
+            try:
+                q = parse_qs(u.query); rel = (q.get("path") or [""])[0]
+                return self._stream(_play_file(rel, (q.get("light") or [""])[0] == "1"))
+            except PermissionError as e: return self._send(403, {"error": str(e)})
             except (ValueError, OSError) as e: return self._send(404, {"error": str(e)})
         fn = GET.get(u.path)
         if not fn: return self._send(404, {"error": "not found"})
@@ -4362,6 +4395,7 @@ def api_decisions(qs):
             if (_disc_row(e["item"]) or {}).get("state") == "done": r["way"] = "undo"
             else: r["note"] = "the disc has changed since"
         elif e["kind"] == "people": r["way"] = "undo"
+        elif e["kind"] == "away-access": r["way"] = "undo"
         elif e["kind"] == "karaoke-queue": r["way"] = "undo" if (e.get("undo") or {}).get("op") else None
         elif e["kind"] == "replaygain": r["way"] = "undo"
         elif e["kind"] == "archive-move": r["way"] = "undo"
@@ -4518,6 +4552,10 @@ def api_decisions_post(b):
         finally: dc.close()
         _cache.pop("discs", None); _review_cache["v"] = None
         msg = "%s is waiting for a check again" % e["item"]
+    elif e["kind"] == "away-access":
+        msg = _undo_away(e)
+    elif e["kind"] == "away-access":
+        msg = _undo_away(e)
     elif e["kind"] == "set-aside":
         if (_disc_row(e["item"]) or {}).get("state") != "rejected": raise ValueError("%s isn't set aside any more" % e["item"])
         msg = _undo_set_aside(e)
@@ -4645,6 +4683,10 @@ def api_network(qs):
             vpn = bool(re.match(r"100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.", ip))   # Tailscale-style addresses
             urls.append({"url": "http://%s:%d" % (ip, cfg["port"]), "kind": "vpn" if vpn else "ip"})
     first = next((u["url"] for u in urls if u["kind"] == "ip"), urls[0]["url"] if urls else None)
+    import tailnet
+    sec = tailnet.secure_url()
+    if sec:                                            # the phone's mic works only on https: prefer it
+        urls.insert(0, {"url": sec, "kind": "secure"}); first = sec
     svg = None
     if first:
         m = qr.encode(first); svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' + qr.svg_rects(m, 0, 0, 200) + "</svg>"
@@ -4672,6 +4714,56 @@ def api_network_post(b):
 
 GET.update({"/api/network": api_network})
 POST.update({"/api/network": api_network_post})
+
+
+# ---- Use Arkstead away from home: Tailscale Serve gives an https address on the owner's tailnet (tailnet.py)
+def api_away(qs):
+    import tailnet, qr
+    st = tailnet.status(PORT)
+    st["owner_set"] = people.owner_set()
+    st["qr_svg"] = None
+    if st["url"]:
+        m = qr.encode(st["url"]); st["qr_svg"] = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' + qr.svg_rects(m, 0, 0, 200) + "</svg>"
+    return st
+
+
+def _away_set(on):
+    import tailnet
+    if on:
+        if not people.owner_set():
+            raise ValueError("Set an owner passphrase in Settings › People first: it's how you sign in from your phone, and nobody gets in without signing in.")
+        tailnet.turn_on(PORT)
+    else:
+        tailnet.turn_off(PORT)
+    _JOIN["t"] = 0
+
+
+def api_away_post(b):
+    import tailnet, decisions as D
+    a = b.get("action")
+    if a not in ("on", "off"): raise ValueError("unknown action")
+    was = tailnet.status(PORT)["serving"]
+    _away_set(a == "on")
+    now = tailnet.status(PORT)["serving"]
+    media.audit("away-access", reason="turned %s" % ("on" if now else "off"))
+    dec = None
+    if was != now:
+        dec = D.log("away-access", "Away from home",
+                    "Use Arkstead away from home: %s" % ("on" if now else "off"),
+                    "Tailscale now passes this Mac's https address on to Arkstead" if now else "Tailscale stopped passing this Mac's https address on to Arkstead",
+                    {"was": was})["id"]
+    return dict(api_away({}), decision=dec)
+
+
+def _undo_away(e):
+    was = bool(e["undo"].get("was"))
+    _away_set(was)
+    media.audit("away-access", reason="undo: turned %s" % ("on" if was else "off"))
+    return "Use Arkstead away from home is %s again" % ("on" if was else "off")
+
+
+GET.update({"/api/away": api_away})
+POST.update({"/api/away": api_away_post})
 
 
 
@@ -4782,6 +4874,46 @@ POST.update({"/api/lyrics": api_lyrics_post})
 MAC_ONLY_PATHS = {"/api/open", "/api/open-file", "/api/reveal"}
 MAC_ONLY_ACTIONS = {"reveal", "cassette-reveal-share", "open-in-music"}
 _OWN = {"t": 0, "ips": set()}
+
+# Headers a proxy adds. Tailscale Serve passes requests on from 127.0.0.1 and adds these (Tailscale-User-* for
+# people signed in to the tailnet, X-Forwarded-* always). Any one of them means "from another device".
+PROXY_HEADERS = ("X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "Forwarded", "X-Real-IP",
+                 "Tailscale-User-Login", "Tailscale-User-Name", "Tailscale-User-Profile-Pic", "Tailscale-Headers-Info",
+                 "Tailscale-App-Capabilities", "Tailscale-Funnel-Request")
+LOOPBACK = ("127.0.0.1", "::1")
+
+
+def request_is_proxied(peer, headers):
+    peer = (peer or "").replace("::ffff:", "")
+    if peer not in LOOPBACK and not peer.startswith("127."): return False
+    if any(headers.get(k) is not None for k in PROXY_HEADERS): return True
+    h = (headers.get("Host") or "").split(":")[0].lower().rstrip(".")
+    return h.endswith(".ts.net")                        # Tailscale's https name always means it came through Serve
+
+
+def request_is_local(peer, headers, own_ips=()):
+    """The owner at this Mac: from this Mac's own address, and not passed on by a proxy."""
+    peer = (peer or "").replace("::ffff:", "")
+    if not (peer in LOOPBACK or peer.startswith("127.") or peer in own_ips): return False
+    if any(headers.get(k) is not None for k in PROXY_HEADERS): return False
+    h = (headers.get("Host") or "").split(":")[0].lower().rstrip(".")
+    return not h.endswith(".ts.net")
+
+
+def client_ip(peer, headers):
+    peer = (peer or "").replace("::ffff:", "")
+    if request_is_proxied(peer, headers):
+        xff = (headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+        if re.fullmatch(r"[0-9a-fA-F.:]{2,45}", xff): return xff
+        return "proxy"                                  # never the Mac's own address, so lockouts don't mix
+    return peer
+
+
+def _ts_host():
+    try:
+        import tailnet
+        return tailnet.host()
+    except Exception: return ""
 
 
 def _own_ips():
@@ -5025,7 +5157,14 @@ def _plugins_for(w):
 
 def _me(w):
     return {"role": w["role"], "name": w["name"], "local": bool(w.get("local")), "allow_private": bool(w.get("allow_private")),
-            "read_only": w["role"] == "guest", "expires": w.get("expires"), "plugins": _plugins_for(w)}
+            "read_only": w["role"] == "guest", "expires": w.get("expires"), "plugins": _plugins_for(w), "secure_url": _secure_url()}
+
+
+def _secure_url():
+    try:
+        import tailnet
+        return tailnet.secure_url()
+    except Exception: return None
 
 
 def _zero(d): return {k: (0 if isinstance(v, (int, float)) and not isinstance(v, bool) else v) for k, v in (d or {}).items() if k != "path"}
@@ -5251,9 +5390,12 @@ def _join_link():
     n = _JOIN["n"]
     ip = next((u["url"] for u in n["urls"] if u["kind"] == "ip"), None)
     name = next((u["url"] for u in n["urls"] if u["kind"] == "name"), None)
+    sec = next((u["url"] for u in n["urls"] if u["kind"] == "secure"), None)
+    if sec and not (n.get("running") and ip):          # away from home: guests on the owner's Tailscale use https
+        ip = name = sec
     url = (ip or "http://localhost:%d" % PORT) + "/k/" + d["code"]
     m = qr.encode(url)
-    return {"url": url, "short": ((name or ip or "").replace("http://", "")) + "/k/" + d["code"], "code": d["code"], "network": bool(n.get("running") and ip),
+    return {"url": url, "short": ((name or ip or "").replace("http://", "").replace("https://", "")) + "/k/" + d["code"], "code": d["code"], "network": bool((n.get("running") or sec) and ip),
             "qr_svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' + qr.svg_rects(m, 0, 0, 200) + "</svg>",
             "qr_rows": ["".join("1" if c else "0" for c in r) for r in m]}
 
@@ -5265,7 +5407,7 @@ def _phone_link():
     base, on = _lan_base()
     url = (base or "http://localhost:%d" % PORT) + "/#/x_" + PARTY_PLUGIN.replace("-", "_")
     m = qr.encode(url)
-    return {"url": url, "short": url.replace("http://", ""), "network": bool(on and base),
+    return {"url": url, "short": url.replace("http://", "").replace("https://", ""), "network": bool(on and base),
             "qr_svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' + qr.svg_rects(m, 0, 0, 200) + "</svg>"}
 
 
@@ -5387,16 +5529,22 @@ KARAOKE_GUEST_PATHS = {"/api/party/guest", "/api/me", "/api/ui-version"}
 
 
 # ---- the owner's side: Settings › People
-def _lan_base():
+def _lan_base(secure_first=True):
+    """The address to put in a link or QR code. The https one (away from home, through Tailscale) first, since
+    phones only allow the mic there; secure_first=False is for links handed to other people, whose phones
+    usually aren't on the owner's Tailscale: the home network first, https only when that's off."""
     try:
         n = api_network({})
-        u = next((x["url"] for x in n["urls"] if x["kind"] == "ip"), n["urls"][0]["url"] if n["urls"] else None)
+        sec = next((x["url"] for x in n["urls"] if x["kind"] == "secure"), None)
+        u = next((x["url"] for x in n["urls"] if x["kind"] == "ip"), None)
+        if sec and (secure_first or not (n["running"] and u)): return sec, True
+        u = u or next((x["url"] for x in n["urls"] if x["kind"] != "secure"), None)
         return u, n["running"]
     except Exception: return None, False
 
 
 def _pass_link(token):
-    base, on = _lan_base()
+    base, on = _lan_base(secure_first=False)
     url = (base or "http://localhost:%d" % PORT) + "/pass/" + token
     import qr
     m = qr.encode(url)

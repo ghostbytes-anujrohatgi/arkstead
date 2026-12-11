@@ -3,6 +3,8 @@
 // through these messages, and Arkstead checks the plugin's permissions on every one.
 (() => {
   const pending = new Map(), subs = {};
+  let filled = false;        // Arkstead made this page fill the whole window (phones have no page full screen)
+  subs.fill = [d => { filled = !!(d && d.on); dispatchEvent(new Event("resize")); }];
   let n = 0;
   const call = (op, args) => new Promise((res, rej) => {
     const id = ++n; pending.set(id, { res, rej });
@@ -154,8 +156,24 @@
       list: () => call("mic", { do: "list" }),                    // [{id, name, kind: "usb"|"bluetooth"|"builtin"|"other"}]
       open: (device, channel = -1) => call("mic", { do: "open", device, channel }),   // -> {id, name, channels, latencyMs, rate}
       close: id => call("mic", { do: "close", id }),
+      where: () => call("mic", { do: "where" }),           // {secure, url (the https address or null), ios, live}
+      resume: () => call("mic", { do: "resume" }),         // after a tap: start listening if the phone held it back
+      goSecure: () => call("mic", { do: "secure" }),       // open this page on Arkstead's https address (phones need it for mics)
       onFrame: fn => on("mic", fn),            // ~40 a second per open mic: {id, t (song seconds or null), playing, rate, wave: Float32Array, spec: Uint8Array}
       onGone: fn => on("micgone", fn),         // {id}: unplugged or switched off
+    },
+    // Songs kept on this phone for a weak signal ("play"): the audio (a lighter AAC copy), lyrics and scoring tunes.
+    // Arkstead's player uses the copy first, then streams. Only on https or on the Mac itself; private songs never.
+    offline: {
+      status: () => call("offline", { do: "status" }),     // {ok, why, songs: [{path, title, artist, secs, bytes}], bytes, quota, usage, light, lightNow, job}
+      sources: () => call("offline", { do: "sources" }),   // {queue: [{path, title, artist, secs}], playlists: [{id, name, count}]}
+      playlist: id => call("offline", { do: "playlist", id }),   // {songs: [...]} (the owner's cassettes)
+      add: items => call("offline", { do: "add", items }), // [{path, title, artist, secs}]: copies them in the background
+      remove: paths => call("offline", { do: "remove", paths }),
+      clear: () => call("offline", { do: "clear" }),
+      light: mode => call("offline", { do: "light", mode }),     // streaming: "auto" | "on" (lighter AAC) | "off" (as it is)
+      estimate: secs => Math.round((+secs || 240) * 160 * 1000 / 8) + 40000,      // bytes for one song's copy
+      onProgress: fn => on("offline", fn),                 // {done, total, now, errors, finished}
     },
     // Show on TV ("tv"): the song that's playing, with its lyrics, on a TV on the home network. Arkstead's own player
     // keeps going here, muted, following the TV, so ark.player, onTime and the mics stay in step with what the TV plays.
@@ -199,11 +217,11 @@
     openLyrics: () => call("openLyrics"),     // Arkstead's own Lyrics panel for the song playing ("play")
     fullscreen: async () => {
       const el = document.documentElement, go = el.requestFullscreen || el.webkitRequestFullscreen;     // older Safari: webkit…
-      try { await go.call(el); } catch (e) { return call("fullscreen"); }
+      try { await go.call(el); } catch (e) { return call("fullscreen"); }      // iPhone: no go at all, so Arkstead fills the window
     },
-    exitFullscreen: () => document.fullscreenElement ? document.exitFullscreen()
+    exitFullscreen: () => filled ? call("exitFullscreen") : document.fullscreenElement ? document.exitFullscreen()
       : document.webkitFullscreenElement ? document.webkitExitFullscreen() : call("exitFullscreen"),
-    isFullscreen: () => !!(document.fullscreenElement || document.webkitFullscreenElement),
+    isFullscreen: () => !!(document.fullscreenElement || document.webkitFullscreenElement) || filled,
     close: () => call("close"),
     theme: () => call("theme"),                // Arkstead's colours and font, to look like the rest of the app
     on,
