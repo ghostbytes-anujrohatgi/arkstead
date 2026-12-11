@@ -162,6 +162,19 @@
       onFrame: fn => on("mic", fn),            // ~40 a second per open mic: {id, t (song seconds or null), playing, rate, wave: Float32Array, spec: Uint8Array}
       onGone: fn => on("micgone", fn),         // {id}: unplugged or switched off
     },
+    // Songs kept on this phone for a weak signal ("play"): the audio (a lighter AAC copy), lyrics and scoring tunes.
+    // Arkstead's player uses the copy first, then streams. Only on https or on the Mac itself; private songs never.
+    offline: {
+      status: () => call("offline", { do: "status" }),     // {ok, why, songs: [{path, title, artist, secs, bytes}], bytes, quota, usage, light, lightNow, job}
+      sources: () => call("offline", { do: "sources" }),   // {queue: [{path, title, artist, secs}], playlists: [{id, name, count}]}
+      playlist: id => call("offline", { do: "playlist", id }),   // {songs: [...]} (the owner's cassettes)
+      add: items => call("offline", { do: "add", items }), // [{path, title, artist, secs}]: copies them in the background
+      remove: paths => call("offline", { do: "remove", paths }),
+      clear: () => call("offline", { do: "clear" }),
+      light: mode => call("offline", { do: "light", mode }),     // streaming: "auto" | "on" (lighter AAC) | "off" (as it is)
+      estimate: secs => Math.round((+secs || 240) * 160 * 1000 / 8) + 40000,      // bytes for one song's copy
+      onProgress: fn => on("offline", fn),                 // {done, total, now, errors, finished}
+    },
     // Show on TV ("tv"): the song that's playing, with its lyrics, on a TV on the home network. Arkstead's own player
     // keeps going here, muted, following the TV, so ark.player, onTime and the mics stay in step with what the TV plays.
     tv: {

@@ -640,6 +640,7 @@ function moreMenu() {
     <button class="it" data-do="practice">${practice ? "Stop practising" : "Practise with a ghost"}<span class="r">${practice ? "" : "›"}</span></button>
     ${scoredAny() ? '<button class="it" data-do="finish">See how we did so far<span class="r">›</span></button>' : lastRes ? '<button class="it" data-do="last">Last results<span class="r">›</span></button>' : ""}
     <button class="it" data-do="songs">Songs with lyrics<span class="r">›</span></button>
+    <button class="it" data-do="take">Take tonight's songs with me<span class="r">›</span></button>
     <button class="it" data-do="full">Full screen<span class="r">F</span></button>
     <div class="note">${esc(tuneTx)}</div>`, p => p.onclick = e => {
       const b = e.target.closest("button"); if (!b) return;
@@ -653,6 +654,7 @@ function moreMenu() {
       else if (d === "last") showResults(lastRes);
       else if (d === "songs") openPick();
       else if (d === "full") fullToggle();
+      else if (d === "take") setTimeout(takeMenu, 0);
     });
 }
 const reopen = () => { popFor = null; };    // redraw the same pop-over in place

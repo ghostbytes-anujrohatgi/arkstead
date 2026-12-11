@@ -1378,6 +1378,16 @@ PLAY_TYPES = {"mp3": "audio/mpeg", "m4a": "audio/mp4", "m4b": "audio/mp4", "aac"
 MEDIA_EXT = media.AUDIO | media.VIDEO
 
 
+def _play_file(rel, light=False):
+    """The file to stream for /api/play: the song itself, or with light=1 its lighter AAC copy (light.py) for phones
+    on mobile data. Private songs never get a lighter copy: those are for phones, and private songs don't go there."""
+    full = archive_file(rel)
+    if not light: return full
+    if ruleset.in_nsfw(os.path.relpath(full, os.path.realpath(ARCHIVE))): raise PermissionError("Private songs don't go to phones.")
+    import light as _light
+    return _light.path_for(full) or full
+
+
 def archive_file(rel, want_dir=False):
     """Resolve a path inside the archive (relative or absolute); refuse anything outside it."""
     p = os.path.realpath(rel if os.path.isabs(rel) else os.path.join(ARCHIVE, rel))
@@ -3038,7 +3048,7 @@ class H(BaseHTTPRequestHandler):
         try:
             if u.path == "/api/play":
                 rel = (q.get("path") or [""])[0]; _need(w, rel)
-                self._stream(archive_file(rel)); return True
+                self._stream(_play_file(rel, (q.get("light") or [""])[0] == "1")); return True
             if u.path == "/api/cover":
                 _need(w, (q.get("path") or [""])[0])
                 return False                           # the usual cover code (Music/ only) answers
@@ -3173,6 +3183,9 @@ class H(BaseHTTPRequestHandler):
         if not self._host_ok(): return self._send(403, {"error": "forbidden"})
         u = urlparse(self.path)
         if u.path.startswith(("/k/", "/tv/")) and self._karaoke_get(u): return
+        if u.path == "/sw.js":                       # the phone's offline copies (Take tonight's songs with me); no secrets in it
+            return self._send_file_cached(os.path.join(HERE, "ui", "sw.js"), "text/javascript; charset=utf-8", revalidate=True,
+                                          headers={"Service-Worker-Allowed": "/"})
         w = self._who()
         if u.path == "/api/passkeys": return self._passkeys(w)
         if w is not OWNER_HERE and self._people_get(u, w): return
@@ -3239,7 +3252,10 @@ class H(BaseHTTPRequestHandler):
                 return self._send_file_cached(full, "image/png" if full.endswith(".png") else "image/jpeg")
             except (LookupError, ValueError, OSError) as e: return self._send(404, {"error": str(e)})
         if u.path == "/api/play":
-            try: return self._stream(archive_file((parse_qs(u.query).get("path") or [""])[0]))
+            try:
+                q = parse_qs(u.query); rel = (q.get("path") or [""])[0]
+                return self._stream(_play_file(rel, (q.get("light") or [""])[0] == "1"))
+            except PermissionError as e: return self._send(403, {"error": str(e)})
             except (ValueError, OSError) as e: return self._send(404, {"error": str(e)})
         fn = GET.get(u.path)
         if not fn: return self._send(404, {"error": "not found"})

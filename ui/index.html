@@ -10456,7 +10456,7 @@ function plStart(pick) {
   $("#plNo").hidden = ok;
   v.hidden = !ok;
   if (!ok) { v.pause(); v.removeAttribute("src"); v.load(); return; }
-  v.src = "/api/play?path=" + encodeURIComponent(it.path);
+  v.src = "/api/play?path=" + encodeURIComponent(it.path) + (it.kind !== "video" && plLight() ? "&light=1" : "");     // the phone's copy first (sw.js)
   eqAttach();
   if (plFadeIn) { plFadeIn = false; const g = eqA && eqA.src && eqA.fade; clearInterval(plFadeT); if (g) g.gain.value = 0; else v.volume = 0; v.addEventListener("playing", () => plFade(1, 700), { once: true }); }
   else { clearInterval(plFadeT); const g = eqA && eqA.fade; if (g) { g.gain.cancelScheduledValues(0); g.gain.value = 1; } v.volume = 1; }
@@ -13463,6 +13463,106 @@ async function plugPage(p) {    // the plugin's page: made the first time it's o
   PLUG_FRAMES.set(fr.contentWindow, { p, subs: new Set(), fr });
   fr.srcdoc = r.html.replace("ARK_TV_MEDIA", location.origin + "/tv/");      // only in the rule at the top (see plugins.page_html)
 }
+// ---------- Offline copies on this phone ("Take tonight's songs with me"). Songs, their lyrics and their scoring tunes
+// are kept in Cache Storage; ui/sw.js answers /api/play from the copy first, then the home server. Only on https
+// (the away-from-home address) or on the Mac itself. Private songs never go to phones.
+const OFF = { cache: "arkstead-offline-v1", list: "/offline/list", job: null, KBPS: 160 };
+const offCan = () => window.isSecureContext && "caches" in window && "serviceWorker" in navigator;
+const offWhy = () => offCan() ? "" : (window.isSecureContext ? "This browser can't keep songs for later."
+  : "Keeping songs on the phone needs the secure address" + (ME.secure_url ? ": " + ME.secure_url : " (Settings › Local network access › Use Arkstead away from home)."));
+async function offReg() { if (!offCan()) return null; try { return await navigator.serviceWorker.register("/sw.js", { scope: "/" }); } catch (e) { return null; } }
+async function offList() { try { if (!await caches.has(OFF.cache)) return { songs: [] }; const r = await (await caches.open(OFF.cache)).match(OFF.list); return r ? await r.json() : { songs: [] }; } catch (e) { return { songs: [] }; } }
+async function offSave(d) { const c = await caches.open(OFF.cache); await c.put(OFF.list, new Response(JSON.stringify(d), { headers: { "Content-Type": "application/json" } })); }
+const offKey = (kind, path) => `/offline/${kind}?path=${encodeURIComponent(path)}`;
+const offEst = secs => Math.round((+secs || 240) * OFF.KBPS * 1000 / 8) + 40000;
+async function offStatus() {
+  const d = offCan() ? await offList() : { songs: [] };
+  let quota = null, usage = null;
+  try { const e = await navigator.storage.estimate(); quota = e.quota; usage = e.usage; } catch (e) {}
+  return { ok: offCan(), why: offWhy(), songs: d.songs, bytes: d.songs.reduce((a, x) => a + (x.bytes || 0), 0), quota, usage,
+           light: offLightMode(), lightNow: plLight(), job: OFF.job ? { done: OFF.job.done, total: OFF.job.total, now: OFF.job.now, errors: OFF.job.errors } : null };
+}
+function offEmit(w) { try { w.postMessage({ ark: 1, event: "offline", data: OFF.job ? { done: OFF.job.done, total: OFF.job.total, now: OFF.job.now, errors: OFF.job.errors, finished: OFF.job.finished } : null }, "*"); } catch (e) {} }
+async function offAdd(p, w, items) {
+  if (!offCan()) throw new Error(offWhy());
+  if (OFF.job && !OFF.job.finished) throw new Error("Still copying the last songs. Wait for them to finish.");
+  items = (Array.isArray(items) ? items : []).filter(x => x && x.path && !isNsfwPath(String(x.path))).slice(0, 300);
+  const d = await offList(), have = new Set(d.songs.map(x => x.path));
+  const todo = items.filter((x, i, a) => !have.has(x.path) && a.findIndex(y => y.path === x.path) === i);
+  if (!todo.length) return offStatus();
+  await offReg();
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+  const job = OFF.job = { done: 0, total: todo.length, now: "", errors: [], finished: false };
+  (async () => {
+    const c = await caches.open(OFF.cache);
+    for (const x of todo) {
+      job.now = x.title || x.path.split("/").pop(); offEmit(w);
+      try {
+        const a = await fetch("/api/play?light=1&path=" + encodeURIComponent(x.path), { headers: { "X-Archive": "1" } });
+        if (!a.ok) throw new Error(a.status === 403 ? "not allowed on phones" : "the server said " + a.status);
+        const blob = await a.blob();
+        await c.put(offKey("audio", x.path), new Response(blob, { headers: { "Content-Type": a.headers.get("Content-Type") || "audio/mp4" } }));
+        let lyr = null, tune = null;
+        try { lyr = (await post("/api/plugins", { action: "ask", id: p.id, fn: "lyrics", args: { path: x.path } }, { quiet: true })).result; } catch (e) {}
+        try { tune = await get(`/api/plugins/${encodeURIComponent(p.id)}/tune?path=${encodeURIComponent(x.path)}`); } catch (e) {}
+        if (lyr) await c.put(offKey("lyrics", x.path), new Response(JSON.stringify(lyr), { headers: { "Content-Type": "application/json" } }));
+        if (tune) await c.put(offKey("tune", x.path), new Response(JSON.stringify(tune), { headers: { "Content-Type": "application/json" } }));
+        const cur = await offList();
+        cur.songs = cur.songs.filter(y => y.path !== x.path).concat({ path: x.path, title: x.title || "", artist: x.artist || "", secs: +x.secs || 0,
+          bytes: blob.size + (lyr ? JSON.stringify(lyr).length : 0) + (tune ? JSON.stringify(tune).length : 0), lyrics: !!lyr, tune: !!(tune && tune.tune), at: new Date().toISOString() });
+        await offSave(cur);
+      } catch (e) { job.errors.push(`${job.now}: ${e.message}`); }
+      job.done++; offEmit(w);
+    }
+    job.finished = true; job.now = ""; offEmit(w);
+  })();
+  return offStatus();
+}
+async function offRemove(paths) {
+  if (!offCan()) return offStatus();
+  const c = await caches.open(OFF.cache), d = await offList(), drop = new Set((paths || []).map(String));
+  for (const x of drop) { for (const k of ["audio", "lyrics", "tune"]) await c.delete(offKey(k, x)); }
+  d.songs = d.songs.filter(x => !drop.has(x.path)); await offSave(d);
+  return offStatus();
+}
+async function offClear() { if (offCan()) { try { await caches.delete(OFF.cache); } catch (e) {} } OFF.job = null; return offStatus(); }
+// network first for lyrics and tunes (they may have been fixed since), the phone's copy when the signal is gone
+async function offOr(kind, path, fetcher) {
+  if (!offCan() || !path) return fetcher();
+  let hit = null;
+  try { hit = await (await caches.open(OFF.cache)).match(offKey(kind, path)); } catch (e) {}
+  if (!hit) return fetcher();
+  try { return await Promise.race([fetcher(), new Promise((_, rej) => setTimeout(() => rej(new Error("slow")), 5000))]); }
+  catch (e) { return await hit.json(); }
+}
+// Lighter streaming: AAC made on the Mac instead of FLAC, for mobile data. Auto: when the phone says it's on mobile
+// data or saving data, or when Arkstead is opened through the away-from-home address.
+function offLightMode() { try { return localStorage.getItem("ark.light") || "auto"; } catch (e) { return "auto"; } }
+function plLight() {
+  const m = offLightMode(); if (m === "on") return true; if (m === "off") return false;
+  const c = navigator.connection || {};
+  return c.type === "cellular" || !!c.saveData || /^(slow-2g|2g|3g)$/.test(c.effectiveType || "") || /\.ts\.net$/i.test(location.hostname);
+}
+if (offCan()) offList().then(d => { if (d.songs.length) offReg(); }).catch(() => {});
+async function plugOffline(p, w, a) {
+  if (a.do === "status") return offStatus();
+  if (a.do === "add") return offAdd(p, w, a.items);
+  if (a.do === "remove") return offRemove(a.paths);
+  if (a.do === "clear") return offClear();
+  if (a.do === "light") { if (!["auto", "on", "off"].includes(a.mode)) throw new Error("auto, on or off"); try { localStorage.setItem("ark.light", a.mode); } catch (e) {} return offStatus(); }
+  if (a.do === "sources") {
+    const q = plQ.filter(x => x && x.kind === "audio" && !x.nsfw && !isNsfwPath(x.path)).slice(0, 300).map(x => ({ path: x.path, title: x.name || x.title || "", artist: x.artist || "", secs: x.secs || 0 }));
+    const cs = ME.role === "owner" ? (((typeof dev !== "undefined" && dev) || await get("/api/devices").catch(() => ({}))).cassettes || []) : [];
+    return { queue: q, playlists: cs.map(c => ({ id: c.id, name: c.name, count: c.count || (c.paths || []).length || null })) };
+  }
+  if (a.do === "playlist") {
+    if (ME.role !== "owner") throw new Error("Cassettes are the owner's.");
+    const v = await post("/api/devices", { action: "cassette-version", id: String(a.id || ""), v: "current" }, { quiet: true });
+    return { songs: (v.items || []).filter(x => x.path && !x.missing && !isNsfwPath(x.path)).map(x => ({ path: x.path, title: x.title || "", artist: x.artist || "", secs: x.secs || x.duration || 0 })) };
+  }
+  throw new Error("unknown offline request");
+}
+
 // Microphones for plugins ("mic"). The plugin's frame can't ask the browser for a mic (it has no origin of its own),
 // so this page listens and hands it short slices of sound, only while its page is the one showing. Nothing is kept.
 // Browsers give pages mics only on https or on this Mac itself (localhost).
@@ -13478,6 +13578,14 @@ function plugMicNo() {
     : "Browsers only let a page use microphones on this Mac itself (open Arkstead as localhost:" + (location.port || 80) + ") or over https. On plain http from another device they stay off. "
       + "The owner can turn on an https address in Settings › Local network access › Use Arkstead away from home.";
 }
+function plugMicErr(e, one) {
+  const n = e && e.name;
+  return n === "OverconstrainedError" || n === "NotFoundError" ? (one ? "That microphone isn't connected now. Tap to pick one." : "No microphone found. Plug one in, then try again.")
+    : n === "NotAllowedError" || n === "SecurityError" ? (plugIOS()
+        ? "The microphone isn't allowed for this page. On iPhone: tap aA in Safari's address bar › Website Settings › Microphone › Allow (and check Settings › Safari › Microphone), then try again."
+        : "The browser said no to the microphone. Allow it for this page in the browser's settings, then try again.")
+    : n === "NotReadableError" ? "That microphone is busy: another app may be using it." : (e && e.message) || "That microphone wouldn't open.";
+}
 // where the page is: is the mic possible here, and the https address to go to when it isn't
 function plugMicWhere() {
   return { secure: !!window.isSecureContext, url: ME.secure_url || null, ios: plugIOS(), live: !PLUG_MIC.ctx || PLUG_MIC.ctx.state === "running" };
@@ -13490,7 +13598,9 @@ async function plugMicList() {
   const ins = async () => (await md.enumerateDevices()).filter(d => d.kind === "audioinput");
   let ds = await ins();
   if (!ds.some(d => d.label)) {            // names show only once the browser has said yes to a mic
-    const s = await md.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); ds = await ins();
+    let s;
+    try { s = await md.getUserMedia({ audio: true }); } catch (e) { throw new Error(plugMicErr(e)); }
+    s.getTracks().forEach(t => t.stop()); ds = await ins();
   }
   const real = ds.filter(d => d.deviceId !== "default" && d.deviceId !== "communications");
   return (real.length ? real : ds).map(d => { const name = (d.label || "Microphone").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, "");
@@ -13508,12 +13618,7 @@ async function plugMicOpen(w, pid, device, channel) {
     try {
       stream = await md.getUserMedia({ audio: { deviceId: device ? { exact: device } : undefined, channelCount: { ideal: 2 },
         echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    } catch (e) {
-      const n = e && e.name;
-      throw new Error(n === "OverconstrainedError" || n === "NotFoundError" ? "That microphone isn't connected now. Tap to pick one."
-        : n === "NotAllowedError" || n === "SecurityError" ? "The browser said no to the microphone. Allow it for this page in the browser's settings, then try again."
-        : n === "NotReadableError" ? "That microphone is busy: another app may be using it." : (e && e.message) || "That microphone wouldn't open.");
-    }
+    } catch (e) { throw new Error(plugMicErr(e, true)); }
     const tr = stream.getAudioTracks()[0], st = (tr.getSettings && tr.getSettings()) || {};
     const src = ctx.createMediaStreamSource(stream), chs = Math.max(1, Math.min(8, st.channelCount || src.channelCount || 1));
     const split = ctx.createChannelSplitter(Math.max(2, chs)); src.connect(split);
@@ -13704,10 +13809,15 @@ window.addEventListener("message", async e => {
   try {
     const own = `/api/plugins/${p.id}/${encodeURIComponent(String(a.name || ""))}`;
     switch (m.op) {
-      case "get": return reply(await get(own + (a.params ? "?" + new URLSearchParams(a.params) : "")));
+      case "get": {
+        const url = own + (a.params ? "?" + new URLSearchParams(a.params) : "");
+        if (a.name === "tune" && a.params && a.params.path) return reply(await offOr("tune", String(a.params.path), () => get(url)));
+        return reply(await get(url));
+      }
       case "post": return reply(await post(own, a.body || {}, { quiet: true }));
       case "ask":
         if (a.fn === "audio_monitor" || a.fn === "audio_record") plugMon = p.id;      // its meter stops when you leave its page
+        if (a.fn === "lyrics" && a.args && a.args.path) return reply(await offOr("lyrics", String(a.args.path), async () => (await post("/api/plugins", { action: "ask", id: p.id, fn: a.fn, args: a.args }, { quiet: true })).result));
         return reply((await post("/api/plugins", { action: "ask", id: p.id, fn: a.fn, args: a.args }, { quiet: true })).result);
       case "subscribe": f.subs.add(String(a.event)); return reply(true);
       case "approve": return reply(await plugApproveFrom(p, a.perm ? String(a.perm).slice(0, 40) : ""));
@@ -13749,6 +13859,7 @@ window.addEventListener("message", async e => {
         }
         throw new Error("unknown queue request");
       }
+      case "offline": need("play"); return reply(await plugOffline(p, e.source, a));
       case "mic": {
         if (!plugCan(p, "mic")) throw new Error(`${p.name} didn't ask for “mic”`);
         if (a.do === "list") return reply(await plugMicList());

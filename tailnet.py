@@ -22,6 +22,7 @@ _C = {"t": 0, "v": None}
 
 
 def cli():
+    if os.environ.get("ARKSTEAD_TAILSCALE_CLI"): return os.environ["ARKSTEAD_TAILSCALE_CLI"]      # tests: a stand-in
     if os.path.exists(APP_CLI): return APP_CLI
     return shutil.which("tailscale") or ""
 
