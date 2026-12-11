@@ -31,6 +31,24 @@
   .wear { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
   .wear button { justify-content: flex-start; font-size: 12px; min-height: 32px; padding: 3px 8px; }
   .wear button img { width: 22px; height: 22px; object-fit: contain; }
+  #board { position: absolute; inset: 0 0 56px 0; z-index: 11; overflow-y: auto; padding: 20px clamp(12px, 4vw, 40px); display: flex; flex-direction: column; gap: 10px;
+           background: radial-gradient(ellipse at 30% 0%, #1d2340, rgba(7,8,12,.98) 65%); }
+  #board .top { display: flex; align-items: flex-start; gap: 10px; } #board .tt { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  #board .kick { font-size: 12px; font-weight: 700; color: #ffd166; letter-spacing: .1em; }
+  #board h1 { margin: 0 0 4px; font: 900 clamp(24px, 4vw, 38px)/1.1 system-ui; }
+  #board .lr { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: #11131a; border: 1px solid rgba(255,255,255,.08);
+               animation: lrIn .5s cubic-bezier(.2,1.2,.4,1) var(--d) both; }
+  #board .lr.win { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 22%, transparent), #11131a 60%); border-color: var(--c); }
+  #board .rk { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--c); color: #0b0c10; font: 900 17px system-ui; flex: none; }
+  #board .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; } #board .who > b { font-size: 17px; }
+  #board .bd { display: flex; gap: 6px; flex-wrap: wrap; } #board .bd span { font-size: 12px; padding: 3px 9px; border-radius: 99px; background: rgba(255,255,255,.08); }
+  #board .pt { font: 900 clamp(18px, 3vw, 24px) system-ui; color: var(--c); }
+  @keyframes lrIn { from { opacity: 0; transform: translateY(14px); } }
+  @media (prefers-reduced-motion: reduce) { #board .lr { animation: none; } }
+  #duet { min-height: 40px; padding: 4px 2px 2px; } #duet .ark-av { transition: transform .4s; transform-origin: 50% 100%; } #duet .ark-av.ahead { transform: scale(1.15); }
+  #ov .ovr { display: flex; align-items: center; gap: 6px; min-width: 0; } #ov .ovr > b, #ov .ovr > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qe .ark-av { margin: -4px 0; } .qe .noav { width: 30px; flex: none; }
+  #duet .duo { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
   #duet { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
   #duet .bar { flex: 1; position: relative; height: 12px; border-radius: 99px; background: var(--b); overflow: visible; }
   #duet .bar u { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px 0 0 99px; background: var(--a); transition: width .4s ease; }
@@ -345,6 +363,7 @@
 </div>
 <div id="ov" hidden aria-label="Up next"></div>
 <div id="res" hidden></div>
+<div id="board" hidden></div>
 <div id="pick" hidden>
   <header><button id="pickBack" hidden aria-label="Back">‹ Back</button><b id="pickTitle">Songs with lyrics</b><button id="pickClose" aria-label="Close the list">Close</button></header>
   <div id="pickTabs" role="tablist" aria-label="Browse by"><button data-t="songs" role="tab" class="on">Songs</button><button data-t="albums" role="tab">Albums</button><button data-t="artists" role="tab">Artists</button></div>
@@ -365,6 +384,7 @@
 <script src="fx.js"></script>
 <script src="party.js"></script>
 <script src="crowd.js"></script>
+<script src="board.js"></script>
 <script src="takeaway.js"></script>
 </body>
 </html>

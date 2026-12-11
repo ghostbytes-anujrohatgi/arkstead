@@ -5635,7 +5635,7 @@ def _tv_overlay():
     o = party.overlay()
     if not o: return None
     j = _join_link() or {}
-    return {"next": o["next"], "join": j.get("short"), "qr": j.get("qr_rows") if j.get("network") else None}
+    return {"next": o["next"], "avs": o.get("avs") or [], "join": j.get("short"), "qr": j.get("qr_rows") if j.get("network") else None}
 
 
 def api_party(qs, w=OWNER_HERE):

@@ -107,6 +107,34 @@ def register(api):
         write(os.path.join(run_dir(r["path"]), rid + ".json"), r)
         return summary(r)
 
+    # ------------------------------------------------------------ tonight (the end-of-night leaderboard)
+    def tonight(a):
+        """Every scored run (not practice) of tonight: runs a day back at most, and only the latest stretch without
+        a break of 3 hours or more. Run file names start with their date and time, so old runs aren't opened."""
+        now = dt.datetime.now()
+        cut = (now - dt.timedelta(hours=24)).strftime("%Y%m%d-%H%M%S")
+        found = []
+        root = os.path.join(own, "Runs")
+        try: keys = os.listdir(root)
+        except FileNotFoundError: keys = []
+        for k in keys:
+            try: names = os.listdir(os.path.join(root, k))
+            except (NotADirectoryError, FileNotFoundError): continue
+            for n in names:
+                if n.endswith(".json") and RUN_ID.match(n[:-5]) and n[:15] >= cut: found.append((n[:-5], os.path.join(root, k, n)))
+        found.sort(reverse=True)
+        out, last = [], None
+        for rid, p in found:
+            t = dt.datetime.strptime(rid[:15], "%Y%m%d-%H%M%S")
+            if last is not None and (last - t).total_seconds() >= 3 * 3600: break
+            last = t
+            r = read(p)
+            if not r or r.get("practice") or not isinstance(r.get("score"), (int, float)): continue
+            out.append({k: r.get(k) for k in ("id", "when", "singer", "color", "avatar", "title", "artist", "score", "accuracy", "pitch", "streak", "stars", "lines")})
+        out.reverse()
+        return {"runs": out}
+
+    api.get("tonight", tonight)
     api.get("settings", get_settings)
     api.post("settings", set_settings)
     api.get("tune", get_tune)

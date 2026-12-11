@@ -36,6 +36,8 @@ _cond = threading.Condition(_lock)
 _mem = {"pid": "karaoke", "d": None}
 _cheers = []                 # [{id, at, kind, say, name, av}] newest last, in memory only
 _last_cheer = {}            # guest key -> when they last cheered
+_results = {}               # guest key -> {title, points, grade, badge, at}: how their last song went, in memory only
+RESULT_KEEP = 30 * 60.0
 
 
 def _file(pid): return os.path.join(ARCHIVE, "_Plugin Files", pid, "Party", "party.json")
@@ -114,7 +116,7 @@ def end(revoke):
         try: revoke(d.get("pass_id"))
         except Exception: pass
         kept = {"queue": d["queue"], "now": d["now"]}
-        _cheers.clear(); _last_cheer.clear()
+        _cheers.clear(); _last_cheer.clear(); _results.clear()
         d.update(on=False, code=None, pass_id=None, pass_token=None, guests={})
         _save(d)
         return kept
@@ -153,13 +155,17 @@ def view(key=None, host=False, since=None, wait=0):
                       "path": e["path"] if host else None})
             eta += (e.get("secs") or 210) + 20
         out["queue"] = q
+        av_of = lambda e: (d["guests"].get(e["by"].get("key")) or {}).get("av") if e["by"].get("key") else None
+        for i, e in enumerate(d["queue"]): q[i]["av"] = av_of(e)
         out["now"] = {"id": nw["id"], "title": nw["title"], "artist": nw["artist"], "who": nw["by"].get("name") or "Guest",
-                      "mine": bool(key) and nw["by"].get("key") == key, "path": nw["path"] if host else None, "left": round(left)} if nw else None
+                      "mine": bool(key) and nw["by"].get("key") == key, "path": nw["path"] if host else None, "left": round(left), "av": av_of(nw)} if nw else None
         if key and not host:
             g = d["guests"].get(key) or {}
             n = sum(1 for e in d["queue"] if e["by"].get("key") == key)
             out["me"] = {"name": g.get("name") or "", "waiting": n, "limit": s["limit"], "can_add": not s["locked"] and n < s["limit"],
                          "cheer_only": bool(g.get("cheer_only")), "cheer_in": max(0.0, round(CHEER_EVERY - (_now() - _last_cheer.get(key, 0)), 1))}
+            r = _results.get(key)
+            if r and _now() - r["at"] < RESULT_KEEP: out["me"]["last"] = r
         if host:
             out["guests"] = [{"name": g.get("name") or "Guest", "seen": g.get("seen"), "waiting": sum(1 for e in d["queue"] if e["by"].get("key") == k),
                               "cheer_only": bool(g.get("cheer_only"))} for k, g in d["guests"].items()]
@@ -279,7 +285,7 @@ def host(action, b, song_ok, log):
                 i, e = _find(d, b.get("id")); d["queue"].pop(i); _save(d)
                 did = log("Queue: “%s” (%s) skipped" % (e["title"], e["by"].get("name")), "skipped in the karaoke queue", {"op": "put-back", "entry": e, "pos": i})
                 return {"ok": True, "now": d.get("now"), "decision": did}
-            if was: d.setdefault("done", []).append({"title": was["title"], "who": was["by"].get("name"), "at": _now(), "skipped": action == "skip"})
+            if was: d.setdefault("done", []).append({"id": was["id"], "key": was["by"].get("key"), "title": was["title"], "who": was["by"].get("name"), "at": _now(), "skipped": action == "skip"})
             d["done"] = d["done"][-30:]
             nxt = d["queue"].pop(0) if d["queue"] else None
             if nxt: nxt["started"] = _now()
@@ -290,6 +296,20 @@ def host(action, b, song_ok, log):
                 did = log("Queue: “%s” (%s) skipped while on" % (was["title"], was["by"].get("name")), "skipped in the karaoke queue",
                           {"op": "put-back", "entry": {k: v for k, v in was.items() if k != "started"}, "pos": 0})
             return {"ok": True, "now": nxt, "decision": did}
+        if action == "result":
+            # how a guest's song went, for their phone ("After your song"): the song that's on, or one just finished
+            eid = str(b.get("id") or "")
+            nw = d.get("now") or {}
+            if nw.get("id") == eid: hit, title = (nw.get("by") or {}).get("key"), nw.get("title")
+            else:
+                x = next((x for x in reversed(d.get("done") or []) if x.get("id") == eid), {})
+                hit, title = x.get("key"), x.get("title")
+            if not hit: return {"ok": False}
+            pts = b.get("points")
+            _results[hit] = {"title": str(title or b.get("title") or "")[:120], "points": int(pts) if isinstance(pts, (int, float)) else None,
+                             "grade": str(b.get("grade") or "")[:2], "badge": str(b.get("badge") or "")[:60], "at": _now()}
+            _bump(d)
+            return {"ok": True}
         if action == "settings":
             before = dict(s)
             if "limit" in b: s["limit"] = max(1, min(10, int(b["limit"])))
@@ -336,4 +356,5 @@ def overlay():
     """The Up next lines for the TV video and the TV page."""
     d = _load()
     if not d["settings"].get("overlay") or not (d.get("on") or d["queue"]): return None
-    return {"next": ["%s — %s" % (e["by"].get("name") or "Guest", e["title"]) for e in d["queue"][:3]], "code": d.get("code") if d.get("on") else None}
+    return {"next": ["%s — %s" % (e["by"].get("name") or "Guest", e["title"]) for e in d["queue"][:3]], "code": d.get("code") if d.get("on") else None,
+            "avs": [(d["guests"].get(e["by"].get("key")) or {}).get("av") if e["by"].get("key") else None for e in d["queue"][:3]]}

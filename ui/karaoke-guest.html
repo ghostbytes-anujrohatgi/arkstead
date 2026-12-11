@@ -65,6 +65,18 @@ dialog p{margin:0 0 12px;color:var(--dim);font-size:14px}
 .avs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:8px}.avs button{padding:2px;min-height:0;min-width:0;display:grid;place-items:center}
 .hues{display:flex;gap:6px;margin-bottom:6px}.hues button{width:30px;min-height:30px;padding:0;border-radius:50%;background:var(--c)}.hues button.on{outline:2px solid #fff;outline-offset:2px}
 .lab{font-size:12px;color:var(--dim);margin:8px 0 4px}
+.e .ark-av{margin:-4px 0;flex:none}
+.after{padding:12px 14px;border-radius:12px;background:#151821;border:1px solid var(--line);display:flex;align-items:center;gap:12px}
+.after[hidden]{display:none}.after .t{display:flex;flex-direction:column;gap:3px;font-size:14px;min-width:0}.after small{font-size:12px;color:var(--dim)}.after b{font-size:18px}
+#on{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;
+    background:radial-gradient(circle at 50% 38%,#4a1f36,#0b0c10 62%)}
+#on[hidden]{display:none}
+#on h2{margin:0;font:900 clamp(42px,13vw,64px)/1 system-ui;color:#ff6fae;text-shadow:0 0 24px #ff6fae;animation:onPop 2.6s cubic-bezier(.2,1.6,.4,1) infinite}
+#on .s{font-size:18px}#on .h{font-size:14px;color:var(--dim);max-width:270px;line-height:1.4}#on button{margin-top:10px;min-width:180px;background:#ff6fae;color:#111;border:0;font-weight:800}
+#on i{position:absolute;width:9px;height:9px;border-radius:50%;background:#ff6fae;box-shadow:0 0 10px #ff6fae;animation:onSpark 2.4s ease-out infinite;opacity:0}
+@keyframes onPop{0%,100%{transform:scale(1)}12%{transform:scale(1.12)}24%{transform:scale(1)}}
+@keyframes onSpark{0%{opacity:0;transform:translate(0,0) scale(.4)}15%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(1)}}
+@media (prefers-reduced-motion:reduce){#on h2,#on i{animation:none}#on i{display:none}}
 .tosing{background:none;border:none;color:var(--gold);min-height:32px;padding:0;text-decoration:underline;font-size:13px}
 </style>
 </head>
@@ -72,6 +84,7 @@ dialog p{margin:0 0 12px;color:var(--dim);font-size:14px}
 <div class="top"><span id="myAv"></span><div class="t"><h1>Karaoke tonight</h1><small id="sub">Guest pass · ends when the host ends karaoke</small></div><button id="nameBtn" hidden aria-label="Change your name"></button></div>
 <main class="wrap" id="main">
   <div class="me off" id="me" aria-live="polite"><b>Loading…</b></div>
+  <div class="after" id="after" hidden></div>
   <section class="cheer" id="cheer" hidden aria-label="Cheer the singers on">
     <div class="hd"><b>Cheer them on</b><small id="cheerNow"></small></div>
     <div class="cg" id="cheerBtns"></div>
@@ -98,6 +111,7 @@ dialog p{margin:0 0 12px;color:var(--dim);font-size:14px}
   </form>
 </dialog>
 <div id="toast" role="status"></div>
+<div id="on" hidden role="alertdialog" aria-label="You're on"></div>
 <script src="/k/av/avatars.js"></script>
 <script>
 "use strict";
@@ -137,7 +151,7 @@ function render() {
   const mine = q.filter(e => e.mine), box = $("#me");
   box.className = "me" + (mine.length || (V.now && V.now.mine) ? "" : " off");
   box.textContent = "";
-  if (V.now && V.now.mine) box.append(el("b", { textContent: "You're singing now!" }), el("span", { textContent: `${V.now.title}. Have fun.` }));
+  if (V.now && V.now.mine) { box.append(el("b", { textContent: "You're singing now!" }), el("span", { textContent: `${V.now.title}. Have fun.` })); youreOn(V.now); }
   else if (cheerOnly && !mine.length) {
     box.className = "me";
     box.append(el("b", { textContent: V.now ? `${V.now.who} is singing “${V.now.title}”` : "You're here to cheer" }),
@@ -150,6 +164,7 @@ function render() {
       el("span", { textContent: `${f.title} · in ${mins(f.wait_min)}.` + (mine[1] ? ` Your other song is ${ord(mine[1].pos)}, ${mins(mine[1].wait_min)}.` : "") }));
   } else box.append(el("b", { textContent: V.settings.locked ? "The queue is locked for now" : "Pick a song to sing" }),
     el("span", { textContent: V.settings.locked ? "The host will open it again soon." : `Search below and tap Queue it. ${q.length ? `${q.length} song${q.length === 1 ? "" : "s"} waiting.` : "Nobody's waiting: you'd be next."}` }));
+  drawAfter(me.last, V.now && V.now.mine);
   $("#limitNote").textContent = V.settings.locked ? "The host has locked the queue: no new songs for now."
     : `You can have ${me.limit} song${me.limit === 1 ? "" : "s"} waiting at a time.` + (me.waiting >= me.limit ? ` You have ${me.waiting}, so Queue it comes back when one is sung.` : "");
   document.querySelectorAll("#res [data-path]").forEach(b => b.disabled = !me.can_add);
@@ -162,6 +177,7 @@ function render() {
 function entry(e, pos, cls) {
   const d = el("div", { className: "e " + cls + (e.mine ? " mine" : "") });
   d.append(el("span", { className: "p", textContent: pos }));
+  d.append(e.av && window.Avatars ? Avatars.el(AVB, e.av, 30, e.who) : el("span", { style: "width:30px;flex:none" }));
   const w = el("span", { className: "w" }, el("b", { textContent: e.title }), el("span", { textContent: e.who + (e.artist ? " · " + e.artist : "") }));
   d.append(w);
   if (cls !== "now" && (e.can_move || e.can_remove)) {
@@ -223,6 +239,30 @@ async function search() {
 }
 $("#q").addEventListener("input", () => { clearTimeout(searchT); searchT = setTimeout(search, 220); });
 
+// "You're on!" when the song that starts is theirs (once per song, even if the page reloads), and how it went after
+function youreOn(now) {
+  const k = "arkKaraokeOn"; if (sessionStorage.getItem(k) === now.id) return;
+  sessionStorage.setItem(k, now.id);
+  const o = $("#on"); o.textContent = "";
+  if (window.Avatars) { const a = Avatars.el(AVB, myAv, 120, "Your character"); o.append(a); setTimeout(() => Avatars.act(a, "cheer"), 300); }
+  o.append(el("h2", { textContent: "You're on!" }), el("div", { className: "s", textContent: now.title + (now.artist ? " · " + now.artist : "") }),
+    el("div", { className: "h", textContent: "Grab the mic: your words are on the big screen." }),
+    el("button", { textContent: "Let's go", onclick: () => { o.hidden = true; } }));
+  for (let i = 0; i < 14; i++) { const sp = el("i"); const a = i / 14 * Math.PI * 2; sp.style.left = "50%"; sp.style.top = "34%";
+    sp.style.setProperty("--x", Math.cos(a) * 150 + "px"); sp.style.setProperty("--y", Math.sin(a) * 150 + "px"); sp.style.animationDelay = (i % 4) * 0.25 + "s"; o.append(sp); }
+  o.hidden = false;
+  try { if (navigator.vibrate) navigator.vibrate(220); } catch (e) {}      // one buzz (phones that allow it)
+}
+function drawAfter(r, singing) {
+  const b = $("#after");
+  b.hidden = !r || singing; if (b.hidden) return;
+  const key = JSON.stringify(r); if (b.dataset.k === key) return; b.dataset.k = key; b.textContent = "";
+  if (window.Avatars) b.append(Avatars.el(AVB, myAv, 44));
+  b.append(el("span", { className: "t" }, el("small", { textContent: `After your song${r.title ? " · " + r.title : ""}` }),
+    el("b", { textContent: [r.grade, r.points != null ? r.points.toLocaleString() + " points" : ""].filter(Boolean).join(" · ") || "You sang it!" }),
+    r.badge ? el("span", { textContent: "🏅 " + r.badge }) : ""));
+}
+
 // character and cheering
 function drawMyAv() {
   const sp = $("#myAv"); if (!window.Avatars) return;
@@ -235,7 +275,7 @@ function setMode(cheer) {
 }
 function drawCheer() {
   const c = V && V.cheer, box = $("#cheer");
-  box.hidden = !(c && c.on && c.kinds.length);
+  box.hidden = !(c && c.on && c.kinds.length) || !!(V.now && V.now.mine);      // not while it's your own song
   if (box.hidden) return;
   $("#cheerNow").textContent = V.now ? `for ${V.now.who}` : "";
   const btns = $("#cheerBtns"), key = c.kinds.join(",");

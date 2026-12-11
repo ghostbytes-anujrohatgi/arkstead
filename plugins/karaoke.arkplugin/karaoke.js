@@ -521,6 +521,7 @@ function finish(auto) {
   res.rows.sort((a, b) => (b.st.accuracy || 0) - (a.st.accuracy || 0));
   singers.forEach(newRun);
   lastRes = res; showResults(res);
+  if (typeof boardAfterSong === "function") boardAfterSong(res);
   return true;
 }
 function showResults(res) {
@@ -674,6 +675,7 @@ function moreMenu() {
     <button class="it" data-do="score">Score singers<span class="r">${S.score ? "On" : "Off"}</span></button>
     <button class="it" data-do="practice">${practice ? "Stop practising" : "Practise with a ghost"}<span class="r">${practice ? "" : "›"}</span></button>
     ${scoredAny() ? '<button class="it" data-do="finish">See how we did so far<span class="r">›</span></button>' : lastRes ? '<button class="it" data-do="last">Last results<span class="r">›</span></button>' : ""}
+    <button class="it" data-do="board">Tonight's leaderboard<span class="r">›</span></button>
     <button class="it" data-do="songs">Songs with lyrics<span class="r">›</span></button>
     <button class="it" data-do="take">Take tonight's songs with me<span class="r">›</span></button>
     <button class="it" data-do="full">Full screen<span class="r">F</span></button>
@@ -688,6 +690,7 @@ function moreMenu() {
       else if (d === "finish") finish(false);
       else if (d === "last") showResults(lastRes);
       else if (d === "songs") openPick();
+      else if (d === "board") openBoard("menu");
       else if (d === "full") fullToggle();
       else if (d === "take") setTimeout(takeMenu, 0);
     });

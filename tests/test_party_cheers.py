@@ -26,7 +26,7 @@ class Cheers(unittest.TestCase):
 
     def setUp(self):
         party._mem.update(pid="karaoke", d=None)
-        party._cheers.clear(); party._last_cheer.clear()
+        party._cheers.clear(); party._last_cheer.clear(); party._results.clear()
         try: os.remove(party._file("karaoke"))
         except FileNotFoundError: pass
         party.start("karaoke", lambda: {"id": "p1", "token": "t1"})
@@ -74,6 +74,25 @@ class Cheers(unittest.TestCase):
         with open(party._file("karaoke")) as f: self.assertNotIn("confetti", f.read())
         party.end(lambda pid: None)
         self.assertEqual(party._cheers, [])
+
+    def test_after_your_song_and_queue_characters(self):
+        log = lambda *a: "d1"
+        song = lambda p: {"path": p, "title": "Test song", "artist": "Nobody", "secs": 200}
+        party.guest("mia", "add", {"path": "Music/a.flac"}, song)
+        v = party.view(key="host", host=True)
+        self.assertEqual(v["queue"][0]["av"]["c"], "bunny")            # the guest's character shows on their song
+        self.assertEqual(party.overlay()["avs"][0]["c"], "bunny")
+        party.host("next", {}, song, log)                              # Mia's song is on
+        eid = party.view(key="host", host=True)["now"]["id"]
+        self.assertTrue(party.view(key="mia")["now"]["mine"])
+        party.host("next", {}, song, log)                              # and over: it's in done
+        self.assertEqual(party.host("result", {"id": eid, "points": 24310.4, "grade": "A", "badge": "Best score so far tonight"}, song, log), {"ok": True})
+        last = party.view(key="mia")["me"]["last"]
+        self.assertEqual((last["points"], last["grade"], last["badge"], last["title"]), (24310, "A", "Best score so far tonight", "Test song"))
+        self.assertNotIn("last", party.view(key="someone-else").get("me", {}))
+        self.assertEqual(party.host("result", {"id": "nope", "points": 1}, song, log), {"ok": False})
+        party.end(lambda pid: None)
+        self.assertEqual(party._results, {})
 
     def test_name_first(self):
         party.guest("anon", "hello", {}, NO_SONG)
