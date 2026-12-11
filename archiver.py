@@ -827,9 +827,17 @@ def cmd_apply(a):
         tmp = dst + ".partial"
         try:
             os.makedirs(os.path.dirname(dst), exist_ok=True)
+            if os.path.exists(dst) and sha256(dst) != r["sha256"]:
+                # a different file already has this name (e.g. another rip of the same song): never overwrite it,
+                # copy this one next to it as "name (2).mp3" and remember the new name in the plan
+                stem, ext = os.path.splitext(dst); k = 2
+                while os.path.exists("%s (%d)%s" % (stem, k, ext)) and sha256("%s (%d)%s" % (stem, k, ext)) != r["sha256"]: k += 1
+                dst = "%s (%d)%s" % (stem, k, ext); tmp = dst + ".partial"
+                rel_dest = os.path.relpath(dst, ARCHIVE)
+                c.execute("UPDATE plan SET dest=? WHERE id=?", (rel_dest, r["pid"]))
+                ev["dest_abs"] = dst; ev["renamed_because"] = "a different file already had that name"
+                print("    %s already holds a different file — copying this one as %s" % (r["dest"], os.path.basename(dst)))
             if os.path.exists(dst):
-                if sha256(dst) != r["sha256"]:
-                    raise RuntimeError("destination exists with different content")
                 event = "verified-existing"           # identical copy already there (e.g. interrupted run)
             else:
                 h = hashlib.sha256()
@@ -847,7 +855,7 @@ def cmd_apply(a):
             now = dt.datetime.now().isoformat()
             c.execute("UPDATE plan SET status='done', done_at=?, error=NULL, attempts=?, src_abs=?, dest_abs=?, "
                       "dest_volume_uuid=? WHERE id=?", (now, attempt, srcp, dst, dvi.get("volume_uuid"), r["pid"]))
-            c.execute("INSERT OR IGNORE INTO archive(sha256, dest, file_id, added) VALUES(?,?,?,?)", (r["sha256"], r["dest"], r["id"], now))
+            c.execute("INSERT OR IGNORE INTO archive(sha256, dest, file_id, added) VALUES(?,?,?,?)", (r["sha256"], os.path.relpath(dst, ARCHIVE), r["id"], now))
             audit(c, event, **ev)
         except Exception as e:
             errs += 1
