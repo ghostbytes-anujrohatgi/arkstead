@@ -11696,7 +11696,7 @@ function rvBtn(it) {
     : `<span style="display:inline-flex;gap:6px">${(state.overview?.sources || []).some(s => s.name === it.id && planCounts(s).pending) ? `<button data-planfor="${esc(it.id)}">Review plan</button>` : ""}<button class="primary" data-rvopen="${esc(it.id)}">Open</button><button class="small" data-log="${esc(it.id)}">Log</button></span>`;
 }
 // Needs you: one card per disc or source, its to-dos as numbered steps, one main button on the step to do next
-const RV_ORDER = { "lib-songs": 2, "lib-file": 2.5, "disc-songs": 1.5, plan: 1, "plan-copy": 1, "disc-name": 2, "disc-check": 2, "disc-titles": 3, "disc-fix": 4, "lost-check": 5, "lost-accept": 5, "lost-unchecked": 6 };
+const RV_ORDER = { "lib-dups": 2.6, "lib-songs": 2, "lib-file": 2.5, "disc-songs": 1.5, plan: 1, "plan-copy": 1, "disc-name": 2, "disc-check": 2, "disc-titles": 3, "disc-fix": 4, "lost-check": 5, "lost-accept": 5, "lost-unchecked": 6 };
 function rvStep(it, next) {
   const P = next ? "primary" : "";
   const k = it.kind, id = esc(it.id);
@@ -11971,6 +11971,31 @@ function rvFilesHtml(box) {
     <td class="small">${r.action === "skip" ? `<span class="muted">skipped · ${esc(r.reason || "")}</span>` : `<b>copy</b>${r.dest ? ` <span class="muted">→ ${esc(hide && r.nsfw ? "" : r.dest)}</span>` : ""}`}</td></tr>`).join("")}</tbody></table>
     ${list.length > lim ? `<button class="small" data-rvmore="1">Show ${num(Math.min(500, list.length - lim))} more of ${num(list.length - lim)}</button>` : !list.length ? `<p class="small muted">No files match.</p>` : ""}`;
 }
+async function rvDups(more) {
+  const body = $("#rvBody"); if (!body || body.dataset.for !== "dups") return;
+  let r; try { r = await get("/api/dups"); } catch (e) { body.innerHTML = `<p class="small" style="color:var(--bad)">${esc(e.message)}</p>`; return; }
+  const lim = more || 25, gs = r.groups || [];
+  const len = p => p.seconds ? `${Math.floor(p.seconds / 60)}:${String(Math.round(p.seconds % 60)).padStart(2, "0")}` : "";
+  body.innerHTML = `<p class="small muted" style="margin:0 0 8px">Checked ${num(r.checked || 0)} songs that share a title with another, by listening to them${r.scanned ? ` (${esc(r.scanned.replace("T", " ").slice(0, 16))})` : ""}. Keeping one sends the others to Arkstead's Trash for 30 days; likes and tags move to the one you keep. <button class="small" data-dupscan="1">Check again</button></p>`
+    + gs.slice(0, lim).map(g => `<div class="rvcl" style="border-top:1.5px solid var(--line);padding:8px 0">
+      <div class="small"><b>${esc((g.files[0].title || g.files[0].path.split("/").pop()).replace(/\.[^.]+$/, ""))}</b> <span class="muted">· ${num(g.files.length)} copies · the sound matches (${Math.round(g.similarity * 100)}%)</span></div>
+      <table class="small" style="border-collapse:collapse;margin:4px 0;width:100%">${g.files.map(f => `<tr style="border-top:1px solid var(--line)">
+        <td style="padding:4px 8px 4px 0"><span class="mono">${esc(f.path.split("/").slice(-3).join("/"))}</span><br><span class="muted">${esc(clashQ(f))}${f.seconds ? " · " + len(f) : ""} · ${fmt(f.size || 0)}</span></td>
+        <td style="text-align:right;white-space:nowrap"><button class="small ${f.path === g.suggest ? "primary" : ""}" data-dupkeep="${esc(g.id)}|${esc(f.path)}">Keep this one${f.path === g.suggest ? " (suggested)" : ""}</button></td></tr>`).join("")}</table>
+      <button class="small" data-dupkeep="${esc(g.id)}|all" title="Keep every copy, and don't ask about these again">Keep all ${num(g.files.length)}</button></div>`).join("")
+    + (gs.length > lim ? `<button class="small" data-dupmore="${lim + 25}">Show ${num(Math.min(25, gs.length - lim))} more</button>` : "");
+}
+document.addEventListener("click", async e => {
+  const m = e.target.closest("[data-dupmore]"); if (m) return rvDups(+m.dataset.dupmore);
+  if (e.target.closest("[data-dupscan]")) { try { await tkStart("dup-scan", "Duplicate songs", "Check the archive for duplicate songs", { action: "scan", wait: true }, false); } catch (er) {} return; }
+  const b = e.target.closest("[data-dupkeep]"); if (!b) return;
+  const [id, keep] = b.dataset.dupkeep.split("|"), name = keep === "all" ? "" : keep.split("/").pop();
+  if (!await ask(keep === "all" ? "Keep all the copies of this song?\n\nNothing moves, and Arkstead won't ask about these copies again. You can undo this in Decisions."
+    : `Keep ${name}?\n\nThe other copies go to Arkstead's Trash for 30 days, and their likes and tags move to this one. You can undo this in Decisions.`)) return;
+  b.disabled = true;
+  try { const r = await post("/api/dups", { action: "resolve", id, keep }); toast(r.msg + ". Undo any time in Decisions."); rvDups(); loadReviewBadge && loadReviewBadge(true); }
+  catch (er) { b.disabled = false; toast(er.message); }
+});
 function clashQ(p) { if (!p) return "—"; return [p.lossless ? (p.codec || "").toUpperCase() + " (lossless)" : (p.codec || "").toUpperCase(), p.kbps ? p.kbps + " kbps" : "", p.sample_rate ? (p.sample_rate / 1000) + " kHz" : "", p.bits ? p.bits + "-bit" : ""].filter(Boolean).join(" · "); }
 async function rvClash(id, el) {
   if (!el) return;
@@ -12051,7 +12076,7 @@ let rvSel = null, rvKind = "all", rvSubj = [], rvClearedList = [];
 try { rvSel = sessionStorage.getItem("rvSel"); rvKind = sessionStorage.getItem("rvKind") || "all"; } catch (e) {}
 const RV_KN = [["all", "All"], ["songs", "Songs to identify"], ["wrong", "Songs marked wrong"], ["file", "Ready to file"], ["name", "Name a disc"], ["data", "Data discs"], ["copy", "Copies to approve"], ["fix", "Partly read · couldn't be read"], ["lost", "Lost discs"], ["plugin", "Plugins"]];
 const RV_GRP = [["archive", "Archive check"], ["discs", "Discs"], ["library", "Songs from data discs"], ["songs", "Songs marked wrong"], ["plan", "Copies"], ["lost", "Lost & damaged"], ["people", "Signing in"], ["plugins", "Plugins"], ["other", "Other"], ["reinsert", "Waiting for the disc to go back in"]];
-const RV_VERB = { "disc-songs": "Identify", "lib-songs": "Identify", "lib-file": "File", "disc-name": "Name", "disc-check": "Check", "disc-titles": "Titles", "disc-fix": "Fix", plan: "Approve", "plan-copy": "Copy", "lost-check": "Check", "lost-accept": "Accept", "lost-unchecked": "Look up", "archive-damaged": "Look", "archive-missing": "Look", "plugin-perms": "Approve", "owner-pass": "Set", "home-https-renew": "Renew", "home-https-moved": "Check" };
+const RV_VERB = { "lib-dups": "Choose", "disc-songs": "Identify", "lib-songs": "Identify", "lib-file": "File", "disc-name": "Name", "disc-check": "Check", "disc-titles": "Titles", "disc-fix": "Fix", plan: "Approve", "plan-copy": "Copy", "lost-check": "Check", "lost-accept": "Accept", "lost-unchecked": "Look up", "archive-damaged": "Look", "archive-missing": "Look", "plugin-perms": "Approve", "owner-pass": "Set", "home-https-renew": "Renew", "home-https-moved": "Check" };
 const RV_KNAME = { "audio-cd": "Audio CD", "data-cd": "Data CD", "data-dvd": "Data DVD", "video-dvd": "Video DVD", "video-bluray": "Blu-ray" };
 const rvDisc = id => (state.discs || window._discs || []).find(x => x.id === id);
 const rvSet = (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} };
@@ -12125,6 +12150,7 @@ async function rvRenderDetail() {
   const head = `<div class="rvdh"><div style="min-width:0"><h3 class="rvdt"><span class="${isDisc ? "mono" : ""}">${esc(sj.group === "library" ? id.split("/").pop() : sj.group === "archive" ? sj.its[0].title : id)}</span>${chip}</h3><div class="small muted">${esc(what)}</div></div><span style="flex:1"></span>
     ${isDisc ? `<a class="btnlink small" href="#/history/${esc(id)}" data-dhgo="${esc(id)}">Disc history</a><button class="small" data-log="${esc(id)}">Log</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Hide these notices. Nothing is copied or deleted; bring them back any time in Decisions.">Hide notice</button>` : ""}</div>`;
   if (sj.its.some(x => x.kind === "disc-songs") || unidAudio) { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvDiscSongs(sj); }
+  if (sj.its.some(x => x.kind === "lib-dups")) { box.innerHTML = head + `<div id="rvBody" data-for="dups"><p class="muted small">Loading…</p></div>`; return rvDups(); }
   if (sj.group === "library" && sj.its.some(x => x.kind === "lib-songs")) { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvLibSongs(sj); }
   if (isDisc && d && !audio) {
     const src = (state.overview?.sources || []).find(s => s.name === id), pc = src ? planCounts(src) : {}, pend = pc.pending || 0;
@@ -13379,6 +13405,7 @@ function tkFinished(t) {
     if (curPage === "plugins") loadPlugins(); PLUG_FRAMES.forEach((f, w) => { try { w.postMessage({ ark: 1, event: "helpers", data: { done: t.state === "done", error: t.error || "" } }, "*"); } catch (e) {} }); return; }
   if (t.state === "failed") toast(`${t.what} ${name} didn't work: ${t.error}`);
   else if (t.kind === "file-disc" && r.virtual) toastUndo(`${name}: ${num(r.moved || 0)} song${r.moved === 1 ? "" : "s"} filed into their albums${r.floating ? `, ${num(r.floating)} in Unknown album` : ""}${(r.failed || []).length ? `, ${num(r.failed.length)} couldn't be filed` : ""}. Kept as a virtual CD. Audio checked unchanged`, r.decisions || []);
+  else if (t.kind === "dup-scan") { toast(`Duplicate check done: ${r.msg || "finished"}`); if (curPage === "review") { loadReview(); } }
   else if (t.kind === "file-disc") toast(r.disc ? `${name} filed to ${r.disc.dest}. Audio checked unchanged` : `${name} filed`);
   else if (t.kind === "finish-disc") toast(`${name}: what was read is listed${r.waiting ? ` · ${num(r.waiting)} file${r.waiting === 1 ? "" : "s"} ready to copy, in Needs you` : r.copied ? ` · ${num(r.copied)} already in the archive` : ""}`);
   else if (t.kind === "save-names") toast(`Names saved into ${num(r.applied || 0)} song${r.applied === 1 ? "" : "s"} in ${name}${(r.failed || []).length ? `; ${num(r.failed.length)} couldn't be changed: ${r.failed[0].error}` : ""}`);
