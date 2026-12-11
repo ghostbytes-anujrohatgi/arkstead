@@ -132,3 +132,8 @@ def register(api):
 `print()` goes to `_system/logs/plugins.log`.
 
 Karaoke (`plugins/karaoke.arkplugin/`) is a small, complete example: a page only, no part on the Mac.
+
+Pictures a page's script puts in at run time (`img.src = "art/x.svg"`) can't be fetched: the frame reaches nothing.
+Only pictures named in the page's own HTML are built in. List them in a `<template>` so they're built in without
+showing, then read the built-in `src` from there (Karaoke does this for its characters: `<template id="avArt">` in
+`page.html`, read by `av/avatars.js`).

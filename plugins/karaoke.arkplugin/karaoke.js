@@ -27,7 +27,7 @@ function setTime(t, p) { t0 = +t || 0; at = performance.now(); if (p != null) pl
 // ---------------------------------------------------------------- settings
 let saveT = 0;
 function saveSettings() {
-  S.singers = singers.map(g => ({ name: g.name, color: g.color, device: g.device, deviceName: g.deviceName, kind: g.kind, channel: g.channel, delay: g.delay }));
+  S.singers = singers.map(g => ({ name: g.name, color: g.color, avatar: g.avatar, device: g.device, deviceName: g.deviceName, kind: g.kind, channel: g.channel, delay: g.delay }));
   clearTimeout(saveT); saveT = setTimeout(() => ark.post("settings", { focus: S.focus, size: S.size, score: S.score, tolerance: S.tolerance, singers: S.singers }).catch(() => {}), 600);
 }
 function applySize() { document.documentElement.style.setProperty("--size", S.size); requestAnimationFrame(() => place(curS, true)); }
@@ -226,11 +226,12 @@ const refAt = t => { const i = noteAt(t); return i >= 0 ? tune.notes[i].m : tune
 
 // ---------------------------------------------------------------- singers
 function newRun(g) {         // where scoring starts is set by the first sound heard (the song may be anywhere by then)
-  g.run = { st: [], sm: [], grid: new Map(), marks: [], ni: 0, pts: 0, streak: 0, best: 0, lastT: null };
+  g.run = { st: [], sm: [], grid: new Map(), marks: [], ni: 0, pts: 0, streak: 0, best: 0, lastT: null, lk: -1, stars: new Map() };
 }
 const firstNoteAfter = t => { let ni = 0; while (tune && ni < tune.notes.length && tune.notes[ni].b + 0.25 < t) ni++; return ni; };
 function makeSinger(o) {
-  const g = Object.assign({ name: "", color: COLORS[0], device: "", deviceName: "", channel: -1, delay: null }, o);
+  const g = Object.assign({ name: "", color: COLORS[0], device: "", deviceName: "", channel: -1, delay: null, avatar: null }, o);
+  g.avatar = Avatars.clean(g.avatar, nextChar());
   g.mic = null; g.state = "off"; g.err = ""; g.level = 0; g.spec = null; g.lastM = null; g.lastAt = 0;
   newRun(g); return g;
 }
@@ -247,6 +248,9 @@ async function openMic(g) {
   } catch (e) { g.state = "error"; g.err = e.message || String(e); }
   renderSingers(); saveSettings();
 }
+// a character nobody is using yet (each new singer gets the next one; they can change it from their card)
+function nextChar() { const used = new Set(singers.map(g => g.avatar && g.avatar.c)); const c = Avatars.CHARS.find(x => !used.has(x.id)); return (c || Avatars.CHARS[singers.length % Avatars.CHARS.length]).id; }
+const avOf = (g, px) => Avatars.el("av/", g.avatar, px, `${g.name}'s character`);
 function addSinger(mic) {
   const used = singers.map(g => g.color), color = COLORS.find(c => !used.includes(c)) || COLORS[singers.length % COLORS.length];
   const g = makeSinger({ name: "Singer " + (singers.length + 1), color, device: mic.id, deviceName: mic.name, kind: mic.kind });
@@ -282,10 +286,12 @@ function renderSingers() {
     const b = document.createElement("button"); b.className = "sg" + (g.state === "on" ? "" : " off"); b.style.setProperty("--c", g.color); b.dataset.k = k;
     b.setAttribute("aria-label", `${g.name}: microphone, delay and colour`);
     const micTx = g.state === "on" && g.held ? "Tap here to start listening" : g.state === "on" ? `${g.deviceName}${g.channel === 0 && g.mic && g.mic.channels === 2 ? " · left" : g.channel === 1 && g.mic && g.mic.channels === 2 ? " · right" : ""}${g.delay ? ` · ${g.delay} ms` : ""}` : g.state === "opening" ? "Opening the mic…" : g.err ? g.err : "Tap to pick a mic";
-    b.innerHTML = `<div class="hd"><i class="dot"></i><span class="nm">${esc(g.name)}</span><span class="mic">${esc(micTx)}</span><span class="pts">0</span></div>
+    b.innerHTML = `<div class="hd"><span class="avs"></span><i class="dot"></i><span class="nm">${esc(g.name)}</span><span class="mic">${esc(micTx)}</span><span class="pts">0</span></div>
       <canvas></canvas><div class="st"><span>Pitch <b>–</b></span><span>Timing <b>–</b></span><span class="sk"></span></div>`;
+    const av = avOf(g, 34); b.querySelector(".avs").replaceWith(av);
+    b.querySelector(".st").insertAdjacentHTML("beforeend", `<span class="stars" title="Line stars">★ <b>0</b></span>`);
     box.append(b);
-    cardRefs.set(g, { pts: b.querySelector(".pts"), cv: b.querySelector("canvas"), st: b.querySelectorAll(".st b"), sk: b.querySelector(".sk") });
+    cardRefs.set(g, { pts: b.querySelector(".pts"), cv: b.querySelector("canvas"), st: b.querySelectorAll(".st b"), sk: b.querySelector(".sk"), av, stars: b.querySelector(".stars b") });
   });
 }
 $("#singers").addEventListener("click", e => {
@@ -321,6 +327,7 @@ function rewind(g, t) {          // the song went back (a jump, or looping a lin
   const gi = Math.round(t / STEP); [...r.grid.keys()].forEach(x => { if (x >= gi) r.grid.delete(x); });
   const ni = firstNoteAfter(t);
   r.ni = ni; r.marks.length = Math.min(r.marks.length, ni);
+  r.lk = lineAtSong(t) - 1; [...r.stars.keys()].forEach(k => { if (k > r.lk) r.stars.delete(k); });
   r.pts = 0; r.streak = 0; r.best = 0;
   r.marks.forEach(mk => { if (!mk) return; r.streak = mk.hit ? r.streak + 1 : 0; r.best = Math.max(r.best, r.streak); r.pts += mk.pts; });
 }
@@ -347,8 +354,33 @@ function scoreNote(g, i) {
 }
 function scoreFrame() {
   if (!tune || !S.score) return;
-  singers.forEach(g => { const r = g.run; if (r.lastT == null) return; while (r.ni < tune.notes.length && tune.notes[r.ni].b + 0.25 < r.lastT) scoreNote(g, r.ni++); });
+  singers.forEach(g => { const r = g.run; if (r.lastT == null) return; while (r.ni < tune.notes.length && tune.notes[r.ni].b + 0.25 < r.lastT) scoreNote(g, r.ni++); judgeLines(g); });
 }
+// ---------------------------------------------------------------- line stars: each sung line earns 0–3 stars as it ends
+const lyrOff = () => LEAD + (((lyr && lyr.offset) || 0) + nudge) / 1000;          // lyric time = song time + this
+function lineSpan(k) {                       // a lyric line, in the song's own time
+  const a = L[k].t - lyrOff(), nx = L[k + 1] ? L[k + 1].t - lyrOff() : a + 8;
+  return [a, Math.min(nx, a + 12)];
+}
+function lineAtSong(t) { let i = -1; for (let k = 0; k < L.length; k++) { if (L[k].t - lyrOff() <= t) i = k; else break; } return i; }
+const starsFor = f => f >= 0.85 ? 3 : f >= 0.6 ? 2 : f >= 0.3 ? 1 : 0;
+function judgeLines(g) {
+  const r = g.run; if (!L.length || !tune) return;
+  if (r.lk < 0 && r.stars.size === 0) r.lk = lineAtSong(r.st.length ? r.st[0] : r.lastT) - 1;   // started mid-song: earlier lines don't count
+  while (r.lk + 1 < L.length) {
+    const k = r.lk + 1, [a, b] = lineSpan(k);
+    if (b + 0.3 > r.lastT) break;
+    r.lk = k;
+    if (!L[k].text) continue;
+    let n = 0, hit = 0;
+    tune.notes.forEach((nt, i) => { if (nt.a >= a - 0.05 && nt.a < b) { const mk = r.marks[i]; if (mk) { n++; if (mk.hit) hit++; } } });
+    if (n < 2) continue;                     // a line with hardly any notes to sing isn't judged
+    const st = starsFor(hit / n);
+    r.stars.set(k, st);
+    if (typeof fxStars === "function" && !r.replaying) fxStars(g, st, k);
+  }
+}
+const starTotal = r => { let t = 0; r.stars.forEach(v => t += v); return t; };
 function stats(marks) {
   let scored = 0, hits = 0, h = 0, v = 0, ons = [], last = null;
   marks.forEach(mk => { if (!mk) return; scored++; if (mk.hit) hits++; h += mk.h; v += mk.v; if (mk.on != null) ons.push(mk.on); last = mk; });
@@ -460,6 +492,7 @@ function drawCards() {
     ref.st[0].textContent = pct(s.pitch); ref.st[1].textContent = ms(s.timing);
     ref.sk.className = "sk" + (s.last && !s.last.hit ? " miss" : g.run.streak >= 5 ? " hot" : "");
     ref.sk.textContent = !s.last ? "" : s.last.hit ? `Streak ×${g.run.streak}` : "Missed";
+    if (ref.stars) ref.stars.textContent = starTotal(g.run);
   });
 }
 
@@ -475,11 +508,12 @@ function finish(auto) {
     for (let k = g0; k <= g1; k++) trace.push(r.grid.has(k) ? r.grid.get(k) : null);
     const marks = []; r.marks.forEach((mk, i) => { if (mk) marks.push([i, mk.hit ? 1 : 0, mk.h, mk.n, mk.on == null ? null : Math.round(mk.on * 1000) / 1000]); });
     const prev = runsList.filter(x => x.singer === g.name && x.accuracy != null);
-    const row = { name: g.name, color: g.color, st, pts: r.pts, best: r.best, t0: g0 * STEP, trace, marks, id: null,
+    const stars = starTotal(r), lines = r.stars.size;
+    const row = { name: g.name, color: g.color, avatar: g.avatar, stars, lines, st, pts: r.pts, best: r.best, t0: g0 * STEP, trace, marks, id: null,
                   bestYet: !prev.length || st.accuracy > Math.max(...prev.map(x => x.accuracy)) };
     res.rows.push(row);
     ark.post("run", { path: s.path, title: s.title, artist: s.artist, singer: g.name, color: g.color, mic: g.deviceName, accuracy: st.accuracy, pitch: st.pitch,
-                      timing: st.timing, hit: st.hits, notes: st.scored, streak: r.best, score: r.pts, delay: g.delay, step: STEP, t0: row.t0, trace, marks,
+                      timing: st.timing, hit: st.hits, notes: st.scored, streak: r.best, score: r.pts, stars, lines, avatar: g.avatar, delay: g.delay, step: STEP, t0: row.t0, trace, marks,
                       practice, ghost: ghost ? ghost.id : "" })
       .then(sm => { row.id = sm.id; runsList.unshift(sm); const b = document.querySelector(`#res [data-prac="${res.rows.indexOf(row)}"]`); if (b) b.disabled = false; if (practice) renderSingers(); })
       .catch(e => ark.toast("Couldn't keep this run: " + e.message));
@@ -496,15 +530,16 @@ function showResults(res) {
       <span class="sub">${esc([res.song.artist, `${res.rows.length} singer${res.rows.length === 1 ? "" : "s"}`, `${n} notes to sing`].filter(Boolean).join(" · "))}${res.practice ? " · practice" : ""}</span></div>
       <button data-act="again">Sing it again</button><button data-act="next">Next song</button><button data-act="close">Close</button></div>` +
     res.rows.map((r, i) => `<div class="rc" style="--c:${r.color}">
-      <div class="hd"><i class="dot"></i><b>${esc(r.name)}</b><span class="pl">${res.rows.length > 1 ? placeName(i) : ""}${r.bestYet ? (res.rows.length > 1 ? " · " : "") + "best yet on this song" : ""}</span>
+      <div class="hd"><span class="avs" data-av="${i}"></span><i class="dot"></i><b>${esc(r.name)}</b><span class="pl">${res.rows.length > 1 ? placeName(i) : ""}${r.bestYet ? (res.rows.length > 1 ? " · " : "") + "best yet on this song" : ""}</span>
         <canvas class="mini" data-mini="${i}" role="img" aria-label="${esc(r.name)}'s pitch, small"></canvas><span class="acc">${pct(r.st.accuracy)}</span></div>
       <canvas class="full" data-full="${i}" role="img" aria-label="${esc(r.name)}'s pitch over the song against the notes to sing"${i ? " hidden" : ""}></canvas>
       <div class="st"><span>Pitch <b>${pct(r.st.pitch)}</b> in tune</span><span>Timing <b>${r.st.timing == null ? "–" : Math.abs(Math.round(r.st.timing * 1000)) + " ms " + (r.st.timing >= 0 ? "late" : "early")}</b>${r.st.timing == null ? "" : " on average"}</span>
-        <span>Notes hit <b>${r.st.hits} / ${r.st.scored}</b></span><span>Longest streak <b>×${r.best}</b></span><span>Score <b>${r.pts.toLocaleString()}</b></span></div>
+        <span>Notes hit <b>${r.st.hits} / ${r.st.scored}</b></span><span>Longest streak <b>×${r.best}</b></span>${r.lines ? `<span>Line stars <b>★ ${r.stars} / ${r.lines * 3}</b></span>` : ""}<span>Score <b>${r.pts.toLocaleString()}</b></span></div>
       ${res.ghost && res.ghost.accuracy != null && r.st.accuracy != null ? (d => `<div class="st"><span>Against the ghost (${esc(res.ghost.singer || "a run")}, ${esc(String(res.ghost.when || "").slice(0, 10))}): <b>${pct(res.ghost.accuracy)}</b> then, <b>${pct(r.st.accuracy)}</b> now, <b style="color:${d >= 0 ? "var(--good)" : "var(--bad)"}">${d >= 0 ? d + " better" : -d + " behind"}</b></span></div>`)(Math.round((r.st.accuracy - res.ghost.accuracy) * 100)) : ""}
       <div class="acts">${i ? `<button data-graph="${i}">Full graph</button>` : ""}<button data-prac="${i}"${r.id ? "" : " disabled"}>Practise against this run</button></div></div>`).join("") +
     `<div class="legend"><span><i style="background:rgba(255,255,255,.3)"></i>notes to sing</span><span><i style="background:var(--good);height:4px"></i>hit</span><span><i style="background:var(--bad)"></i>missed</span>${res.ghost ? '<span><i style="background:none;border-top:2px dashed rgba(255,255,255,.7);height:0"></i>ghost</span>' : ""}
       <span style="flex:1"></span><span>Every run is kept in Karaoke's own folder (Runs), to practise against later.</span></div>`;
+  box.querySelectorAll("[data-av]").forEach(sp => { const r = res.rows[+sp.dataset.av]; if (r && r.avatar) sp.replaceWith(Avatars.el("av/", r.avatar, 44, r.name)); else sp.remove(); });
   box.hidden = false;
   requestAnimationFrame(() => res.rows.forEach((r, i) => { drawFull(box.querySelector(`[data-full="${i}"]`), res, r); drawMini(box.querySelector(`[data-mini="${i}"]`), res, r); }));
   if (typeof fxResults === "function") fxResults(res);
@@ -707,7 +742,9 @@ async function singerMenu(g, anchor) {
     ${!chs && g.state === "on" && where && where.ios && g.kind === "usb" ? `<div class="note">This phone gives Karaoke one channel from ${esc(g.deviceName)}, so it's one singer.</div>` : ""}
     <div class="lab">Delay: how late the mic hears you</div><div class="row3"><button data-dl="-20">−20</button><span>${g.delay || 0} ms</span><button data-dl="20">+20</button></div>
     <div class="lab">Colour</div><div class="sw">${COLORS.map(c => `<button data-col="${c}" style="--c:${c}" class="${g.color === c ? "on" : ""}" aria-label="Colour ${c}"></button>`).join("")}</div>
+    <div class="lab">Character</div><div class="avpick" id="avPick"></div>
     <button class="it warn" data-do="off">Take ${esc(g.name)} off</button>`, p => {
+      avPicker(p.querySelector("#avPick"), g.avatar, av => { g.avatar = av; renderSingers(); saveSettings(); });
       const nm = p.querySelector("#sgName");
       nm.onchange = () => { g.name = nm.value.trim().slice(0, 40) || g.name; renderSingers(); saveSettings(); };
       p.onclick = e => {

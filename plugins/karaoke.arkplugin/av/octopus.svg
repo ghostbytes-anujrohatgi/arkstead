@@ -1,0 +1,123 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><style>@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3%)}}
+@keyframes hop{0%,100%{transform:translateY(0) scaleY(1)}10%{transform:translateY(0) scale(1.06,.9)}45%{transform:translateY(-9%) scale(.97,1.04)}80%{transform:translateY(0)}}
+@keyframes wave{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(16deg)}}
+@keyframes wag{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(14deg)}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes shake{0%,100%{transform:rotate(-12deg)}25%{transform:rotate(12deg)}50%{transform:rotate(-8deg)}75%{transform:rotate(10deg)}}
+@keyframes wiggle{0%,100%{transform:skewX(-4deg)}50%{transform:skewX(4deg)}}
+@keyframes tilt{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes flop{0%,100%{transform:rotate(0)}50%{transform:rotate(-12deg)}}
+@keyframes twinkle{0%,100%{opacity:.3}50%{opacity:1}}
+@keyframes glowp{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+g{transform-box:fill-box}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}#left-tentacle-with-tambourine,#left-tambourine{transform-origin:100% 100%;animation:shake .45s ease-in-out infinite}#right-tentacle-with-tambourine,#right-tambourine{transform-origin:0% 100%;animation:shake .45s ease-in-out .2s infinite}#lower-tentacles{transform-origin:50% 0%;animation:wiggle 1s ease-in-out infinite}#head,#face{animation:bob 2s ease-in-out infinite}</style>
+  <defs>
+    <linearGradient id="purple" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#d77aee" />
+      <stop offset="0.55" stop-color="#bd5de3" />
+      <stop offset="1" stop-color="#a33cc6" />
+    </linearGradient>
+    <linearGradient id="limb-purple" x1="0" y1="0" x2="0.5" y2="1">
+      <stop stop-color="#c86bea" />
+      <stop offset="1" stop-color="#a03ac2" />
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#ff8197" />
+      <stop offset="0.5" stop-color="#f05876" />
+      <stop offset="1" stop-color="#cc334e" />
+    </linearGradient>
+    <linearGradient id="drum" x1="0" y1="0" x2="0.6" y2="1">
+      <stop stop-color="#fff0d6" />
+      <stop offset="1" stop-color="#efca96" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0.5" y2="1">
+      <stop stop-color="#ffed65" />
+      <stop offset="1" stop-color="#f5bd0c" />
+    </linearGradient>
+  </defs>
+
+  <g id="left-tentacle-with-tambourine" stroke="#300632" stroke-linecap="round" stroke-linejoin="round">
+    <g id="left-tambourine" transform="rotate(23 148 300)">
+      <g fill="url(#gold)" stroke-width="11">
+        <ellipse cx="148" cy="177" rx="40" ry="32" />
+        <ellipse cx="67" cy="213" rx="33" ry="37" />
+        <ellipse cx="52" cy="336" rx="28" ry="38" />
+        <ellipse cx="139" cy="425" rx="39" ry="29" />
+      </g>
+      <g fill="#fff6b4" stroke="none">
+        <ellipse cx="143" cy="161" rx="17" ry="6" />
+        <ellipse cx="61" cy="199" rx="9" ry="16" />
+        <ellipse cx="44" cy="326" rx="6" ry="15" />
+        <ellipse cx="131" cy="414" rx="17" ry="6" />
+      </g>
+      <ellipse cx="148" cy="300" rx="101" ry="123" fill="url(#rim)" stroke-width="12" />
+      <path d="M65 277C66 216 106 184 148 185" fill="none" stroke="#ff9eb0" stroke-width="7" />
+      <ellipse cx="148" cy="300" rx="81" ry="103" fill="url(#drum)" stroke-width="7" />
+      <path d="M148 200C195 199 221 235 226 277C200 324 142 353 79 351C58 299 67 248 97 220C112 207 130 200 148 200Z" fill="#ffeaca" stroke="none" />
+    </g>
+    <path d="M352 535C283 539 214 503 193 442C225 427 222 385 192 367C164 349 132 363 121 390C113 410 124 425 127 431C94 495 130 581 206 619C246 640 291 648 331 628L390 587Z" fill="url(#limb-purple)" stroke-width="14" />
+    <path d="M143 422C135 477 174 534 226 563C265 586 306 594 337 575C264 562 192 511 179 443C171 433 156 426 143 422Z" fill="#bf60e2" stroke="none" />
+    <path d="M181 439C191 487 223 514 269 529C216 524 176 490 172 450Z" fill="#e497fa" stroke="none" />
+    <path d="M145 422C124 417 123 387 146 374C167 363 191 375 197 393" fill="none" stroke="#de8df5" stroke-width="8" />
+  </g>
+
+  <g id="right-tentacle-with-tambourine" stroke="#300632" stroke-linecap="round" stroke-linejoin="round">
+    <g id="right-tambourine" transform="rotate(-23 876 300)">
+      <g fill="url(#gold)" stroke-width="11">
+        <ellipse cx="876" cy="177" rx="40" ry="32" />
+        <ellipse cx="957" cy="213" rx="33" ry="37" />
+        <ellipse cx="972" cy="336" rx="28" ry="38" />
+        <ellipse cx="885" cy="425" rx="39" ry="29" />
+      </g>
+      <g fill="#fff6b4" stroke="none">
+        <ellipse cx="869" cy="161" rx="17" ry="6" />
+        <ellipse cx="955" cy="198" rx="14" ry="7" />
+        <ellipse cx="980" cy="324" rx="6" ry="13" />
+        <ellipse cx="895" cy="413" rx="17" ry="6" />
+      </g>
+      <ellipse cx="876" cy="300" rx="101" ry="123" fill="url(#rim)" stroke-width="12" />
+      <path d="M792 279C793 225 827 188 872 185" fill="none" stroke="#ff9eb0" stroke-width="7" />
+      <ellipse cx="876" cy="300" rx="81" ry="103" fill="url(#drum)" stroke-width="7" />
+      <path d="M875 200C830 200 804 233 798 277C825 324 883 353 946 351C968 296 954 245 925 219C910 206 893 200 875 200Z" fill="#ffeaca" stroke="none" />
+    </g>
+    <path d="M672 535C741 539 810 503 831 442C799 427 802 385 832 367C860 349 892 363 903 390C911 410 900 425 897 431C930 495 894 581 818 619C778 640 733 648 693 628L634 587Z" fill="url(#limb-purple)" stroke-width="14" />
+    <path d="M881 422C889 477 850 534 798 563C759 586 718 594 687 575C760 562 832 511 845 443C853 433 868 426 881 422Z" fill="#bf60e2" stroke="none" />
+    <path d="M843 439C833 487 801 514 755 529C808 524 848 490 852 450Z" fill="#e497fa" stroke="none" />
+    <path d="M826 411C817 395 832 372 850 372C861 372 873 378 878 387" fill="none" stroke="#de8df5" stroke-width="8" />
+  </g>
+
+  <g id="lower-tentacles" stroke="#300632" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M353 580C312 621 300 685 248 718C216 739 181 733 175 713C171 702 183 694 191 700C207 720 226 709 226 686C225 658 196 640 170 642C119 643 77 692 80 745C81 813 141 856 212 854C281 858 338 826 367 774L425 636Z" fill="url(#limb-purple)" />
+    <path d="M671 588C711 632 719 693 771 733C800 756 836 747 834 724C832 712 819 707 812 715C801 731 776 719 774 700C769 672 797 651 827 652C882 650 924 701 920 757C917 830 850 878 777 877C705 879 646 847 612 791L563 635Z" fill="url(#limb-purple)" />
+    <path d="M407 607C375 650 377 726 352 784C333 828 305 853 282 839C309 843 321 823 308 806C294 786 267 789 247 800C205 822 198 864 222 903C247 944 304 952 350 937C414 916 439 873 455 814L504 626Z" fill="url(#limb-purple)" />
+    <path d="M499 614C453 652 426 726 426 795C423 859 452 920 505 945C561 972 633 958 665 918C696 880 690 837 664 811C644 790 609 791 589 810C570 827 571 854 594 859C572 861 555 840 554 811C548 750 591 683 569 618Z" fill="url(#limb-purple)" />
+    <g stroke="none">
+      <path d="M334 634C308 689 281 734 230 749C198 759 164 743 167 718C141 757 193 781 243 765C295 749 324 697 346 647Z" fill="#dc8cf5" />
+      <path d="M91 733C91 781 132 808 181 806C259 807 319 749 347 694C331 769 286 824 220 838C148 853 91 809 91 757Z" fill="#ba58db" />
+      <path d="M659 630C689 700 722 752 778 765C815 775 846 748 830 728C830 750 802 753 774 733C725 699 707 651 686 625Z" fill="#dc8cf5" />
+      <path d="M901 715C919 772 856 829 790 829C704 828 628 771 607 706C621 786 686 858 772 863C852 867 917 807 907 749Z" fill="#bc59dc" />
+      <path d="M398 650C377 713 382 784 342 827C324 848 295 855 279 837C294 844 316 838 332 817C366 772 371 695 398 650Z" fill="#de8ff5" />
+      <path d="M218 882C258 924 328 906 373 865C408 833 416 775 430 722C423 790 420 850 381 891C338 938 256 957 225 909Z" fill="#a63dc5" />
+      <path d="M480 651C451 731 451 824 504 880C448 850 438 800 443 751C447 708 462 672 480 651Z" fill="#dc89f4" />
+      <path d="M441 839C469 905 542 932 606 918C645 911 670 890 679 866C678 916 635 950 581 952C516 958 462 925 441 874Z" fill="#a53bc4" />
+    </g>
+  </g>
+
+  <g id="head">
+    <path d="M336 574C268 541 232 475 232 397C232 243 351 112 505 112C656 112 782 233 782 385C782 470 746 531 689 566C662 584 627 597 596 602C566 617 451 620 410 604C382 598 359 587 336 574Z" fill="url(#purple)" />
+    <path d="M602 130C710 187 756 316 726 431C706 510 653 568 583 596C626 598 662 611 678 625C660 596 676 582 689 566C746 531 782 470 782 385C782 265 705 164 602 130Z" fill="#a13bc3" opacity="0.65" />
+    <path d="M336 574C268 541 232 475 232 397C232 243 351 112 505 112C656 112 782 233 782 385C782 470 746 531 689 566" fill="none" stroke="#300632" stroke-width="16" stroke-linecap="round" />
+    <ellipse cx="397" cy="201" rx="69" ry="28" transform="rotate(-32 397 201)" fill="#f2b8fc" />
+    <ellipse cx="316" cy="271" rx="26" ry="16" transform="rotate(-48 316 271)" fill="#f2b8fc" />
+  </g>
+
+  <g id="face">
+    <path d="M328 389C344 328 423 329 443 384M576 384C596 328 671 328 691 389" fill="none" stroke="#300632" stroke-width="26" stroke-linecap="round" />
+    <ellipse cx="337" cy="447" rx="47" ry="33" transform="rotate(-8 337 447)" fill="#ff84b8" />
+    <ellipse cx="679" cy="447" rx="47" ry="33" transform="rotate(8 679 447)" fill="#ff84b8" />
+    <ellipse cx="510" cy="445" rx="40" ry="45" fill="#300632" />
+    <ellipse cx="510" cy="452" rx="28" ry="29" fill="#ee588d" />
+    <path d="M483 451C495 435 522 435 537 451C534 469 523 481 510 481C496 481 486 470 483 451Z" fill="#ff87b4" />
+  </g>
+</svg>

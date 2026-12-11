@@ -10,6 +10,10 @@
 - The host's own Up next is the same queue, with or without guests: Play next, Add to queue and Queue the album
   (its songs with timed lyrics) go into it, and the host reorders, takes off and skips there.
 - Ending karaoke for guests takes the pass back at once: every guest phone is signed out. The queue stays.
+- People can also join just to cheer (no song): their taps make the characters dance, pop a saying onto the screen,
+  or send confetti, hearts, a spotlight or a clap, and fill the crowd meter. Sayings come from a set list (no free
+  typing), each person can cheer once every 3 s, and the host can turn any kind of cheer off. Cheers aren't kept: they
+  live in memory for a minute so the karaoke screen and the TV can show them.
 - Every host change (add, skip, take off, move, clear, lock, settings, end) is in the Audit log and in Decisions,
   where adds, skips, take-offs, moves and clearing can be undone. Guest changes aren't logged.
 
@@ -19,11 +23,19 @@ import json, os, secrets, threading, time, uuid
 
 from paths import ARCHIVE
 
-DEFAULTS = {"limit": 2, "locked": False, "guest_reorder": False, "overlay": True}
+DEFAULTS = {"limit": 2, "locked": False, "guest_reorder": False, "overlay": True, "cheers": True, "cheer_off": []}
+CHEER_KINDS = ("dance", "say", "confetti", "hearts", "spotlight", "clap")
+SAYINGS = ("You've got this!", "Encore!", "Legend 🔥", "Key change!", "Bring it home!", "Goosebumps!", "Sing it!", "Wow!",
+           "Again, again!", "Superstar ⭐")
+AV_CHARS = ("ghost", "frog", "cat", "bunny", "octopus", "panda", "husky")
+CHEER_EVERY = 3.0          # seconds between one person's cheers
+CHEER_KEEP = 60.0          # how long a cheer stays for the screens to pick up
 CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 _lock = threading.RLock()
 _cond = threading.Condition(_lock)
 _mem = {"pid": "karaoke", "d": None}
+_cheers = []                 # [{id, at, kind, say, name, av}] newest last, in memory only
+_last_cheer = {}            # guest key -> when they last cheered
 
 
 def _file(pid): return os.path.join(ARCHIVE, "_Plugin Files", pid, "Party", "party.json")
@@ -57,6 +69,27 @@ def _save(d, pid=None):
 def _now(): return time.time()
 
 
+def _bump(d):
+    """Wake the phones without writing anything (cheers aren't kept)."""
+    d["rev"] = int(d.get("rev") or 0) + 1
+    _cond.notify_all()
+
+
+def _clean_av(av):
+    av = av if isinstance(av, dict) else {}
+    c = av.get("c") if av.get("c") in AV_CHARS else "ghost"
+    try: hue = int(av.get("hue") or 0) % 360
+    except (TypeError, ValueError): hue = 0
+    acc = [str(a)[:20] for a in (av.get("acc") or [])[:3] if isinstance(a, str)]
+    return {"c": c, "hue": hue, "acc": acc}
+
+
+def _recent_cheers():
+    cut = _now() - CHEER_KEEP
+    _cheers[:] = [c for c in _cheers if c["at"] >= cut][-30:]
+    return list(_cheers)
+
+
 def _clean_name(x): return " ".join(str(x or "").split())[:30]
 
 
@@ -81,6 +114,7 @@ def end(revoke):
         try: revoke(d.get("pass_id"))
         except Exception: pass
         kept = {"queue": d["queue"], "now": d["now"]}
+        _cheers.clear(); _last_cheer.clear()
         d.update(on=False, code=None, pass_id=None, pass_token=None, guests={})
         _save(d)
         return kept
@@ -104,7 +138,9 @@ def view(key=None, host=False, since=None, wait=0):
             while int(_load().get("rev") or 0) == int(since) and _now() < end: _cond.wait(end - _now())
         d = _load()
         s = d["settings"]
-        out = {"on": bool(d.get("on")), "rev": d.get("rev", 0), "settings": dict(s), "code": d.get("code") if host else None}
+        out = {"on": bool(d.get("on")), "rev": d.get("rev", 0), "settings": dict(s), "code": d.get("code") if host else None,
+               "cheer": {"on": bool(s.get("cheers")), "kinds": [k for k in CHEER_KINDS if k not in (s.get("cheer_off") or [])],
+                         "sayings": list(SAYINGS)}, "server_now": _now()}
         if not out["on"] and not host: return out
         nw = d.get("now")
         left = max(0.0, (nw.get("secs") or 0) - (_now() - (nw.get("started") or _now()))) if nw else 0.0
@@ -122,10 +158,12 @@ def view(key=None, host=False, since=None, wait=0):
         if key and not host:
             g = d["guests"].get(key) or {}
             n = sum(1 for e in d["queue"] if e["by"].get("key") == key)
-            out["me"] = {"name": g.get("name") or "", "waiting": n, "limit": s["limit"], "can_add": not s["locked"] and n < s["limit"]}
+            out["me"] = {"name": g.get("name") or "", "waiting": n, "limit": s["limit"], "can_add": not s["locked"] and n < s["limit"],
+                         "cheer_only": bool(g.get("cheer_only")), "cheer_in": max(0.0, round(CHEER_EVERY - (_now() - _last_cheer.get(key, 0)), 1))}
         if host:
-            out["guests"] = [{"name": g.get("name") or "Guest", "seen": g.get("seen"), "waiting": sum(1 for e in d["queue"] if e["by"].get("key") == k)}
-                             for k, g in d["guests"].items()]
+            out["guests"] = [{"name": g.get("name") or "Guest", "seen": g.get("seen"), "waiting": sum(1 for e in d["queue"] if e["by"].get("key") == k),
+                              "cheer_only": bool(g.get("cheer_only"))} for k, g in d["guests"].items()]
+            out["cheers"] = _recent_cheers()
             out["done"] = d.get("done", [])[-10:]
         return out
 
@@ -153,8 +191,25 @@ def guest(key, action, b, song_ok):
         g = d["guests"].setdefault(key, {"name": "", "seen": _now()})
         g["seen"] = _now()
         if b.get("name"): g["name"] = _clean_name(b["name"])
+        if "cheer_only" in b: g["cheer_only"] = bool(b.get("cheer_only"))
+        if "av" in b: g["av"] = _clean_av(b.get("av"))
         if action == "hello": _save(d); return {"ok": True}
         if not g.get("name"): raise ValueError("Type your name first.")
+        if action == "cheer":
+            kind = str(b.get("kind") or "")
+            if kind not in CHEER_KINDS: raise ValueError("unknown cheer")
+            if not s.get("cheers"): raise PermissionError("The host has turned cheers off for now.")
+            if kind in (s.get("cheer_off") or []): raise PermissionError("The host has turned that cheer off for now.")
+            wait = CHEER_EVERY - (_now() - _last_cheer.get(key, 0))
+            if wait > 0: raise PermissionError("Cheer again in %d s." % max(1, round(wait)))
+            say = None
+            if kind == "say":
+                try: say = SAYINGS[int(b.get("say"))]
+                except (TypeError, ValueError, IndexError): raise ValueError("pick a saying")
+            _last_cheer[key] = _now()
+            _cheers.append({"id": uuid.uuid4().hex[:10], "at": _now(), "kind": kind, "say": say, "name": g["name"], "av": g.get("av") or _clean_av(None)})
+            _recent_cheers(); _bump(d)
+            return {"ok": True, "again_in": CHEER_EVERY}
         if action == "add":
             if s["locked"]: raise PermissionError("The host has locked the queue for now.")
             n = sum(1 for e in d["queue"] if e["by"].get("key") == key)
@@ -238,8 +293,9 @@ def host(action, b, song_ok, log):
         if action == "settings":
             before = dict(s)
             if "limit" in b: s["limit"] = max(1, min(10, int(b["limit"])))
-            for k in ("locked", "guest_reorder", "overlay"):
+            for k in ("locked", "guest_reorder", "overlay", "cheers"):
                 if k in b: s[k] = bool(b[k])
+            if "cheer_off" in b: s["cheer_off"] = [k for k in CHEER_KINDS if k in (b.get("cheer_off") or [])]
             if s != before:
                 _save(d)
                 ch = ", ".join("%s %s → %s" % (k, before[k], s[k]) for k in s if s[k] != before.get(k))

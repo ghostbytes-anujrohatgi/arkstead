@@ -19,6 +19,42 @@
   button.on { border-color: var(--hi); color: var(--hi); background: color-mix(in srgb, var(--hi) 14%, transparent); }
   button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   [hidden] { display: none !important; }
+  /* characters, the crowd, the duet bar and line stars (crowd.js, av/avatars.js) */
+  .sg .ark-av { margin: -4px 0 -4px -2px; }
+  .sg .st .stars { color: #ffd166; } .sg .st .stars b { color: #ffd166; }
+  #res .rc .hd .ark-av { margin: -8px 0; }
+  .avrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 4px; }
+  .avrow .avc { padding: 2px; min-height: 0; justify-content: center; }
+  .avrow .avc.on { border-color: var(--hi); background: color-mix(in srgb, var(--hi) 18%, transparent); }
+  .lab.sm { font-size: 11px; margin-top: 6px; }
+  .sw.hues button { color: #111; font-weight: 900; }
+  .wear { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+  .wear button { justify-content: flex-start; font-size: 12px; min-height: 32px; padding: 3px 8px; }
+  .wear button img { width: 22px; height: 22px; object-fit: contain; }
+  #duet { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+  #duet .bar { flex: 1; position: relative; height: 12px; border-radius: 99px; background: var(--b); overflow: visible; }
+  #duet .bar u { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px 0 0 99px; background: var(--a); transition: width .4s ease; }
+  #duet .bar i { position: absolute; top: -4px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 8px #fff; transition: left .4s ease; }
+  #crowd { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--dim); }
+  #crowd .m { width: 110px; height: 8px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; }
+  #crowd .m u { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #4fd18b, #ffd166, #ff6fae); transition: width .6s ease; }
+  @media (max-width: 600px) { #crowd .m { width: 54px; } #crowd small { display: none; } }
+  .fx.stars { font: 900 20px/1 system-ui; color: #ffd166; letter-spacing: 2px; text-shadow: 0 0 10px rgba(255,209,102,.7); animation: fxPop 1.3s cubic-bezier(.2,1.6,.4,1) forwards; }
+  .fx.stars i { font-style: normal; color: rgba(255,255,255,.25); text-shadow: none; }
+  .fx.cheer { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 18px 18px 18px 4px; background: rgba(20,22,32,.92);
+              border: 1px solid rgba(255,255,255,.16); color: #fff; font-size: 14px; white-space: nowrap; transform: none; animation: fxBubble 3.2s ease-out forwards; }
+  .fx.cheer.say { background: #fff; color: #111; font-size: 17px; }
+  .fx.cheer small { font-size: 11px; color: #777; } .fx.cheer b { font-weight: 800; }
+  .fx.parade { transform: none; animation: fxParade 3.6s linear forwards; }
+  .fx.heart { font-size: 26px; animation: fxHeart 2.6s ease-out forwards; opacity: 0; }
+  .fx.clap { font-size: 26px; animation: fxPop 1.4s cubic-bezier(.2,1.6,.4,1) forwards; opacity: 0; }
+  #singers.spot { animation: spot 3s ease-out; border-radius: 14px; }
+  @keyframes fxBubble { 0% { opacity: 0; transform: translateY(14px) scale(.6); } 10% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
+  @keyframes fxParade { from { transform: translateX(0); } to { transform: translateX(calc(100vw + 120px)); } }
+  @keyframes fxHeart { 0% { opacity: 0; transform: translate(-50%, 0) scale(.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -38vh) scale(1.2); } }
+  @keyframes spot { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,240,200,0); background: none; } 20%, 70% { box-shadow: 0 0 60px 10px rgba(255,240,200,.35); background: radial-gradient(ellipse at 50% 0%, rgba(255,240,200,.22), transparent 70%); } }
+  @media (prefers-reduced-motion: reduce) { .fx.cheer { animation: fxFade 3.2s ease-out forwards; } .fx.stars { animation: fxFade 1.3s ease-out forwards; } #singers.spot { animation: none; } #duet .bar u, #duet .bar i, #crowd .m u { transition: none; } }
+
   /* Show on TV and the guests' queue */
   #tvBan { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; font-size: 13px;
            background: color-mix(in srgb, var(--hi) 9%, transparent); border: 1px solid color-mix(in srgb, var(--hi) 35%, transparent); }
@@ -286,6 +322,7 @@
     <div id="msg" hidden><div class="big"></div><div class="small"></div><div style="display:flex;gap:8px"><button id="msgFind" hidden>Find lyrics…</button><button id="msgQueue" hidden>Sing what's up next</button><button id="msgPick">Choose a song with lyrics</button></div></div>
     <div id="plain" hidden></div>
   </div>
+  <div id="duet" hidden></div>
   <div id="singers" hidden></div>
 </div>
 <div id="bar">
@@ -295,6 +332,7 @@
   <span class="tag" id="pTag" hidden>PRACTICE</span>
   <span class="np" id="np"></span>
   <span class="sp"></span>
+  <span id="crowd" hidden><small>Crowd</small><span class="m"><u></u></span></span>
   <button id="bGhost" hidden title="Which earlier run to sing against">Ghost</button>
   <button id="bLoop" hidden title="Sing the same line again and again">Loop line</button>
   <button id="bNext" hidden title="The next song in the queue" aria-label="Next song in the queue"><svg viewBox="0 0 24 24"><path d="M5 5v14l10-7zM19 5v14"/></svg></button>
@@ -320,10 +358,13 @@
 </div>
 <div id="pop" hidden role="dialog"></div>
 <script src="/plugin-kit.js"></script>
+<template id="avArt"><img data-k="acc-beanie" src="av/acc-beanie.svg" alt=""><img data-k="acc-bow" src="av/acc-bow.svg" alt=""><img data-k="acc-bow-tie" src="av/acc-bow-tie.svg" alt=""><img data-k="acc-cape" src="av/acc-cape.svg" alt=""><img data-k="acc-crown" src="av/acc-crown.svg" alt=""><img data-k="acc-flower-crown" src="av/acc-flower-crown.svg" alt=""><img data-k="acc-glasses" src="av/acc-glasses.svg" alt=""><img data-k="acc-heart-glasses" src="av/acc-heart-glasses.svg" alt=""><img data-k="acc-partyhat" src="av/acc-partyhat.svg" alt=""><img data-k="acc-star-clip" src="av/acc-star-clip.svg" alt=""><img data-k="acc-tophat" src="av/acc-tophat.svg" alt=""><img data-k="bunny" src="av/bunny.svg" alt=""><img data-k="cat" src="av/cat.svg" alt=""><img data-k="frog" src="av/frog.svg" alt=""><img data-k="ghost" src="av/ghost.svg" alt=""><img data-k="husky" src="av/husky.svg" alt=""><img data-k="octopus" src="av/octopus.svg" alt=""><img data-k="panda" src="av/panda.svg" alt=""></template>
+<script src="av/avatars.js"></script>
 <script src="pitch.js"></script>
 <script src="karaoke.js"></script>
 <script src="fx.js"></script>
 <script src="party.js"></script>
+<script src="crowd.js"></script>
 <script src="takeaway.js"></script>
 </body>
 </html>

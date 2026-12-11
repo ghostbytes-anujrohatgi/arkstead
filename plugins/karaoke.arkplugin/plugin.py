@@ -1,6 +1,6 @@
 """Karaoke's server part: keeps its notes in _Plugin Files/karaoke/ and nowhere else (it runs sandboxed).
 
-  settings.json            lines in focus, word size, scoring on/off, the singers (names, colours, mics, delays)
+  settings.json            lines in focus, word size, scoring on/off, the singers (names, colours, avatars, mics, delays)
   Tunes/<key>.json         the notes to sing for a song, worked out once by the page from the song itself
   Runs/<key>/<id>.json     every scored performance: each singer's pitch trace, notes hit, accuracy, pitch, timing.
                            These are the exports: practice mode plays one back as a "ghost".
@@ -66,7 +66,7 @@ def register(api):
     def run_dir(path): return os.path.join(own, "Runs", key_of(path))
 
     def summary(r):
-        return {k: r.get(k) for k in ("id", "singer", "color", "when", "accuracy", "pitch", "timing", "hit", "notes", "streak", "score", "practice", "ghost")}
+        return {k: r.get(k) for k in ("id", "singer", "color", "when", "accuracy", "pitch", "timing", "hit", "notes", "streak", "score", "stars", "lines", "practice", "ghost")}
 
     def runs(a):
         d, out = run_dir(one(a, "path")), []
@@ -92,10 +92,13 @@ def register(api):
         r = {"id": rid, "v": 1, "when": now.isoformat(timespec="seconds"), "path": str(b.get("path") or ""),
              "title": str(b.get("title") or "")[:200], "artist": str(b.get("artist") or "")[:200]}
         for k in ("singer", "color", "mic"): r[k] = str(b.get(k) or "")[:80]
-        for k in ("accuracy", "pitch", "timing", "hit", "notes", "streak", "score", "delay", "step", "t0"):
+        for k in ("accuracy", "pitch", "timing", "hit", "notes", "streak", "score", "stars", "lines", "delay", "step", "t0"):
             v = b.get(k)
             r[k] = v if isinstance(v, (int, float)) else None
         r["practice"] = bool(b.get("practice")); r["ghost"] = str(b.get("ghost") or "")[:40]
+        from_av = b.get("avatar") if isinstance(b.get("avatar"), dict) else {}
+        r["avatar"] = {"c": str(from_av.get("c") or "")[:20], "hue": int(from_av.get("hue") or 0) % 360 if isinstance(from_av.get("hue"), (int, float)) else 0,
+                       "acc": [str(a)[:20] for a in (from_av.get("acc") or [])[:3] if isinstance(a, str)]}
         trace = b.get("trace")
         if not isinstance(trace, list): raise ValueError("no trace")
         r["trace"] = [x if isinstance(x, (int, float)) or x is None else None for x in trace[:200000]]
