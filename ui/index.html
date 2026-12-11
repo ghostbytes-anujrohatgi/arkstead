@@ -2329,9 +2329,11 @@ html[data-role=listener] .side [data-hubsub=library] a[data-route=played]{displa
   [data-page=overview] .hgrid,[data-page=overview] .hsec:has(#ovHealth),[data-page=overview] .hsec:has(#ovRecent),#ovAddK{display:none!important}
   body:has([data-page=overview]:not([hidden])) #sub,body:has([data-page=overview]:not([hidden])) #pageActs{display:none!important}
   #phNote,#phPkNote{display:none!important}
-  .phome .hadded,.home .hadded{display:flex!important;overflow-x:auto;gap:12px;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+  .phome .hadded,.home .hadded{display:flex!important;align-items:flex-start;overflow-x:auto;gap:12px;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0;padding:0 0 4px}
   .phome .hadded::-webkit-scrollbar,.home .hadded::-webkit-scrollbar{display:none}
-  .phome .hadded>*,.home .hadded>*{flex:0 0 132px;scroll-snap-align:start}
+  .phome .hadded>*,.home .hadded>*{flex:0 0 132px;width:132px;scroll-snap-align:start}
+  .phome .hadded .art,.home .hadded .art{width:132px;height:132px}
+  .phome .hadded>*>b,.home .hadded>*>b,.home .hadded .hmeta b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
   .phome .hadded>* small,.home .hadded>* small,.home .hadded .hmeta em{display:none}
   #phPlayed>:nth-child(n+5){display:none}
   .phome .hsec,.home .hsec{margin-top:18px}
@@ -11748,7 +11750,7 @@ async function loadReviewBadge(fresh) {
     const r = await get("/api/review" + (fresh ? "?fresh=1" : ""));
     const b = $("#rvBadge");
     const have = new Set((r.items || []).map(it => it.id));
-    const planN = (state.overview?.sources || []).filter(s => { const c = planCounts(s); return (c.pending || c.approved) && !have.has(s.name); }).length;
+    const planN = (state.overview?.sources || []).filter(s => { const c = planCounts(s); return (c.pending || c.approved || c.clash || c.error) && !have.has(s.name); }).length;     // the same to-dos Home counts
     r.count = (r.count || 0) + planN;
     b.hidden = !r.count; b.textContent = r.count > 99 ? "99+" : r.count;
     b.classList.toggle("info", !r.urgent);
