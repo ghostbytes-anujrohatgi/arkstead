@@ -5032,7 +5032,8 @@ async function loadOverview() {
   const ovItems = (rv && rv.items || []).slice();
   (o.sources || []).forEach(s => { const c = planCounts(s);
     if (c.pending) ovItems.push({ group: "plan", kind: "plan", tone: "info", id: s.name, title: s.name, why: `${num(c.pending)} copies waiting for approval`, action: "plan" });
-    else if (c.approved) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} approved copies not made yet — Copy & verify puts them in the archive`, action: "plan-copy" }); });
+    else if (c.approved) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} approved copies not made yet — Copy & verify puts them in the archive`, action: "plan-copy" });
+    else if (c.error) ovItems.push({ group: "plan", kind: "plan-copy", tone: "bad", id: s.name, title: s.name, why: `${num(c.error)} file${c.error === 1 ? "" : "s"} couldn't be copied — see why and try again`, action: "plan-copy" }); });
   const nSubj = new Set(ovItems.map(x => x.id)).size;
   if (ovItems.length) att.push(rvCards(ovItems, 4));
   if (nSubj > 4) att.push(`<div style="padding-top:10px"><a href="#/review">All ${nSubj} on Needs you →</a></div>`);
@@ -8115,6 +8116,10 @@ const DH_F = [["all", "All"], ["check", "Check it"], ["retry", "Partly read"], [
 function dhKind(x) {
   if (x.state === "working") return "live";
   if (x.state === "done" || x.state === "needs-makemkv") return "done";
+  if (x.state === "review" && /^data/.test(x.kind || "")) {      // a data disc is finished once its copies are made: nothing left to check
+    const s = (state.overview?.sources || []).find(s => s.name === x.id), c = s ? planCounts(s) : null;
+    if (c && !c.pending && !c.approved && !c.error && c.done) return "done";
+  }
   if (x.state === "review") return "check";
   if (x.state === "partial") return "retry";
   if (x.state === "error" && /stopped by user|can resume/.test(x.notes || "")) return "retry";
@@ -12034,7 +12039,8 @@ async function loadReview(retry) {
   const items = r.items.slice();
   (state.overview?.sources || []).forEach(s => { const c = planCounts(s);
     if (c.pending) items.push({ group: "plan", kind: "plan", tone: "info", id: s.name, title: s.name, why: `${num(c.pending)} copies waiting for approval`, action: "plan" });
-    else if (c.approved) items.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} approved copies not made yet. Copy & verify puts them in the archive`, action: "plan-copy" }); });
+    else if (c.approved) items.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} approved copies not made yet. Copy & verify puts them in the archive`, action: "plan-copy" });
+    else if (c.error) items.push({ group: "plan", kind: "plan-copy", tone: "bad", id: s.name, title: s.name, why: `${num(c.error)} file${c.error === 1 ? "" : "s"} couldn't be copied. See why and try again`, action: "plan-copy" }); });
   const by = new Map(); items.forEach(it => { if (!by.has(it.id)) by.set(it.id, []); by.get(it.id).push(it); });
   rvSubj = [...by.entries()].map(([id, its]) => {
     its.sort((a, b) => (RV_ORDER[a.kind] || 9) - (RV_ORDER[b.kind] || 9));
@@ -12089,15 +12095,23 @@ async function rvRenderDetail() {
   if (sj.its.some(x => x.kind === "disc-songs") || unidAudio) { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvDiscSongs(sj); }
   if (sj.group === "library" && sj.its.some(x => x.kind === "lib-songs")) { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvLibSongs(sj); }
   if (isDisc && d && !audio) {
-    const src = (state.overview?.sources || []).find(s => s.name === id), pend = src ? planCounts(src).pending : 0;
+    const src = (state.overview?.sources || []).find(s => s.name === id), pc = src ? planCounts(src) : {}, pend = pc.pending || 0;
+    const appr = pc.approved || 0, ferr = pc.error || 0, job = (state.jobs || []).find(j => j.running && j.source === id);
+    const jpct = job ? ((job.log || []).map(l => (String(l.text || l).match(/^\s*(\d+(?:\.\d+)?)%/) || [])[1]).filter(Boolean).pop() || "") : "";
+    const copyActs = job ? `<span class="small"><b>Copying into the archive now${jpct ? ` · ${jpct}%` : ""}</b></span><a class="btnlink small" href="#/jobs">Running now</a>`
+      : (!pend && appr ? `<button data-planfor="${esc(id)}">Review</button><button class="primary" data-run="apply" data-src="${esc(id)}" title="Copy the files you approved. Each copy is checked against the disc after writing.">Copy ${num(appr)} into the archive</button>` : "")
+        + (ferr ? `<button data-run="retry" data-src="${esc(id)}" title="Copy the files that failed again. A name already used by a different file gets “(2)” added; nothing is overwritten.">Try the ${num(ferr)} failed again</button>` : "");
     const canUse = ["error", "partial"].includes(d.state) && d.read_pct && (!src || d.state === "error");   // a part-read data disc whose files aren't listed (or whose listing failed): catalogue what was read
     const fix = sj.its.find(x => x.kind === "disc-fix" && x.key);                  // listed and copied: keep it as it is, or re-insert to read the rest
     const chk = sj.its.find(x => x.kind === "disc-check" && x.key);              // read and checked by you: nothing to change
     const fine = chk ? `<button data-rvact="fine" data-rvid="${esc(id)}" data-rvkey="${esc(chk.key)}" title="Nothing to change: mark it done. Asks first; undo any time in Decisions.">It's fine…</button>` : "";
     const keep = fix ? `<button class="${canUse || pend ? "" : "primary"}" data-rvact="accept" data-rvid="${esc(id)}" data-rvkey="${esc(fix.key)}" title="Finish this disc with what was read. Re-inserting it later still reads the missing parts. Asks first; undo any time in Decisions.">Keep what was read…</button>` : "";
-    box.innerHTML = head + `<div class="rvacts">${canUse ? `<button class="primary" data-dfinish="${esc(id)}" title="Catalogue the files that were read completely (${d.read_pct}% of the disc was read). Re-inserting the disc later still reads the rest.">List the files that were read</button>` : ""}${keep}${fine}${d.kind === "video-dvd" ? "" : `<button class="" data-reject="${esc(id)}">Set aside…</button>`}${pend ? `<button data-planfor="${esc(id)}">Review</button><button class="${canUse ? "" : "primary"}" data-run="approve-apply" data-src="${esc(id)}">Copy ${num(pend)} into the archive</button>` : ""}</div>`
+    box.innerHTML = head + `<div class="rvacts">${canUse ? `<button class="primary" data-dfinish="${esc(id)}" title="Catalogue the files that were read completely (${d.read_pct}% of the disc was read). Re-inserting the disc later still reads the rest.">List the files that were read</button>` : ""}${keep}${fine}${d.kind === "video-dvd" ? "" : `<button class="" data-reject="${esc(id)}">Set aside…</button>`}${pend ? `<button data-planfor="${esc(id)}">Review</button><button class="${canUse ? "" : "primary"}" data-run="approve-apply" data-src="${esc(id)}">Copy ${num(pend)} into the archive</button>` : ""}${copyActs}</div>`
       + sj.its.filter(x => !/^plan/.test(x.kind)).map(it => `<p class="small muted" style="margin:0">${esc(it.detail || it.why)}</p>`).join("")
-      + `<div class="rvpk rvpkd"><p class="small muted" style="margin:0">Reading the file list…</p></div>`;
+      + (ferr && !job ? `<div class="rvfail small" data-for="${esc(id)}"></div>` : "")
+      + `<div class="rvpk rvpkd"><p class="small muted" style="margin:0">${job ? "The file list shows here when the copy finishes (reading it now would slow the copy down)." : "Reading the file list…"}</p></div>`;
+    if (ferr && !job) get(`/api/plan?source=${encodeURIComponent(id)}&status=error&limit=50`).then(p => { const el = box.querySelector(".rvfail"); if (el) el.innerHTML = `<p style="margin:6px 0 2px;color:var(--bad)"><b>${num(ferr)} file${ferr === 1 ? "" : "s"} couldn't be copied:</b></p>` + (p.rows || []).map(r => `<div><span class="mono">${esc(r.relpath.split("/").pop())}</span> <span class="muted">· ${esc((r.error || "").replace(/^\w+Error: /, ""))}</span></div>`).join(""); }).catch(() => {});
+    if (job) { clearTimeout(window._rvJobT); window._rvJobT = setTimeout(() => { if (rvSel === id && curPage === "review") rvRenderDetail(); }, 4000); return; }
     return rvPeek(id, box.querySelector(".rvpk"));
   }
   box.innerHTML = head + `<div class="rvsteps2">${sj.its.map((it, i) => rvStep(it, i === 0)).join("")}</div>` + (isDisc && d ? `<div class="rvpk rvpkd"><p class="small muted" style="margin:0">Loading…</p></div>` : "");
