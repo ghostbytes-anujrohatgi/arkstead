@@ -5034,7 +5034,7 @@ async function loadOverview() {
     if (c.pending) ovItems.push({ group: "plan", kind: "plan", tone: "info", id: s.name, title: s.name, why: `${num(c.pending)} copies waiting for approval`, action: "plan" });
     else if (c.approved) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} approved copies not made yet — Copy & verify puts them in the archive`, action: "plan-copy" });
     else if (c.error) ovItems.push({ group: "plan", kind: "plan-copy", tone: "bad", id: s.name, title: s.name, why: `${num(c.error)} file${c.error === 1 ? "" : "s"} couldn't be copied — see why and try again`, action: "plan-copy" });
-    if (c.clash) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.clash)} file${c.clash === 1 ? " has" : "s have"} the same name as one already in the archive. Compare and choose which to keep`, action: "plan-copy" }); });
+    if (c.clash) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.clash)} file${c.clash === 1 ? " seems" : "s seem"} to be already in the archive (same name or same song). Compare and choose which to keep`, action: "plan-copy" }); });
   const nSubj = new Set(ovItems.map(x => x.id)).size;
   if (ovItems.length) att.push(rvCards(ovItems, 4));
   if (nSubj > 4) att.push(`<div style="padding-top:10px"><a href="#/review">All ${nSubj} on Needs you →</a></div>`);
@@ -11977,13 +11977,13 @@ async function rvClash(id, el) {
   let r; try { r = await get("/api/clash?source=" + encodeURIComponent(id)); } catch (e) { el.innerHTML = `<p class="small" style="color:var(--bad)">${esc(e.message)}</p>`; return; }
   if (!el.isConnected) return;
   const L = { keep: "Keep the archive's copy", replace: "Use the disc's copy instead", both: "Keep both" };
-  const T = { keep: "The disc's copy isn't added. It stays on the disc and its image.", replace: "The archive's copy goes to Arkstead's Trash for 30 days, and the disc's copy takes its name.", both: "The disc's copy is added next to it with “(2)” on its name." };
-  el.innerHTML = `<p style="margin:8px 0 4px"><b>Same name as a file already in the archive</b></p>` + r.items.map(it => {
+  const T = { keep: "The disc's copy isn't added. It stays on the disc and its image.", replace: "The archive's copy goes to Arkstead's Trash for 30 days, and the disc's copy is added in its place.", both: "The disc's copy is added too. If the name is taken, it gets “(2)”." };
+  el.innerHTML = `<p style="margin:8px 0 4px"><b>Already in the archive?</b></p>` + r.items.map(it => {
     const cell = g => fn => { const p = g(it); return p ? esc(fn(p)) : `<span class="muted">—</span>`; };
     const tr = (k, fn) => `<tr><th scope="row" class="muted" style="text-align:left;font-weight:500;padding-right:10px">${k}</th><td>${cell(x => x.archive)(fn)}</td><td>${cell(x => x.incoming)(fn)}</td></tr>`;
     const btn = ch => `<button class="small ${it.suggest === ch ? "primary" : ""}" data-clash="${it.pid}|${ch}" data-clashname="${esc(it.name)}" title="${esc(T[ch])}">${L[ch]}${it.suggest === ch ? " (suggested)" : ""}</button>`;
     return `<div class="rvcl" style="border-top:1.5px solid var(--line);padding:8px 0">
-      <div class="mono small">${esc(it.name)}</div>
+      <div class="mono small">${esc(it.name)}${it.other_name ? `<span class="muted"> · in the archive as </span>${esc(it.other_name.split("/").slice(-2).join("/"))}` : ""}</div>
       <p class="small" style="margin:4px 0">${it.same === true ? "✓ " : it.same === false ? "≠ " : ""}${esc(it.why)}</p>
       <table class="small" style="border-collapse:collapse;margin:4px 0"><tr><th></th><th style="text-align:left;padding-right:14px">In the archive</th><th style="text-align:left">From the disc</th></tr>
         ${tr("Quality", clashQ)}${tr("Length", p => p.seconds ? `${Math.floor(p.seconds / 60)}:${String(Math.round(p.seconds % 60)).padStart(2, "0")}` : "")}${tr("Title", p => [p.title, p.artist].filter(Boolean).join(" — "))}${tr("Size", p => fmt(p.size || 0))}</table>
@@ -12072,7 +12072,7 @@ async function loadReview(retry) {
     if (c.pending) items.push({ group: "plan", kind: "plan", tone: "info", id: s.name, title: s.name, why: `${num(c.pending)} copies waiting for approval`, action: "plan" });
     else if (c.approved) items.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} approved copies not made yet. Copy & verify puts them in the archive`, action: "plan-copy" });
     else if (c.error) items.push({ group: "plan", kind: "plan-copy", tone: "bad", id: s.name, title: s.name, why: `${num(c.error)} file${c.error === 1 ? "" : "s"} couldn't be copied. See why and try again`, action: "plan-copy" });
-    if (c.clash) items.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.clash)} file${c.clash === 1 ? " has" : "s have"} the same name as one already in the archive. Compare and choose which to keep`, action: "plan-copy" }); });
+    if (c.clash) items.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.clash)} file${c.clash === 1 ? " seems" : "s seem"} to be already in the archive (same name or same song). Compare and choose which to keep`, action: "plan-copy" }); });
   const by = new Map(); items.forEach(it => { if (!by.has(it.id)) by.set(it.id, []); by.get(it.id).push(it); });
   rvSubj = [...by.entries()].map(([id, its]) => {
     its.sort((a, b) => (RV_ORDER[a.kind] || 9) - (RV_ORDER[b.kind] || 9));
@@ -12141,7 +12141,7 @@ async function rvRenderDetail() {
     box.innerHTML = head + `<div class="rvacts">${canUse ? `<button class="primary" data-dfinish="${esc(id)}" title="Catalogue the files that were read completely (${d.read_pct}% of the disc was read). Re-inserting the disc later still reads the rest.">List the files that were read</button>` : ""}${keep}${fine}${d.kind === "video-dvd" ? "" : `<button class="" data-reject="${esc(id)}">Set aside…</button>`}${pend ? `<button data-planfor="${esc(id)}">Review</button><button class="${canUse ? "" : "primary"}" data-run="approve-apply" data-src="${esc(id)}">Copy ${num(pend)} into the archive</button>` : ""}${copyActs}</div>`
       + sj.its.filter(x => !/^plan/.test(x.kind)).map(it => `<p class="small muted" style="margin:0">${esc(it.detail || it.why)}</p>`).join("")
       + (ferr && !job ? `<div class="rvfail small" data-for="${esc(id)}"></div>` : "")
-      + (pc.clash && !job ? `<div class="rvclash" data-for="${esc(id)}"><p class="small muted" style="margin:6px 0">Comparing ${num(pc.clash)} file${pc.clash === 1 ? "" : "s"} with the one${pc.clash === 1 ? "" : "s"} already in the archive (listening to both)…</p></div>` : "")
+      + (pc.clash && !job ? `<div class="rvclash" data-for="${esc(id)}"><p class="small muted" style="margin:6px 0">Comparing ${num(pc.clash)} file${pc.clash === 1 ? "" : "s"} with what's already in the archive (listening to both)…</p></div>` : "")
       + `<div class="rvpk rvpkd"><p class="small muted" style="margin:0">${job ? "The file list shows here when the copy finishes (reading it now would slow the copy down)." : "Reading the file list…"}</p></div>`;
     if (ferr && !job) get(`/api/plan?source=${encodeURIComponent(id)}&status=error&limit=50`).then(p => { const el = box.querySelector(".rvfail"); if (el) el.innerHTML = `<p style="margin:6px 0 2px;color:var(--bad)"><b>${num(ferr)} file${ferr === 1 ? "" : "s"} couldn't be copied:</b></p>` + (p.rows || []).map(r => `<div><span class="mono">${esc(r.relpath.split("/").pop())}</span> <span class="muted">· ${esc((r.error || "").replace(/^\w+Error: /, ""))}</span></div>`).join(""); }).catch(() => {});
     if (pc.clash && !job) rvClash(id, box.querySelector(".rvclash"));
