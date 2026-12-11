@@ -2321,9 +2321,11 @@ html[data-role=listener] .side [data-hubsub=library] a[data-route=played]{displa
   .phhead h2#phHi{font-size:15px;font-weight:500;color:var(--muted)}
   #phOut{display:none!important}
   /* plugin pages fill the space between the tabs and the mini player */
-  .plugpage:not(.plugfill){margin:0 -16px;border:0!important;border-radius:0!important;background:none!important}
+  .plugpage:not(.plugfill){margin:0 -16px;padding:0!important;border:0!important;border-radius:0!important;background:none!important}
   .plugpage:not(.plugfill) .plugframe{height:calc(100dvh - var(--plugtop,120px) - var(--barh) - var(--plmini,0px))!important;min-height:300px!important}
   body:has(.plugpage:not([hidden]):not(.plugfill)) .wrap{padding-bottom:var(--barh)!important}
+  body:has(.plugpage:not([hidden]):not(.plugfill)) main{padding-bottom:0!important}     /* the page itself never scrolls under a plugin */
+  html:has(.plugpage:not([hidden]):not(.plugfill)),html:has(.plugpage:not([hidden]):not(.plugfill)) body{overscroll-behavior:none}
   /* Home on a phone: big tiles like a game menu, covers in one swipeable row, no paragraphs */
   .hmtiles{display:grid!important}
   [data-page=overview] .hgrid,[data-page=overview] .hsec:has(#ovHealth),[data-page=overview] .hsec:has(#ovRecent),#ovAddK{display:none!important}
@@ -4877,6 +4879,10 @@ window.addEventListener("hashchange", route);
 // a plugin's page ends just above the mini player and the bottom bar on a phone (its height needs where its frame starts)
 function plugTopSet() { const f = document.querySelector(`[data-page="${curPage}"] .plugframe`) || document.querySelector(`[data-page="${curPage}"]`);
   if (f) document.documentElement.style.setProperty("--plugtop", Math.round(f.getBoundingClientRect().top + scrollY) + "px"); }
+// the tabs above it can settle a moment later (fonts, a banner): measure again then, and when the window changes size
+addEventListener("resize", () => { if (PLUG_PAGES[curPage]) requestAnimationFrame(plugTopSet); });
+addEventListener("load", () => { if (PLUG_PAGES[curPage]) plugTopSet(); });
+setInterval(() => { if (PLUG_PAGES[curPage] && !document.hidden) { const was = getComputedStyle(document.documentElement).getPropertyValue("--plugtop"); plugTopSet(); if (getComputedStyle(document.documentElement).getPropertyValue("--plugtop") !== was && typeof plRoom === "function") plRoom(); } }, 1500);
 window.addEventListener("hashchange", () => ["#alDlg", "#ghDlg", "#tdDlg"].forEach(id => { const d = $(id); if (d && d.open && !(id === "#tdDlg" && tdJob)) d.close(); }));   // a pop-over never stays over another page
 // ---------------- app shell: 5 places, tabs, pop-over peek, Go to… (⌘K)
 // Phones get a short bottom bar: Find is a place of its own, and the owner's Carry, Collection and Settings fold into More.
@@ -11072,7 +11078,7 @@ let plDocked = false; try { plDocked = localStorage.getItem("plDocked") === "1";
 function plDockSet(on) { plDocked = on; try { localStorage.setItem("plDocked", on ? "1" : "0"); } catch (e) {} plDockApply(); if (!on) $("#plDock").focus(); }
 function plDockApply() {
   const onPlug = !!PLUG_PAGES[curPage];          // a plugin's page fills the screen: the player waits in the top bar
-  // phones: the mini player has one place, just above the bottom bar (it never moves into the top bar)
+  // docked in the top bar when chosen, and always on a plugin's page (Karaoke has its own play controls)
   const it = plQ[plI], active = !!it && !$("#player").hidden, dock = (plDocked || onPlug) && active && it.kind !== "video" && !$("#player").classList.contains("sheet");
   $("#player").classList.toggle("docked", dock); $("#abPl").hidden = !dock; $("#abPlUndock").hidden = onPlug; if (dock) { abPlRender(); deckRender(); }
 }
@@ -13389,7 +13395,9 @@ let plSheetDock = false;     // the sheet was opened from the docked pill: ⌄ p
 function plSheet(on) {
   const p = $("#player"); if (on && (!plPhone() || p.classList.contains("vid") || p.hidden)) return;
   if (!on && p.classList.contains("sheet") && plSheetDock && !p.hidden) { plSheetDock = false; p.classList.remove("sheet"); document.body.classList.remove("plsheet"); return plDockSet(true); }
+  if (on && p.classList.contains("docked")) { p.classList.remove("docked"); $("#abPl").hidden = true; }     // the sheet opens from the docked pill
   p.classList.toggle("sheet", !!on); document.body.classList.toggle("plsheet", !!on);
+  if (!on) plDockApply();          // back from the full-screen player on a plugin's page: into the top bar again
   plPanApply();
   if (on) { $("#plSheetX").focus(); p.scrollTop = 0; }
 }
@@ -14394,6 +14402,10 @@ window.addEventListener("message", async e => {
           if (!items.length) throw new Error("nothing playable");
           dkPark(); plQ = items; plI = Math.max(0, Math.min(+a.start || 0, items.length - 1)); plStart(true);
           return reply(true);
+        }
+        if (a.do === "stop") {               // the plugin ends the song: the player closes; a TV showing it stays on, paused
+          const v = plEl(); v.pause(); dkPark(); v.removeAttribute("src"); v.load(); $("#player").hidden = true; deckRender(); plDockApply();
+          plugSend("track", null); plugBtnsRender(); return reply(true);
         }
         const it = plugSafeItem(plQ[plI]), v = plEl();
         if (a.do === "current") return reply(it && Object.assign({ t: v.currentTime, playing: !v.paused }, it));

@@ -18,18 +18,21 @@ const CHEER_WORD = { dance: "made everyone dance", confetti: "sent confetti", he
 function avPicker(box, av, onChange) {
   if (!box) return;
   av = Avatars.clean(av);
+  let more = false;      // colour shift and things to wear fold away, so the characters fit on a phone without scrolling
   const draw = () => {
     box.innerHTML = `<div class="avrow" role="radiogroup" aria-label="Character"></div>
+      <details class="avmore"${more ? " open" : ""}><summary>Colour shift and things to wear${av.acc.length ? ` (${av.acc.length})` : ""}</summary>
       <div class="lab sm">Colour shift</div><div class="sw hues">${Avatars.HUES.map(h => `<button data-hue="${h}" class="${av.hue === h ? "on" : ""}" aria-label="${h ? "Shift colours " + h + "°" : "Its own colours"}" style="--c:hsl(${(h + 120) % 360} 70% 60%)">${h ? "" : "•"}</button>`).join("")}</div>
       <div class="lab sm">Wear (one per spot, up to ${Avatars.MAX_WEAR})</div><div class="wear">${Object.entries(Avatars.ACC).map(([k, a]) => {
         const fit = Avatars.fits(av.c, k), on = av.acc.includes(k);
         return `<button data-acc="${k}" class="${on ? "on" : ""}" ${fit ? "" : `disabled title="${esc(Avatars.whyNot(av.c, k))}"`} aria-pressed="${on}"><img src="${Avatars.url(CROWD_AV, "acc-" + k)}" alt="">${esc(a.name)}</button>`;
-      }).join("")}</div>`;
+      }).join("")}</div></details>`;
+    box.querySelector(".avmore").ontoggle = e => { more = e.target.open; };
     const row = box.querySelector(".avrow");
     Avatars.CHARS.forEach(c => {
       const b = document.createElement("button"); b.dataset.c = c.id; b.className = "avc" + (av.c === c.id ? " on" : "");
       b.setAttribute("role", "radio"); b.setAttribute("aria-checked", av.c === c.id); b.title = c.name;
-      b.appendChild(Avatars.el(CROWD_AV, Object.assign({}, av, { c: c.id, acc: av.acc.filter(a => Avatars.fits(c.id, a)) }), 32, c.name));
+      b.appendChild(Avatars.el(CROWD_AV, Object.assign({}, av, { c: c.id, acc: av.acc.filter(a => Avatars.fits(c.id, a)) }), 40, c.name));
       row.appendChild(b);
     });
   };

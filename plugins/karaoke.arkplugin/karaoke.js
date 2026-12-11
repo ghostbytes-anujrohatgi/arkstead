@@ -146,7 +146,7 @@ async function setSong(s) {
   if (same && lyr) { song = s; return; }
   if (song && !same) { if (scoredAny() && !holdNext) finish(true); sungKeep(song); }
   if (holdNext && s && !same) { holdNext = false; ark.player.pause().catch(() => {}); }
-  song = s; $("#np").textContent = s ? [s.title, s.artist].filter(Boolean).join(" · ") : "";
+  song = s; $("#np").textContent = s ? [s.title, s.artist].filter(Boolean).join(" · ") : ""; $("#bEnd").hidden = !s;
   lyr = null; L = []; shown = ""; curS = -2; secs = (s && s.secs) || 0; tune = null; tuneState = "none"; ghost = null; runsList = []; loopS = -1; $("#bLoop").classList.remove("on");
   singers.forEach(newRun); hwShow(); renderSingers();
   if (typeof lookSong === "function") lookSong(s);
@@ -281,16 +281,29 @@ function addNoMic(name, avatar) {
 }
 function noMicForm(anchor, note) {
   let av = Avatars.clean(null, nextChar());
-  openPop(anchor, `${note || ""}<div class="lab">Add a singer</div><input id="nmName" maxlength="40" placeholder="Their name" aria-label="Singer's name" value="Singer ${singers.length + 1}">
-    <button class="it primary" data-do="add" style="margin-top:6px">Add to the stage<span class="r">›</span></button>
+  const go = () => { const nm = $("#nmName"), name = nm ? nm.value.trim().slice(0, 40) : ""; closePop(); addNoMic(name, av); };
+  // a sheet: name, character, one big Add singer button. A mic is optional; the note about mics comes last, in one line.
+  openPop(anchor, `<div class="lab">Name</div><input id="nmName" maxlength="40" placeholder="Their name" aria-label="Singer's name" value="Singer ${singers.length + 1}" enterkeyhint="done">
     <div class="lab">Character</div><div class="avpick" id="nmAv"></div>
-    <div class="note">No mic needed: they're on stage, in the duet and on tonight's leaderboard. Scores need a mic; add one later from their card.</div>`, p => {
+    <div class="note">No mic needed to sing along. Scores need a mic; add one later from their card.</div>${note || ""}`, p => {
       avPicker(p.querySelector("#nmAv"), av, a => { av = a; });
-      const nm = p.querySelector("#nmName"); setTimeout(() => { nm.focus(); nm.select(); }, 30);
-      const go = () => { closePop(); addNoMic(nm.value.trim().slice(0, 40), av); };
+      const nm = p.querySelector("#nmName");
+      if (!COARSE) setTimeout(() => { nm.focus(); nm.select(); }, 30);     // on a phone the keyboard would cover the sheet: tap the name to change it
       nm.onkeydown = e => { if (e.key === "Enter") go(); };
-      p.onclick = e => { const b = e.target.closest("[data-do]"); if (b && b.dataset.do === "add") go(); if (b && b.dataset.secure) ark.mic.goSecure().catch(er => ark.toast(er.message)); };
-    });
+      p.onclick = e => { micLineClick(e); };
+    }, { title: "Add a singer", done: "Add singer", onDone: go });
+}
+// Mics on a plain-http page: one line and a "Why?" that opens the detail (and the secure address, when there is one)
+function micLine(w) {
+  if (!w || w.secure) return "";
+  return `<div class="note mic1">🎤 Mics need the secure (https) address. <button type="button" class="lnk" data-why="1" aria-expanded="false">Why?</button></div>
+    <div class="why" hidden>${insecureNote(w)}</div>`;
+}
+function micLineClick(e) {
+  const b = e.target.closest("button"); if (!b) return false;
+  if (b.dataset.why) { const w = b.closest(".mic1").nextElementSibling, open = w.hidden; w.hidden = !open; b.setAttribute("aria-expanded", open); b.textContent = open ? "Hide" : "Why?"; return true; }
+  if (b.dataset.secure) { ark.mic.goSecure().catch(er => ark.toast(er.message)); return true; }
+  return false;
 }
 // one 2-channel device, two singers: left = this singer, right = a new one
 function splitSinger(g) {
@@ -445,7 +458,7 @@ function fit(cv) {
   return c;
 }
 function hwShow() {
-  const on = !!(lyr && lyr.synced && S.score && (singers.length || practice));
+  const on = !!(lyr && lyr.synced && S.score && (singers.some(g => !g.nomic) || practice));     // the notes strip is for mics: none, no strip
   if ($("#hwBox").hidden === on) { $("#hwBox").hidden = !on; requestAnimationFrame(() => place(curS, true)); }
 }
 function rr(c, x, y, w, h, r) { r = Math.min(r, h / 2, w / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
@@ -699,17 +712,35 @@ function drawRuns() {
 
 // ---------------------------------------------------------------- pop-overs (tap to open, tap outside to close)
 let popFor = null;
-function openPop(anchor, html, wire) {
+// sheet = {title, done, onDone}: a form with a title, a body that scrolls on its own and a big button that's always in
+// view. On a phone it rises from the bottom over a dimmed stage; elsewhere it's a pop-over by what was tapped.
+const COARSE = matchMedia("(pointer: coarse)").matches || matchMedia("(hover: none)").matches || navigator.maxTouchPoints > 0;     // a touch screen: no hover, so the bar never fades
+const phoneSheet = () => innerWidth <= 600;
+function openPop(anchor, html, wire, sheet) {
   const p = $("#pop");
   if (popFor === anchor && !p.hidden) return closePop();
-  p.innerHTML = html; p.hidden = false; popFor = anchor;
-  const r = anchor.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight;
-  let x = Math.min(innerWidth - pw - 8, Math.max(8, r.right - pw)), y = r.top - ph - 6;
-  if (y < 8) y = Math.min(innerHeight - ph - 8, r.bottom + 6);
-  p.style.left = x + "px"; p.style.top = Math.max(8, y) + "px";
-  wire && wire(p); wake();
+  const keep = sheet && !p.hidden && p.classList.contains("sheet") && p.dataset.title === sheet.title ? (p.querySelector(".sbody") || {}).scrollTop || 0 : 0;
+  p.classList.toggle("sheet", !!sheet); p.dataset.title = sheet ? sheet.title : "";
+  p.innerHTML = sheet ? `<header class="shd"><b>${esc(sheet.title)}</b><button type="button" class="sx" data-sx="1" aria-label="Close">✕</button></header>
+    <div class="sbody">${html}</div><footer class="sft"><button type="button" class="primary big" data-sdone="1">${esc(sheet.done || "Done")}</button></footer>` : html;
+  p.hidden = false; popFor = anchor;
+  if (sheet && phoneSheet()) p.style.left = p.style.top = "";
+  else {
+    const r = anchor.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight;
+    let x = Math.min(innerWidth - pw - 8, Math.max(8, r.right - pw)), y = r.top - ph - 6;
+    if (y < 8) y = Math.min(innerHeight - ph - 8, r.bottom + 6);
+    p.style.left = x + "px"; p.style.top = Math.max(8, y) + "px";
+  }
+  p.setAttribute("aria-label", sheet ? sheet.title : "");
+  wire && wire(p);
+  if (sheet) {
+    const body = p.querySelector(".sbody"); if (keep) body.scrollTop = keep;
+    p.querySelector("[data-sx]").onclick = e => { e.stopPropagation(); closePop(); };
+    p.querySelector("[data-sdone]").onclick = e => { e.stopPropagation(); (sheet.onDone || closePop)(); };
+  }
+  wake();
 }
-function closePop() { $("#pop").hidden = true; popFor = null; }
+function closePop() { const p = $("#pop"); p.hidden = true; p.classList.remove("sheet"); popFor = null; }
 document.addEventListener("pointerdown", e => { if (!$("#pop").hidden && !e.target.closest("#pop") && !(popFor && popFor.contains(e.target))) closePop(); }, true);
 
 function moreMenu() {
@@ -717,7 +748,7 @@ function moreMenu() {
   const tuneTx = !lyr || !lyr.synced ? "Scoring needs timed lyrics; this song's lyrics have no timing."
     : tuneState === "ready" ? `Notes to sing: worked out from the song itself (${tune.notes.length} notes). Octaves don't count, so sing where it's comfortable.`
     : tuneState === "working" ? `Working out the notes to sing… ${Math.round(tuneProg * 100)}%` : tuneState === "failed" ? `Couldn't work out the notes: ${tuneErr}` : "Add a singer to score.";
-  openPop($("#bMore"), `<div class="lab">Lines in focus</div><div class="seg">${[1, 2, 3, 4].map(n => `<button data-focus="${n}" class="${S.focus === n ? "on" : ""}" aria-pressed="${S.focus === n}">${n}</button>`).join("")}</div>
+  openPop($("#bMore"), `${song ? '<button class="it" data-do="end">End song<span class="r">■</span></button>' : ""}${singers.length || song ? '<button class="it" data-do="over">Start over<span class="r">↺</span><small class="sub">Everyone leaves the stage; tonight\'s leaderboard stays</small></button><div class="sep"></div>' : ""}<div class="lab">Lines in focus</div><div class="seg">${[1, 2, 3, 4].map(n => `<button data-focus="${n}" class="${S.focus === n ? "on" : ""}" aria-pressed="${S.focus === n}">${n}</button>`).join("")}</div>
     <div class="lab">Word size</div><div class="row3"><button data-size="-1" aria-label="Smaller words">A−</button><span>${Math.round(S.size * 100)}%</span><button data-size="1" aria-label="Bigger words">A+</button></div>
     <div class="lab">Words timing (only while this is open)</div><div class="row3"><button data-nudge="-1">Later</button><span>${offTx}</span><button data-nudge="1">Sooner</button></div>
     <button class="it" data-do="look">Look: ${esc(Stage.theme(S.theme).name)}<span class="r">›</span><small class="sub">Theme, what's behind the words, stage characters, sounds</small></button>
@@ -742,6 +773,8 @@ function moreMenu() {
       else if (d === "board") openBoard("menu");
       else if (d === "look") setTimeout(() => lookMenu($("#bMore")), 0);
       else if (d === "full") fullToggle();
+      else if (d === "end") setTimeout(() => endMenu($("#bMore")), 0);
+      else if (d === "over") setTimeout(() => startOverMenu($("#bMore")), 0);
       else if (d === "take") setTimeout(takeMenu, 0);
     });
 }
@@ -760,13 +793,10 @@ const NOMIC_BTN = `<button class="it" data-nomic="1">Add a singer without a mic<
 async function addMenu(anchor) {
   const A = anchor && anchor.nodeType ? anchor : $("#bAdd");
   if (singers.length >= MAX_SINGERS) { openPop(A, `<div class="note">That's ${MAX_SINGERS} singers, as many as fit.</div>`); return; }
-  openPop(A, `${NOMIC_BTN}<div class="lab">Or pick a microphone</div><div class="note">Looking for microphones…</div>`, p => p.onclick = e => { if (e.target.closest("[data-nomic]")) noMicForm(A); });
-  const w = await micWhere();
-  if (w && !w.secure) {
-    if (popFor !== A) return;
-    reopen(); openPop(A, NOMIC_BTN + insecureNote(w), p => p.onclick = e => { if (e.target.closest("[data-nomic]")) { reopen(); noMicForm(A); } else if (e.target.closest("[data-secure]")) ark.mic.goSecure().catch(er => ark.toast(er.message)); });
-    return;
-  }
+  if (popFor === A && !$("#pop").hidden) return closePop();
+  const w0 = where || await micWhere();
+  if (w0 && !w0.secure) return noMicForm(A, micLine(w0));       // plain http: mics can't work here, so straight to name and character
+  openPop(A, `${NOMIC_BTN}<div class="lab">Or pick a microphone</div><div class="note">Looking for microphones…</div>`, p => p.onclick = e => { if (e.target.closest("[data-nomic]")) { reopen(); noMicForm(A); } });
   let list;
   try { list = await ark.mic.list(); }
   catch (e) {
@@ -790,21 +820,25 @@ async function singerMenu(g, anchor) {
   let list = []; try { list = await ark.mic.list(); } catch (e) {}
   const chs = g.mic && g.mic.channels > 1 ? g.mic.channels : 0;
   if (!where) await micWhere();
-  const draw = () => openPop(anchor, `${where && !where.secure ? insecureNote(where) : ""}<div class="lab">Name</div><input id="sgName" value="${esc(g.name)}" maxlength="40" aria-label="Singer's name">
-    <div class="lab">Microphone</div>${g.nomic ? `<div class="note">${esc(g.name)} has no mic: on stage and in the duet, no score. Pick one to score.</div>` : ""}${list.map((m, i) => `<button class="it${m.id === g.device ? " sel" : ""}" data-mic="${i}">${esc(m.name)}<span class="r">${m.id === g.device ? "✓" : ""}</span></button>`).join("") || `<div class="note">${esc(g.err || "No microphones found.")}</div>`}
+  // a sheet: name, character, colour, then the mic (a one-line note on plain http), then Take off; Done is always in view
+  const insecure = where && !where.secure;
+  const draw = () => openPop(anchor, `<div class="lab">Name</div><input id="sgName" value="${esc(g.name)}" maxlength="40" aria-label="Singer's name" enterkeyhint="done">
+    <div class="lab">Character</div><div class="avpick" id="avPick"></div>
+    <div class="lab">Colour</div><div class="sw">${COLORS.map(c => `<button data-col="${c}" style="--c:${c}" class="${g.color === c ? "on" : ""}" aria-label="Colour ${c}"></button>`).join("")}</div>
+    <div class="lab">Microphone</div>${insecure ? (g.nomic ? `<div class="note">No mic: singing along, no score.</div>` : "") + micLine(where)
+      : (g.nomic ? `<div class="note">No mic: singing along. Pick one to score.</div>` : "") + (list.map((m, i) => `<button class="it${m.id === g.device ? " sel" : ""}" data-mic="${i}">${esc(m.name)}<span class="r">${m.id === g.device ? "✓" : ""}</span></button>`).join("") || `<div class="note">${esc(g.err || "No microphones found.")}</div>`)}
     ${chs ? `<div class="lab">Input</div><div class="seg"><button data-ch="-1" class="${g.channel < 0 ? "on" : ""}">Both</button>${Array.from({ length: Math.min(chs, 4) }, (_, i) => `<button data-ch="${i}" class="${g.channel === i ? "on" : ""}">${chs === 2 ? (i ? "Right" : "Left") : i + 1}</button>`).join("")}</div>` : ""}
     ${chs === 2 && g.channel < 0 && !singers.some(x => x !== g && x.device === g.device) && singers.length < MAX_SINGERS ? `<button class="it" data-do="split">Split: left = ${esc(g.name)}, right = a new singer<span class="r">›</span></button>` : ""}
     ${!chs && g.state === "on" && where && where.ios && g.kind === "usb" ? `<div class="note">This phone gives Karaoke one channel from ${esc(g.deviceName)}, so it's one singer.</div>` : ""}
-    ${g.nomic ? "" : `<div class="lab">Delay: how late the mic hears you</div>`}${g.nomic ? "" : `<div class="row3"><button data-dl="-20">−20</button><span>${g.delay || 0} ms</span><button data-dl="20">+20</button></div>`}
-    <div class="lab">Colour</div><div class="sw">${COLORS.map(c => `<button data-col="${c}" style="--c:${c}" class="${g.color === c ? "on" : ""}" aria-label="Colour ${c}"></button>`).join("")}</div>
-    <div class="lab">Character</div><div class="avpick" id="avPick"></div>
-    <button class="it warn" data-do="off">Take ${esc(g.name)} off</button>`, p => {
+    ${g.nomic || insecure ? "" : `<div class="lab">Delay: how late the mic hears you</div><div class="row3"><button data-dl="-20">−20</button><span>${g.delay || 0} ms</span><button data-dl="20">+20</button></div>`}
+    <button class="it warn" data-do="off">Take ${esc(g.name)} off the stage</button>`, p => {
       avPicker(p.querySelector("#avPick"), g.avatar, av => { g.avatar = av; renderSingers(); saveSettings(); });
       const nm = p.querySelector("#sgName");
-      nm.onchange = () => { g.name = nm.value.trim().slice(0, 40) || g.name; renderSingers(); saveSettings(); };
+      const keepName = () => { const v = nm.value.trim().slice(0, 40); if (v && v !== g.name) { g.name = v; renderSingers(); saveSettings(); } };
+      nm.onchange = keepName; nm.onkeydown = e => { if (e.key === "Enter") { keepName(); nm.blur(); } };
       p.onclick = e => {
+        if (micLineClick(e)) return;
         const b = e.target.closest("button"); if (!b) return;
-        if (b.dataset.secure) { ark.mic.goSecure().catch(er => ark.toast(er.message)); return; }
         if (b.dataset.mic != null) { const m = list[+b.dataset.mic]; g.nomic = false; g.device = m.id; g.deviceName = m.name; g.channel = -1; g.delay = null; closePop(); openMic(g); hwShow(); if (lyr && song && tuneState === "none") loadTune(song); return; }
         if (b.dataset.ch != null) { g.channel = +b.dataset.ch; closePop(); openMic(g); return; }
         if (b.dataset.dl) { g.delay = Math.max(0, Math.min(800, (g.delay || 0) + +b.dataset.dl)); saveSettings(); renderSingers(); reopen(); return draw(); }
@@ -812,7 +846,7 @@ async function singerMenu(g, anchor) {
         if (b.dataset.do === "split") { closePop(); splitSinger(g); return; }
         if (b.dataset.do === "off") { closePop(); removeSinger(g); }
       };
-    });
+    }, { title: g.name, done: "Done", onDone: () => { const nm = $("#sgName"); if (nm) { const v = nm.value.trim().slice(0, 40); if (v && v !== g.name) { g.name = v; renderSingers(); saveSettings(); } } closePop(); } });
   draw();
 }
 async function ghostMenu() {
@@ -822,6 +856,40 @@ async function ghostMenu() {
     runsList.slice(0, 30).map(r => `<button class="it${ghost && ghost.id === r.id ? " sel" : ""}" data-g="${esc(r.id)}">${esc(r.singer || "Someone")} · ${esc(String(r.when || "").slice(0, 10))}<span class="r">${pct(r.accuracy)}${best && r.id === best.id ? " · best" : ""}${latest && r.id === latest.id ? " · latest" : ""}</span></button>`).join("") +
     (runsList.length ? "" : `<div class="note">No runs on this song yet. Sing it once with scoring on: every run is kept, then you can sing against it.</div>`),
     p => p.onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; closePop(); useGhost(b.dataset.g); });
+}
+
+// ---------------------------------------------------------------- end the song, start over
+// End song: the song stops (Arkstead's player closes) and the stage goes back to "Who's singing?". Scores so far are
+// kept and shown, as when a song ends by itself. Start over: everyone leaves the stage (tonight's leaderboard stays), with Undo.
+function endMenu(anchor) {
+  if (!song) return;
+  openPop(anchor, `<div class="lab">End “${esc(song.title || "this song")}”?</div><div class="note">The song stops and the stage goes back to Who's singing. Scores so far are kept.</div>
+    <button class="it warn" data-do="end">End song<span class="r">■</span></button>`, p => p.onclick = e => { if (e.target.closest("[data-do=end]")) endSong(); });
+}
+async function endSong() {
+  closePop(); holdNext = false;
+  if (practice) stopPractice();
+  try { await ark.player.stop(); }                                  // Arkstead tells us the song is gone: setSong(null)
+  catch (e) { try { await ark.player.pause(); } catch (er) {} if (song) await setSong(null); }
+}
+let castUndo = null, castUndoT = 0;
+function startOverMenu(anchor) {
+  openPop(anchor, `<div class="lab">Start over?</div><div class="note">Everyone leaves the stage${song ? " and the song stops" : ""}. Tonight's leaderboard stays. You can undo this.</div>
+    <button class="it warn" data-do="over">Start over<span class="r">↺</span></button>`, p => p.onclick = e => { if (e.target.closest("[data-do=over]")) startOver(); });
+}
+async function startOver() {
+  closePop();
+  if (song) await endSong();
+  castUndo = singers.map(g => ({ name: g.name, color: g.color, avatar: g.avatar, device: g.device, deviceName: g.deviceName, kind: g.kind, channel: g.channel, delay: g.delay, nomic: !!g.nomic }));
+  singers.forEach(g => { if (g.mic) ark.mic.close(g.mic.id).catch(() => {}); });
+  singers = []; renderSingers(); hwShow(); saveSettings();
+  clearTimeout(castUndoT); castUndoT = setTimeout(() => { castUndo = null; renderSingers(); }, 30000);
+}
+function undoStartOver() {
+  if (!castUndo) return;
+  singers = castUndo.slice(0, MAX_SINGERS).map(makeSinger); castUndo = null; clearTimeout(castUndoT);
+  singers.forEach(g => { if (!g.nomic) openMic(g); });
+  renderSingers(); hwShow(); saveSettings();
 }
 
 // ---------------------------------------------------------------- the bar
@@ -843,6 +911,7 @@ function fullIcon() {
 ark.onFullscreen(() => { fullIcon(); setTimeout(() => place(curS, true), 60); });
 
 $("#bPlay").onclick = toggle;
+$("#bEnd").onclick = () => endMenu($("#bEnd"));
 $("#bBack").onclick = () => seekBy(-10);
 $("#bMore").onclick = () => moreMenu();
 $("#bAdd").onclick = () => addMenu();
@@ -865,7 +934,7 @@ if (window.visualViewport) visualViewport.addEventListener("resize", reflow);
 try { matchMedia("(orientation: portrait)").addEventListener("change", reflow); } catch (e) {}
 
 let idleT = 0;
-function wake() { document.body.classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(() => { if (playing && $("#pick").hidden && $("#pop").hidden) document.body.classList.add("idle"); }, 3000); }
+function wake() { document.body.classList.remove("idle"); clearTimeout(idleT); if (COARSE || innerWidth <= 600) return; idleT = setTimeout(() => { if (playing && $("#pick").hidden && $("#pop").hidden) document.body.classList.add("idle"); }, 3000); }
 ["mousemove", "mousedown", "touchstart", "keydown"].forEach(ev => addEventListener(ev, wake, { passive: true }));
 addEventListener("keydown", e => {
   if (e.target.closest && e.target.closest("input")) { if (e.key === "Escape") { closePick(); closePop(); } return; }
