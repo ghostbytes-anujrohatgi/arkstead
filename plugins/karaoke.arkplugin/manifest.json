@@ -1,7 +1,7 @@
 {
   "id": "karaoke",
   "name": "Karaoke",
-  "version": "2.5",
+  "version": "2.6",
   "author": "Arkstead",
   "description": "Sing along: big lyrics in time with the song. Add singers with their own mics for live pitch scores, results after each song, and practice against a ghost. Show it on a TV (AirPlay, Google Cast, DLNA or the TV's browser) with your phone as the remote, and let guests queue songs from their phones. Every singer has a character with things to wear; guests who'd rather not sing can cheer from their phones (dances, sayings, confetti) and fill the crowd meter. Two singers get a duet battle bar, and each sung line earns up to three stars. Singers without a mic join with a name and a character. Four looks (Neon night, Stage lights, Arcade, Calm) with characters that run and jump on stage, and behind the words: the song's own music video or album cover from your archive, a visualizer, or the theme's scene.",
   "permissions": [

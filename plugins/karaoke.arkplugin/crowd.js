@@ -21,7 +21,7 @@ function avPicker(box, av, onChange) {
   let more = false;      // colour shift and things to wear fold away, so the characters fit on a phone without scrolling
   const draw = () => {
     box.innerHTML = `<div class="avrow" role="radiogroup" aria-label="Character"></div>
-      <details class="avmore"${more ? " open" : ""}><summary>Colour shift and things to wear${av.acc.length ? ` (${av.acc.length})` : ""}</summary>
+      <details class="avmore"${more ? " open" : ""}><summary>🎨 Colour &amp; wear${av.acc.length ? ` (${av.acc.length})` : ""}</summary>
       <div class="lab sm">Colour shift</div><div class="sw hues">${Avatars.HUES.map(h => `<button data-hue="${h}" class="${av.hue === h ? "on" : ""}" aria-label="${h ? "Shift colours " + h + "°" : "Its own colours"}" style="--c:hsl(${(h + 120) % 360} 70% 60%)">${h ? "" : "•"}</button>`).join("")}</div>
       <div class="lab sm">Wear (one per spot, up to ${Avatars.MAX_WEAR})</div><div class="wear">${Object.entries(Avatars.ACC).map(([k, a]) => {
         const fit = Avatars.fits(av.c, k), on = av.acc.includes(k);
@@ -67,7 +67,7 @@ function meterShow() {
   el.hidden = !show; if (!show) return;
   el.querySelector("u").style.width = Math.round(meter * 100) + "%";
   el.querySelector("small").textContent = crowdCount ? `${crowdCount} cheering` : "Crowd";
-  el.title = `Crowd meter: ${Math.round(meter * 100)}%. Cheers from phones, hits, streaks and stars fill it; full = everyone cheers.`;
+  el.title = `Crowd ${Math.round(meter * 100)}%`;
 }
 setInterval(() => { decay(); meterShow(); }, 1000);
 function everyone(what) { singers.forEach(g => { const r = cardRefs.get(g); if (r && r.av) Avatars.act(r.av, what); }); }

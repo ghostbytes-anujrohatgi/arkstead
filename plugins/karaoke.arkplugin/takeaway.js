@@ -6,12 +6,12 @@ const estOf = list => list.reduce((a, x) => a + ark.offline.estimate(x.secs), 0)
 let takeSt = null, pickTake = null;
 
 async function takeMenu() {
-  openPop($("#bMore"), `<div class="lab">Take tonight's songs with me</div><div class="note">Looking…</div>`);
+  openPop($("#bMore"), `<div class="lab">Take songs home</div><div class="note">Looking…</div>`);
   try { takeSt = await ark.offline.status(); } catch (e) { reopen(); openPop($("#bMore"), `<div class="note">${esc(e.message)}</div>`); return; }
   if (popFor !== $("#bMore")) return;
   const st = takeSt, w = where || await micWhere();
   if (!st.ok) {
-    reopen(); openPop($("#bMore"), `<div class="lab">Take tonight's songs with me</div><div class="note">${esc(st.why)}</div>` +
+    reopen(); openPop($("#bMore"), `<div class="lab">Take songs home</div><div class="note">${esc(st.why)}</div>` +
       (w && w.url && !w.secure ? `<button class="it" data-secure="1">Open the secure address<span class="r">›</span></button>` : ""),
       p => p.onclick = e => { if (e.target.closest("[data-secure]")) ark.mic.goSecure().catch(er => ark.toast(er.message)); });
     return;
@@ -21,21 +21,21 @@ async function takeMenu() {
   try { const v = await ark.party.view(); guests = ((v && v.queue) || []).filter(x => x.path).map(x => ({ path: x.path, title: x.title, artist: x.artist, secs: x.secs })); } catch (e) {}
   if (popFor !== $("#bMore")) return;
   const job = st.job && st.job.done < st.job.total ? st.job : null;
-  const lightTx = { auto: "Auto", on: "Lighter", off: "As it is" };
+  const lightTx = { auto: "Auto", on: "On", off: "Off" };
   const row = (k, label, list) => list.length ? `<button class="it" data-take="${k}">${label}<span class="r">${list.length} · about ${MB(estOf(list))}</span></button>` : "";
   reopen();
   openPop($("#bMore"), `<div class="lab">On this phone</div>
-    <div class="note">${st.songs.length ? `${st.songs.length} song${st.songs.length === 1 ? "" : "s"} · ${MB(st.bytes)}` : "No songs kept yet."}${st.quota ? ` · room for about ${MB(Math.max(0, st.quota - (st.usage || 0)))} more` : ""}</div>
+    <div class="note">${st.songs.length ? `${st.songs.length} song${st.songs.length === 1 ? "" : "s"} · ${MB(st.bytes)}` : "None yet"}${st.quota ? ` · ${MB(Math.max(0, st.quota - (st.usage || 0)))} free` : ""}</div>
     ${job ? `<div class="note hi">Copying ${job.done + 1} of ${job.total}${job.now ? ": " + esc(job.now) : ""}…</div>` : ""}
     <div class="lab">Add</div>
-    ${row("guests", "The guests' queue", guests)}
-    ${row("queue", "What's queued in the player", src.queue)}
+    ${row("guests", "Guests' queue", guests)}
+    ${row("queue", "Player queue", src.queue)}
     ${src.playlists.length ? `<button class="it" data-take="cass">A cassette<span class="r">›</span></button>` : ""}
     <button class="it" data-take="pick">Pick songs<span class="r">›</span></button>
-    ${st.songs.length ? `<div class="sep"></div><button class="it" data-take="list">Songs on this phone<span class="r">›</span></button><button class="it warn" data-take="clear">Remove them all from this phone</button>` : ""}
-    <div class="lab">Streaming the rest</div>
+    ${st.songs.length ? `<div class="sep"></div><button class="it" data-take="list">Songs on this phone<span class="r">›</span></button><button class="it warn" data-take="clear">Remove all</button>` : ""}
+    <div class="lab tiprow">Lighter streaming ${tip("Lighter sends AAC made on the Mac instead of the full-quality file. Auto uses it away from home or on mobile data.")}</div>
     <div class="seg">${["auto", "on", "off"].map(m => `<button data-light="${m}" class="${st.light === m ? "on" : ""}">${lightTx[m]}</button>`).join("")}</div>
-    <div class="note">Lighter sends AAC made on the Mac instead of the full-quality file, for mobile data. Auto uses it on the away-from-home address or when the phone says it's on mobile data${st.lightNow ? " (it's lighter now)" : ""}.</div>
+    ${st.lightNow ? `<div class="note">Lighter now</div>` : ""}
     ${st.job && st.job.errors && st.job.errors.length ? `<div class="note">Not copied: ${esc(st.job.errors.slice(0, 3).join("; "))}</div>` : ""}`,
     p => p.onclick = async e => {
       const b = e.target.closest("button"); if (!b) return;
@@ -48,7 +48,7 @@ async function takeMenu() {
       if (k === "list") return listMenu();
       if (k === "clear") {
         closePop();
-        if (!await ark.confirm(`Remove all ${st.songs.length} songs from this phone? (${MB(st.bytes)}) They stay at home; you can copy them again any time.`, "Remove them")) return;
+        if (!await ark.confirm(`Remove ${st.songs.length} songs (${MB(st.bytes)}) from this phone? They stay at home.`, "Remove them")) return;
         await ark.offline.clear(); ark.toast("Removed the songs from this phone");
       }
     });
@@ -57,7 +57,7 @@ async function takeAdd(list) {
   closePop();
   const have = new Set(((takeSt && takeSt.songs) || []).map(x => x.path)), todo = list.filter(x => !have.has(x.path));
   if (!todo.length) return ark.toast("Those songs are already on this phone");
-  if (!await ark.confirm(`Copy ${todo.length} song${todo.length === 1 ? "" : "s"} to this phone, with their lyrics and notes to sing? About ${MB(estOf(todo))}. Keep this page open while it copies.`, "Copy them")) return;
+  if (!await ark.confirm(`Copy ${todo.length} song${todo.length === 1 ? "" : "s"} (${MB(estOf(todo))}) to this phone? Keep this page open.`, "Copy them")) return;
   try { await ark.offline.add(todo); ark.toast(`Copying ${todo.length} song${todo.length === 1 ? "" : "s"} to this phone…`); }
   catch (e) { ark.toast(e.message); }
 }
@@ -88,7 +88,7 @@ function takeFoot() {
   if (!pickTake) { if (f) f.remove(); return; }
   if (!f) { f = document.createElement("div"); f.id = "pickTake"; $("#pick").append(f); }
   const list = [...pickTake.values()];
-  f.innerHTML = `<span>${list.length ? `${list.length} picked · about ${MB(estOf(list))}` : "Tap songs to take them with you"}</span><button id="ptCancel">Cancel</button><button class="primary" id="ptGo" ${list.length ? "" : "disabled"}>Copy to this phone</button>`;
+  f.innerHTML = `<span>${list.length ? `${list.length} picked · about ${MB(estOf(list))}` : "Tap songs to pick"}</span><button id="ptCancel">Cancel</button><button class="primary" id="ptGo" ${list.length ? "" : "disabled"}>Copy</button>`;
   $("#ptCancel").onclick = () => { pickTake = null; takeFoot(); markPicked(); };
   $("#ptGo").onclick = () => { const l = [...pickTake.values()]; pickTake = null; takeFoot(); closePick(); takeAdd(l); };
 }

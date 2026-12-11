@@ -57,21 +57,20 @@ ark.helpers.onDone(d => { tvHelp = null; if (d && d.done) { tvSetup = ""; tvLook
 function tvSetupHtml() {
   if (!tvSetup) return "";
   const what = tvSetup === "no-cast" ? "Google Cast needs one more free part on this Mac." : "Apple TVs and Google Cast screens need a few free parts on this Mac.";
-  if (!tvCanSetup) return `<div class="note">${what} Ask the owner to set them up (Settings › Plugins on the Mac).</div>`;
-  if (tvHelp && tvHelp.running) return `<div class="note">Setting up AirPlay &amp; Cast… ${esc(tvHelp.step || "")}<br>It runs in the background; the list looks again when it's done.</div>`;
-  return `<div class="note">${what}${tvHelp && tvHelp.error ? ` Last time: ${esc(tvHelp.error)}` : ""}</div><button class="it" data-tdo="setup">Set up AirPlay &amp; Cast…<span class="r">›</span></button>`;
+  if (!tvCanSetup) return `<div class="note tiprow">Needs add-ons ${tip(what + " Ask the owner to set them up (Settings › Plugins on the Mac).")}</div>`;
+  if (tvHelp && tvHelp.running) return `<div class="note">Setting up… ${esc(tvHelp.step || "")}</div>`;
+  return `${tvHelp && tvHelp.error ? `<div class="note tiprow">Setup failed ${tip(tvHelp.error)}</div>` : ""}<button class="it" data-tdo="setup">Set up AirPlay &amp; Cast<span class="r">›</span></button>`;
 }
 // Apple TVs only take Arkstead's video from Safari's AirPlay picker. In other browsers: open this page on an iPhone.
 function tvPhoneMenu(name) {
   tvQR = true;
   const l = tvPhone;
   reopen();
-  openPop($("#bTV"), `<div class="lab tvhd"><span>Send to ${esc(name || "your Apple TV")} from your iPhone</span><span></span></div>
-    ${l ? `<div class="tvqr">${l.network ? `<div class="qr">${l.qr_svg}</div>` : ""}<div class="note">Scan this with the iPhone or iPad camera (or open it in Safari)${l.network ? "" : " once network access is on"}:<br><b class="url">${esc(l.short)}</b><br>Sign in, open Show on TV there, tap AirPlay to a TV and pick ${esc(name || "your Apple TV")}. That phone becomes the remote.</div></div>
-      ${l.network ? "" : `<div class="note hi">Phones reach this Mac over your home network: turn on network access in Arkstead's Settings › Network first.</div>`}`
+  openPop($("#bTV"), `<div class="lab tvhd tiprow"><span>Use your iPhone</span>${tip("Apple TVs only take the video from Safari's AirPlay list, on an iPhone, iPad or Mac. Scan, sign in, open Show on TV, tap AirPlay to a TV and pick " + (name || "your Apple TV") + ". That phone is the remote.")}</div>
+    ${l ? `<div class="tvqr">${l.network ? `<div class="qr">${l.qr_svg}</div>` : ""}<div class="note"><b>Scan with your iPhone</b><br><b class="url">${esc(l.short)}</b></div></div>
+      ${l.network ? "" : `<div class="note hi tiprow">Network access off ${tip("Phones reach this Mac over your home network: turn on network access in Settings › Network.")}</div>`}`
       : `<div class="note">Getting the link…</div>`}
-    <div class="note">Why: Apple TVs only take Karaoke's video from Safari's AirPlay picker, on an iPhone, iPad or Mac. This browser doesn't have it.</div>
-    <button class="it" data-tdo="back">‹ Back to the TV list</button>`, p => p.onclick = e => {
+    <button class="it" data-tdo="back">‹ Back</button>`, p => p.onclick = e => {
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.tdo === "back") { tvQR = false; reopen(); tvMenu(); }
     });
@@ -81,13 +80,13 @@ function tvPhoneMenu(name) {
 // before the TV is picked. Apple TVs aren't listed on their own there: they'd be picked twice.
 let tvPrep = null, tvPrepT = 0, tvArmed = false, tvLast = null, tvStageKey = "", tvStageAt = 0, tvSlowT = 0;
 const tvAppleNames = () => [...new Set((tvList || []).filter(g => g.kind === "airplay" && /apple ?tv/i.test(g.model || "")).map(g => g.name))];
-const tvMaking = s => !s ? "" : s.step === "pictures" ? `drawing the lyrics (${s.done} of ${s.total})` : s.step === "video" ? `making the first part of the video (${s.secs} of ${s.need} s)` : "";
+const tvMaking = s => !s ? "" : s.step === "pictures" ? `preparing ${Math.round(100 * s.done / Math.max(1, s.total))}%` : s.step === "video" ? `preparing ${s.secs}/${s.need} s` : "";
 function tvAirSub() {
-  if (!song) return "Pick a song first, then AirPlay it";
+  if (!song) return "Pick a song first";
   const n = tvAppleNames(), who = n.length ? n.join(" or ") : "your Apple TV";
   const p = tvPrep, s = p && p.stage;
-  const vid = !p ? "" : p.error ? " · the video had a problem: tap to try again" : s && /ready|done/.test(s.step) ? " · video ready" : tvMaking(s) ? ` · ${tvMaking(s)}` : "";
-  return `Opens Apple's AirPlay list: pick ${who} there${vid}`;
+  const vid = !p ? "" : p.error ? " · tap to retry" : s && /ready|done/.test(s.step) ? " · ready" : tvMaking(s) ? ` · ${tvMaking(s)}` : "";
+  return `Pick ${who}${vid}`;
 }
 async function tvPrepare(poll) {           // make the video now, before the tap (nothing changes if a TV is on)
   clearTimeout(tvPrepT);
@@ -110,10 +109,10 @@ function tvAir() {                         // straight from a tap: Apple's AirPl
 function tvScanHtml() {
   const list = (tvList || []).filter(g => !(tvHere && g.kind === "airplay"));      // in Safari, Apple TVs are in Apple's own list
   const cur = tvSt.on && tvSt.target || {};
-  return `${list.map(g => tvRow(cur, g.kind, g.id, g.name, g.kind === "airplay" ? `${/apple ?tv/i.test(g.model || "") ? "Apple TV" : "AirPlay screen"} · open on your iPhone to send here` : `${KIND[g.kind]} · video with lyrics`)).join("")}
-    ${tvLooking ? `<div class="note">Looking for ${tvHere ? "Google Cast and DLNA TVs" : "TVs"} on your network…</div>` : ""}
-    ${tvList && !list.length && !tvLooking && !tvNotes.length && tvSetup !== "missing" ? `<div class="note">${tvHere ? "No Google Cast or DLNA TVs found. For an Apple TV, use AirPlay to a TV above." : "No TVs found on your network. Check that the TV is on and on the same Wi-Fi."}</div>` : ""}
-    ${tvNotes.length && !tvLooking ? `<div class="note">${tvNotes.map(esc).join("<br>")}</div>` : ""}
+  return `${list.map(g => tvRow(cur, g.kind, g.id, g.name, g.kind === "airplay" ? `${/apple ?tv/i.test(g.model || "") ? "Apple TV" : "AirPlay"} · use iPhone` : KIND[g.kind])).join("")}
+    ${tvLooking ? `<div class="note">Looking for TVs…</div>` : ""}
+    ${tvList && !list.length && !tvLooking && !tvNotes.length && tvSetup !== "missing" ? `<div class="note tiprow">No TVs found ${tip(tvHere ? "No Google Cast or DLNA TVs. For an Apple TV, use AirPlay to a TV above." : "Check that the TV is on and on the same Wi-Fi.")}</div>` : ""}
+    ${tvNotes.length && !tvLooking ? `<div class="note tiprow">Some TVs need attention ${tip(tvNotes.join(" "))}</div>` : ""}
     ${tvLooking ? "" : tvSetupHtml()}`;
 }
 const tvRow = (cur, kind, id, name, sub, extra) => `<button class="it tvit${cur.kind === kind && (cur.id || kind) === (id || kind) ? " sel" : ""}" data-tk="${kind}" data-tid="${esc(id || "")}"${extra || ""}>
@@ -121,18 +120,17 @@ const tvRow = (cur, kind, id, name, sub, extra) => `<button class="it tvit${cur.
 function tvMenu() {
   tvQR = false;
   const cur = tvSt.on && tvSt.target || {};
-  openPop($("#bTV"), `<div class="lab tvhd"><span>Show on TV</span><span></span></div>
+  openPop($("#bTV"), `<div class="lab tvhd tiprow"><span>Show on TV</span>${tip("Scores and cheers show on the TV only with a TV browser. AirPlay, Cast and DLNA get the song and lyrics.")}</div>
     ${tvErr ? `<div class="note">${esc(tvErr)}</div>${tvNeedOk ? `<button class="it" data-tdo="approve">Approve…<span class="r">›</span></button>` : ""}` : ""}
     ${tvHere ? tvRow(cur, "phone", "", "AirPlay to a TV", tvAirSub(), song ? "" : " disabled")
-      : tvRow(cur, "phone", "", "Apple TV: send from your iPhone", "This browser can't AirPlay video: open Karaoke on an iPhone or iPad. Tap for a code to scan")}
-    ${tvRow(cur, "browser", "", "Any TV with a browser", "Open a link on the TV · shows scores too")}
+      : tvRow(cur, "phone", "", "Apple TV", "Use your iPhone")}
+    ${tvRow(cur, "browser", "", "TV browser", "Scores too")}
     <div class="sep"></div>
     <div id="tvScan">${tvScanHtml()}</div>
     <div class="sep"></div>
-    <div class="it tvit" style="cursor:default"><span class="ic">${TVI.mirror}</span><span class="tvw"><small>No setup at all: iPhone Control Centre › Screen Mirroring, then make this page full screen.</small></span></div>
-    <div class="note hi">Live scores and mic waves show on the TV only with “Any TV with a browser”. With AirPlay, Cast or DLNA the TV gets the song with its lyrics; scores stay on this screen.</div>
+    <div class="it tvit tiprow" style="cursor:default"><span class="ic">${TVI.mirror}</span><span class="tvw"><b>Screen Mirroring</b></span>${tip("No setup: iPhone Control Centre › Screen Mirroring, then make this page full screen.")}</div>
     <button class="it" data-tdo="look">Look again<span class="r">↻</span></button>
-    ${tvSt.on ? `<button class="it warn" data-tdo="stop">Stop showing on TV</button>` : ""}`, p => {
+    ${tvSt.on ? `<button class="it warn" data-tdo="stop">Stop TV</button>` : ""}`, p => {
       ++tvDrawn;
       p.onpointerdown = () => { tvPressOn = tvDrawn; };
       p.onclick = e => {
@@ -180,24 +178,24 @@ function tvRender() {
     if (!ap.wireless) head = `<b>AirPlay</b>`;
     if (ap.error || tvSt.error) { msg = esc(ap.error || tvSt.error); acts = again; }
     else if (!ap.wireless) {
-      msg = ap.picking ? `Pick ${esc(tvName || "your TV")} in Apple's AirPlay list.` : "Not on a TV yet: tap AirPlay again and pick your TV.";
-      if (tvMaking(s)) msg += ` Meanwhile, ${tvMaking(s)}…`;
+      msg = ap.picking ? `Pick ${esc(tvName || "your TV")}` : "Not on a TV yet";
+      if (tvMaking(s)) msg += ` · ${tvMaking(s)}`;
       acts = again;
     }
-    else if (ap.playing) msg = "Playing on the TV. This screen is the remote.";
-    else if (!tvSt.ready) msg = stuck ? "The video is taking longer than it should. Stop and try again." : `Starting on the TV: ${tvMaking(s) || "getting the video"}…`;
-    else { msg = stuck ? "The TV hasn't started. Check that it's on, then AirPlay again." : "Starting on the TV…"; if (stuck) acts = again; }
+    else if (ap.playing) msg = "Playing ✓";
+    else if (!tvSt.ready) msg = stuck ? "Slow · stop and retry" : `Starting… ${tvMaking(s)}`;
+    else { msg = stuck ? "TV not answering" : "Starting…"; if (stuck) acts = again; }
   }
-  else if (tvSt.error) { msg = /^PAIR:/.test(tvSt.error) ? "This TV wants pairing: open the TV list and pick it again." : esc(tvSt.error); if (tvLast && tvLast.kind === k) acts = `<button id="tvRetry">Try again</button>`; }
-  else if (k === "browser") msg = tvSt.page ? `On the TV's web browser, open <b class="url">${esc(tvSt.page.replace(/^https?:\/\//, ""))}</b>, then press Start the sound.` : "";
-  else if (!song) msg = "Pick a song: it plays on the TV.";
+  else if (tvSt.error) { msg = /^PAIR:/.test(tvSt.error) ? "Needs pairing · pick it again" : esc(tvSt.error); if (tvLast && tvLast.kind === k) acts = `<button id="tvRetry">Try again</button>`; }
+  else if (k === "browser") msg = tvSt.page ? `Open <b class="url">${esc(tvSt.page.replace(/^https?:\/\//, ""))}</b> on the TV` : "";
+  else if (!song) msg = "Pick a song";
   else if (!tvSt.ready || (k === "dlna" && !tvSt.rendered)) {
-    msg = stuck ? "The video is taking longer than it should." : tvMaking(s) ? tvMaking(s)[0].toUpperCase() + tvMaking(s).slice(1) + "…"
-      : k === "dlna" ? `Making the whole video: DLNA TVs need all of it${s && s.secs ? ` (${s.secs} of ${s.total_secs} s)` : ""}…` : "Getting the video ready…";
+    msg = stuck ? "Slow…" : tvMaking(s) ? tvMaking(s)[0].toUpperCase() + tvMaking(s).slice(1)
+      : k === "dlna" ? `Preparing${s && s.secs ? ` ${s.secs}/${s.total_secs} s` : "…"}` : "Preparing…";
     if (stuck && tvLast) acts = `<button id="tvRetry">Try again</button>`;
   }
-  else if (!tvSt.playing_on_tv) { msg = stuck ? `${esc(tvName || "The TV")} hasn't answered. Check that it's on.` : `Starting on ${esc(tvName || "the TV")}…`; if (stuck && tvLast) acts = `<button id="tvRetry">Try again</button>`; }
-  else msg = "Playing on the TV. This screen is the remote.";
+  else if (!tvSt.playing_on_tv) { msg = stuck ? "TV not answering" : "Starting…"; if (stuck && tvLast) acts = `<button id="tvRetry">Try again</button>`; }
+  else msg = "Playing ✓";
   b.innerHTML = `<span class="ic">${TVI[k === "phone" ? "airplay" : k] || TVI.browser}</span><span class="tvw">${head}${msg ? ` · <span class="m">${msg}</span>` : ""}</span>${acts}<button id="tvStop">Stop</button>`;
   $("#tvStop").onclick = () => ark.tv.stop().then(st => { tvSt = st || { on: false }; tvRender(); }).catch(e => ark.toast(e.message));
   const ag = $("#tvAgain"); if (ag) ag.onclick = () => tvAir();
@@ -236,7 +234,7 @@ function qRender() {
   const ov = $("#ov"), j = Q && Q.join;
   if ((on || n) && Q.settings.overlay && $("#queue").hidden) {
     ov.hidden = false;
-    ov.innerHTML = `<div class="t"><span class="k">${n ? "UP NEXT" : "SING NEXT"}</span>${n ? Q.queue.slice(0, 3).map((e, i) => (e.av ? `<span class="ovr">${Avatars.el("av/", e.av, i ? 20 : 28).outerHTML}` : "<span class=\"ovr\">") + (i ? `<span>${esc(e.who)} — ${esc(e.title)}</span>` : `<b>${esc(e.who)} — ${esc(e.title)}</b>`) + "</span>").join("") : "<b>Scan to add your song</b>"}${j ? `<span class="j">${esc(j.short)}</span>` : ""}</div>${on && j && j.network ? `<div class="qr">${j.qr_svg}</div>` : ""}`;
+    ov.innerHTML = `<div class="t"><span class="k">${n ? "UP NEXT" : "SING NEXT"}</span>${n ? Q.queue.slice(0, 3).map((e, i) => (e.av ? `<span class="ovr">${Avatars.el("av/", e.av, i ? 20 : 28).outerHTML}` : "<span class=\"ovr\">") + (i ? `<span>${esc(e.who)} — ${esc(e.title)}</span>` : `<b>${esc(e.who)} — ${esc(e.title)}</b>`) + "</span>").join("") : "<b>Scan to sing</b>"}</div>${on && j && j.network ? `<div class="qr">${j.qr_svg}</div>` : ""}`;
   } else ov.hidden = true;
   if (!$("#queue").hidden) qPanel();
 }
@@ -249,23 +247,22 @@ function qPanel() {
   const row = (e, label, cls, i) => `<div class="qe ${cls}"><span class="p">${label}</span>${e.av ? Avatars.el("av/", e.av, 30, e.who).outerHTML : `<span class="noav"></span>`}<span class="w"><b>${esc(e.title)}</b><small>${esc(e.who)}${e.artist ? " · " + esc(e.artist) : ""}</small></span>
     ${cls === "now" ? "" : `<span class="x"><button data-q="up" data-id="${esc(e.id)}" aria-label="Move ${esc(e.title)} up"${i === 0 ? " disabled" : ""}>↑</button><button data-q="down" data-id="${esc(e.id)}" aria-label="Move ${esc(e.title)} down"${i === Q.queue.length - 1 ? " disabled" : ""}>↓</button><button data-q="more" data-id="${esc(e.id)}" aria-label="More for ${esc(e.title)}">⋯</button></span>`}</div>`;
   const list = () => `${Q.now ? row(Q.now, "Now singing", "now", -1) : ""}
-    ${Q.queue.map((e, i) => row(e, i === 0 ? "Up next" : ordn(i + 1), i === 0 ? "next" : "", i)).join("") || `<div class="note">Nothing queued yet. ${on ? "Guests scan the code; you" : "You"} can add songs here, or from ⋯ on any song in the list.</div>`}
-    <div class="qadd"><button id="qAdd" class="it">＋ Add a song<span class="r">›</span></button>${Q.queue.length ? `<button id="qClear" class="it">Clear the queue</button>` : ""}</div>`;
+    ${Q.queue.map((e, i) => row(e, i === 0 ? "Up next" : ordn(i + 1), i === 0 ? "next" : "", i)).join("") || `<div class="note">Nothing queued</div>`}
+    <div class="qadd"><button id="qAdd" class="it">＋ Add song<span class="r">›</span></button>${Q.queue.length ? `<button id="qClear" class="it">Clear</button>` : ""}</div>`;
   const wireList = () => {
     $("#qAdd").onclick = () => { pickHook = r => { queueAdd([r.path], false, "", r.title); return true; }; openPick(); };
     const c = $("#qClear"); if (c) c.onclick = () => ark.party.act("clear").then(qNow).catch(er => ark.toast(er.message));
   };
   if (!on) {
-    box.innerHTML = list() + `<details class="qintro"><summary>Let guests add songs from their phones</summary><p>They scan a QR code (no app), type their name once, search songs that have timed lyrics and tap Queue it. They see where they are in the queue. Private songs never show.</p>
-      <p>You can reorder, skip, take off and lock everything; guests move or take off only their own songs. Ending karaoke signs every guest out.</p>
-      ${Q.network ? "" : `<p class="warn">Guests' phones reach this Mac over your home network: turn on network access in Arkstead's Settings › Network first.</p>`}
-      <button id="qStart" class="primary"${Q.network ? "" : " disabled"}>Let guests join</button></details>`;
+    box.innerHTML = list() + `<div class="qintro"><div class="tiprow"><b>📱 Guests' phones</b>${tip("Guests scan a QR code (no app), type their name and queue songs with timed lyrics. Private songs never show. You control everything; ending karaoke signs them out.")}</div>
+      ${Q.network ? "" : `<div class="warn tiprow">Network access off ${tip("Guests' phones reach this Mac over your home network: turn on network access in Settings › Network.")}</div>`}
+      <button id="qStart" class="primary big"${Q.network ? "" : " disabled"}>Let guests join</button></div>`;
     wireList();
     const b = $("#qStart"); if (b) b.onclick = () => ark.party.act("guests-start").then(qNow).catch(e => ark.needsApproval(e) ? approveFor("guests", () => b.click()) : ark.toast(permMsg(e, "guests")));
     return;
   }
   const j = Q.join || {}, s = Q.settings;
-  box.innerHTML = `<div class="join">${j.network ? `<div class="qr">${j.qr_svg}</div>` : ""}<span>Guests join here, no app:<br><b>${esc(j.short || "")}</b><br><small>${Q.guests.length} guest${Q.guests.length === 1 ? "" : "s"} · ${s.limit} song${s.limit === 1 ? "" : "s"} each at most${s.locked ? " · locked" : ""}</small>${j.network ? "" : `<br><small class="warn">Network access is off: guests can't reach this Mac.</small>`}</span></div>
+  box.innerHTML = `<div class="join">${j.network ? `<div class="qr">${j.qr_svg}</div>` : ""}<span><b>Scan to join</b><br><b class="url">${esc(j.short || "")}</b><br><small>👥 ${Q.guests.length} · 🎵 ${s.limit} each${s.locked ? " · 🔒" : ""}</small>${j.network ? "" : `<br><small class="warn">Network access off</small>`}</span></div>
     ${list()}`;
   wireList();
 }
@@ -274,7 +271,7 @@ $("#qBody").addEventListener("click", e => {
   const id = b.dataset.id, ent = Q.queue.find(x => x.id === id);
   if (b.dataset.q === "more") {
     if (!ent) return;
-    openPop(b, `<div class="lab">${esc(ent.title)} · ${esc(ent.who)}</div><button class="it" data-m="top">Move to Up next</button><button class="it" data-m="play">Sing it now<span class="r">›</span></button><button class="it warn" data-m="remove">Take off the queue</button>`,
+    openPop(b, `<div class="lab">${esc(ent.title)} · ${esc(ent.who)}</div><button class="it" data-m="top">Up next</button><button class="it" data-m="play">Sing now<span class="r">›</span></button><button class="it warn" data-m="remove">Remove</button>`,
       p => p.onclick = ev => { const m = ev.target.closest("[data-m]"); if (!m) return; closePop();
         if (m.dataset.m === "top") ark.party.act("move", { id, to: 0 }).then(qNow).catch(er => ark.toast(er.message));
         else if (m.dataset.m === "remove") ark.party.act("remove", { id, title: ent.title }).then(qNow).catch(er => ark.toast(er.message));
@@ -286,17 +283,17 @@ $("#qBody").addEventListener("click", e => {
 const CHEER_KINDS = [["dance", "Dance"], ["say", "Sayings"], ["confetti", "Confetti"], ["hearts", "Hearts"], ["spotlight", "Spotlight"], ["clap", "Clap"]];
 function qSettings() {
   const s = Q.settings;
-  openPop($("#qSet"), `<button class="it" data-s="locked">Lock the queue<span class="r">${s.locked ? "On" : "Off"}</span></button>
+  openPop($("#qSet"), `<button class="it" data-s="locked">🔒 Lock queue<span class="r">${s.locked ? "On" : "Off"}</span></button>
     <div class="lab">Songs per guest</div><div class="seg">${[1, 2, 3, 5].map(n => `<button data-lim="${n}" class="${s.limit === n ? "on" : ""}" aria-pressed="${s.limit === n}">${n}</button>`).join("")}</div>
-    <button class="it" data-s="guest_reorder">Guests can reorder everything<span class="r">${s.guest_reorder ? "On" : "Off"}</span></button>
-    <button class="it" data-s="overlay">Show Up next on the screen and TV<span class="r">${s.overlay ? "On" : "Off"}</span></button>
-    <div class="lab">Cheers from phones</div>
-    <button class="it" data-s="cheers">Guests can cheer (dance, sayings, confetti…)<span class="r">${s.cheers !== false ? "On" : "Off"}</span></button>
+    <button class="it" data-s="guest_reorder">Guests reorder<span class="r">${s.guest_reorder ? "On" : "Off"}</span></button>
+    <button class="it" data-s="overlay">Up next on TV<span class="r">${s.overlay ? "On" : "Off"}</span></button>
+    <div class="lab">Cheers</div>
+    <button class="it" data-s="cheers">Guests cheer<span class="r">${s.cheers !== false ? "On" : "Off"}</span></button>
     ${s.cheers !== false ? `<div class="wear">${CHEER_KINDS.map(([k, w]) => { const on = !(s.cheer_off || []).includes(k); return `<button data-co="${k}" class="${on ? "on" : ""}" aria-pressed="${on}">${CHEER_ICON[k]} ${w}</button>`; }).join("")}</div>
-    <div class="note">Sayings come from a set list, so nothing typed reaches the screen. One cheer every 3 seconds each.</div>` : ""}
-    <div class="lab">Who's here</div>${(Q.guests || []).map(g => `<div class="note" style="padding:2px 10px">${esc(g.name)} · ${g.cheer_only ? "just cheering" : g.waiting + " waiting"}</div>`).join("") || `<div class="note">Nobody has joined yet.</div>`}
-    <button class="it warn" data-s="end">End karaoke for guests…</button>
-    <div class="note">Skips, take-offs, moves and these settings are logged; Decisions can undo them.</div>`, p => p.onclick = e => {
+    <div class="note tiprow">Safe sayings ${tip("Sayings come from a set list, so nothing typed reaches the screen. One cheer every 3 seconds each.")}</div>` : ""}
+    <div class="lab">Who's here</div>${(Q.guests || []).map(g => `<div class="note" style="padding:2px 10px">${esc(g.name)} · ${g.cheer_only ? "👏" : "🎵 " + g.waiting}</div>`).join("") || `<div class="note">Nobody yet</div>`}
+    <button class="it warn" data-s="end">End for guests…</button>
+    <div class="note tiprow">Logged ${tip("Skips, take-offs, moves and these settings are logged; Decisions can undo them.")}</div>`, p => p.onclick = e => {
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.lim) return ark.party.act("settings", { limit: +b.dataset.lim }).then(d => { Q.settings = d.settings; reopen(); qSettings(); }).catch(er => ark.toast(er.message));
       if (b.dataset.co) {

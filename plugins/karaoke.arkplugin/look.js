@@ -144,13 +144,12 @@ if (typeof fxResults === "function") {
 // ---------------------------------------------------------------- ⋯ › Look
 function lookMenu(anchor) {
   const t = Stage.theme(S.theme);
-  openPop(anchor, `<div class="lab">Theme</div><div class="thm">${Stage.ORDER.map(id => `<button data-th="${id}" class="${S.theme === id ? "on" : ""}" aria-pressed="${S.theme === id}" style="--a:${Stage.THEMES[id].hi};--b:${Stage.THEMES[id].hi2}"><i></i>${esc(Stage.THEMES[id].name)}${id === "neon" ? " <small>default</small>" : ""}</button>`).join("")}</div>
-    <div class="note">${esc(t.about)}</div>
-    <button class="it" data-do="chars">Stage characters in ${esc(t.name)}<span class="r">${charsOn() ? "On" : "Off"}</span></button>
-    <div class="lab">Behind the words</div>${Object.entries(Stage.BGS).map(([k, n]) => `<button class="it${S.bg === k ? " sel" : ""}" data-bg="${k}">${esc(n)}<small class="sub">${esc(Stage.BG_ABOUT[k])}</small><span class="r">${S.bg === k ? "✓" : ""}</span></button>`).join("")}
-    <div class="note">${S.bg === "auto" ? `Showing now: ${esc({ video: "the music video", cover: "the album cover", theme: "the theme scene", viz: "the visualizer", plain: "plain black" }[lookUsed] || "")}. ` : ""}Only what's already in your archive: nothing is downloaded. The TV shows the same.</div>
-    <button class="it" data-do="sound">Scoring sounds<span class="r">${S.sound ? "On" : "Off"}</span></button>
-    <div class="note">Short chimes for Perfect!, streaks, three stars and a wild crowd, from this ${where && where.ios ? "phone" : "Mac"}'s own speaker.</div>`, p => p.onclick = e => {
+  // game-style: big tiles with a picture and one word; the explanations sit behind "?"
+  const BGI = { auto: "✨", theme: "🎭", cover: "💿", viz: "📊", video: "🎬", plain: "⬛" }, BGW = { auto: "Auto", theme: "Scene", cover: "Cover", viz: "Visualizer", video: "Video", plain: "Plain" };
+  openPop(anchor, `<div class="lab tiprow">Theme ${tip(t.about)}</div><div class="thm">${Stage.ORDER.map(id => `<button data-th="${id}" class="${S.theme === id ? "on" : ""}" aria-pressed="${S.theme === id}" style="--a:${Stage.THEMES[id].hi};--b:${Stage.THEMES[id].hi2}"><i></i>${esc(Stage.THEMES[id].name)}</button>`).join("")}</div>
+    <div class="lab tiprow">Behind the words ${tip("Auto plays your music video, else shows the album cover. Only what's in your archive; the TV shows the same.")}</div>
+    <div class="bgt">${Object.keys(Stage.BGS).map(k => `<button data-bg="${k}" class="${S.bg === k ? "on" : ""}" aria-pressed="${S.bg === k}" title="${esc(Stage.BG_ABOUT[k])}"><span class="e">${BGI[k]}</span>${BGW[k]}${S.bg === "auto" && k === "auto" && lookUsed ? `<small>${esc(BGW[lookUsed] || "")}</small>` : ""}</button>`).join("")}</div>
+    <div class="seg two"><button data-do="chars" class="${charsOn() ? "on" : ""}" aria-pressed="${charsOn()}">🐾 Characters</button><button data-do="sound" class="${S.sound ? "on" : ""}" aria-pressed="${!!S.sound}">🔔 Sounds</button></div>`, p => p.onclick = e => {
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.th) { S.theme = b.dataset.th; lookTheme(); }
       else if (b.dataset.bg) { S.bg = b.dataset.bg; lookSong(song, true); }
@@ -169,18 +168,17 @@ function whoStage() {
   if (!show) return;
   const q = typeof Q !== "undefined" && Q && Q.queue && Q.queue.length;
   box.innerHTML = `<h1>Who's singing?</h1><div class="cast"></div>
-    <div class="go"><button id="whoPick" class="primary big">Choose a song</button>${q ? `<button id="whoQueue" class="big">Sing what's up next (${Q.queue.length})</button>` : ""}</div>
-    <p class="small">${singers.length ? "Tap someone to change their name, character or mic." : "Add everyone who's singing: a name and a character. A mic is only needed for scores."}</p>
-    ${typeof castUndo !== "undefined" && castUndo && !singers.length ? `<button id="whoUndo" class="big">Undo start over (${castUndo.length} singer${castUndo.length === 1 ? "" : "s"})</button>`
-      : singers.length ? `<button id="whoOver" class="lnkbtn">Start over: everyone off the stage</button>` : ""}`;
+    <div class="go"><button id="whoPick" class="primary big">Choose a song</button>${q ? `<button id="whoQueue" class="big">Sing next (${Q.queue.length})</button>` : ""}</div>
+    ${typeof castUndo !== "undefined" && castUndo && !singers.length ? `<button id="whoUndo" class="big">↺ Undo (${castUndo.length})</button>`
+      : singers.length ? `<button id="whoOver" class="lnkbtn">Start over</button>` : ""}`;
   const cast = box.querySelector(".cast");
   singers.forEach((g, k) => {
     const b = document.createElement("button"); b.className = "who-g"; b.style.setProperty("--c", g.color); b.dataset.k = k;
     b.appendChild(Avatars.el("av/", g.avatar, 76, g.name));
-    b.insertAdjacentHTML("beforeend", `<b>${esc(g.name)}</b><small>${g.nomic ? "no mic" : g.state === "on" ? "🎤 mic on" : "🎤 " + esc(g.state === "opening" ? "opening…" : "tap to fix")}</small>`);
+    b.insertAdjacentHTML("beforeend", `<b>${esc(g.name)}</b><small>${g.nomic ? "no mic" : g.state === "on" ? "🎤 on" : "🎤 " + esc(g.state === "opening" ? "…" : "fix")}</small>`);
     cast.appendChild(b);
   });
-  if (singers.length < MAX_SINGERS) cast.insertAdjacentHTML("beforeend", `<button class="who-g add" id="whoAdd"><span class="plus">＋</span><b>Add a singer</b><small>name and character</small></button>`);
+  if (singers.length < MAX_SINGERS) cast.insertAdjacentHTML("beforeend", `<button class="who-g add" id="whoAdd"><span class="plus">＋</span><b>Add singer</b></button>`);
   $("#whoPick").onclick = () => openPick();
   const wq = $("#whoQueue"); if (wq) wq.onclick = () => qNext(false);
   const wa = $("#whoAdd"); if (wa) wa.onclick = () => addMenu(wa);

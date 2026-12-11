@@ -364,7 +364,6 @@ def frame_items(L, st, title, artist, overlay, look=None):
         it.append({"t": "image", "path": look["cover_blur"], "x": 0, "y": 0, "w": W, "h": H})
     elif look.get("bg") in ("video", "viz"):          # behind the words, ffmpeg's: a dark veil keeps the words readable
         it.append({"t": "box", "x": 0, "y": 200, "w": W, "h": 330, "color": [0, 0, 0, .35], "r": 0})
-    it += [{"t": "text", "s": "%s%s" % (title, " · " + artist if artist else ""), "x": 40, "y": 40, "size": 20, "color": [1, 1, 1, .55], "align": "left", "maxw": 760}]
     cover = look.get("cover") if look.get("cover") and os.path.isfile(look["cover"]) else None
     if i < 0:                                       # the title card: the song's cover big above the title
         dy = 0
@@ -380,17 +379,17 @@ def frame_items(L, st, title, artist, overlay, look=None):
             if i + k < len(L): it.append({"t": "text", "s": L[i + k][1], "x": W / 2, "y": y, "size": 36 if k == 1 else 30, "color": mid if k == 1 else dim})
     if overlay and (overlay.get("next") or overlay.get("qr")):
         nx = overlay.get("next") or []
-        h = 150 if overlay.get("qr") else 40 + 30 * max(1, len(nx))
-        x0, y0, bw = W - 24 - 360, H - 24 - h, 360
-        it.append({"t": "box", "x": x0, "y": y0, "w": bw, "h": h, "color": [.06, .067, .094, .9], "r": 14})
-        tw = bw - (130 if overlay.get("qr") else 30)
-        it.append({"t": "text", "s": "UP NEXT" if nx else "SING NEXT", "x": x0 + 16, "y": y0 + 22, "size": 14, "bold": True, "color": gold, "align": "left"})
-        for k, e in enumerate(nx[:3]):
-            it.append({"t": "text", "s": e, "x": x0 + 16, "y": y0 + 50 + 26 * k, "size": 19 if k == 0 else 16, "bold": k == 0,
+        # game-style: a big label, at most two names, the QR; no addresses or sentences on a TV
+        h = 170 if overlay.get("qr") else 56 + 36 * max(1, len(nx[:2]))
+        x0, y0, bw = W - 24 - 420, H - 24 - h, 420
+        it.append({"t": "box", "x": x0, "y": y0, "w": bw, "h": h, "color": [.06, .067, .094, .9], "r": 16})
+        tw = bw - (184 if overlay.get("qr") else 36)
+        it.append({"t": "text", "s": "UP NEXT" if nx else "SING NEXT", "x": x0 + 18, "y": y0 + 30, "size": 22, "bold": True, "color": gold, "align": "left"})
+        for k, e in enumerate(nx[:2]):
+            it.append({"t": "text", "s": e, "x": x0 + 18, "y": y0 + 68 + 36 * k, "size": 26 if k == 0 else 21, "bold": k == 0,
                        "color": white if k == 0 else mid, "align": "left", "maxw": tw})
-        if not nx: it.append({"t": "text", "s": "Scan to add your song", "x": x0 + 16, "y": y0 + 50, "size": 17, "color": white, "align": "left", "maxw": tw})
-        if overlay.get("join"): it.append({"t": "text", "s": overlay["join"], "x": x0 + 16, "y": y0 + h - 18, "size": 13, "color": mid, "align": "left", "maxw": tw})
-        if overlay.get("qr"): it.append({"t": "qr", "x": x0 + bw - 122, "y": y0 + 14, "size": 108, "rows": overlay["qr"]})
+        if not nx: it.append({"t": "text", "s": "Scan to sing", "x": x0 + 18, "y": y0 + 72, "size": 28, "bold": True, "color": white, "align": "left", "maxw": tw})
+        if overlay.get("qr"): it.append({"t": "qr", "x": x0 + bw - 152, "y": y0 + 14, "size": 138, "rows": overlay["qr"]})
     return it
 
 
