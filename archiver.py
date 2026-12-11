@@ -572,7 +572,7 @@ def cmd_plan(a):
 
     plan, used = [], {}
     seen_hash = {}
-    import ruleset; RS = ruleset.active()
+    RS = ruleset.active()   # module imported at the top; a local import here made "ruleset" unbound earlier in this function
     import tidy; _known = tidy.known_artists(); hh = None
     ovs = {r["prefix"]: dict(r) for r in c.execute("SELECT * FROM plan_overrides WHERE source_id=?", (sid,))}
     try: pinned = json.load(open(os.path.join(SYSTEM, "moved-by-you.json")))      # files you moved in Find & select
