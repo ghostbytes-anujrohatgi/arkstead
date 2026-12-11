@@ -2209,6 +2209,19 @@ html[data-role=guest] .markb,html[data-role=guest] .favb,html[data-role=guest] #
 .peqr{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
 .peqr svg{width:200px;height:200px;background:#fff;border-radius:8px;padding:8px;flex:none}
 .peqr .mono{word-break:break-all}
+
+/* Short text: an explanation longer than a line folds into ⓘ; tap it for the full text in a pop-over */
+.tipfold{display:none!important}
+.tipbtn{display:inline;min-height:0;height:auto;padding:4px 0;margin:0;border:0;border-radius:6px;background:none;color:var(--muted);font:inherit;font-size:13.5px;line-height:1.5;cursor:pointer;text-align:left;box-shadow:none}
+.tipbtn:hover,.tipbtn[aria-expanded=true]{color:var(--ink)}
+.tipbtn i{font-style:normal;display:inline-grid;place-items:center;width:18px;height:18px;margin-left:6px;border-radius:50%;border:1.5px solid currentColor;font-size:11px;font-weight:700;vertical-align:-3px}
+.tipbtn.solo i{margin-left:0}
+.tipbtn.inhead{padding:0 0 0 8px;vertical-align:middle;line-height:1}
+.tipbtn.inhead i{width:17px;height:17px;font-size:10.5px}
+p+.tipbtn,div+.tipbtn{display:block;width:fit-content}
+.tippop{position:fixed;z-index:200;max-width:min(360px,calc(100vw - 24px));max-height:60vh;overflow:auto;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line-strong);
+  box-shadow:0 16px 44px rgba(0,0,0,.45);color:var(--ink);font-size:14px;line-height:1.45}
+.tippop a{color:var(--accent)}
 </style>
 <style id="phone-v2">
 /* ===== Phones, 2026-12 redesign: a small labelled bar, one title, thin tabs, rows you can read, and nothing that slides ===== */
@@ -4955,6 +4968,48 @@ HUBS.forEach(h => {
 });
 document.addEventListener("pointerdown", e => { if ($(".navpeek") && !e.target.closest(".navpeek,.side .hub")) closePeek(); });
 addEventListener("resize", closePeek);
+// ---------- Short text everywhere: explanations fold into ⓘ (the owner: "no one will read that; hide it behind a help icon")
+// An explanation longer than a short line becomes a small ⓘ chip; its first sentence stays visible when it is short.
+// Never folded: errors and status lines, confirm dialogs, toasts, tables and lists, file paths, the player, plugin pages.
+const TIP_MAX = 90, TIP_LEAD = 60;
+const TIP_SEL = "main p, main .hint, main .note, main .desc, main small, main .small.muted, main .muted.small, main span.muted, main label.small, main .sub";
+const TIP_SKIP = "td, th, pre, code, .mono, [role=status], [role=alert], .bad, .err, dialog, .modal, .toastpop, #player, .plugpage, .navpeek, .kpop, .tippop, .rowpop, .tipbtn, .phsong, .mnrow, .hadd, .hmt, .rvfail, .rvclash, [data-notip]";
+function tipText(el) { return (el.innerText || el.textContent || "").trim().replace(/\s+/g, " "); }
+function tipScan() {
+  document.querySelectorAll(TIP_SEL).forEach(el => {
+    if (el.closest(TIP_SKIP)) return;
+    const t = tipText(el), on = el.classList.contains("tipfold");
+    if (on) { if (t.length <= TIP_MAX && el._tip) { el._tip.remove(); el._tip = null; el.classList.remove("tipfold"); } return; }
+    if (t.length <= TIP_MAX) return;
+    if (el.querySelector("input,select,textarea,button,details,img,svg:not(.tipbtn svg)") || el.querySelector(TIP_SEL)) return;
+    const m = t.match(/^(.{8,}?[.!?:·—])\s/), lead = m && m[1].length <= TIP_LEAD ? m[1].replace(/[:·—]$/, "") : "";
+    const b = document.createElement("button"); b.type = "button"; b.className = "tipbtn"; b.setAttribute("aria-expanded", "false");
+    b.setAttribute("aria-label", "More about this: " + t.slice(0, 80)); b.innerHTML = `${lead ? `<span>${esc(lead)}</span>` : ""}<i aria-hidden="true">i</i>`;
+    b._src = el; el._tip = b; el.classList.add("tipfold");
+    // with nothing short to show, the ⓘ joins the section's heading just above it
+    let hd = el.previousElementSibling; while (hd && (hd.classList.contains("tipfold") || hd.classList.contains("tipbtn") || !hd.offsetHeight && hd.tagName !== "H2")) hd = hd.previousElementSibling;
+    const head = !lead && hd && (/^H[1-4]$/.test(hd.tagName) ? hd : hd.matches(".hh,.sechead,.cardhead,.row") ? hd.querySelector(":scope>h1,:scope>h2,:scope>h3,:scope>h4") : null);
+    if (head && !head.querySelector(".tipbtn")) { b.classList.add("inhead"); head.appendChild(b); } else { if (!lead) b.classList.add("solo"); el.after(b); }
+  });
+}
+let tipT = 0;
+new MutationObserver(ms => { if (ms.every(m => m.target.closest && m.target.closest(".tippop"))) return; clearTimeout(tipT); tipT = setTimeout(tipScan, 120); })
+  .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+function tipClose() { const p = document.querySelector(".tippop"); if (p) { if (p._b) p._b.setAttribute("aria-expanded", "false"); p.remove(); } }
+document.addEventListener("click", e => {
+  const b = e.target.closest(".tipbtn");
+  if (!b) { if (!e.target.closest(".tippop")) tipClose(); return; }
+  e.preventDefault(); e.stopPropagation();
+  const open = document.querySelector(".tippop"); if (open && open._b === b) return tipClose(); tipClose();
+  const p = document.createElement("div"); p.className = "tippop"; p.setAttribute("role", "dialog"); p.innerHTML = b._src.innerHTML; p._b = b;
+  document.body.appendChild(p); b.setAttribute("aria-expanded", "true");
+  const r = b.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
+  p.style.left = Math.max(12, Math.min(r.left, innerWidth - w - 12)) + "px";
+  p.style.top = (r.bottom + 8 + h < innerHeight - 70 ? r.bottom + 8 : Math.max(12, r.top - h - 8)) + "px";
+}, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape") tipClose(); });
+addEventListener("hashchange", tipClose); addEventListener("scroll", tipClose, true);
+setTimeout(tipScan, 300);
 // Go to… (⌘K): pages, cassettes, views, albums and a few actions in one box
 let gtItems = [], gtSel = 0, gtCache = null, gtT = null, gtSeq = 0;
 const GT_ACTIONS = [
@@ -5067,9 +5122,9 @@ async function loadOverview() {
   const ovItems = (rv && rv.items || []).slice();
   (o.sources || []).forEach(s => { const c = planCounts(s);
     if (c.pending) ovItems.push({ group: "plan", kind: "plan", tone: "info", id: s.name, title: s.name, why: `${num(c.pending)} copies waiting for approval`, action: "plan" });
-    else if (c.approved) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} approved copies not made yet — Copy & verify puts them in the archive`, action: "plan-copy" });
-    else if (c.error) ovItems.push({ group: "plan", kind: "plan-copy", tone: "bad", id: s.name, title: s.name, why: `${num(c.error)} file${c.error === 1 ? "" : "s"} couldn't be copied — see why and try again`, action: "plan-copy" });
-    if (c.clash) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.clash)} file${c.clash === 1 ? " seems" : "s seem"} to be already in the archive (same name or same song). Compare and choose which to keep`, action: "plan-copy" }); });
+    else if (c.approved) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} ready to copy`, action: "plan-copy" });
+    else if (c.error) ovItems.push({ group: "plan", kind: "plan-copy", tone: "bad", id: s.name, title: s.name, why: `${num(c.error)} couldn't be copied`, action: "plan-copy" });
+    if (c.clash) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.clash)} already in the archive?`, action: "plan-copy" }); });
   const nSubj = new Set(ovItems.map(x => x.id)).size;
   if (ovItems.length) att.push(rvCards(ovItems, 4));
   if (nSubj > 4) att.push(`<div style="padding-top:10px"><a href="#/review">All ${nSubj} on Needs you →</a></div>`);
@@ -12175,9 +12230,9 @@ async function loadReview(retry) {
   const items = r.items.slice();
   (state.overview?.sources || []).forEach(s => { const c = planCounts(s);
     if (c.pending) items.push({ group: "plan", kind: "plan", tone: "info", id: s.name, title: s.name, why: `${num(c.pending)} copies waiting for approval`, action: "plan" });
-    else if (c.approved) items.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} approved copies not made yet. Copy & verify puts them in the archive`, action: "plan-copy" });
-    else if (c.error) items.push({ group: "plan", kind: "plan-copy", tone: "bad", id: s.name, title: s.name, why: `${num(c.error)} file${c.error === 1 ? "" : "s"} couldn't be copied. See why and try again`, action: "plan-copy" });
-    if (c.clash) items.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.clash)} file${c.clash === 1 ? " seems" : "s seem"} to be already in the archive (same name or same song). Compare and choose which to keep`, action: "plan-copy" }); });
+    else if (c.approved) items.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} ready to copy`, action: "plan-copy" });
+    else if (c.error) items.push({ group: "plan", kind: "plan-copy", tone: "bad", id: s.name, title: s.name, why: `${num(c.error)} couldn't be copied`, action: "plan-copy" });
+    if (c.clash) items.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.clash)} already in the archive?`, action: "plan-copy" }); });
   const by = new Map(); items.forEach(it => { if (!by.has(it.id)) by.set(it.id, []); by.get(it.id).push(it); });
   rvSubj = [...by.entries()].map(([id, its]) => {
     its.sort((a, b) => (RV_ORDER[a.kind] || 9) - (RV_ORDER[b.kind] || 9));
@@ -12199,7 +12254,7 @@ function rvRenderSide() {
   $("#rvChips").innerHTML = rvSubj.length ? RV_KN.filter(([k]) => k === "all" || cnt(k)).map(([k, l]) => `<button class="rvchip ${rvKind === k ? "on" : ""}" data-rvkind="${k}" aria-pressed="${rvKind === k}">${l} <b>${num(cnt(k))}</b></button>`).join("") : "";
   const shown = rvSubj.filter(x => (rvKind === "all" || x.kinds.has(rvKind)) && (!q || (x.id + " " + x.its.map(i => i.title + " " + i.why).join(" ")).toLowerCase().includes(q)));
   const later = rvSubj.filter(x => x.group === "reinsert").length, now = rvSubj.length - later;
-  $("#rvSummary").textContent = rvSubj.length ? `${num(now)} to do here${later ? ` · ${num(later)} waiting for you to clean and re-insert the disc (or keep what was read)` : ""} · the disc station keeps going meanwhile` : "";
+  $("#rvSummary").textContent = rvSubj.length ? `${num(now)} to do${later ? ` · ${num(later)} to re-insert` : ""}` : "";
   let h = "";
   RV_GRP.forEach(([g, gl]) => { const xs = shown.filter(x => x.group === g); if (!xs.length) return;
     h += `<div class="rvgh">${gl}</div>` + xs.map(x => { const d = rvDisc(x.id), it = x.its[0];
