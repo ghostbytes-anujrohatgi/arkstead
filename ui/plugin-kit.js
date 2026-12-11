@@ -3,6 +3,8 @@
 // through these messages, and Arkstead checks the plugin's permissions on every one.
 (() => {
   const pending = new Map(), subs = {};
+  let filled = false;        // Arkstead made this page fill the whole window (phones have no page full screen)
+  subs.fill = [d => { filled = !!(d && d.on); dispatchEvent(new Event("resize")); }];
   let n = 0;
   const call = (op, args) => new Promise((res, rej) => {
     const id = ++n; pending.set(id, { res, rej });
@@ -154,6 +156,9 @@
       list: () => call("mic", { do: "list" }),                    // [{id, name, kind: "usb"|"bluetooth"|"builtin"|"other"}]
       open: (device, channel = -1) => call("mic", { do: "open", device, channel }),   // -> {id, name, channels, latencyMs, rate}
       close: id => call("mic", { do: "close", id }),
+      where: () => call("mic", { do: "where" }),           // {secure, url (the https address or null), ios, live}
+      resume: () => call("mic", { do: "resume" }),         // after a tap: start listening if the phone held it back
+      goSecure: () => call("mic", { do: "secure" }),       // open this page on Arkstead's https address (phones need it for mics)
       onFrame: fn => on("mic", fn),            // ~40 a second per open mic: {id, t (song seconds or null), playing, rate, wave: Float32Array, spec: Uint8Array}
       onGone: fn => on("micgone", fn),         // {id}: unplugged or switched off
     },
@@ -199,11 +204,11 @@
     openLyrics: () => call("openLyrics"),     // Arkstead's own Lyrics panel for the song playing ("play")
     fullscreen: async () => {
       const el = document.documentElement, go = el.requestFullscreen || el.webkitRequestFullscreen;     // older Safari: webkit…
-      try { await go.call(el); } catch (e) { return call("fullscreen"); }
+      try { await go.call(el); } catch (e) { return call("fullscreen"); }      // iPhone: no go at all, so Arkstead fills the window
     },
-    exitFullscreen: () => document.fullscreenElement ? document.exitFullscreen()
+    exitFullscreen: () => filled ? call("exitFullscreen") : document.fullscreenElement ? document.exitFullscreen()
       : document.webkitFullscreenElement ? document.webkitExitFullscreen() : call("exitFullscreen"),
-    isFullscreen: () => !!(document.fullscreenElement || document.webkitFullscreenElement),
+    isFullscreen: () => !!(document.fullscreenElement || document.webkitFullscreenElement) || filled,
     close: () => call("close"),
     theme: () => call("theme"),                // Arkstead's colours and font, to look like the rest of the app
     on,

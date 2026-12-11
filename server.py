@@ -5141,7 +5141,14 @@ def _plugins_for(w):
 
 def _me(w):
     return {"role": w["role"], "name": w["name"], "local": bool(w.get("local")), "allow_private": bool(w.get("allow_private")),
-            "read_only": w["role"] == "guest", "expires": w.get("expires"), "plugins": _plugins_for(w)}
+            "read_only": w["role"] == "guest", "expires": w.get("expires"), "plugins": _plugins_for(w), "secure_url": _secure_url()}
+
+
+def _secure_url():
+    try:
+        import tailnet
+        return tailnet.secure_url()
+    except Exception: return None
 
 
 def _zero(d): return {k: (0 if isinstance(v, (int, float)) and not isinstance(v, bool) else v) for k, v in (d or {}).items() if k != "path"}

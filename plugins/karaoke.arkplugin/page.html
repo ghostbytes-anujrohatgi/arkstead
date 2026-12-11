@@ -211,6 +211,45 @@
     .sg .dot.fx-pulse, .sg.fx-glow, .sg.fx-shake, .sg .sk.hot, #res .rc.fx-in, .fx-grade { animation: none; }
   }
   @keyframes fxFade { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+
+  /* ---- phones, big phones and the foldable's inner screen, upright or sideways. Everything is sized from the frame
+     itself (vw/vh/vmin), so turning the phone or switching screens just reflows; the song keeps playing. */
+  #bar button { min-width: 40px; justify-content: center; }
+  @media (pointer: coarse) { #bar button { min-height: 44px; min-width: 44px; } }
+  /* upright phone: lyrics as big as the width allows, singers in a row of small cards, few controls */
+  @media (max-aspect-ratio: 4/5) {
+    .ln { font-size: calc(7.4vw * var(--size)); }
+    #card .t { font-size: calc(7vw * var(--size)); } #card .a { font-size: calc(4.2vw * var(--size)); }
+    #track { gap: calc(1.6vh * var(--size)); padding: 0 3vw; }
+    #hwBox { height: clamp(70px, 14vh, 160px); }
+    #singers { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; }
+  }
+  @media (max-aspect-ratio: 4/5) and (max-width: 600px) {
+    #bBack, #bGhost:not(.on), #bQueue .tx { display: none; }
+    .sg { padding: 6px 8px; gap: 3px; } .sg .nm { font-size: 13px; } .sg .pts { font-size: 18px; } .sg canvas { height: 22px; }
+    .sg .st { font-size: 11px; gap: 8px; } .sg .mic { display: none; }
+  }
+  /* sideways phone: short and wide. Lyrics on the left, singers stacked on the right, a thin strip of notes */
+  @media (min-aspect-ratio: 4/3) and (max-height: 520px) {
+    #stage { display: grid; grid-template-columns: minmax(0, 1fr) clamp(150px, 26vw, 240px); grid-template-rows: auto auto minmax(0, 1fr);
+             column-gap: 10px; row-gap: 6px; padding: 6px 10px 4px; inset: 0 0 48px 0; }
+    #tvBan { grid-column: 1 / -1; } #hwBox { grid-column: 1; height: clamp(48px, 17vh, 90px); }
+    #view { grid-column: 1; grid-row: 3; }
+    #singers { grid-column: 2; grid-row: 2 / 4; align-self: stretch; grid-template-columns: 1fr; grid-auto-rows: min-content; overflow-y: auto; }
+    .ln { font-size: calc(7.6vh * var(--size)); }
+    #track { gap: calc(1.4vh * var(--size)); }
+    #bar { height: 48px; } #res, #pick, #queue { bottom: 48px; }
+    .sg { padding: 5px 8px; gap: 2px; } .sg canvas { height: 18px; } .sg .mic { display: none; }
+    #bBack, #bar .np { display: none; }
+  }
+  /* near-square, big: the foldable's inner screen and tablets. Room for big lyrics and roomy singer cards */
+  @media (min-aspect-ratio: 4/5) and (max-aspect-ratio: 5/4) and (min-width: 640px) {
+    .ln { font-size: calc(6.6vmin * var(--size)); }
+    #hwBox { height: clamp(110px, 18vh, 220px); }
+    #singers { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .sg .nm { font-size: 16px; } .sg .pts { font-size: 22px; } .sg canvas { height: 36px; }
+  }
+  @media (max-width: 600px) { #bFull { display: inline-flex; } }     /* on a phone it's the way to fill the screen */
 </style>
 </head>
 <body>
