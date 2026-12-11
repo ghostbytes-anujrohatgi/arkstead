@@ -4,7 +4,7 @@
 (() => {
   const pending = new Map(), subs = {};
   let filled = false;        // Arkstead made this page fill the whole window (phones have no page full screen)
-  subs.fill = [d => { filled = !!(d && d.on); dispatchEvent(new Event("resize")); }];
+  subs.fill = [d => { filled = !!(d && d.on); dispatchEvent(new Event("resize")); fsTell(); }];
   let n = 0;
   const call = (op, args) => new Promise((res, rej) => {
     const id = ++n; pending.set(id, { res, rej });
@@ -21,6 +21,9 @@
       (subs[m.event] || []).forEach(f => { try { f(data); } catch (er) { console.error(er); } });
     }
   });
+  const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement || filled);
+  const fsTell = () => (subs.fullscreen || []).forEach(f => { try { f(isFs()); } catch (er) { console.error(er); } });
+  ["fullscreenchange", "webkitfullscreenchange"].forEach(ev => document.addEventListener(ev, fsTell));
   const emit = (event, data) => (subs[event] || []).forEach(f => { try { f(data); } catch (er) { console.error(er); } });
 
   // ---- AirPlay from this device (Safari on iPhone, iPad, Mac). Safari opens its AirPlay list only from a tap on the
@@ -110,7 +113,11 @@
     search: (query, offset = 0, limit = 100) => ask("search", { query, offset, limit }),
     track: path => ask("track", { path }),
     lyrics: path => ask("lyrics", { path }),
-    lyricSongs: (q = "", limit = 300) => ask("lyric_songs", { q, limit }),   // songs that have lyrics: {songs: [{path, title, artist, album, secs, synced}], total}
+    // songs that have lyrics: {songs: [{path, title, artist, album, folder, secs, synced, why, line}], total}. q also matches the
+    // words of the songs (why: "title" | "artist" | "album" | "lyrics", line: the lyric line); title and artist come first.
+    // opts.group "albums" / "artists": those instead ({albums: [{folder, album, artist, year, ready, words}]} / {artists: [...]}), opts.artist: one artist's
+    lyricSongs: (q = "", limit = 300, opts = {}) => ask("lyric_songs", Object.assign({ q, limit }, opts)),
+    lyricAlbum: folder => ask("lyric_album", { folder }),    // one album's songs in order, each {lyrics: "synced" | "words" | "none"}
     // playing ("play")
     // a URL the page can play: Arkstead reads the song and hands it over (the page itself can't reach the network)
     songData: async path => (await call("audio", { path })).data,    // the song's bytes as an ArrayBuffer (for Web Audio decks)
@@ -197,7 +204,8 @@
     // Guests' song queue ("guests"): guests join from their phones with a QR code; the host runs the queue here.
     party: {
       view: (since, wait) => call("party", { do: "view", since, wait }),   // {on, rev, queue, now, settings, join: {url, short, qr_svg}, guests}
-      act: (action, args) => call("party", { do: "act", action, args }),   // guests-start, guests-end, next, skip, up, down, move, remove, add, settings
+      act: (action, args) => call("party", { do: "act", action, args }),   // guests-start, guests-end, next, skip, up, down, move, remove, clear, settings,
+                                                                            // add {path | paths: [...], next: Play next, album: its name}
     },
     // Something failed because a permission isn't approved yet ("… didn't ask for “tv”"): Arkstead shows the owner the
     // same Approve dialog as Settings › Plugins, right here, and applies it in place (no reload). Anyone else is told to
@@ -215,13 +223,20 @@
     confirm: (msg, ok) => call("confirm", { msg, ok }),
     openSearch: q => call("openSearch", { q }),
     openLyrics: () => call("openLyrics"),     // Arkstead's own Lyrics panel for the song playing ("play")
+    // Full screen: the browser's own where it has one for pages; where it hasn't (iPhone Safari) or doesn't answer,
+    // Arkstead makes this page fill the whole window (its bars hidden) and isFullscreen() says so.
     fullscreen: async () => {
       const el = document.documentElement, go = el.requestFullscreen || el.webkitRequestFullscreen;     // older Safari: webkit…
-      try { await go.call(el); } catch (e) { return call("fullscreen"); }      // iPhone: no go at all, so Arkstead fills the window
+      if (go) {
+        try { await Promise.race([Promise.resolve(go.call(el)), new Promise((_, no) => setTimeout(() => no(new Error("no answer")), 1500))]); if (isFs()) return; }
+        catch (e) {}
+      }
+      return call("fullscreen");
     },
     exitFullscreen: () => filled ? call("exitFullscreen") : document.fullscreenElement ? document.exitFullscreen()
       : document.webkitFullscreenElement ? document.webkitExitFullscreen() : call("exitFullscreen"),
-    isFullscreen: () => !!(document.fullscreenElement || document.webkitFullscreenElement) || filled,
+    isFullscreen: () => isFs(),                 // also true while Arkstead fills the window with this page (iPhone)
+    onFullscreen: fn => { (subs.fullscreen = subs.fullscreen || []).push(fn); },     // fn(true/false) when that changes
     close: () => call("close"),
     theme: () => call("theme"),                // Arkstead's colours and font, to look like the rest of the app
     on,

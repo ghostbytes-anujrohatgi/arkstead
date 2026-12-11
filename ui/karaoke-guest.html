@@ -24,6 +24,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .me.off{background:var(--card);border-color:var(--line)}
 input[type=search],input[type=text]{width:100%;height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:16px}
 .res{display:flex;flex-direction:column}
+.res .ly{display:block;font-size:12.5px;color:var(--dim);font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.res .ly mark{background:none;color:inherit;font-weight:700;font-style:normal;text-decoration:underline;text-underline-offset:2px}
 .e .w{flex:1;min-width:0;display:flex;flex-direction:column}
 .e .w b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .e .w span{font-size:12px;color:var(--dim)}
@@ -58,7 +59,7 @@ dialog p{margin:0 0 12px;color:var(--dim);font-size:14px}
 <div class="top"><div class="t"><h1>Karaoke tonight</h1><small id="sub">Guest pass · ends when the host ends karaoke</small></div><button id="nameBtn" hidden aria-label="Change your name"></button></div>
 <main class="wrap" id="main">
   <div class="me off" id="me" aria-live="polite"><b>Loading…</b></div>
-  <input type="search" id="q" placeholder="Search songs you can sing" aria-label="Search karaoke songs" autocomplete="off" enterkeyhint="search">
+  <input type="search" id="q" placeholder="Song, artist or words from it" aria-label="Search karaoke songs" autocomplete="off" enterkeyhint="search">
   <div class="res" id="res"></div>
   <div class="note" id="limitNote"></div>
   <h2>Queue · updates by itself</h2>
@@ -149,7 +150,17 @@ function confirmRemove(e) {
   dl.showModal();
 }
 
-// search
+// search (title, artist, album, and the words of the songs)
+function hlLine(text, q) {          // a lyric line with the searched words marked
+  const span = document.createElement("span"); span.className = "ly";
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  span.append("“");
+  if (!words.length) span.append(text);
+  else text.split(new RegExp("(" + words.join("|") + ")", "ig")).forEach((part, i) => {
+    if (i % 2) { const m = document.createElement("mark"); m.textContent = part; span.append(m); } else if (part) span.append(part); });
+  span.append("”");
+  return span;
+}
 async function search() {
   const seq = ++searchSeq, q = $("#q").value.trim();
   let r; try { r = await api("/api/party/guest?search=1&q=" + encodeURIComponent(q)); } catch (e) { return; }
@@ -166,7 +177,9 @@ async function search() {
       try { await api("/api/party/guest", { action: "add", path: s.path, name: myName }); b.textContent = "Queued ✓"; toast(`“${s.title}” is in the queue.`); poll(true); }
       catch (e) { toast(e.message); b.disabled = false; }
     };
-    box.append(el("div", { className: "r" }, el("span", { className: "w" }, el("b", { textContent: s.title }), el("span", { textContent: s.artist + (s.secs ? ` · ${Math.floor(s.secs / 60)}:${String(s.secs % 60).padStart(2, "0")}` : "") })), b));
+    const w = el("span", { className: "w" }, el("b", { textContent: s.title }), el("span", { textContent: s.artist + (s.secs ? ` · ${Math.floor(s.secs / 60)}:${String(s.secs % 60).padStart(2, "0")}` : "") }));
+    if (s.why === "lyrics" && s.line) w.append(hlLine(s.line, q));       // why it matched: the line of the song with the words
+    box.append(el("div", { className: "r" }, w, b));
   });
   if (!q && r.total > 8) box.append(el("div", { className: "note", textContent: `${r.total} songs in all: type to find yours.` }));
 }

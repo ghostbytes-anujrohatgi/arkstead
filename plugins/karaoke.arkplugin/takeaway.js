@@ -92,12 +92,11 @@ function takeFoot() {
   $("#ptCancel").onclick = () => { pickTake = null; takeFoot(); markPicked(); };
   $("#ptGo").onclick = () => { const l = [...pickTake.values()]; pickTake = null; takeFoot(); closePick(); takeAdd(l); };
 }
-function markPicked() { $("#pickList").querySelectorAll(".row").forEach(b => { const s = pickRows[+b.dataset.i]; b.classList.toggle("ticked", !!(pickTake && s && pickTake.has(s.path))); }); }
+function markPicked() { $("#pickList").querySelectorAll(".row").forEach(b => { const s = pickSongAt(b); b.classList.toggle("ticked", !!(pickTake && s && pickTake.has(s.path))); }); }
 $("#pickList").addEventListener("click", e => {
   if (!pickTake) return;
-  const b = e.target.closest(".row"); if (!b) return;
+  const b = e.target.closest(".row"), s = pickSongAt(b); if (!s) return;     // an album or artist row still opens
   e.stopImmediatePropagation();
-  const s = pickRows[+b.dataset.i]; if (!s) return;
   pickTake.has(s.path) ? pickTake.delete(s.path) : pickTake.set(s.path, { path: s.path, title: s.title, artist: s.artist, secs: s.secs });
   markPicked(); takeFoot();
 }, true);

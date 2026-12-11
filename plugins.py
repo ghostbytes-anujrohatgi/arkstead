@@ -450,7 +450,11 @@ def _ask(m, fn, a, via="process"):
         return r
     if fn == "lyric_songs":
         need("index:read")
-        return _lyric_songs(str(a.get("q") or ""), min(int(a.get("limit") or 300), 1000))
+        g = str(a.get("group") or "")
+        return _lyric_songs(str(a.get("q") or "")[:200], min(int(a.get("limit") or 300), 1000), g if g in ("albums", "artists") else "", str(a.get("artist") or "")[:200])
+    if fn == "lyric_album":
+        need("index:read")
+        return _lyric_album(a.get("folder"))
     if fn == "stream_url":
         need("play")
         if _private(a.get("path")): raise PermissionError("that song is private")
@@ -459,8 +463,94 @@ def _ask(m, fn, a, via="process"):
     raise ValueError("Arkstead doesn't offer “%s”" % fn)
 
 
-def _lyric_songs(q, limit):
-    """Songs (not private) that have an .lrc next to them: from the index and from Arkstead's own look-ups."""
+_SEE = threading.local()          # who's asking, when a listener's page asks: see(path) -> may they see it
+
+
+def _sees(path):
+    f = getattr(_SEE, "f", None)
+    return f is None or bool(f(path))
+
+
+# Lyric text for searching, kept in <data>/lyric-text.json so a search reads no .lrc file unless it changed (the
+# files' times are looked at again at most once a minute). Private songs never get in: they're left out before this.
+_LT = {"mem": None, "checked": 0.0, "dirty": False, "lock": threading.Lock()}
+_TS = re.compile(r"\[[^\]]*\]|<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>")
+_SYNC = re.compile(r"^\s*\[\d{1,3}:\d{1,2}", re.M)
+
+
+def _lt_file(): return os.path.join(SYSTEM, "lyric-text.json")
+
+
+def _lyric_texts(paths):
+    """{path: (synced, [lines])} for these songs (paths relative to the archive)."""
+    import lyrics
+    with _LT["lock"]:
+        if _LT["mem"] is None:
+            try:
+                with open(_lt_file(), encoding="utf-8") as f: _LT["mem"] = json.load(f)
+            except (OSError, ValueError): _LT["mem"] = {}
+        mem, now = _LT["mem"], time.time()
+        recheck = now - _LT["checked"] > 60
+        if recheck: _LT["checked"] = now
+        out = {}
+        for p in paths:
+            e = mem.get(p)
+            if e is None or recheck:
+                lrc = lyrics.lrc_of(os.path.join(ARCHIVE, p))
+                try: st = os.stat(lrc)
+                except OSError: mem.pop(p, None); _LT["dirty"] = True; continue
+                if e is None or e[0] != st.st_mtime or e[1] != st.st_size:
+                    try:
+                        with open(lrc, encoding="utf-8", errors="replace") as f: text = f.read(200000)
+                    except OSError: continue
+                    lines = [" ".join(_TS.sub(" ", ln).split()) for ln in text.splitlines()]
+                    e = [st.st_mtime, st.st_size, bool(_SYNC.search(text)), [ln for ln in lines if ln]]
+                    mem[p] = e; _LT["dirty"] = True
+            out[p] = (e[2], e[3])
+        if _LT["dirty"]:
+            try:
+                tmp = _lt_file() + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f: json.dump(mem, f, ensure_ascii=False)
+                os.replace(tmp, _lt_file()); _LT["dirty"] = False
+            except OSError: pass
+        return out
+
+
+_NW = re.compile(r"[^\w]+")
+def _norm(s): return " ".join(_NW.sub(" ", str(s or "").lower()).split())
+
+
+_LN = {}                              # path -> (lines, their normalised words, all of them in one) for searching, kept in memory
+def _normed(path, lines):
+    e = _LN.get(path)
+    if e is None or e[0] is not lines:
+        nl = [_norm(x) for x in lines]
+        e = _LN[path] = (lines, nl, "\n".join(nl))
+    return e
+
+
+def _match(r, lines, words, phrase):
+    """Why a song matches the search: (rank, why, line). Title and artist come before album, album before lyrics."""
+    t, a, al = _norm(r["title"]), _norm(r["artist"]), _norm(r["album"])
+    has = lambda text: all(w in text for w in words)
+    if has(t): return 0, "title", ""
+    if has(a): return 1, "artist", ""
+    if has(t + " " + a): return 1, "title and artist", ""
+    if has(" ".join((t, a, al, _norm(r["path"])))): return 2, "album", ""
+    _, nl, nall = _normed(r["path"], lines)
+    if not has(nall): return None                     # most songs stop here: one look through the whole text
+    if phrase in nall:
+        for ln, n in zip(lines, nl):
+            if phrase in n: return 3, "lyrics", ln
+    best, score = lines[0] if lines else "", 0
+    for ln, n in zip(lines, nl):
+        k = sum(1 for w in words if w in n)
+        if k > score: best, score = ln, k
+    return 4, "lyrics", best
+
+
+def _lyric_rows():
+    """Every song (not private) that has lyrics next to it, with its lyric text."""
     import media, lyrics
     c = media.db(ro=True)
     try:
@@ -471,23 +561,80 @@ def _lyric_songs(q, limit):
         rows = []
         for i in range(0, len(folders), 400):
             part = folders[i:i + 400]
-            rows += c.execute("SELECT path, title, artist, album, year, duration, ext FROM items WHERE nsfw=0 AND folder IN (%s)"
+            rows += c.execute("SELECT path, folder, title, artist, album, year, track, duration, ext FROM items WHERE nsfw=0 AND folder IN (%s)"
                               % ",".join("?" * len(part)), part).fetchall()
     finally: c.close()
-    words = [w for w in q.lower().split() if w]
+    rows = [dict(r) for r in rows if r["ext"] in lyrics.AUDIO and r["path"].rsplit(".", 1)[0] in stems and not _private(r["path"]) and _sees(r["path"])]
+    texts = _lyric_texts([r["path"] for r in rows])
     out = []
     for r in rows:
-        r = dict(r)
-        if r["ext"] not in lyrics.AUDIO or r["path"].rsplit(".", 1)[0] not in stems or _private(r["path"]): continue
-        if words and not all(w in " ".join(str(r.get(k) or "") for k in ("title", "artist", "album", "path")).lower() for w in words): continue
-        try:
-            with open(lyrics.lrc_of(os.path.join(ARCHIVE, r["path"])), encoding="utf-8", errors="replace") as f: head = f.read(4000)
-        except OSError: continue
-        out.append({"path": r["path"], "title": r["title"] or os.path.splitext(os.path.basename(r["path"]))[0], "artist": r["artist"] or "",
-                    "album": r["album"] or "", "year": r["year"] or "", "secs": round(r["duration"] or 0),
-                    "synced": bool(re.search(r"^\s*\[\d{1,3}:\d{1,2}", head, re.M))})
-    out.sort(key=lambda x: (x["artist"].lower(), x["album"].lower(), x["path"]))
-    return {"songs": out[:limit], "total": len(out)}
+        tx = texts.get(r["path"])
+        if not tx: continue
+        out.append(({"path": r["path"], "folder": r["folder"] or r["path"].rsplit("/", 1)[0],
+                     "title": r["title"] or os.path.splitext(os.path.basename(r["path"]))[0], "artist": r["artist"] or "",
+                     "album": r["album"] or "", "year": r["year"] or "", "track": r["track"] or 0, "secs": round(r["duration"] or 0),
+                     "synced": tx[0]}, tx[1]))
+    return out
+
+
+def _lyric_songs(q, limit, group="", artist="", synced_only=False):
+    """Songs (not private) that have lyrics. q matches title, artist, album and the words of the lyrics; each song says
+    why it matched ("why", and for lyrics the line, "line"). Title and artist matches come first.
+    group="albums" / "artists": the albums or artists those songs are on instead (artist= only that artist's albums)."""
+    t0 = time.time()
+    rows = _lyric_rows()
+    if synced_only: rows = [x for x in rows if x[0]["synced"]]
+    words, phrase = _norm(q).split(), _norm(q)
+    if group in ("albums", "artists"):
+        by = {}
+        for r, _ in rows:
+            if artist and _norm(r["artist"]) != _norm(artist): continue
+            k = r["folder"] if group == "albums" else (_norm(r["artist"]) or "?")
+            g = by.setdefault(k, {"folder": r["folder"], "album": r["album"], "artist": r["artist"], "year": r["year"], "ready": 0, "words": 0, "albums": set()})
+            g["ready" if r["synced"] else "words"] += 1
+            g["albums"].add(r["folder"])
+            if not g["album"]: g["album"] = r["album"]
+        gs = list(by.values())
+        if words:
+            gs = [g for g in gs if all(w in _norm(g["artist"] + " " + (g["album"] if group == "albums" else "")) for w in words)]
+        for g in gs: g["albums"] = len(g["albums"])
+        if group == "artists":
+            gs = [{"artist": g["artist"] or "Unknown artist", "albums": g["albums"], "ready": g["ready"], "words": g["words"]} for g in gs]
+            gs.sort(key=lambda g: g["artist"].lower())
+        else:
+            for g in gs: g.pop("albums")
+            gs.sort(key=lambda g: (g["artist"].lower(), str(g["year"]), g["album"].lower()))
+        return {group: gs[:limit], "total": len(gs), "ms": round((time.time() - t0) * 1000)}
+    out = []
+    for r, lines in rows:
+        if words:
+            m = _match(r, lines, words, phrase)
+            if not m: continue
+            r = dict(r, rank=m[0], why=m[1], line=m[2][:160])
+        out.append(r)
+    if words: out.sort(key=lambda x: (x["rank"], x["artist"].lower(), x["album"].lower(), x["path"]))
+    else: out.sort(key=lambda x: (x["artist"].lower(), x["album"].lower(), x["path"]))
+    return {"songs": out[:limit], "total": len(out), "ms": round((time.time() - t0) * 1000)}
+
+
+def _lyric_album(folder):
+    """One album's songs, in order: which can be sung (timed lyrics), which have words only, which have none."""
+    import media, lyrics
+    folder = str(folder or "").strip("/")
+    if _private(folder) or not _sees(folder + "/x"): raise PermissionError("that album is private")
+    c = media.db(ro=True)
+    try: rows = [dict(r) for r in c.execute("SELECT path, title, artist, album, year, track, duration, ext FROM items WHERE nsfw=0 AND folder=?", (folder,))]
+    finally: c.close()
+    rows = [r for r in rows if r["ext"] in lyrics.AUDIO and not _private(r["path"]) and _sees(r["path"])]
+    texts = _lyric_texts([r["path"] for r in rows])
+    songs = [{"path": r["path"], "title": r["title"] or os.path.splitext(os.path.basename(r["path"]))[0], "artist": r["artist"] or "",
+              "album": r["album"] or "", "year": r["year"] or "", "track": r["track"] or 0, "secs": round(r["duration"] or 0),
+              "lyrics": ("synced" if texts[r["path"]][0] else "words") if r["path"] in texts else "none",
+              "synced": bool(r["path"] in texts and texts[r["path"]][0])} for r in rows]
+    songs.sort(key=lambda x: (x["track"] or 999, x["path"]))
+    first = songs[0] if songs else {}
+    return {"folder": folder, "album": first.get("album") or folder.rsplit("/", 1)[-1], "artist": first.get("artist") or "", "year": first.get("year") or "",
+            "songs": songs, "ready": sum(1 for x in songs if x["synced"])}
 
 
 def _start(m):
@@ -533,11 +680,14 @@ def dispatch(method, path, arg):
     return p.call(method, name, arg)
 
 
-def ask_from_page(pid, fn, args):
-    """The page part asking for something (through the bridge in the Arkstead page)."""
+def ask_from_page(pid, fn, args, see=None):
+    """The page part asking for something (through the bridge in the Arkstead page). see(path): what the person whose
+    page it is may see (listeners: the music shelves), for the song lists."""
     m = discover().get(pid)
     if not m or _status(m, _state()) != "on": raise LookupError("that plugin is off")
-    return _ask(m, fn, args or {}, via="page")
+    _SEE.f = see
+    try: return _ask(m, fn, args or {}, via="page")
+    finally: _SEE.f = None
 
 
 def _plugin_on(pid):

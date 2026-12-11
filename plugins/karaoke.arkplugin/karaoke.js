@@ -740,8 +740,15 @@ function playIcon() {
 const toggle = () => (playing ? ark.player.pause() : ark.player.play()).catch(e => ark.toast(e.message));
 const seekTo = t => ark.player.seek(Math.max(0, t)).then(() => setTime(Math.max(0, t))).catch(e => ark.toast(e.message));
 const seekBy = d => seekTo(now() + d);
-const isFull = () => ark.isFullscreen() || (innerHeight >= screen.height - 4 && innerWidth >= screen.width - 4);   // or Arkstead made the whole page full screen
-const fullToggle = () => (isFull() ? ark.exitFullscreen() : ark.fullscreen());
+const isFull = () => ark.isFullscreen() || (innerHeight >= screen.height - 4 && innerWidth >= screen.width - 4);   // also when Arkstead fills the window (iPhone) or the whole browser is full screen
+const fullToggle = () => (isFull() ? ark.exitFullscreen() : ark.fullscreen()).catch(e => ark.toast(e.message));
+function fullIcon() {
+  const on = isFull(), b = $("#bFull");
+  b.innerHTML = on ? '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  b.setAttribute("aria-label", on ? "Leave full screen" : "Full screen"); b.title = on ? "Leave full screen (F)" : "Full screen (F)";
+  document.body.classList.toggle("full", on);
+}
+ark.onFullscreen(() => { fullIcon(); setTimeout(() => place(curS, true), 60); });
 
 $("#bPlay").onclick = toggle;
 $("#bBack").onclick = () => seekBy(-10);
@@ -759,7 +766,7 @@ $("#plain").addEventListener("touchmove", () => { plainUser = performance.now();
 // Turning the phone, or the foldable switching screens, changes the frame's size: lay the lines out again at once.
 // Nothing restarts: the song plays in Arkstead's own player, and the mics keep listening.
 let reflowT = 0;
-function reflow() { cancelAnimationFrame(reflowT); reflowT = requestAnimationFrame(() => place(curS, true)); }
+function reflow() { cancelAnimationFrame(reflowT); reflowT = requestAnimationFrame(() => { place(curS, true); fullIcon(); }); }
 addEventListener("resize", reflow);
 addEventListener("orientationchange", reflow);
 if (window.visualViewport) visualViewport.addEventListener("resize", reflow);
@@ -780,35 +787,141 @@ addEventListener("keydown", e => {
   else if (e.key === "Escape") { if (!$("#pop").hidden) closePop(); else if (!$("#pick").hidden) closePick(); else if (!$("#res").hidden) closeResults(); }
 });
 
-// ---------------------------------------------------------------- choosing a song
-let pickT = 0, pickSeq = 0;
+// ---------------------------------------------------------------- choosing a song: Songs, Albums, Artists
+// Search matches titles, artists, albums and the words of the songs (each result says why). Every song has ⋯ for
+// Sing it now, Play next and Add to queue: the queue is the one guests add to (party.js), with or without guests.
+let pickT = 0, pickSeq = 0, pickTab = "songs", pickArtist = "", pickAlbum = null, pickAlbumRows = [];
+const mmss = s => s ? `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}` : "";
+function hlLine(text, q) {          // a lyric line with the searched words marked
+  const span = document.createElement("span"); span.className = "ly";
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  span.append("“");
+  if (!words.length) span.append(text);
+  else text.split(new RegExp("(" + words.join("|") + ")", "ig")).forEach((part, i) => {
+    if (i % 2) { const m = document.createElement("mark"); m.textContent = part; span.append(m); } else if (part) span.append(part); });
+  span.append("”");
+  return span;
+}
+function songRow(s, i, q, where) {  // where: "list" (pickRows) or "album" (pickAlbumRows)
+  const wrap = document.createElement("div"); wrap.className = "prow";
+  const ready = s.synced, none = s.lyrics === "none";
+  const b = document.createElement("button"); b.className = "row" + (song && song.path === s.path ? " now" : "") + (ready ? "" : " off"); b.dataset.i = i; b.dataset.w = where;
+  if (none) b.disabled = true;
+  const t = document.createElement("b"); t.textContent = (where === "album" && s.track ? s.track + ". " : "") + s.title;
+  if (!ready) { const em = document.createElement("em"); em.textContent = none ? "no lyrics" : "words only, no timing"; t.append(em); }
+  const sub = document.createElement("span");
+  sub.textContent = where === "album" ? mmss(s.secs) : [s.artist, s.album, s.year].filter(Boolean).join(" · ");
+  b.append(t, sub);
+  if (s.why === "lyrics" && s.line) b.append(hlLine(s.line, q));
+  else if (q && s.why === "album") { const w = document.createElement("span"); w.className = "why"; w.textContent = "on the album"; b.append(w); }
+  wrap.append(b);
+  if (ready && !pickHook && !(typeof pickTake !== "undefined" && pickTake)) { const m = document.createElement("button"); m.className = "more"; m.dataset.i = i; m.dataset.w = where; m.setAttribute("aria-label", `More for ${s.title}`); m.textContent = "⋯"; wrap.append(m); }
+  return wrap;
+}
+function pickHead() {
+  const inAlbum = !!pickAlbum, inArtist = pickTab === "albums" && !!pickArtist;
+  $("#pickBack").hidden = !(inAlbum || inArtist);
+  $("#pickTitle").textContent = inAlbum ? "Album" : inArtist ? pickArtist : pickHook ? "Add a song to the queue" : "Songs with lyrics";
+  $("#pickTabs").hidden = inAlbum || inArtist;
+  $("#pickQ").hidden = inAlbum;
+  $("#pickTabs").querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.t === pickTab); b.setAttribute("aria-selected", b.dataset.t === pickTab); });
+  $("#pickQ").placeholder = pickTab === "songs" ? "Song, artist, album or words from it" : pickTab === "albums" ? "Album or artist" : "Artist";
+}
 async function loadPick() {
-  const seq = ++pickSeq, q = $("#pickQ").value.trim();
+  pickHead();
+  if (pickAlbum) return loadAlbum();
+  const seq = ++pickSeq, q = $("#pickQ").value.trim(), list = $("#pickList");
+  if (pickTab !== "songs") {
+    let r; try { r = await ark.lyricSongs(q, 500, { group: pickTab, artist: pickArtist }); } catch (e) { $("#pickSum").textContent = e.message; return; }
+    if (seq !== pickSeq) return;
+    const gs = r[pickTab] || [];
+    $("#pickSum").textContent = gs.length ? `${r.total} ${pickTab === "albums" ? (r.total === 1 ? "album" : "albums") : (r.total === 1 ? "artist" : "artists")} with lyrics${r.total > gs.length ? `, first ${gs.length} shown` : ""}` : q ? "Nothing with lyrics matches that." : "No songs have lyrics yet.";
+    list.textContent = "";
+    gs.forEach((g, i) => {
+      const b = document.createElement("button"); b.className = "row grp"; b.dataset.g = i;
+      const t = document.createElement("b"); t.textContent = pickTab === "albums" ? (g.album || g.folder.split("/").pop()) : g.artist;
+      const sub = document.createElement("span");
+      sub.textContent = [pickTab === "albums" ? [g.artist, g.year].filter(Boolean).join(" · ") : `${g.albums} album${g.albums === 1 ? "" : "s"}`,
+        g.ready ? `${g.ready} to sing` : "", g.words ? `${g.words} with words only` : ""].filter(Boolean).join(" · ");
+      const go = document.createElement("i"); go.textContent = "›";
+      b.append(t, sub, go); list.append(b);
+    });
+    list.onclick = e => {
+      const b = e.target.closest(".grp"); if (!b) return; const g = gs[+b.dataset.g];
+      if (pickTab === "artists") { pickTab = "albums"; pickArtist = g.artist; $("#pickQ").value = ""; loadPick(); }
+      else { pickAlbum = g.folder; loadPick(); }
+    };
+    return;
+  }
   let r; try { r = await ark.lyricSongs(q, 500); } catch (e) { $("#pickSum").textContent = e.message; return; }
   if (seq !== pickSeq) return;
   pickRows = r.songs;
   $("#pickSum").textContent = r.total ? `${r.total} song${r.total === 1 ? "" : "s"}${q ? " found" : r.total === 1 ? " has lyrics" : " have lyrics"}${r.total > r.songs.length ? `, first ${r.songs.length} shown` : ""}`
-    : q ? "No song with lyrics matches that." : "No songs have lyrics yet. Look them up from the Lyrics button in the player, or for every song at once on Bring in › Identify.";
-  const list = $("#pickList"); list.textContent = "";
-  pickRows.forEach((s, i) => {
-    const b = document.createElement("button"); b.className = "row" + (song && song.path === s.path ? " now" : ""); b.dataset.i = i;
-    const t = document.createElement("b"); t.textContent = s.title;
-    if (!s.synced) { const em = document.createElement("em"); em.textContent = "words only, no timing"; t.append(em); }
-    const sub = document.createElement("span"); sub.textContent = [s.artist, s.album, s.year].filter(Boolean).join(" · ");
-    b.append(t, sub); list.append(b);
-  });
+    : q ? "No song with lyrics matches that (titles, artists, albums and the words of the songs were searched)." : "No songs have lyrics yet. Look them up from the Lyrics button in the player, or for every song at once on Bring in › Identify.";
+  list.textContent = ""; list.onclick = pickClick;
+  pickRows.forEach((s, i) => list.append(songRow(s, i, q, "list")));
 }
-let pickHook = null;                     // set while the list picks a song for the guests' queue (party.js)
-$("#pickList").onclick = e => {
-  const b = e.target.closest(".row"); if (!b) return;
-  if (pickHook) { const h = pickHook; pickHook = null; closePick(); h(pickRows[+b.dataset.i]); return; }
-  const i = +b.dataset.i, paths = pickRows.slice(i, partyWants() ? i + 1 : i + 200).map(s => s.path);     // then carries on down the list (with guests, the queue does)
+async function loadAlbum() {
+  const seq = ++pickSeq, list = $("#pickList");
+  let a; try { a = await ark.lyricAlbum(pickAlbum); } catch (e) { $("#pickSum").textContent = e.message; return; }
+  if (seq !== pickSeq) return;
+  pickAlbumRows = a.songs;
+  const ready = a.songs.filter(s => s.synced), queued = partyWants();
+  $("#pickSum").textContent = "";
+  list.textContent = ""; list.onclick = pickClick;
+  const hd = document.createElement("div"); hd.className = "alhd";
+  hd.innerHTML = `<b>${esc(a.album)}</b><span>${esc([a.artist, a.year].filter(Boolean).join(" · "))}</span>
+    <span>${ready.length} of ${a.songs.length} song${a.songs.length === 1 ? "" : "s"} can be sung${ready.length < a.songs.length ? " (the others have no timed lyrics)" : ""}</span>
+    <div class="acts">${pickHook ? "" : `${queued ? "" : `<button data-al="sing"${ready.length ? "" : " disabled"}>Sing the album</button>`}<button data-al="next"${ready.length ? "" : " disabled"}>Play the album next</button>`}
+    <button data-al="queue"${ready.length ? "" : " disabled"}>Queue the album (${ready.length})</button></div>`;
+  hd.querySelector(".acts").onclick = e => {
+    const b = e.target.closest("[data-al]"); if (!b) return;
+    const paths = ready.map(s => s.path);
+    if (b.dataset.al === "sing") { holdNext = false; return ark.player.playSongs(paths, 0).then(closePick).catch(er => ark.toast(er.message)); }
+    queueAdd(paths, b.dataset.al === "next", a.album, ready.length === 1 ? ready[0].title : "");
+    if (pickHook) closePick();
+  };
+  list.append(hd);
+  a.songs.forEach((s, i) => list.append(songRow(s, i, "", "album")));
+}
+function queueAdd(paths, next, album, title) {
+  return ark.party.act("add", { paths, next: !!next, album: album || "", name: "Host" }).then(r => {
+    if (!r) return;
+    const n = r.added || 0, one = n === 1 && title;
+    ark.toast(`${one ? `“${title}”` : `${n} song${n === 1 ? "" : "s"}`} ${next ? (n === 1 ? "plays next" : "play next") : one ? "is in the queue" : "added to the queue"}${r.skipped ? ` (${r.skipped} without timed lyrics left out)` : ""}. It’s logged and can be undone.`);
+    qNow();
+  }).catch(e => ark.needsApproval(e) ? approveFor("guests") : ark.toast(e.message));
+}
+function singNow(s) {
+  holdNext = false;
+  return ark.player.playSongs([s.path], 0).then(closePick).catch(er => ark.toast(er.message));
+}
+let pickHook = null;                     // set while the list picks a song for the queue (party.js)
+function pickSongAt(el) {             // the song a row of the list stands for (none for an album or artist row)
+  if (!el || !el.dataset || el.classList.contains("grp")) return null;
+  return (el.dataset.w === "album" ? pickAlbumRows : pickRows)[+el.dataset.i] || null;
+}
+function pickClick(e) {
+  const m = e.target.closest(".more"), b = e.target.closest(".row");
+  if (!m && !b) return;
+  const el = m || b, rows = el.dataset.w === "album" ? pickAlbumRows : pickRows, s = rows[+el.dataset.i]; if (!s) return;
+  if (pickHook) { if (!s.synced) return ark.toast("Only songs with timed lyrics can go in the queue."); const h = pickHook; pickHook = null; closePick(); h(s); return; }
+  if (m) {
+    openPop(m, `<div class="lab">${esc(s.title)}${s.artist ? " · " + esc(s.artist) : ""}</div><button class="it" data-m="now">Sing it now<span class="r">›</span></button><button class="it" data-m="next">Play next</button><button class="it" data-m="add">Add to queue</button>`,
+      p => p.onclick = ev => { const k = ev.target.closest("[data-m]"); if (!k) return; closePop();
+        if (k.dataset.m === "now") singNow(s); else queueAdd([s.path], k.dataset.m === "next", "", s.title); });
+    return;
+  }
+  if (el.dataset.w === "album" || partyWants()) return singNow(s);        // with a queue, only that song (the queue goes on after it)
+  const i = +el.dataset.i, paths = pickRows.slice(i, i + 200).map(x => x.path);     // then carries on down the list
   holdNext = false;
   ark.player.playSongs(paths, 0).then(closePick).catch(er => ark.toast(er.message));
-};
-function openPick() { closePop(); $("#pick").hidden = false; wake(); loadPick(); setTimeout(() => $("#pickQ").focus(), 30); }
+}
+function openPick() { closePop(); pickAlbum = null; $("#pick").hidden = false; wake(); loadPick(); if (matchMedia("(hover: hover)").matches) setTimeout(() => $("#pickQ").focus(), 30); }
 function closePick() { $("#pick").hidden = true; pickHook = null; }
 $("#pickClose").onclick = closePick;
+$("#pickBack").onclick = () => { if (pickAlbum) pickAlbum = null; else pickArtist = ""; loadPick(); };
+$("#pickTabs").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; pickTab = b.dataset.t; pickArtist = ""; pickAlbum = null; loadPick(); };
 $("#pickQ").oninput = () => { clearTimeout(pickT); pickT = setTimeout(loadPick, 220); };
 
 // ---------------------------------------------------------------- following Arkstead's player
@@ -835,7 +948,7 @@ ark.player.onState(x => {
       singers = (Array.isArray(st.singers) ? st.singers : []).slice(0, MAX_SINGERS).map(makeSinger);
     }
   } catch (e) {}
-  applySize(); playIcon(); wake(); renderSingers();
+  applySize(); playIcon(); fullIcon(); wake(); renderSingers();
   singers.forEach(g => openMic(g));
   let cur = null; try { cur = await ark.player.current(); } catch (e) {}
   if (cur) { setTime(cur.t, cur.playing); playIcon(); }

@@ -7,9 +7,11 @@
 - Guests type a name once (their phone keeps it), search songs that have timed lyrics, tap Queue it, and see where
   they are. They can move or take off only their own songs, unless the host lets guests reorder everything. The host
   can reorder, skip, take off and lock everything, and set how many songs one guest may have waiting.
-- Ending karaoke for guests takes the pass back at once: every guest phone is signed out.
-- Every host change (skip, take off, move, lock, settings, end) is in the Audit log and in Decisions, where skips,
-  take-offs and moves can be undone. Guest changes aren't logged.
+- The host's own Up next is the same queue, with or without guests: Play next, Add to queue and Queue the album
+  (its songs with timed lyrics) go into it, and the host reorders, takes off and skips there.
+- Ending karaoke for guests takes the pass back at once: every guest phone is signed out. The queue stays.
+- Every host change (add, skip, take off, move, clear, lock, settings, end) is in the Audit log and in Decisions,
+  where adds, skips, take-offs, moves and clearing can be undone. Guest changes aren't logged.
 
 The queue lives in <archive>/_Plugin Files/<plugin>/Party/party.json (the plugin's own folder). Phones learn about
 changes by asking with the last revision they saw; the answer waits up to 15 s for something to change."""
@@ -66,20 +68,20 @@ def start(pid, make_pass):
         if d.get("on"): return d
         p = make_pass()
         d.update(on=True, code="".join(secrets.choice(CODE_CHARS) for _ in range(5)), pass_id=p["id"], pass_token=p["token"],
-                 started=_now(), guests={}, queue=[], now=None, done=[])
+                 started=_now(), guests={})
         _save(d, pid)
         return d
 
 
 def end(revoke):
-    """Turn guests off: revoke(pass_id) signs every guest phone out. The queue is emptied."""
+    """Turn guests off: revoke(pass_id) signs every guest phone out. The queue stays: it's the host's too."""
     with _lock:
         d = _load()
         if not d.get("on"): return d
         try: revoke(d.get("pass_id"))
         except Exception: pass
         kept = {"queue": d["queue"], "now": d["now"]}
-        d.update(on=False, code=None, pass_id=None, pass_token=None, queue=[], now=None, guests={})
+        d.update(on=False, code=None, pass_id=None, pass_token=None, guests={})
         _save(d)
         return kept
 
@@ -179,9 +181,29 @@ def host(action, b, song_ok, log):
         d = _load()
         s = d["settings"]
         if action == "add":
-            sg = song_ok(b.get("path"))
-            d["queue"].append(dict(sg, id=uuid.uuid4().hex[:10], by={"key": "host", "name": _clean_name(b.get("name")) or "Host", "host": True}, at=_now()))
-            _save(d); return {"ok": True}
+            # one song (path) or several (paths: an album's karaoke songs, in order); next: Play next (at the top)
+            paths = [str(x) for x in (b.get("paths") or [b.get("path")])][:200]
+            who = {"key": "host", "name": _clean_name(b.get("name")) or "Host", "host": True}
+            new, bad = [], 0
+            for x in paths:
+                try: new.append(dict(song_ok(x), id=uuid.uuid4().hex[:10], by=dict(who), at=_now()))
+                except ValueError:
+                    bad += 1
+                    if len(paths) == 1: raise
+            if not new: raise ValueError("None of those songs can be sung here (they need timed lyrics).")
+            if b.get("next"): d["queue"][0:0] = new
+            else: d["queue"].extend(new)
+            _save(d)
+            what = "“%s”" % new[0]["title"] if len(new) == 1 else "%d songs from “%s”" % (len(new), _clean_name(b.get("album")) or new[0]["title"])
+            did = log("Queue: %s added%s" % (what, " to play next" if b.get("next") else ""), "added to the karaoke queue",
+                      {"op": "take-off", "ids": [e["id"] for e in new]})
+            return {"ok": True, "added": len(new), "skipped": bad, "decision": did}
+        if action == "clear":
+            was = list(d["queue"])
+            if not was: return {"ok": True}
+            d["queue"] = []; _save(d)
+            did = log("Queue: cleared (%d song%s)" % (len(was), "" if len(was) == 1 else "s"), "the karaoke queue was cleared", {"op": "put-all", "entries": was})
+            return {"ok": True, "decision": did}
         if action in ("up", "down", "move"):
             i, e = _find(d, b.get("id"))
             to = int(b.get("to")) if action == "move" else i + (-1 if action == "up" else 1)
@@ -235,6 +257,16 @@ def undo(u):
             if any(x["id"] == e["id"] for x in d["queue"]): raise ValueError("it's in the queue already")
             d["queue"].insert(max(0, min(int(u.get("pos") or 0), len(d["queue"]))), e); _save(d)
             return "“%s” is back in the karaoke queue" % e["title"]
+        if u.get("op") == "take-off":
+            ids = set(u.get("ids") or [])
+            n = len(d["queue"]); d["queue"] = [e for e in d["queue"] if e["id"] not in ids]
+            if len(d["queue"]) == n: raise ValueError("those songs aren't in the queue any more")
+            _save(d); return "Taken off the karaoke queue again (%d)" % (n - len(d["queue"]))
+        if u.get("op") == "put-all":
+            have = {e["id"] for e in d["queue"]}
+            back = [e for e in u.get("entries") or [] if e["id"] not in have]
+            d["queue"] = back + d["queue"]; _save(d)
+            return "%d song%s back in the karaoke queue" % (len(back), "" if len(back) == 1 else "s")
         if u.get("op") == "move":
             _move(d, u["id"], int(u["pos"])); _save(d)
             return "Moved back to where it was"
@@ -247,5 +279,5 @@ def undo(u):
 def overlay():
     """The Up next lines for the TV video and the TV page."""
     d = _load()
-    if not d.get("on") or not d["settings"].get("overlay"): return None
-    return {"next": ["%s — %s" % (e["by"].get("name") or "Guest", e["title"]) for e in d["queue"][:3]], "code": d.get("code")}
+    if not d["settings"].get("overlay") or not (d.get("on") or d["queue"]): return None
+    return {"next": ["%s — %s" % (e["by"].get("name") or "Guest", e["title"]) for e in d["queue"][:3]], "code": d.get("code") if d.get("on") else None}

@@ -61,10 +61,20 @@ any site (only the sites in `"network"`, when it has that permission). Everythin
 </script>
 ```
 
-Also: `search(query, offset, limit)`, `track(path)`, `lyricSongs(q)` (songs that have lyrics), `streamUrl(path)` (a blob URL
+Also: `search(query, offset, limit)`, `track(path)`, `lyricSongs(q, limit, {group, artist})` (songs that have lyrics; `q`
+also matches the words of the songs, and each song says why it matched: `why` is `title`, `artist`, `album` or `lyrics`,
+with the lyric `line`; title and artist matches come first; `group: "albums"` or `"artists"` gives those instead),
+`lyricAlbum(folder)` (one album's songs in order, each with `lyrics`: `synced`, `words` or `none`), `streamUrl(path)` (a blob URL
 of the song for an `<audio>`; needs `play` and `index:read`),
 `player.current/play/pause/seek`, `player.playSongs(paths, start)` (replaces the queue; private songs are refused),
-`toast(text)`, `confirm(msg, okLabel)`, `openSearch(q)`, `openLyrics()`, `exitFullscreen()`, `close()`, `theme()`.
+`toast(text)`, `confirm(msg, okLabel)`, `openSearch(q)`, `openLyrics()`, `exitFullscreen()`, `isFullscreen()`,
+`onFullscreen(fn)`, `close()`, `theme()`.
+
+Full screen: `fullscreen()` uses the browser's own full screen where it has one for pages. iPhone Safari has none (and
+some browsers never answer), so there Arkstead makes your page fill the whole window instead: its top bar, bottom bar
+and docked player hidden, the notch and home bar kept clear. `isFullscreen()` is true then too, `onFullscreen(fn)`
+tells you when it changes, and Back, Escape, leaving the page or `exitFullscreen()` end it. On a phone, "Add to Home
+Screen" opens Arkstead without the browser's bars as well.
 
 Microphones (`mic`): the frame can't ask the browser for a mic itself, so Arkstead's page opens it and hands the
 plugin short slices of sound, about 40 a second per mic, only while the plugin's page is the one showing:
@@ -96,11 +106,14 @@ arkstead.tv.live({ singers: [{ name, color, score, streak, level }] });   // sco
 await arkstead.tv.stop();
 
 const v = await arkstead.party.view(rev, 15);        // waits up to 15 s for a change: {rev, now, queue, settings, join}
-await arkstead.party.act("next");                    // also: guests-start, guests-end, skip, up, down, move, remove, add, settings
+await arkstead.party.act("next");                    // also: guests-start, guests-end, skip, up, down, move, remove, clear, settings
+await arkstead.party.act("add", { paths, next: true, album: "Night Drive" });   // one song (path) or several; next: Play next
 ```
 
 While a TV is showing, Arkstead's own player keeps playing here, muted, following the TV, so `onTime` and the
-mics stay in step. Skips, removals, moves and setting changes by the host are logged in Decisions and can be undone.
+mics stay in step. The queue is one list: the host's Play next, Add to queue and Queue the album go into the same Up
+next that guests add to, with or without guests. Adds, skips, removals, moves, clearing and setting changes by the host
+are logged in Decisions and can be undone.
 See [TV.md](TV.md) for how each kind of TV is reached.
 
 ## The part that runs on the Mac
