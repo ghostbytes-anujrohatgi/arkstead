@@ -5122,9 +5122,9 @@ async function loadOverview() {
   const ovItems = (rv && rv.items || []).slice();
   (o.sources || []).forEach(s => { const c = planCounts(s);
     if (c.pending) ovItems.push({ group: "plan", kind: "plan", tone: "info", id: s.name, title: s.name, why: `${num(c.pending)} copies waiting for approval`, action: "plan" });
-    else if (c.approved) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} approved copies not made yet — Copy & verify puts them in the archive`, action: "plan-copy" });
-    else if (c.error) ovItems.push({ group: "plan", kind: "plan-copy", tone: "bad", id: s.name, title: s.name, why: `${num(c.error)} file${c.error === 1 ? "" : "s"} couldn't be copied — see why and try again`, action: "plan-copy" });
-    if (c.clash) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.clash)} file${c.clash === 1 ? " seems" : "s seem"} to be already in the archive (same name or same song). Compare and choose which to keep`, action: "plan-copy" }); });
+    else if (c.approved) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} ready to copy`, action: "plan-copy" });
+    else if (c.error) ovItems.push({ group: "plan", kind: "plan-copy", tone: "bad", id: s.name, title: s.name, why: `${num(c.error)} couldn't be copied`, action: "plan-copy" });
+    if (c.clash) ovItems.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.clash)} already in the archive?`, action: "plan-copy" }); });
   const nSubj = new Set(ovItems.map(x => x.id)).size;
   if (ovItems.length) att.push(rvCards(ovItems, 4));
   if (nSubj > 4) att.push(`<div style="padding-top:10px"><a href="#/review">All ${nSubj} on Needs you →</a></div>`);
@@ -12230,9 +12230,9 @@ async function loadReview(retry) {
   const items = r.items.slice();
   (state.overview?.sources || []).forEach(s => { const c = planCounts(s);
     if (c.pending) items.push({ group: "plan", kind: "plan", tone: "info", id: s.name, title: s.name, why: `${num(c.pending)} copies waiting for approval`, action: "plan" });
-    else if (c.approved) items.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} approved copies not made yet. Copy & verify puts them in the archive`, action: "plan-copy" });
-    else if (c.error) items.push({ group: "plan", kind: "plan-copy", tone: "bad", id: s.name, title: s.name, why: `${num(c.error)} file${c.error === 1 ? "" : "s"} couldn't be copied. See why and try again`, action: "plan-copy" });
-    if (c.clash) items.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.clash)} file${c.clash === 1 ? " seems" : "s seem"} to be already in the archive (same name or same song). Compare and choose which to keep`, action: "plan-copy" }); });
+    else if (c.approved) items.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.approved)} ready to copy`, action: "plan-copy" });
+    else if (c.error) items.push({ group: "plan", kind: "plan-copy", tone: "bad", id: s.name, title: s.name, why: `${num(c.error)} couldn't be copied`, action: "plan-copy" });
+    if (c.clash) items.push({ group: "plan", kind: "plan-copy", tone: "warn", id: s.name, title: s.name, why: `${num(c.clash)} already in the archive?`, action: "plan-copy" }); });
   const by = new Map(); items.forEach(it => { if (!by.has(it.id)) by.set(it.id, []); by.get(it.id).push(it); });
   rvSubj = [...by.entries()].map(([id, its]) => {
     its.sort((a, b) => (RV_ORDER[a.kind] || 9) - (RV_ORDER[b.kind] || 9));
@@ -12254,7 +12254,7 @@ function rvRenderSide() {
   $("#rvChips").innerHTML = rvSubj.length ? RV_KN.filter(([k]) => k === "all" || cnt(k)).map(([k, l]) => `<button class="rvchip ${rvKind === k ? "on" : ""}" data-rvkind="${k}" aria-pressed="${rvKind === k}">${l} <b>${num(cnt(k))}</b></button>`).join("") : "";
   const shown = rvSubj.filter(x => (rvKind === "all" || x.kinds.has(rvKind)) && (!q || (x.id + " " + x.its.map(i => i.title + " " + i.why).join(" ")).toLowerCase().includes(q)));
   const later = rvSubj.filter(x => x.group === "reinsert").length, now = rvSubj.length - later;
-  $("#rvSummary").textContent = rvSubj.length ? `${num(now)} to do here${later ? ` · ${num(later)} waiting for you to clean and re-insert the disc (or keep what was read)` : ""} · the disc station keeps going meanwhile` : "";
+  $("#rvSummary").textContent = rvSubj.length ? `${num(now)} to do${later ? ` · ${num(later)} to re-insert` : ""}` : "";
   let h = "";
   RV_GRP.forEach(([g, gl]) => { const xs = shown.filter(x => x.group === g); if (!xs.length) return;
     h += `<div class="rvgh">${gl}</div>` + xs.map(x => { const d = rvDisc(x.id), it = x.its[0];
