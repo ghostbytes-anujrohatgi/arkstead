@@ -807,7 +807,7 @@ def cmd_apply(a):
                      "WHERE p.source_id=? AND p.status='approved' AND p.action='copy' ORDER BY p.dest", (sid,)).fetchall()
     only = {int(x) for x in (getattr(a, "ids", "") or "").split(",") if x.strip().isdigit()}
     if only: rows = [r for r in rows if r["pid"] in only]       # the rest of the approved files wait for their own copy
-    total = sum(r["size"] for r in rows); done = 0; errs = 0
+    total = sum(r["size"] for r in rows); done = 0; errs = 0; clashes = 0
     svi = json.loads(src["volume"]) if src["volume"] else volume_info(root)
     dvi = volume_info(ARCHIVE)
     print("%s %d files, %s" % ("DRY RUN:" if a.dry_run else "copying", len(rows), hsize(total)))
@@ -828,15 +828,14 @@ def cmd_apply(a):
         try:
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             if os.path.exists(dst) and sha256(dst) != r["sha256"]:
-                # a different file already has this name (e.g. another rip of the same song): never overwrite it,
-                # copy this one next to it as "name (2).mp3" and remember the new name in the plan
-                stem, ext = os.path.splitext(dst); k = 2
-                while os.path.exists("%s (%d)%s" % (stem, k, ext)) and sha256("%s (%d)%s" % (stem, k, ext)) != r["sha256"]: k += 1
-                dst = "%s (%d)%s" % (stem, k, ext); tmp = dst + ".partial"
-                rel_dest = os.path.relpath(dst, ARCHIVE)
-                c.execute("UPDATE plan SET dest=? WHERE id=?", (rel_dest, r["pid"]))
-                ev["dest_abs"] = dst; ev["renamed_because"] = "a different file already had that name"
-                print("    %s already holds a different file — copying this one as %s" % (r["dest"], os.path.basename(dst)))
+                # a different file already has this name (often another copy of the same song): never overwrite it and
+                # don't guess. It waits in Needs you, where both are compared and the owner keeps one, the other or both
+                c.execute("UPDATE plan SET status='clash', error=?, attempts=?, src_abs=?, dest_abs=? WHERE id=?",
+                          ("RuntimeError: destination exists with different content", attempt, srcp, dst, r["pid"]))
+                audit(c, "clash", reason="a different file already has this name: waiting for you to choose", **ev)
+                c.commit(); clashes += 1
+                print("    %s: a different file already has this name — compare them in Needs you" % r["dest"])
+                continue
             if os.path.exists(dst):
                 event = "verified-existing"           # identical copy already there (e.g. interrupted run)
             else:
@@ -879,6 +878,7 @@ def cmd_apply(a):
         if errs:
             print("%d files failed. They are marked status=error and logged in logs/audit.jsonl; "
                   "run `apply %s --retry-errors` to retry only those." % (errs, a.name))
+    if clashes: print("%d file%s not copied yet: a different file already has the name. Compare and choose in Needs you." % (clashes, "" if clashes == 1 else "s"))
     print("finished. errors: %d" % errs)
 
 

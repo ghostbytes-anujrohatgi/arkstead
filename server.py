@@ -4411,6 +4411,7 @@ def api_decisions(qs):
             if (_disc_row(e["item"]) or {}).get("state") == "done": r["way"] = "undo"
             else: r["note"] = "the disc has changed since"
         elif e["kind"] == "people": r["way"] = "undo"
+        elif e["kind"] == "dup-choice": r["way"] = "undo"
         elif e["kind"] == "away-access": r["way"] = "undo"
         elif e["kind"] == "home-https":
             if e["undo"].get("op") == "setup": r["way"] = "undo"
@@ -4524,6 +4525,9 @@ def api_decisions_post(b):
         import genres
         n = genres.undo(e["undo"].get("file") or "")
         msg = "%d song%s back to their earlier genres" % (n, "" if n == 1 else "s")
+    elif e["kind"] == "dup-choice":
+        import clash
+        msg = clash.undo(e); _cache.pop("overview", None)
     elif e["kind"] == "lyrics-remove":
         import lyrics as _L
         D.trash_restore(e["undo"]["trash_id"]); _L.restored(e["undo"]["path"])
@@ -4618,8 +4622,22 @@ def api_arktrash_post(b):
     raise ValueError("unknown action")
 
 
-GET.update({"/api/decisions": api_decisions, "/api/decision-preview": api_decision_preview, "/api/arktrash": api_arktrash})
-POST.update({"/api/decisions": api_decisions_post, "/api/arktrash": api_arktrash_post})
+def api_clash(qs):
+    """Files that couldn't be copied because a different file already has their name, each compared with it."""
+    import clash
+    src = (qs.get("source") or [""])[0] or None
+    return {"items": [clash.compare(r) for r in clash.rows(src)[:60]]}
+
+
+def api_clash_post(b):
+    import clash
+    msg, e = clash.resolve(int(b.get("pid") or 0), b.get("choice") or "")
+    for k in ("overview", "discs"): _cache.pop(k, None)
+    return {"ok": True, "msg": msg, "decision": e["id"]}
+
+
+GET.update({"/api/decisions": api_decisions, "/api/decision-preview": api_decision_preview, "/api/arktrash": api_arktrash, "/api/clash": api_clash})
+POST.update({"/api/decisions": api_decisions_post, "/api/arktrash": api_arktrash_post, "/api/clash": api_clash_post})
 
 
 # ---------------- local network access (phones and other computers on the same Wi-Fi) ----------------
