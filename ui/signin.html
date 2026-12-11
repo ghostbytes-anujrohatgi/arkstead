@@ -33,6 +33,7 @@ button.back{font:inherit;padding:11px 14px;border-radius:8px;border:1.5px solid 
 .pk{margin:0 0 14px}.pk .who{border-color:var(--accent)}
 .pk .err{margin:6px 2px 0}.pk .err:empty{min-height:0;margin:0}
 .pknote{font-size:13.5px;margin:-6px 2px 14px}
+.sec{display:block;background:var(--panel);border:1.5px solid var(--accent);border-radius:10px;padding:10px 14px;margin:0 0 18px;color:var(--ink);text-decoration:none}.sec b{color:var(--accent)}
 .why{background:var(--panel);border:1.5px solid var(--bad);border-radius:10px;padding:10px 14px;margin:0 0 18px}
 </style>
 </head>
@@ -40,6 +41,7 @@ button.back{font:inherit;padding:11px 14px;border-radius:8px;border:1.5px solid 
 <main>
   <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 L32 36 L13 36 Z" fill="var(--accent)"/><path d="M32 10 L32 36 L51 36 Z" fill="var(--accent)" fill-opacity="0.6"/><path d="M6 36 H58 L48 52 H16 Z" fill="currentColor"/></svg>Arkstead</div>
   <div class="why" id="why" hidden></div>
+  <a class="sec" id="secure" hidden><b>Use the secure address ›</b><br><small>Passkeys and phone microphones only work there.</small></a>
   <section id="pick">
     <h1>Who's listening?</h1>
     <p>Pick your name and type your PIN. Guests: scan the QR code or open the link you were given.</p>
@@ -113,6 +115,7 @@ fetch("/api/signin").then(r => r.json()).then(d => {
   $("#list").innerHTML = items.join("") || `<p>Nobody can sign in here yet. Ask the owner for a guest pass, or to add you in Arkstead's Settings › People.</p>`;
   if (!d.owner) $("#list").insertAdjacentHTML("beforeend", `<p class="ownernote">Are you the owner? On the Mac, open Settings › People › Set owner passphrase, then come back and pick Owner.</p>`);
   $("#list").onclick = e => { const b = e.target.closest(".who"); if (!b) return; pick(b.dataset.owner ? { kind: "owner" } : { kind: "listener", id: +b.dataset.id, name: b.dataset.name }); };
+  if (d.secure && !window.isSecureContext) { $("#secure").href = d.secure.replace(/\/$/, "") + "/"; $("#secure").hidden = false; $("#pkNote").hidden = true; }   // the secure address: passkeys work there
   if (d.me) location.replace("/");
 }).catch(() => { $("#note").textContent = "Arkstead isn't answering. Try again in a moment."; });
 </script>

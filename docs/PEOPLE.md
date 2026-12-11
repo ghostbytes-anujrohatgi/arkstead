@@ -22,6 +22,11 @@ local network, each on their own stream, with a smaller app that can't change an
   search, library, albums, playlists, covers, `/api/play`, lyrics and the listening history.
 - Five wrong PINs or passphrases in ten minutes lock that device and that person out for ten minutes.
 - Turning on Settings › Local network access needs an owner passphrase first.
+- The secure address at home (`https://`, see [HOME-HTTPS.md](HOME-HTTPS.md)) is the same app on a second listener,
+  with the same rules: owner passphrase, listener PIN or guest pass, and the Mac-only actions stay refused. On https
+  the `ark_s` cookie also gets `Secure`. Guest pass QR codes, the karaoke join QR and "open on your phone" links use the
+  secure address once it's set up, because phones only allow microphones and passkeys there. A phone that opens the
+  name on plain http is sent on to https; the sign-in page, adding a passkey and karaoke's Singer button offer "Use the secure address".
 - Settings › People: add, rename or remove listeners, give a new PIN, allow private items or a plugin, make and take
   back guest passes. Each asks first, is written to the Audit log and to Decisions, and can be undone. Removing a
   listener or taking back a pass ends their sessions at once.
