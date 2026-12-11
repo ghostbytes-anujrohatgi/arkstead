@@ -606,8 +606,56 @@ header{padding-top:16px}
 .dkrow .dkcn{display:flex;flex-direction:column;min-width:0;line-height:1.25}.dkrow .dkcn b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dkrow .dkcn small{font-size:12px;color:var(--muted)}
 /* ---- Needs you: list + detail */
 .rvpage{padding:0;overflow:hidden}
-.rvsplit{display:grid;grid-template-columns:330px minmax(0,1fr);min-height:560px}
-.rvside{border-right:1.5px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:8px;background:var(--sunk);min-width:0}
+.rvlist{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.rvtop{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.rvtop input{width:min(300px,100%);min-height:38px}
+.rvtable{border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
+.rvtr{display:grid;grid-template-columns:minmax(150px,1.3fr) 118px 132px 142px minmax(190px,1.2fr);gap:12px;align-items:center;padding:6px 14px;min-height:50px;border-top:1px solid var(--line);width:100%;text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;border-radius:0;color:inherit;font:inherit;transform:none!important;cursor:pointer;white-space:normal}
+.rvtr:hover{background:color-mix(in srgb,var(--accent) 6%,var(--panel))}.rvtr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.rvth{display:grid;grid-template-columns:minmax(150px,1.3fr) 118px 132px 142px minmax(190px,1.2fr);gap:12px;padding:8px 14px;background:var(--sunk);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:800}
+.rvtr .idw{min-width:0;display:flex;flex-direction:column;gap:1px}.rvtr .id{font-family:var(--mono,ui-monospace,monospace);font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rvtr .what{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;color:var(--ink)}.rvtr .what i{font-style:normal;color:var(--muted)}
+.rvtr .nx{display:flex;align-items:center;gap:8px;min-width:0}.rvtr .nx small{flex:1;min-width:0;color:var(--muted);font-size:12.5px;line-height:16px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.rvtr .verb{flex:none;padding:5px 11px;border-radius:8px;font-weight:800;font-size:12.5px;border:1.5px solid;white-space:nowrap}
+.rvtr .mst{display:none}
+.rvgsep{padding:8px 14px 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:800;border-top:1px solid var(--line);background:color-mix(in srgb,var(--sunk) 60%,transparent)}
+.stp{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:7px;font-size:12px;font-weight:700;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.stp.ok{color:var(--good);background:color-mix(in srgb,var(--good) 12%,transparent)}.stp.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 13%,transparent)}
+.stp.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 13%,transparent)}.stp.you{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 50%,transparent)}
+.stp.wait{color:var(--muted)}.stp.none{color:var(--line-strong)}.stp.run{color:var(--accent)}
+.rvstepbar{display:flex;gap:8px}.rvstepbar button{flex:1;text-align:left;padding:7px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--sunk);color:var(--ink);min-height:48px;transform:none!important;display:flex;flex-direction:column;gap:1px;align-items:flex-start;justify-content:center}
+.rvstepbar button b{font-size:13.5px}.rvstepbar button span{font-size:12px;color:var(--muted)}.rvstepbar button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
+.rvstepbar .arr{align-self:center;color:var(--line-strong);flex:none}
+.rvnav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1.5px solid var(--line)}
+.rvnav h3{margin:0;font-size:19px;text-transform:none;letter-spacing:0;color:var(--ink);min-width:0}.rvnav .crumb{color:var(--muted);font-size:13px}
+.rvsteps3{display:flex;gap:2px;margin-left:auto}.rvsteps3 span{padding:3px 9px;border-radius:99px;font-size:12px;font-weight:700;color:var(--line-strong)}
+.rvsteps3 .done{color:var(--good)}.rvsteps3 .now{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.rvdbody{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.kc{--k:var(--muted);border:1.5px solid color-mix(in srgb,var(--k) 60%,transparent)!important;color:var(--k)!important;background:color-mix(in srgb,var(--k) 11%,var(--panel))!important;font-weight:700}
+.kc.primary{background:var(--k)!important;color:var(--bg)!important;border-color:var(--k)!important}
+.k-keep{--k:var(--good)}.k-name{--k:var(--accent)}.k-back{--k:var(--warn)}.k-unk{--k:var(--live)}.k-skip{--k:var(--muted)}
+.rvkey{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}.rvkey i{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--k);margin-right:4px}
+.rvmap{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.rvmap div{border-radius:8px;padding:5px 8px;font-size:12px;border:1.5px solid;line-height:16px}
+.rvmap .ok{border-color:color-mix(in srgb,var(--good) 55%,transparent);background:color-mix(in srgb,var(--good) 10%,transparent)}.rvmap .ok b{color:var(--good)}
+.rvmap .bad{border-color:color-mix(in srgb,var(--bad) 40%,transparent);background:color-mix(in srgb,var(--bad) 8%,transparent)}.rvmap .bad b{color:var(--bad)}
+.rvbar{height:18px;border-radius:6px;background:var(--sunk);overflow:hidden;border:1px solid var(--line)}.rvbar i{display:block;height:100%;background:var(--good)}
+.rvgrid{display:grid;gap:12px;align-items:center;padding:6px 12px;border-top:1px solid var(--line);min-height:44px}
+.rvgrid.h{background:var(--sunk);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:800;border-top:0;min-height:0;padding:8px 12px}
+.rvgt{border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
+.rvgt{container-type:inline-size}
+@container (max-width:860px){.rvgt .rvgrid{grid-template-columns:minmax(0,1fr)!important;gap:6px;padding:10px 12px}.rvgt .rvgrid.h{display:none}.rvgt .rvacts{flex-wrap:wrap!important}}
+.rvgrid>.stp{justify-self:start}.qv{min-width:0;line-height:17px}.qv b{white-space:nowrap}.qv small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qv .best{color:var(--good)}
+.qv summary{list-style:none;cursor:pointer;border-radius:8px;padding:2px 6px;margin:-2px -6px}.qv summary::-webkit-details-marker{display:none}.qv summary:hover{background:var(--sunk)}
+.qv[open] summary{background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.qpop{margin-top:6px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--accent);background:var(--panel);display:flex;flex-direction:column;gap:6px;white-space:normal}
+.qpop table{border-collapse:collapse;font-size:12.5px;width:100%}.qpop td,.qpop th{padding:3px 8px 3px 0;border-top:1px solid var(--line);text-align:left;vertical-align:top}.qpop th{color:var(--muted);font-weight:500;width:64px}
+.qpop .miss{color:var(--bad)}.qpop .path{font-size:12px;word-break:break-all;background:var(--sunk);border-radius:8px;padding:5px 8px}
+@media (max-width:760px){
+ .rvth{display:none}.rvtr{grid-template-columns:minmax(0,1fr);grid-template-areas:"id" "st" "nx";gap:6px 10px;padding:10px 12px}
+ .rvtr .idw{grid-area:id}.rvtr .nx{grid-area:nx}
+ .rvtr .s1,.rvtr .s2,.rvtr .s3{display:none}.rvtr .mst{grid-area:st;display:flex;gap:6px;flex-wrap:wrap}.rvstepbar{overflow-x:auto}.rvstepbar button{min-width:120px}.rvstepbar .arr{display:none}
+ .rvsteps3{margin-left:0;width:100%}.rvlist{padding:8px;gap:8px}.rvtop{flex-wrap:nowrap}.rvtop>span:first-child{display:none}.rvtop input{flex:1;width:auto}.rvstepbar button{min-width:96px;min-height:40px;padding:5px 10px}.rvtr .mst .stp{font-size:11.5px;padding:2px 7px}.rvnav{padding:10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px}.rvnav .crumb,.rvnav h3 .chip{display:none}.rvnav h3{font-size:16px;grid-row:1;grid-column:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rvnav>span:last-child{grid-row:1;grid-column:3}.rvsteps3{grid-row:2;grid-column:1/-1;justify-content:space-between}.rvsteps3 span{font-size:11px;padding:2px 6px}.rvdbody{padding:10px}.rvkey{display:none}.rvgrid{grid-template-columns:1fr!important}.rvgrid.h{display:none}
+}
 .rvchips{display:flex;flex-wrap:wrap;gap:6px}
 .rvchip{min-height:30px;padding:0 10px;border-radius:99px;font-size:12px;font-weight:600;border:1.5px solid var(--line);background:none;color:var(--muted);transform:none!important}
 .rvchip b{color:var(--ink);margin-left:2px}.rvchip.on{border-color:var(--accent);color:var(--ink);background:color-mix(in srgb,var(--accent) 14%,transparent)}
@@ -3072,17 +3120,14 @@ html[data-role=listener] .side [data-hubsub=library] a[data-route=played]{displa
 
   <!-- ======== Lost & damaged ======== -->
   <section class="card span12 rvpage" data-page="review">
-    <div class="rvsplit">
-      <aside class="rvside" aria-label="Waiting on you">
-        <div class="row" style="gap:8px"><input type="search" id="rvFind" placeholder="Find in Needs you" aria-label="Find in Needs you" style="flex:1;min-height:38px"><button id="rvRefresh" class="small" title="Check again">↻</button></div>
-        <div class="rvchips" id="rvChips" role="group" aria-label="Show only"></div>
-        <div id="rvSummary" class="xs muted"></div>
-        <div id="rvTasks" class="rvtasks" hidden aria-live="polite"></div>
-        <div id="rvQueue" class="rvqueue"></div>
-        <div id="rvList" hidden></div>
-      </aside>
-      <div class="rvdetail" id="rvDetail" aria-live="polite"><p class="muted">Loading…</p></div>
+    <div class="rvlist" id="rvListView">
+      <div class="rvtop"><span id="rvSummary" class="small muted"></span><span style="flex:1"></span><input type="search" id="rvFind" placeholder="Find a disc, artist, file" aria-label="Find in Needs you"><button id="rvRefresh" class="small" title="Check again" aria-label="Check again">↻</button></div>
+      <div class="rvchips" id="rvChips" role="group" aria-label="Show the items at this step"></div>
+      <div id="rvTasks" class="rvtasks" hidden aria-live="polite"></div>
+      <div id="rvQueue" class="rvtable" role="table" aria-label="Waiting on you"></div>
+      <div id="rvList" hidden></div>
     </div>
+    <div class="rvdetail" id="rvDetail" aria-live="polite" hidden><p class="muted" style="padding:16px">Loading…</p></div>
   </section>
   <section class="card span12" data-page="lost">
     <div class="row"><div><h2 style="margin:0" hidden>Find a lost or damaged disc again</h2>
@@ -4973,7 +5018,7 @@ addEventListener("resize", closePeek);
 // Never folded: errors and status lines, confirm dialogs, toasts, tables and lists, file paths, the player, plugin pages.
 const TIP_MAX = 90, TIP_LEAD = 60;
 const TIP_SEL = "main p, main .hint, main .note, main .desc, main small, main .small.muted, main .muted.small, main span.muted, main label.small, main .sub";
-const TIP_SKIP = "td, th, pre, code, .mono, [role=status], [role=alert], .bad, .err, dialog, .modal, .toastpop, #player, .plugpage, .navpeek, .kpop, .tippop, .rowpop, .tipbtn, .phsong, .mnrow, .hadd, .hmt, .rvfail, .rvclash, [data-notip]";
+const TIP_SKIP = "td, th, pre, code, .mono, [role=status], [role=alert], .bad, .err, dialog, .modal, .toastpop, #player, .plugpage, .navpeek, .kpop, .tippop, .rowpop, .tipbtn, .phsong, .mnrow, .hadd, .hmt, .rvfail, .rvclash, .rvtr, .rvgt, .rvnav, .rvmap, [data-notip]";
 function tipText(el) { return (el.innerText || el.textContent || "").trim().replace(/\s+/g, " "); }
 function tipScan() {
   document.querySelectorAll(TIP_SEL).forEach(el => {
@@ -12106,20 +12151,40 @@ function rvFilesHtml(box) {
     <td class="small">${r.action === "skip" ? `<span class="muted">skipped · ${esc(r.reason || "")}</span>` : `<b>copy</b>${r.dest ? ` <span class="muted">→ ${esc(hide && r.nsfw ? "" : r.dest)}</span>` : ""}`}</td></tr>`).join("")}</tbody></table>
     ${list.length > lim ? `<button class="small" data-rvmore="1">Show ${num(Math.min(500, list.length - lim))} more of ${num(list.length - lim)}</button>` : !list.length ? `<p class="small muted">No files match.</p>` : ""}`;
 }
+const rvLen = sec => { if (!sec) return ""; sec = Math.round(sec); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
+function rvQual(f, best) {       // format and bitrate first, then depth, rate and size
+  const fmtq = (f.lossless ? (f.codec || "").toUpperCase() : (f.codec || "").toUpperCase()) + (f.kbps ? " " + f.kbps + " kbps" : "");
+  return `<b class="${best ? "best" : ""}">${esc(fmtq)}</b> · <b>${fmt(f.size || 0)}</b>${best ? ` <span class="stp ok">better</span>` : ""}`;
+}
+const rvQual2 = f => [f.bits ? f.bits + "-bit" : "", f.sample_rate ? (f.sample_rate / 1000) + " kHz" : "", rvLen(f.seconds)].filter(Boolean).join(" · ");
+function rvCopyCell(f, other, best, label) {      // a copy: tap for its full path and tags, next to the other copy's
+  const folder = f.path.split("/").slice(1, -1).join("/");
+  const hasO = other && (other.codec || other.size), M = `<span class="miss">— missing</span>`;
+  const td = (k, a, b) => `<tr><th>${k}</th><td>${a ? esc(a) : M}</td>${hasO ? `<td>${b ? esc(b) : M}</td>` : ""}</tr>`;
+  return `<span style="display:flex;gap:8px;align-items:center;min-width:0"><button class="plib" data-rvplay="${esc(f.path)}" aria-label="Play ${esc(label)}">▶</button>
+    <details class="qv" style="flex:1"><summary><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${rvQual(f, best)}</span><small>${esc(rvQual2(f))} · ${esc(folder)} ›</small></summary>
+    <div class="qpop"><div class="path">${esc(f.path)}</div><table><tr><th></th><th>${esc(label)}</th>${hasO ? `<th>The other copy</th>` : ""}</tr>${td("Format", clashQ(f), clashQ(other))}${td("Size", fmt(f.size || 0), fmt(other.size || 0))}${td("Length", rvLen(f.seconds), rvLen(other.seconds))}${td("Title", f.title, other.title)}${td("Artist", f.artist, other.artist)}${td("Album", f.album, other.album)}</table>
+    <div class="rvacts"><button class="small" data-rvplay="${esc(f.path)}">▶ Play</button><button class="small" data-rvfinder="${esc(f.path)}">Show in Finder</button></div></div></details></span>`;
+}
 async function rvDups(more) {
   const body = $("#rvBody"); if (!body || body.dataset.for !== "dups") return;
   let r; try { r = await get("/api/dups"); } catch (e) { body.innerHTML = `<p class="small" style="color:var(--bad)">${esc(e.message)}</p>`; return; }
-  const lim = more || 25, gs = r.groups || [];
-  const len = p => p.seconds ? `${Math.floor(p.seconds / 60)}:${String(Math.round(p.seconds % 60)).padStart(2, "0")}` : "";
-  body.innerHTML = `<p class="small muted" style="margin:0 0 8px">Checked ${num(r.checked || 0)} songs that share a title with another, by listening to them${r.scanned ? ` (${esc(r.scanned.replace("T", " ").slice(0, 16))})` : ""}. Keeping one sends the others to Arkstead's Trash for 30 days; likes and tags move to the one you keep. <button class="small" data-dupscan="1">Check again</button></p>`
-    + gs.slice(0, lim).map(g => `<div class="rvcl" style="border-top:1.5px solid var(--line);padding:8px 0">
-      <div class="small"><b>${esc((g.files[0].title || g.files[0].path.split("/").pop()).replace(/\.[^.]+$/, ""))}</b> <span class="muted">· ${num(g.files.length)} copies · the sound matches (${Math.round(g.similarity * 100)}%)</span></div>
-      <table class="small" style="border-collapse:collapse;margin:4px 0;width:100%">${g.files.map(f => `<tr style="border-top:1px solid var(--line)">
-        <td style="padding:4px 8px 4px 0"><span class="mono">${esc(f.path.split("/").slice(-3).join("/"))}</span><br><span class="muted">${esc(clashQ(f))}${f.seconds ? " · " + len(f) : ""} · ${fmt(f.size || 0)}</span></td>
-        <td style="text-align:right;white-space:nowrap"><button class="small ${f.path === g.suggest ? "primary" : ""}" data-dupkeep="${esc(g.id)}|${esc(f.path)}">Keep this one${f.path === g.suggest ? " (suggested)" : ""}</button></td></tr>`).join("")}</table>
-      <button class="small" data-dupkeep="${esc(g.id)}|all" title="Keep every copy, and don't ask about these again">Keep all ${num(g.files.length)}</button></div>`).join("")
-    + (gs.length > lim ? `<button class="small" data-dupmore="${lim + 25}">Show ${num(Math.min(25, gs.length - lim))} more</button>` : "");
+  const lim = more || 25, gs = r.groups || [], G = "grid-template-columns:minmax(150px,200px) minmax(0,1fr) minmax(0,1fr) 64px auto";
+  const nm = g => (g.files.find(f => f.title) || {}).title || g.files[0].path.split("/").pop().replace(/\.[^.]+$/, "");
+  const ar = g => (g.files.find(f => f.artist) || {}).artist || "";
+  body.innerHTML = `<div class="row small muted" style="gap:8px;flex-wrap:wrap;align-items:center"><span><b style="color:var(--ink)">${num(gs.length)} songs kept more than once</b> · same recording, other names</span><span class="small muted">Picked for you: better sound, then fuller tags, then a named album folder. Checked ${num(r.checked || 0)} songs that share a title, by listening${r.scanned ? " (" + esc(r.scanned.replace("T", " ").slice(0, 16)) + ")" : ""}.</span><span style="flex:1"></span><button class="small" data-dupscan="1">Check again</button></div>
+    <div class="rvgt"><div class="rvgrid h" style="${G}"><span>Song</span><span>Copy A · format, bitrate, size</span><span>Copy B</span><span>Sound</span><span>Keep</span></div>`
+    + gs.slice(0, lim).map(g => { const [A, B] = g.files, more2 = g.files.length - 2;
+      return `<div class="rvgrid" style="${G}"><span style="min-width:0;line-height:17px"><b>${esc(nm(g))}</b><br><span class="muted xs">${esc(ar(g))}${more2 > 0 ? ` · +${more2} more` : ""}</span></span>
+        ${rvCopyCell(A, B, A.path === g.suggest, "Copy A")}${rvCopyCell(B, A, B.path === g.suggest, "Copy B")}<span class="stp ok">${Math.round(g.similarity * 1000) / 10}%</span>
+        <span class="rvacts" style="flex-wrap:nowrap"><button class="small ${A.path === g.suggest ? "primary" : ""}" data-dupkeep="${esc(g.id)}|${esc(A.path)}">Keep A</button><button class="small ${B.path === g.suggest ? "primary" : ""}" data-dupkeep="${esc(g.id)}|${esc(B.path)}">Keep B</button><button class="small" data-dupkeep="${esc(g.id)}|all">Keep ${g.files.length > 2 ? "all " + g.files.length : "both"}</button></span></div>`; }).join("")
+    + `</div>` + (gs.length > lim ? `<button class="small" data-dupmore="${lim + 25}">Show ${num(Math.min(25, gs.length - lim))} more</button>` : "")
+    + `<p class="small muted" style="margin:0"><b style="color:var(--ink)">Keep A or B</b> → the other goes to the Trash for 30 days; likes and playlists move · <b style="color:var(--ink)">Keep both</b> → never asked again</p>`;
 }
+document.addEventListener("click", e => {
+  const p = e.target.closest("[data-rvplay]"); if (p) { e.preventDefault(); return playPath(p.dataset.rvplay, true); }
+  const f = e.target.closest("[data-rvfinder]"); if (f) { e.preventDefault(); return post("/api/reveal", { path: ARCHIVE_PATH + "/" + f.dataset.rvfinder }).catch(er => toast(er.message)); }
+});
 document.addEventListener("click", async e => {
   const m = e.target.closest("[data-dupmore]"); if (m) return rvDups(+m.dataset.dupmore);
   if (e.target.closest("[data-dupscan]")) { try { await tkStart("dup-scan", "Duplicate songs", "Check the archive for duplicate songs", { action: "scan", wait: true }, false); } catch (er) {} return; }
@@ -12136,19 +12201,17 @@ async function rvClash(id, el) {
   if (!el) return;
   let r; try { r = await get("/api/clash?source=" + encodeURIComponent(id)); } catch (e) { el.innerHTML = `<p class="small" style="color:var(--bad)">${esc(e.message)}</p>`; return; }
   if (!el.isConnected) return;
-  const L = { keep: "Keep the archive's copy", replace: "Use the disc's copy instead", both: "Keep both" };
+  const L = { keep: "Keep the archive's", replace: "Use the disc's", both: "Keep both" };
   const T = { keep: "The disc's copy isn't added. It stays on the disc and its image.", replace: "The archive's copy goes to Arkstead's Trash for 30 days, and the disc's copy is added in its place.", both: "The disc's copy is added too. If the name is taken, it gets “(2)”." };
-  el.innerHTML = `<p style="margin:8px 0 4px"><b>Already in the archive?</b></p>` + r.items.map(it => {
-    const cell = g => fn => { const p = g(it); return p ? esc(fn(p)) : `<span class="muted">—</span>`; };
-    const tr = (k, fn) => `<tr><th scope="row" class="muted" style="text-align:left;font-weight:500;padding-right:10px">${k}</th><td>${cell(x => x.archive)(fn)}</td><td>${cell(x => x.incoming)(fn)}</td></tr>`;
-    const btn = ch => `<button class="small ${it.suggest === ch ? "primary" : ""}" data-clash="${it.pid}|${ch}" data-clashname="${esc(it.name)}" title="${esc(T[ch])}">${L[ch]}${it.suggest === ch ? " (suggested)" : ""}</button>`;
-    return `<div class="rvcl" style="border-top:1.5px solid var(--line);padding:8px 0">
-      <div class="mono small">${esc(it.name)}${it.other_name ? `<span class="muted"> · in the archive as </span>${esc(it.other_name.split("/").slice(-2).join("/"))}` : ""}</div>
-      <p class="small" style="margin:4px 0">${it.same === true ? "✓ " : it.same === false ? "≠ " : ""}${esc(it.why)}</p>
-      <table class="small" style="border-collapse:collapse;margin:4px 0"><tr><th></th><th style="text-align:left;padding-right:14px">In the archive</th><th style="text-align:left">From the disc</th></tr>
-        ${tr("Quality", clashQ)}${tr("Length", p => p.seconds ? `${Math.floor(p.seconds / 60)}:${String(Math.round(p.seconds % 60)).padStart(2, "0")}` : "")}${tr("Title", p => [p.title, p.artist].filter(Boolean).join(" — "))}${tr("Size", p => fmt(p.size || 0))}</table>
-      <div class="row" style="gap:6px;flex-wrap:wrap">${btn(it.suggest)}${["keep", "replace", "both"].filter(x => x !== it.suggest && (x !== "replace" || it.archive)).map(btn).join("")}</div></div>`;
-  }).join("");
+  const G = "grid-template-columns:minmax(110px,160px) minmax(0,1.4fr) minmax(0,1fr) 110px auto";
+  el.innerHTML = `<div class="small" style="margin:6px 0"><b>${num(r.items.length)} already in the archive?</b> <span class="muted">· same name as a file that's there</span></div><div class="rvgt"><div class="rvgrid h" style="${G}"><span>Song</span><span>In the archive</span><span>From the disc</span><span>Sound</span><span>Keep</span></div>`
+    + r.items.map(it => { const a = it.archive, b = it.incoming, ap = it.archive_path || it.dest;
+      const arch = a ? rvCopyCell(Object.assign({ path: ap }, a), b ? Object.assign({ path: it.from }, b) : {}, it.better === "archive", "In the archive") : `<span class="muted small">Not there any more</span>`;
+      const disc = b ? `<span class="qv"><b class="${it.better === "incoming" ? "best" : ""}">${esc(clashQ(b))}</b> · <b>${fmt(b.size || 0)}</b>${it.better === "incoming" ? ` <span class="stp ok">better</span>` : ""}<small>${esc(it.from)}</small></span>` : `<span class="qv"><b class="muted">Disc not in the drive</b><small>${esc(it.from)}</small></span>`;
+      const snd = it.same === true ? `<span class="stp ok">${it.similarity ? Math.round(it.similarity * 100) + "% " : ""}same</span>` : it.same === false ? `<span class="stp warn">different</span>` : `<span class="stp warn">can't compare</span>`;
+      const btn = ch => `<button class="small ${it.suggest === ch && it.same !== null ? "primary" : ""}" data-clash="${it.pid}|${ch}" data-clashname="${esc(it.name)}" title="${esc(T[ch])}">${L[ch]}</button>`;
+      return `<div class="rvgrid" style="${G}"><span style="min-width:0;line-height:17px"><b>${esc((a && a.title) || it.name.replace(/\.[^.]+$/, ""))}</b><br><span class="muted xs">${esc((a && a.artist) || "")}</span></span>${arch}${disc}${snd}<span class="rvacts" style="flex-wrap:nowrap">${["keep", "replace", "both"].filter(x => x !== "replace" || a).map(btn).join("")}</span></div>`; }).join("")
+    + `</div>` + (r.items.some(x => !x.incoming) ? `<p class="small" style="margin:4px 0 0;color:var(--warn)">Can't compare → put the disc back in to listen to both, or choose anyway.</p>` : "");
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-clash]"); if (!b) return;
@@ -12161,12 +12224,47 @@ document.addEventListener("click", async e => {
   try { const r = await post("/api/clash", { pid: +pid, choice: ch }); toast(r.msg + ". Undo any time in Decisions."); await refresh(); rvRenderDetail(); }
   catch (er) { b.disabled = false; toast(er.message); }
 });
+// What a data disc would add, one row per album folder, with the names worth a second look
+const RV_NOART = new Set(["anime", "a", "_unidentified", "v a", "va", "various", "unknown", "[unknown]", "misc", "music", "mp3"]);
+const rvNKey = t => (t || "").toLowerCase().replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean).sort().join(" ");
+function rvGroupsHtml(id, rows, x) {
+  const todo = rows.filter(r => r.action === "copy" && ["pending", "approved"].includes(r.status) && r.dest);     // clashes and failures have their own tables
+  if (!todo.length) return "";
+  const g = new Map(); todo.forEach(r => { const parts = r.dest.split("/"), k = parts.slice(0, -1).join("/"); if (!g.has(k)) g.set(k, { k, n: 0, bytes: 0, conf: new Set(), artist: parts[parts.length - 3] || "", album: parts[parts.length - 2] || "" }); const o = g.get(k); o.n++; o.bytes += r.size || 0; o.conf.add(r.confidence || ""); });
+  const gs = [...g.values()].sort((a, b) => b.n - a.n), spell = new Map();
+  gs.forEach(o => { const key = rvNKey(o.artist); if (!key) return; if (!spell.has(key)) spell.set(key, new Set()); spell.get(key).add(o.artist); });
+  const artistKeys = new Set(gs.map(o => rvNKey(o.artist)));
+  gs.forEach(o => { const a = o.artist, k = rvNKey(a);
+    o.flag = /[\u0080-\u009f\ufffd]|Â|Ã|â€/.test(a + o.album) ? ["garbled name", "bad"]
+      : !/[\p{L}\p{N}]/u.test(a) ? ["odd artist name", "warn"]
+      : RV_NOART.has(a.toLowerCase()) ? ["no real artist", "warn"]
+      : (spell.get(k) || new Set()).size > 1 ? [`spelt ${spell.get(k).size} ways`, "warn"]
+      : artistKeys.has(rvNKey(o.album)) && rvNKey(o.album) !== k ? ["artist & album swapped?", "warn"] : null; });
+  const flagged = gs.filter(o => o.flag).length, G = "grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 54px 90px 170px auto", lim = 40;
+  const pct = +(x.read_pct || ((x.notes || "").match(/([\d.]+)% read/) || [])[1] || (x.state === "partial" ? 0 : 100)) || null;
+  return (pct != null && pct < 100 ? `<div class="small"><b>${pct}% of the disc read</b> <span class="muted">· what was read is below; put it back in any time to read the rest</span></div><div class="rvbar" role="img" aria-label="${pct}% read"><i style="width:${pct}%"></i></div>` : "")
+    + `<div class="row small" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px"><b>Where ${num(todo.length)} file${todo.length === 1 ? "" : "s"} would go</b><span class="muted">· ${num(gs.length)} folder${gs.length === 1 ? "" : "s"} · ${fmt(todo.reduce((a, r) => a + (r.size || 0), 0))}</span>${flagged ? `<span class="stp warn">${num(flagged)} name${flagged === 1 ? "" : "s"} to check</span>` : ""}</div>
+    <div class="rvgt"><div class="rvgrid h" style="${G}"><span>Into album</span><span>Artist</span><span>Files</span><span>Sure?</span><span>Check</span><span></span></div>`
+    + gs.slice(0, lim).map(o => { const c = o.conf.has("low") ? "low" : o.conf.has("medium") ? "medium" : "high";
+      return `<div class="rvgrid" style="${G}"><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(o.k)}">${esc(o.album)}</b><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.artist)}</span><span>${num(o.n)}</span><span class="stp ${c === "high" ? "ok" : c === "medium" ? "warn" : "bad"}">${c}</span><span>${o.flag ? `<span class="stp ${o.flag[1]}">${esc(o.flag[0])}</span>` : ""}</span><span><button class="small" data-rvfix="${esc(id)}|${esc(o.k)}">${o.flag ? "Fix name" : "See files"}</button></span></div>`; }).join("")
+    + (gs.length > lim ? `<div class="rvgrid small muted">${num(gs.length - lim)} more folders · see every file below</div>` : "") + `</div>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-rvfix]"); if (!b) return;
+  const [src, folder] = b.dataset.rvfix.split("|"); openPlanFor(src);
+  setTimeout(() => { const d = $("#plAllRows"), q = $("#fQ"); if (d) d.open = true; if (q) { q.value = folder; q.dispatchEvent(new Event("input", { bubbles: true })); q.dispatchEvent(new Event("change", { bubbles: true })); } }, 300);
+});
 async function rvPeek(id, box) {
   try {
     const info = await get("/api/discinfo?id=" + encodeURIComponent(id)), x = info.disc || {};
     if (info.folder && (info.tracks || []).length) {
       const items = await discItems(info.folder).catch(() => []), tot = info.tracks.reduce((a, t) => a + (t.seconds || 0), 0);
-      box.innerHTML = `<div class="row small" style="gap:10px;flex-wrap:wrap"><button class="small primary" data-discplay="${esc(info.folder)}|0" data-whole="1" ${items.length ? "" : "disabled"}>▶ Play the disc</button>
+      const um = (x.notes || "").match(/UNREADABLE track\(s\) ([\d,\s]+)/), bad = new Set(um ? um[1].split(/[,\s]+/).filter(Boolean).map(Number) : []);
+      const heard = new Map((info.heard || []).filter(h => h.heard).map(h => [h.n, h.heard]));
+      const map = bad.size ? `<div class="small"><b>${num(info.tracks.length - bad.size)} of ${num(info.tracks.length)} tracks read</b> <span class="muted">· put it back in to read only the red ones again</span></div>
+        <div class="rvmap" aria-label="Which tracks were read">${info.tracks.map(t => { const ok = !bad.has(t.n), h = heard.get(t.n);
+          return `<div class="${ok ? "ok" : "bad"}" title="${esc(ok ? (h ? `${h.title} — ${h.artist}${h.score ? ` (${Math.round(h.score * 100)}%)` : ""}` : t.title || "Read") : "Unreadable")}"><b>${t.n}</b> <span class="muted">${dkT(t.seconds)}</span><br>${ok ? esc(h ? h.title : t.title || "read ✓") : "unreadable"}</div>`; }).join("")}</div>` : "";
+      box.innerHTML = map + `<div class="row small" style="gap:10px;flex-wrap:wrap"><button class="small primary" data-discplay="${esc(info.folder)}|0" data-whole="1" ${items.length ? "" : "disabled"}>▶ Play the disc</button>
         <span class="muted">${num(info.tracks.length)} tracks · ${fmtDurL(tot)}. Hearing it usually tells you what it is; then press Name it.</span></div>
         <ol class="rvtracks">${info.tracks.map((t, i) => `<li><button class="plib" data-discplay="${esc(info.folder)}|${i}" aria-label="Play track ${t.n}" ${items[i] ? "" : "disabled"}>▶</button><span class="mono muted small">${t.n}</span><span class="rvtt">${esc(t.title || "Track " + t.n)}</span><span class="mono small muted">${dkT(t.seconds)}</span></li>`).join("")}</ol>`;
       discMark(); return;
@@ -12183,6 +12281,7 @@ async function rvPeek(id, box) {
       <p class="small muted" style="margin:4px 0 8px">${num(rows.length)} files · ${fmt(bytes)} · ${num(copy.length)} would be copied into the archive, ${num(skip)} skipped (system and program files aren't archived).${x.image ? ` The whole disc was copied first, so nothing is lost if it was swapped: the image is kept as <span class="mono">${esc(x.image.split("/").pop())}</span>.` : ""}</p>
       ${hide ? "" : `<div class="rvtops">${Object.entries(tops).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([t, n]) => `<span class="chip">${esc(t)} <b>${num(n)}</b></span>`).join("")}</div>
       <p class="small muted" style="margin:6px 0">Biggest: ${big.map(r => `<span class="mono">${esc(r.relpath.split("/").pop())}</span> ${fmt(r.size || 0)}`).join(" · ")}</p>`}
+      ${hide ? "" : rvGroupsHtml(id, rows, x)}
       <div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><div class="seg" role="group" aria-label="Which files">${[["all", "All " + num(rows.length)], ["copy", "Would copy " + num(copy.length)], ["skip", "Skipped " + num(skip)]].map(([k, l]) => `<button data-rvf="${k}" aria-pressed="${k === "all"}">${l}</button>`).join("")}</div>
         <input type="search" class="rvq" placeholder="Find a file" aria-label="Find a file on the disc" style="flex:1;min-width:160px;min-height:34px">
         ${x.image ? `<button class="small" data-rvreveal="${esc(x.image)}">Show the disc image in Finder</button>` : ""}${box.closest("#rvDetail") ? "" : `<button class="small" data-reject="${esc(id)}">Set aside…</button>`}</div>
@@ -12207,8 +12306,66 @@ document.addEventListener("input", e => {
 });
 const RV_GROUP = { discs: "Discs", lost: "Lost & damaged", plan: "Copies to approve", trash: "Arkstead's Trash", archive: "Archive check" };
 // ---- Needs you: a list on the left, the chosen one on the right; songs are identified in place
-let rvSel = null, rvKind = "all", rvSubj = [], rvClearedList = [];
-try { rvSel = sessionStorage.getItem("rvSel"); rvKind = sessionStorage.getItem("rvKind") || "all"; } catch (e) {}
+let rvSel = null, rvKind = "all", rvSubj = [], rvClearedList = [], rvDOpen = false;
+try { rvSel = sessionStorage.getItem("rvSel"); rvKind = sessionStorage.getItem("rvKind") || "all"; rvDOpen = sessionStorage.getItem("rvOpen") === "1"; } catch (e) {}
+if (!["all", "read", "identify", "copy", "other"].includes(rvKind)) rvKind = "all";
+const RV_STAGES = [["all", "All steps"], ["read", "1 Read"], ["identify", "2 Identify"], ["copy", "3 Copy"], ["other", "Not from a disc"]];
+const RV_STAGE_SUB = { read: "to put back", identify: "to name", copy: "to approve", other: "" };
+// Each item's three steps, as short pills: Read → Identify → Copy. null for things that aren't from a disc.
+function rvSteps(sj) {
+  const d = rvDisc(sj.id), K = new Set(sj.its.map(i => i.kind)), isDisc = /^(CD|DVD|BD)-\d+$/.test(sj.id);
+  const P = (t, st) => ({ t, st });
+  if (!isDisc) {
+    if (sj.group === "library") return [P("—", "none"), K.has("lib-songs") ? P("Songs to name", "you") : P("✓ Named", "ok"), K.has("lib-file") ? P("To file", "you") : P("Waits", "wait")];
+    if (sj.group === "plan") { const src = (state.overview?.sources || []).find(s => s.name === sj.id), pc = src ? planCounts(src) : {};
+      return [P("—", "none"), P("—", "none"), rvCopyPill(sj.id, pc)]; }
+    return null;
+  }
+  const audio = d && /audio/.test(d.kind || ""), video = d && /video/.test(d.kind || "");
+  const fix = sj.its.find(i => i.kind === "disc-fix"), bad = fix && !/partly read|catalogued/.test(fix.title);
+  const read = fix ? (bad ? P("✗ Couldn't read", "bad") : P(d && d.read_pct ? `◐ ${d.read_pct}% read` : "◐ Partly read", "warn")) : P("✓ Full", "ok");
+  let idf, copy;
+  const src = (state.overview?.sources || []).find(s => s.name === sj.id), pc = src ? planCounts(src) : {};
+  if (audio) {
+    idf = K.has("disc-songs") ? P("Identify songs", "you") : K.has("disc-name") ? P("Name it", "you") : K.has("disc-check") ? P("Check name", "you") : K.has("disc-titles") ? P("Titles missing", "you")
+      : bad || fix ? P("Waits", "wait") : d && d.artist && !/^unknown album$/i.test(d.artist) ? P("✓ Named", "ok") : P("Waits", "wait");
+    copy = bad || idf.st !== "ok" ? P("Waits", "wait") : P("✓ Saved", "ok");
+    if (fix && !bad) copy = P("Waits", "wait");
+    if (!bad && idf.st === "you" && d && d.dest) copy = P("✓ Saved as is", "ok");
+  } else if (video) { idf = P("—", "none"); copy = bad ? P("Waits", "wait") : P("✓ Image kept", "ok"); }
+  else { idf = src ? P("✓ Listed", "ok") : bad ? P("Waits", "wait") : K.has("disc-check") ? P("Check it", "you") : P("—", "none"); copy = rvCopyPill(sj.id, pc, bad); }
+  return [read, idf, copy];
+}
+function rvCopyPill(id, pc, bad) {
+  const job = (state.jobs || []).find(j => j.running && j.source === id);
+  return job ? { t: "Copying…", st: "run" } : pc.pending ? { t: `${num(pc.pending)} to approve`, st: "you" } : pc.clash ? { t: `${num(pc.clash)} already there?`, st: "you" }
+    : pc.error ? { t: `${num(pc.error)} failed`, st: "bad" } : pc.approved ? { t: `${num(pc.approved)} ready`, st: "you" } : bad ? { t: "Waits", st: "wait" } : pc.total || pc.done ? { t: "✓ Copied", st: "ok" } : { t: "—", st: "none" };
+}
+function rvStageOf(sj) {
+  const st = rvSteps(sj); if (!st) return "other";
+  let i = st.findIndex(p => ["you", "bad", "run"].includes(p.st)); if (i < 0) i = st.findIndex(p => p.st === "warn");   // a part-read disc with copies to approve is at Copy: re-reading is optional
+  return i < 0 ? (sj.group === "library" ? "identify" : "other") : ["read", "identify", "copy"][i];
+}
+const rvPill = p => `<span class="stp ${p.st}">${esc(p.t)}</span>`;
+// Colour every action by what it does: green keeps, blue names or copies, amber needs the disc or a second look, purple is Unknown, grey skips
+function rvKindOf(t) {
+  t = t.trim().toLowerCase();
+  if (!t || /^[▶‹›↻✕…]/.test(t) || /^(log|disc history|show |open |hide notice|bring back)/.test(t)) return /^hide notice/.test(t) ? "skip" : "";
+  if (/unknown|not music/.test(t)) return "unk";
+  if (/^(set aside|skip|not it|take it back|turn off)/.test(t)) return "skip";
+  if (/put it back|re-?insert|listen again|try again|try the|^review|check again|play it|^use the disc|^use disc/.test(t)) return "back";
+  if (/^(keep|use it|it's fine|the name is right|accept|choose|keep both)/.test(t)) return "keep";
+  if (/^(identify|name|titles|type|use name|apply|save|file |file$|check|approve|copy|list the|set owner|see where|see files|look up|fix|renew|look$|open$)/.test(t)) return "name";
+  return "";
+}
+function rvPaint(root) {
+  (root || document).querySelectorAll("#rvDetail button, #rvQueue .verb").forEach(b => {
+    if (b.closest(".seg,[role=group].seg") || b.matches(".plib,[data-rvback],[data-rvnav],[data-rvf]")) return;
+    const k = rvKindOf(b.textContent); b.classList.remove("kc", "k-keep", "k-name", "k-back", "k-unk", "k-skip"); if (k) b.classList.add("kc", "k-" + k);
+  });
+}
+new MutationObserver(() => { clearTimeout(window._rvPT); window._rvPT = setTimeout(rvPaint, 0); }).observe(document.getElementById("rvDetail"), { childList: true, subtree: true });
+const RV_KEYHTML = `<span class="rvkey" aria-label="Button colours"><span class="k-keep"><i></i>keep</span><span class="k-name"><i></i>name · copy</span><span class="k-back"><i></i>disc · listen</span><span class="k-unk"><i></i>Unknown</span><span class="k-skip"><i></i>skip</span></span>`;
 const RV_KN = [["all", "All"], ["songs", "Songs to identify"], ["wrong", "Songs marked wrong"], ["file", "Ready to file"], ["name", "Name a disc"], ["data", "Data discs"], ["copy", "Copies to approve"], ["fix", "Partly read · couldn't be read"], ["lost", "Lost discs"], ["plugin", "Plugins"]];
 const RV_GRP = [["archive", "Archive check"], ["discs", "Discs"], ["library", "Songs from data discs"], ["songs", "Songs marked wrong"], ["plan", "Copies"], ["lost", "Lost & damaged"], ["people", "Signing in"], ["plugins", "Plugins"], ["other", "Other"], ["reinsert", "Waiting for the disc to go back in"]];
 const RV_VERB = { "lib-dups": "Choose", "disc-songs": "Identify", "lib-songs": "Identify", "lib-file": "File", "disc-name": "Name", "disc-check": "Check", "disc-titles": "Titles", "disc-fix": "Fix", plan: "Approve", "plan-copy": "Copy", "lost-check": "Check", "lost-accept": "Accept", "lost-unchecked": "Look up", "archive-damaged": "Look", "archive-missing": "Look", "plugin-perms": "Approve", "owner-pass": "Set", "home-https-renew": "Renew", "home-https-moved": "Check" };
@@ -12225,7 +12382,7 @@ function rvKindsOf(sj) {
 async function loadReview(retry) {
   const r0 = await loadReviewBadge(true);
   if (!r0 && !retry) { setTimeout(() => loadReview(true), 1500); return; }      // server busy for a moment: try again rather than show a short list
-  const r = r0 || { items: [] };
+  const r = r0 || { items: [] }; if (r0) window._rvLoaded = true;
   if (!retry && !(state.overview && (state.discs || window._discs))) setTimeout(() => loadReview(true), 1500);   // disc kinds and copy counts arrive with the overview
   const items = r.items.slice();
   (state.overview?.sources || []).forEach(s => { const c = planCounts(s);
@@ -12241,31 +12398,55 @@ async function loadReview(retry) {
     if (its.every(x => x.kind === "disc-fix")) g = "reinsert";     // only a re-read can finish it: kept apart so it doesn't look like a job you can do here
     return { id, its, group: g, tone: its.some(x => x.tone === "bad") ? "bad" : its.some(x => x.tone === "warn") ? "warn" : "info" };
   });
-  rvSubj.forEach(sj => sj.kinds = rvKindsOf(sj));
+  rvSubj.forEach(sj => { sj.kinds = rvKindsOf(sj); sj.stage = rvStageOf(sj); });
   rvSubj.sort((a, b) => RV_GRP.findIndex(g => g[0] === a.group) - RV_GRP.findIndex(g => g[0] === b.group) || (RV_ORDER[a.its[0].kind] || 9) - (RV_ORDER[b.its[0].kind] || 9));
   rvClearedList = r.cleared || [];
-  if (rvKind !== "all" && !rvSubj.some(x => x.kinds.has(rvKind))) rvKind = "all";
-  if (!rvSubj.some(x => x.id === rvSel && (rvKind === "all" || x.kinds.has(rvKind)))) rvSel = (rvSubj.find(x => rvKind === "all" || x.kinds.has(rvKind)) || {}).id || null;
+  if (rvKind !== "all" && !rvSubj.some(x => x.stage === rvKind)) rvKind = "all";
+  if (!rvSubj.some(x => x.id === rvSel)) { rvSel = null; rvDOpen = false; }
   rvRenderTasks(); rvRenderSide(); rvRenderDetail();
 }
+function rvShown() {
+  const q = ($("#rvFind").value || "").trim().toLowerCase();
+  return rvSubj.filter(x => (rvKind === "all" || x.stage === rvKind) && (!q || (x.id + " " + x.its.map(i => i.title + " " + i.why).join(" ") + " " + JSON.stringify(rvDisc(x.id) || {})).toLowerCase().includes(q)));
+}
+function rvWhat(x) {
+  const d = rvDisc(x.id), it = x.its[0];
+  if (d) return `<i>${esc(RV_KNAME[d.kind] || (d.kind || "").replace(/-/g, " "))} ·</i> ${esc(d.artist && d.album ? `${d.artist} — ${d.album}` : d.label && !/^Unknown album/.test(d.label) ? d.label : d.volume && !/^Audio CD$/.test(d.volume) ? d.volume : "no name yet")}`;
+  if (x.group === "library") return `<i>Songs ·</i> ${esc(x.id.split("/").slice(-2).join("/"))}`;
+  return esc(it.title);
+}
 function rvRenderSide() {
-  const q = ($("#rvFind").value || "").trim().toLowerCase(), had = document.activeElement && document.activeElement.closest && document.activeElement.closest("#rvQueue");
-  const cnt = k => rvSubj.filter(x => k === "all" || x.kinds.has(k)).length;
-  $("#rvChips").innerHTML = rvSubj.length ? RV_KN.filter(([k]) => k === "all" || cnt(k)).map(([k, l]) => `<button class="rvchip ${rvKind === k ? "on" : ""}" data-rvkind="${k}" aria-pressed="${rvKind === k}">${l} <b>${num(cnt(k))}</b></button>`).join("") : "";
-  const shown = rvSubj.filter(x => (rvKind === "all" || x.kinds.has(rvKind)) && (!q || (x.id + " " + x.its.map(i => i.title + " " + i.why).join(" ")).toLowerCase().includes(q)));
-  const later = rvSubj.filter(x => x.group === "reinsert").length, now = rvSubj.length - later;
-  $("#rvSummary").textContent = rvSubj.length ? `${num(now)} to do${later ? ` · ${num(later)} to re-insert` : ""}` : "";
-  let h = "";
-  RV_GRP.forEach(([g, gl]) => { const xs = shown.filter(x => x.group === g); if (!xs.length) return;
-    h += `<div class="rvgh">${gl}</div>` + xs.map(x => { const d = rvDisc(x.id), it = x.its[0];
-      const name = x.group === "library" ? x.id.split("/").pop() : x.group === "archive" ? it.title : x.id;
-      const sub = d && d.artist && d.album ? `${d.artist} — ${d.album}` : x.group === "library" ? `from ${it.disc || "a data disc"} · ${x.its.map(i => i.kind === "lib-file" ? "ready to file" : i.title.split(" · ").pop()).join(" · ")}` : x.group === "reinsert" ? it.title.replace(/^[A-Z]+-\d+\s*/, "") : it.why;
-      return `<button type="button" class="rvqi ${x.id === rvSel ? "on" : ""}" data-rvsel="${esc(x.id)}" aria-current="${x.id === rvSel}"><span class="rvdot ${x.tone}" aria-hidden="true"></span><span class="rvqt"><b class="${x.group === "discs" ? "mono" : ""}">${esc(name)}</b><small>${esc(sub)}</small></span>${tkOf(x.id) ? `<span class="rvverb tk">${tkOf(x.id).state === "running" ? `<span class="rvai spin" aria-hidden="true"></span>${esc(tkOf(x.id).what)}…` : "Waiting its turn"}</span>` : `<span class="rvverb">${x.kinds.has("data") ? "Decide" : RV_VERB[it.kind] || "Open"}</span>`}</button>`; }).join(""); });
-  if (!rvSubj.length) h = `<div class="rvdone">✓ Nothing is waiting on you.</div>`;
-  else if (!shown.length) h = `<p class="small muted">Nothing matches.</p>`;
-  if (rvClearedList.length) h += `<details class="rvcleared"><summary class="xs muted">${num(rvClearedList.length)} hidden or accepted</summary>${rvClearedList.map(it => `<div class="rvcl"><span class="small"><b>${esc(it.title)}</b><br><span class="muted xs">${it.cleared.action === "accept" ? "Accepted as is" : "Hidden"} ${when(it.cleared.at)}</span></span><button class="small" data-rvact="restore" data-rvkey="${esc(it.key)}">Bring back</button></div>`).join("")}</details>`;
-  $("#rvQueue").innerHTML = h;
-  if (had && rvSel) { const b = document.querySelector(`#rvQueue [data-rvsel="${CSS.escape(rvSel)}"]`); if (b) b.focus(); }
+  const page = document.querySelector(".rvpage"); page.classList.toggle("det", !!(rvDOpen && rvSel));
+  $("#rvListView").hidden = !!(rvDOpen && rvSel); $("#rvDetail").hidden = !(rvDOpen && rvSel);
+  if (rvDOpen && rvSel) return;
+  const cnt = k => rvSubj.filter(x => k === "all" || x.stage === k).length;
+  $("#rvChips").className = "rvstepbar";
+  $("#rvChips").innerHTML = rvSubj.length ? RV_STAGES.map(([k, l], i) => (i > 1 && i < 4 ? `<span class="arr" aria-hidden="true">›</span>` : "") + `<button data-rvkind="${k}" aria-pressed="${rvKind === k}"><b>${l}</b><span>${num(cnt(k))}${RV_STAGE_SUB[k] && cnt(k) ? " " + RV_STAGE_SUB[k] : k === "all" ? " waiting" : ""}</span></button>`).join("") : "";
+  const shown = rvShown(), later = rvSubj.filter(x => x.group === "reinsert").length, now = rvSubj.length - later;
+  $("#rvSummary").innerHTML = rvSubj.length ? `<b style="color:var(--ink)">${num(now)} to do</b>${later ? ` · ${num(later)} wait for the disc` : ""}` : "";
+  let h = `<div class="rvth" role="row"><span>Disc · what it is</span><span>1 Read</span><span>2 Identify</span><span>3 Copy</span><span>Next step</span></div>`;
+  const row = x => { const it = x.its[0], st = rvSteps(x), tk = tkOf(x.id);
+    const name = x.group === "library" ? (it.disc || "") : /^(CD|DVD|BD)-\d+$/.test(x.id) ? x.id : "";
+    const why = x.group === "reinsert" ? "Put it back in: only the missing parts are read" : (it.why || "").split(/(?<=\.)\s/)[0];
+    const verb = tk ? (tk.state === "running" ? `${tk.what}…` : "Waiting its turn") : x.kinds.has("data") && x.stage === "copy" ? "Approve" : RV_VERB[it.kind] || "Open";
+    const pills = st ? st.map(rvPill) : ["", "", ""];
+    return `<button type="button" role="row" class="rvtr" data-rvsel="${esc(x.id)}"><span class="idw">${name ? `<span class="id">${esc(name)}</span>` : ""}<span class="what">${rvWhat(x)}</span></span>`
+      + (st ? `<span class="s1">${pills[0]}</span><span class="s2">${pills[1]}</span><span class="s3">${pills[2]}</span><span class="mst">${pills.join("")}</span>` : `<span class="s1" style="grid-column:span 3;color:var(--muted);font-size:12.5px">${esc(RV_GRP.find(g => g[0] === x.group)?.[1] || "")}</span>`)
+      + `<span class="nx"><small>${esc(why)}</small><span class="verb">${esc(verb)}</span></span></button>`; };
+  const disc = shown.filter(x => rvSteps(x)), other = shown.filter(x => !rvSteps(x));
+  h += disc.map(row).join("") + (other.length ? `<div class="rvgsep">Not from a disc</div>` + other.map(row).join("") : "");
+  if (!rvSubj.length) h = window._rvLoaded ? `<div class="rvdone" style="padding:14px">✓ Nothing is waiting on you.</div>` : `<p class="small muted" style="padding:14px;margin:0">Loading…</p>`;
+  else if (!shown.length) h = `<p class="small muted" style="padding:14px;margin:0">Nothing matches.</p>`;
+  if (rvClearedList.length) h += `<details class="rvcleared" style="padding:8px 14px;border-top:1px solid var(--line)"><summary class="xs muted">${num(rvClearedList.length)} hidden or accepted</summary>${rvClearedList.map(it => `<div class="rvcl"><span class="small"><b>${esc(it.title)}</b><br><span class="muted xs">${it.cleared.action === "accept" ? "Accepted as is" : "Hidden"} ${when(it.cleared.at)}</span></span><button class="small" data-rvact="restore" data-rvkey="${esc(it.key)}">Bring back</button></div>`).join("")}</details>`;
+  $("#rvQueue").innerHTML = h; rvPaint($("#rvQueue"));
+}
+function rvNav(sj, title) {
+  const st = rvSteps(sj), shown = rvShown(), i = shown.findIndex(x => x.id === sj.id);
+  const stage = { read: "1 Read", identify: "2 Identify", copy: "3 Copy", other: "Not from a disc" }[sj.stage] || "";
+  const steps = st ? ["1 Read", "2 Identify", "3 Copy", "Done"].map((t, k) => { const p = st[k]; const cls = k === 3 ? (st.every(x => ["ok", "none"].includes(x.st)) ? "now" : "") : p.st === "ok" ? "done" : ["read", "identify", "copy"].indexOf(sj.stage) === k ? "now" : "";
+    return `<span class="${cls}">${cls === "done" ? "✓ " : ""}${t}</span>`; }).join("") : `<span class="now">Not from a disc</span>`;
+  return `<div class="rvnav"><button class="small" data-rvback="1">‹ Needs you</button><span class="crumb">${esc(stage)} ›</span><h3>${title}</h3>${RV_KEYHTML}<span class="rvsteps3" aria-label="Steps">${steps}</span>
+    <span style="display:flex;gap:6px"><button class="small" data-rvnav="-1" aria-label="Previous item" ${i > 0 ? "" : "disabled"}>‹</button><button class="small" data-rvnav="1" ${i >= 0 && i < shown.length - 1 ? "" : "disabled"}>Next ›</button></span></div>`;
 }
 const rvKeyBox = id => `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>Identifying by sound needs a free AcoustID key</b><small>At acoustid.org/new-application register an application (name Arkstead, version 1.0), then paste the API key it lists. Your user key won't work here.</small>
   <div class="row" style="gap:8px;margin-top:8px"><input id="rvKeyIn" placeholder="application API key" autocomplete="off" style="flex:1;min-width:180px"><button class="primary" data-rvkey2="${esc(id)}">Save key</button></div></div></div>`;
@@ -12276,13 +12457,14 @@ const rvBusyBox = (t, n) => {
   return `<div class="rvans q"><span class="rvai ${wait ? "" : "spin"}" aria-hidden="true">${wait ? "…" : ""}</span><div class="rvat"><b>${wait ? `Waiting its turn${t.ahead ? ` (${num(t.ahead)} ahead)` : ""}: ` : ""}${what}${wait ? "" : "…"}</b><small>${wait ? "Things you start here run one at a time, in order." : how} It runs in the background: go on to the next item, the result shows here when it's done.</small></div>${wait ? `<div class="rvacts"><button data-tkcancel="${esc(t.id)}">Take it back</button></div>` : ""}</div>`; };
 async function rvRenderDetail() {
   const box = $("#rvDetail"), sj = rvSubj.find(x => x.id === rvSel);
+  if (!rvDOpen) return;
   if (!sj) { box.innerHTML = rvSubj.length ? `<p class="muted">Pick something on the left.</p>` : `<div class="rvempty"><b>✓ Nothing is waiting on you.</b><p class="muted small">New discs to name, songs to identify and copies to approve show up here.</p></div>`; return; }
   const id = sj.id, d = rvDisc(id), isDisc = /^(CD|DVD|BD)-\d+$/.test(id), audio = d && /audio/.test(d.kind || ""), keys = sj.its.filter(x => x.key).map(x => x.key);
   const what = d ? [RV_KNAME[d.kind] || (d.kind || "").replace(/-/g, " "), d.tracks ? `${num(d.tracks)} tracks` : "", d.artist && d.album ? `${d.artist} — ${d.album}` : d.volume || ""].filter(Boolean).join(" · ")
     : sj.group === "library" ? `In the library: ${id}` : sj.group === "plan" ? "Copied-in folder" : sj.group === "lost" ? "Lost or damaged disc" : sj.group === "plugins" ? "A plugin that comes with Arkstead" : sj.group === "people" ? "Settings › People" : "";
   const unidAudio = audio && !d.artist && d.dest;
   const chip = sj.kinds.has("songs") || unidAudio ? `<span class="chip warn">unidentified</span>` : sj.kinds.has("data") ? `<span class="chip">${d && d.kind === "video-dvd" ? "video DVD" : "data disc"}</span>` : sj.tone === "bad" ? `<span class="chip bad">needs attention</span>` : "";
-  const head = `<div class="rvdh"><div style="min-width:0"><h3 class="rvdt"><span class="${isDisc ? "mono" : ""}">${esc(sj.group === "library" ? id.split("/").pop() : sj.group === "archive" ? sj.its[0].title : id)}</span>${chip}</h3><div class="small muted">${esc(what)}</div></div><span style="flex:1"></span>
+  const head = rvNav(sj, `<span class="${isDisc ? "mono" : ""}">${esc(sj.group === "library" ? id.split("/").pop() : sj.group === "archive" ? sj.its[0].title : id)}</span> ${chip}`) + `<div class="rvdbody"><div class="rvdh"><div style="min-width:0"><div class="small muted">${esc(what)}</div></div><span style="flex:1"></span>
     ${isDisc ? `<a class="btnlink small" href="#/history/${esc(id)}" data-dhgo="${esc(id)}">Disc history</a><button class="small" data-log="${esc(id)}">Log</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Hide these notices. Nothing is copied or deleted; bring them back any time in Decisions.">Hide notice</button>` : ""}</div>`;
   if (sj.its.some(x => x.kind === "disc-songs") || unidAudio) { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvDiscSongs(sj); }
   if (sj.its.some(x => x.kind === "lib-dups")) { box.innerHTML = head + `<div id="rvBody" data-for="dups"><p class="muted small">Loading…</p></div>`; return rvDups(); }
@@ -12383,13 +12565,16 @@ function rvHear(id) {
 }
 document.addEventListener("click", async e => {
   const s = e.target.closest("[data-rvsel]");
-  if (s) { rvSel = s.dataset.rvsel; rvSet("rvSel", rvSel); rvRenderSide(); rvRenderDetail(); if (innerWidth < 900 && e.detail) $("#rvDetail").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  if (s) return rvShow(s.dataset.rvsel);
+  const bk = e.target.closest("[data-rvback]");
+  if (bk) { rvDOpen = false; rvSet("rvOpen", null); rvRenderSide(); const r = rvSel && document.querySelector(`#rvQueue [data-rvsel="${CSS.escape(rvSel)}"]`); if (r) { r.scrollIntoView({ block: "center" }); r.focus(); } return; }
+  const nv = e.target.closest("[data-rvnav]");
+  if (nv) { const sh = rvShown(), i = sh.findIndex(x => x.id === rvSel), n = sh[i + +nv.dataset.rvnav]; if (n) rvShow(n.id); return; }
   const k = e.target.closest("[data-rvkind]");
-  if (k) { rvKind = k.dataset.rvkind; rvSet("rvKind", rvKind); const cur = rvSubj.find(x => x.id === rvSel);
-    if (!cur || (rvKind !== "all" && !cur.kinds.has(rvKind))) { rvSel = (rvSubj.find(x => rvKind === "all" || x.kinds.has(rvKind)) || {}).id || null; rvRenderDetail(); } rvRenderSide(); return; }
+  if (k) { rvKind = k.dataset.rvkind; rvSet("rvKind", rvKind); rvRenderSide(); return; }
   const o = e.target.closest("[data-rvopen]"); if (o) return rvOpen(o.dataset.rvopen);
   const ok = e.target.closest("[data-rvopenkind]");
-  if (ok) { rvKind = ok.dataset.rvopenkind; rvSel = null; rvSet("rvKind", rvKind); rvSet("rvSel", null); if (curPage === "review") loadReview(); else location.hash = "#/review"; return; }
+  if (ok) { rvKind = { songs: "identify", name: "identify", file: "identify", fix: "read", copy: "copy", data: "copy", lost: "other" }[ok.dataset.rvopenkind] || "all"; rvSel = null; rvDOpen = false; rvSet("rvOpen", null); rvSet("rvKind", rvKind); rvSet("rvSel", null); if (curPage === "review") loadReview(); else location.hash = "#/review"; return; }
   const h = e.target.closest("[data-rvhear],[data-rvlhear]"); if (h) return rvHear(h.dataset.rvhear || h.dataset.rvlhear);
   const ky = e.target.closest("[data-rvkey2]");
   if (ky) { const v = ($("#rvKeyIn").value || "").trim(); if (!v) return $("#rvKeyIn").focus();
@@ -12438,12 +12623,13 @@ document.addEventListener("click", async e => {
     const its = files.map(x => Object.assign({ file: x }, heard[x].heard));
     return tkStart("save-names", path, `${path.split("/").pop()}: save ${num(its.length)} name${its.length === 1 ? "" : "s"} and file ${its.length === 1 ? "it" : "them"}`, { action: "apply", path, items: its }, !ap.dataset.file); }
 });
-function rvOpen(id) { rvSel = id; rvKind = "all"; rvSet("rvSel", id); rvSet("rvKind", "all"); if (curPage === "review") loadReview(); else location.hash = "#/review"; }
+function rvOpen(id) { rvSel = id; rvKind = "all"; rvDOpen = true; rvSet("rvSel", id); rvSet("rvKind", "all"); rvSet("rvOpen", "1"); if (curPage === "review") loadReview(); else location.hash = "#/review"; }
+function rvShow(id) { rvSel = id; rvDOpen = true; rvSet("rvSel", id); rvSet("rvOpen", "1"); rvRenderSide(); rvRenderDetail(); document.querySelector(".rvpage").scrollIntoView({ block: "start" }); }
 $("#rvFind").addEventListener("input", () => rvRenderSide());
 $("#rvQueue").addEventListener("keydown", e => {
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
   const bs = [...$("#rvQueue").querySelectorAll("[data-rvsel]")], i = bs.indexOf(document.activeElement); if (i < 0) return;
-  e.preventDefault(); bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length].click();
+  e.preventDefault(); bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length].focus();
 });
 $("#rvRefresh").onclick = () => loadReview();
 document.addEventListener("click", async e => {
@@ -13528,7 +13714,7 @@ async function tkStart(kind, subject, label, body, advance = true) {
   tkList.push(r.task);
   toast(r.task.ahead ? `Queued: ${label}. ${num(r.task.ahead)} ahead of it; go on to the next item.` : `Started: ${label}. It runs in the background; go on to the next item.`);
   if (curPage === "review") {
-    if (advance && rvSel === subject) { const shown = [...document.querySelectorAll("#rvQueue [data-rvsel]")].map(b => b.dataset.rvsel);
+    if (advance && rvSel === subject) { const shown = rvShown().map(x => x.id);
       const nxt = shown.slice(shown.indexOf(subject) + 1).concat(shown.slice(0, shown.indexOf(subject))).find(x => !tkOf(x));
       if (nxt) { rvSel = nxt; rvSet("rvSel", nxt); } }
     rvRenderTasks(); rvRenderSide(); rvRenderDetail();
