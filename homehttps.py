@@ -23,6 +23,7 @@ Nothing here writes a token, a name or an address into a log: the log has the st
 any token value blanked out.
 """
 import datetime as dt
+import tools
 import ipaddress
 import json
 import os
@@ -368,12 +369,12 @@ def verify_token():
 
 # ---------------------------------------------------------------- the certificate (lego, DNS-01)
 def lego_bin():
-    return shutil.which("lego", path="/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", ""))
+    return tools.find("lego")
 
 
 def ensure_lego():
     if lego_bin(): return lego_bin()
-    brew = shutil.which("brew", path="/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", ""))
+    brew = tools.find("brew")
     if not brew: raise RuntimeError("The certificate tool lego isn't installed, and Homebrew isn't there to install it. Install Homebrew (brew.sh), then try again.")
     JOB["step"] = "Installing the certificate tool (lego, open source)"
     log("installing lego with Homebrew")

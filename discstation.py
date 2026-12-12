@@ -20,6 +20,7 @@ import sqlite3, subprocess, sys, threading, time, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import sys as _sys; _h = os.path.dirname(os.path.abspath(__file__)); _sys.path.insert(0, _h) if _h not in _sys.path else None
+import tools  # noqa: E402  (where every outside program is found)
 from paths import SYSTEM, ARCHIVE  # noqa: E402
 import ruleset  # where each kind of content goes (folders, names)
 import outcalls; outcalls.install()  # noqa: E402  (recent outside calls, for Integrations)
@@ -37,7 +38,7 @@ def settings():
         with open(SETTINGS) as f: return json.load(f)
     except Exception:
         return {}
-os.environ["PATH"] = "/opt/homebrew/bin:" + os.environ.get("PATH", "")
+tools.use_everywhere()       # bare program names (cd-paranoia, ddrescue, ...) are found the same way everywhere
 UA = "Arkstead/1.0 ( personal media archive )"
 DRIVE_NAME = None   # optical drive model, filled at start
 ARCH_VI = {}

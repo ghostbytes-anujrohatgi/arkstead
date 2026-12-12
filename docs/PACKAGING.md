@@ -88,7 +88,7 @@ Each needs a Linux and Windows stand-in, or the feature says "not on this comput
 
 ## Steps
 
-1. **Self-contained server.** One place (`tools.py`) finds every outside program: inside the bundle, then the
+1. **Self-contained server.** *(Done.)* One place (`tools.py`) finds every outside program: inside the bundle, then the
    system. Remove the Homebrew paths. Add `arkstead serve` / `arkstead status` commands. Works the same from a git
    checkout. (Python, small PRs.)
 2. **Build the server per system.** GitHub Actions makes a standalone server (python-build-standalone + the tools) for

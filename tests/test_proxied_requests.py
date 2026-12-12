@@ -1,7 +1,7 @@
 """Requests through Tailscale Serve (or any proxy on this Mac) come from 127.0.0.1 but are from another device.
 They must never count as the owner at the Mac.
 
-Run:  /opt/homebrew/bin/python3.12 -m unittest tests.test_proxied_requests -v
+Run:  python3 -m unittest tests.test_proxied_requests -v
 The second part starts Arkstead on a free port with a throwaway archive and data folder.
 """
 import json, os, socket, subprocess, sys, tempfile, time, unittest, urllib.request, urllib.error

@@ -11,12 +11,13 @@
   online look-up (Deezer, iTunes, MusicBrainz), from the album's own track lengths.
 """
 import array, datetime as dt, json, math, os, re, shutil, signal, subprocess, threading, time, uuid
+import tools
 
 import audioin
 from paths import ARCHIVE, SYSTEM
 import ruleset  # where each kind of content goes (folders, names)
 
-FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+FFMPEG = tools.path("ffmpeg")
 ROOT_REL = "_Disc Images/Analog"
 ROOT = os.path.join(ARCHIVE, ROOT_REL)
 ENV_STEP = 0.05                      # the level is kept every 50 ms: the waveform and the gap finder use it

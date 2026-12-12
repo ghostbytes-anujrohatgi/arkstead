@@ -11,6 +11,8 @@ from urllib.parse import urlparse, parse_qs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import sys as _sys; _h = os.path.dirname(os.path.abspath(__file__)); _sys.path.insert(0, _h) if _h not in _sys.path else None
+import tools  # noqa: E402  (where every outside program is found)
+tools.use_everywhere()       # every program (ffmpeg, flac, ...) is found the same way, bundled or installed
 from paths import SYSTEM, ARCHIVE  # noqa: E402  (one setting for every module)
 import rodb  # noqa: E402  (shared read connections to our own databases, pages kept in memory)
 import perfstats  # noqa: E402  (speed check: per-request timing, saved speed-test runs)
@@ -19,8 +21,8 @@ import ruleset  # noqa: E402  (your ruleset: album folder names, date folders, c
 DB = os.path.join(SYSTEM, "catalog.db")
 LOGS = os.path.join(SYSTEM, "logs")
 PORT = int(os.environ.get("PORT", 8787))
-PY = shutil.which("python3.12") or "/opt/homebrew/bin/python3.12"
-ENV = dict(os.environ, PATH="/opt/homebrew/bin:" + os.environ.get("PATH", ""))
+PY = tools.python()
+ENV = tools.env()
 TOOLS = ["ffmpeg", "ffprobe", "exiftool", "flac", "metaflac", "lame", "fpcalc", "cd-paranoia",
          "cdrdao", "ddrescue", "HandBrakeCLI", "sox"]
 
@@ -2012,7 +2014,7 @@ def api_mcp(qs):
     import importlib, mcp_server
     importlib.reload(mcp_server)
     c = mcp_server.conf()
-    py = "/opt/homebrew/bin/python3.12" if os.path.exists("/opt/homebrew/bin/python3.12") else sys.executable
+    py = PY
     tools = [{"name": n, "write": w, "description": d, "destructive": n in mcp_server.DESTRUCTIVE,
               "params": sorted((s.get("properties") or {}).keys())} for n, w, _, d, s in mcp_server.TOOLS]
     calls = [r for r in uiapi._load_audit() if r.get("_g") == "mcp"][:40]
@@ -2223,7 +2225,7 @@ def _disc_file_snapshot(d):
     if rel and os.path.isdir(full):
         for f in sorted(os.listdir(full)):
             if not re.match(r"^\d\d - .*\.flac$", f): continue
-            tags = subprocess.run(["/opt/homebrew/bin/metaflac", "--export-tags-to=-", os.path.join(full, f)],
+            tags = subprocess.run([tools.path("metaflac"), "--export-tags-to=-", os.path.join(full, f)],
                                   capture_output=True, text=True, timeout=60).stdout
             files[str(int(f[:2]))] = {"rel": os.path.join(rel, f), "tags": tags}
     return {"row": {k: d.get(k) for k in DISC_ROW_KEEP}, "files": files}
@@ -2247,7 +2249,7 @@ def _undo_disc_file(e):
     (the audio is checked unchanged), the virtual CD retired, the disc back in Needs you. Nothing is deleted."""
     import vcd
     u, did = e["undo"], e["item"]
-    metaflac = "/opt/homebrew/bin/metaflac"
+    metaflac = tools.path("metaflac")
     back, missing, failed, pairs = 0, 0, [], []
     for m in u.get("moves") or []:
         new, old = os.path.join(ARCHIVE, m["new"]), os.path.join(ARCHIVE, m["old"])

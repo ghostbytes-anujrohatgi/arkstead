@@ -16,13 +16,14 @@ Decisions (Undo puts the file, its tags, the virtual CD and the flag back) and i
 Rejections are kept by the song's sound (the checksum of its audio), so they follow it wherever it is filed.
 """
 import datetime as dt, json, os, re, subprocess, threading, urllib.parse
+import tools
 
 import media, ruleset
 from paths import SYSTEM, ARCHIVE
 
 STORE = os.path.join(SYSTEM, "song-fixes.json")    # {"rejected": {audio key: [..]}, "flagged": [{"path": ..}, ..]}
-METAFLAC = "/opt/homebrew/bin/metaflac"
-FFPROBE = "/opt/homebrew/bin/ffprobe"
+METAFLAC = tools.path("metaflac")
+FFPROBE = tools.path("ffprobe")
 AUDIO_EXT = (".flac", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".aiff", ".aif", ".wma")
 _lock = threading.RLock()
 

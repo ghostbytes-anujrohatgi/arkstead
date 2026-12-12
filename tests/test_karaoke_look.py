@@ -1,7 +1,7 @@
 """Karaoke's look: themes and what's behind the words on the TV, finding a song's music video and cover, and singers
 without a mic on tonight's leaderboard.
 
-Run:  /opt/homebrew/bin/python3.12 -m unittest tests.test_karaoke_look -v
+Run:  python3 -m unittest tests.test_karaoke_look -v
 Uses throwaway folders; nothing else is touched.
 """
 import importlib.util, os, sys, tempfile, unittest

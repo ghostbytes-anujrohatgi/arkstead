@@ -19,8 +19,9 @@ It never deletes or moves your originals. It only ever copies, and every action 
 ## Requirements
 
 - macOS (it uses `diskutil`, `drutil`, `afconvert`, Quick Look and Finder).
-- Python 3.12. The standard library only, with no pip installs.
-- Optional tools, installed with Homebrew, that unlock more features:
+- Python 3.10 or newer (3.12 is what it's tested on). The standard library only, with no pip installs.
+- Optional tools (Homebrew, MacPorts or your Linux packages) that unlock more features. `./arkstead tools` lists
+  what's found and what's missing:
 
   | Tool | What for |
   | --- | --- |
@@ -36,8 +37,13 @@ It never deletes or moves your originals. It only ever copies, and every action 
 ```bash
 git clone https://github.com/ghostbytes-anujrohatgi/arkstead.git
 cd arkstead
-python3.12 -I server.py
+./arkstead serve
 ```
+
+Other commands: `./arkstead status` (running? where's the archive? what's missing?), `./arkstead tools`,
+`./arkstead serve --port 8788 --archive "/Volumes/YourDrive/Media Archive" --station` (`--station` also starts the
+Bring in disc station). Arkstead finds its programs in `ARKSTEAD_TOOLS` (a folder you set), then `bin/` next to the
+code, then your PATH and the usual Homebrew/MacPorts/Linux places.
 
 Open http://127.0.0.1:8787. The first time, Arkstead asks where your archive is. Pick an existing folder, or a new empty one to start an archive (the drives that are plugged in are suggested). It never guesses, and it never moves or changes what's already in that folder.
 
@@ -54,7 +60,7 @@ mkdir -p bin && swiftc -O tools/covertool.swift -o bin/covertool && swiftc -O to
 ### MCP server (optional)
 
 ```bash
-claude mcp add arkstead -- python3.12 -I /path/to/arkstead/mcp_server.py
+claude mcp add arkstead -- python3 -I /path/to/arkstead/mcp_server.py
 ```
 
 ## Rules it always follows

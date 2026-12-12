@@ -9,6 +9,7 @@ players as a folder of links with a playlist in <drive>/Views/Virtual CDs/ (link
 A song that later moves (filed again, renamed, undone) is found again by its title, artist and length.
 """
 import datetime as dt, json, os, re, shutil, sqlite3, subprocess
+import tools
 
 import media
 from paths import SYSTEM, ARCHIVE
@@ -17,7 +18,7 @@ import ruleset  # where each kind of content goes (folders, names)
 DISCS = os.path.join(SYSTEM, "discs")
 VIRTUAL_ROOT = os.path.join(os.path.dirname(ARCHIVE), "Views", "Virtual CDs")
 OURS = ("Virtual CD.m3u8", "virtual-cd.json", "READ ME - virtual CD.txt", ".DS_Store")
-METAFLAC, FLAC = "/opt/homebrew/bin/metaflac", "/opt/homebrew/bin/flac"
+METAFLAC, FLAC = tools.path("metaflac"), tools.path("flac")
 DISC_RX = re.compile(r"^[A-Z]{2,5}-\d{4}$")
 
 

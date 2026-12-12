@@ -3,6 +3,7 @@ time it's asked for and kept in Arkstead's cache (never in the archive). A lossy
 as it is. The archive's own files are only read.
 """
 import hashlib, os, shutil, subprocess, threading
+import tools
 
 from paths import SYSTEM
 
@@ -15,9 +16,7 @@ _locks, _glock = {}, threading.Lock()
 
 
 def _ffmpeg():
-    for p in ("/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"):
-        if os.path.exists(p): return p
-    return shutil.which("ffmpeg") or ""
+    return tools.find("ffmpeg")
 
 
 def _encoder(ff):
