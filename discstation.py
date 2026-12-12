@@ -982,10 +982,11 @@ def finish_image(c, disc_id, iso, target, mapf, size, bs, vol, rdev, disc_log, d
         set_status(state="scanning", note="Partly read (%.1f%%) — checking which files were read completely" % prog["pct"],
                    step="Checking every file for parts that weren't read…")
         skip = partialdisc.find_incomplete(mnt)
-        with open(skipf, "w") as f:
+        with open(skipf, "w") as f:      # read: how much of each such file came off the disc
             json.dump({"checked": dt.datetime.now().isoformat(timespec="seconds"), "read_pct": prog["pct"],
-                       "unread_bytes": prog["unread"], "files": skip}, f, indent=1)
-        log(disc_log, "%d file%s not complete yet (left out of the catalogue until the disc reads fully)%s" % (
+                       "unread_bytes": prog["unread"], "files": skip,
+                       "read": {r: partialdisc.file_read_pct(os.path.join(mnt, r)) for r in skip}}, f, indent=1)
+        log(disc_log, "%d file%s not complete yet (planned as “partly read” copies; the whole file is added when the disc reads fully)%s" % (
             len(skip), "" if len(skip) == 1 else "s", (": " + ", ".join(skip[:8]) + (" …" if len(skip) > 8 else "")) if skip else ""))
     elif os.path.exists(skipf):
         os.replace(skipf, skipf[:-5] + ".resolved-%s.json" % dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
@@ -994,7 +995,7 @@ def finish_image(c, disc_id, iso, target, mapf, size, bs, vol, rdev, disc_log, d
                step="Scanning the copied files (the disc itself is no longer needed)…")
     flag = c.execute("SELECT nsfw FROM discs WHERE id=?", (disc_id,)).fetchone()
     s = run([sys.executable, "-I", os.path.join(HERE, "archiver.py"), "scan", disc_id, mnt]
-            + (["--nsfw", "*"] if flag and flag["nsfw"] else []) + (["--skip-list", skipf] if skip else []))
+            + (["--nsfw", "*"] if flag and flag["nsfw"] else []))      # partly read files are listed too (the plan names them so)
     out = s.stdout.strip().splitlines()
     log(disc_log, (out or ["scan finished"])[-1])
     s = run([sys.executable, "-I", os.path.join(HERE, "archiver.py"), "plan", disc_id])
@@ -1003,10 +1004,10 @@ def finish_image(c, disc_id, iso, target, mapf, size, bs, vol, rdev, disc_log, d
     log(disc_log, "plan ready for review in the web UI (source %s)" % disc_id)
     if not complete:
         c.execute("UPDATE discs SET notes=? WHERE id=?", (
-            "%.1f%% read (%s). Files read completely are catalogued; %d file%s not complete yet%s. "
-            "Clean the disc and re-insert it any time: only the missing parts are read, then those files are added." % (
+            "%.1f%% read (%s). %d file%s not complete yet%s. "
+            "Clean the disc and re-insert it any time: only the missing parts are read, then the whole files are added." % (
                 prog["pct"], why, len(skip), "" if len(skip) == 1 else "s",
-                " (left out until then)" if skip else ""), disc_id))
+                " (they can be copied now as “partly read”)" if skip else ""), disc_id))
         c.commit()
         return "partial"
     return "review"

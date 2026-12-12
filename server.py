@@ -765,6 +765,11 @@ def _discs():
                 if m:
                     sm = partialdisc.summary(os.path.join(ARCHIVE, "_Disc Images", m[-1]))
                     if sm["rescued"]: x["read_pct"] = sm["pct"]
+                    try:        # listed before partly read files were planned: they're missing from its list
+                        with open(os.path.join(SYSTEM, "discs", x["id"], "incomplete.json")) as f: ij = json.load(f)
+                        if ij.get("files") and "read" not in ij: x["partly_missing"] = len(ij["files"])
+                    except (OSError, ValueError):
+                        pass
     except Exception:
         pass
     staging = []
@@ -2389,6 +2394,17 @@ def _review(qs):
             if not pv["lost_n"] and not pv["waiting"] and "no files could be listed" not in (x["notes"] or "") and _copied_n(did): continue
         if x["state"] == "needs-makemkv": continue      # catalogued only: nothing you can do here (it's in History)
         if x["state"] in ("error", "partial"):
+            pm = 0
+            if x["state"] == "partial" and (x["kind"] or "").startswith("data"):
+                try:
+                    with open(os.path.join(SYSTEM, "discs", did, "incomplete.json")) as f: ij = json.load(f)
+                    if ij.get("files") and "read" not in ij: pm = len(ij["files"])
+                except (OSError, ValueError):
+                    pass
+            if pm:      # listed before partly read files were planned: adding them is a job you can do here
+                items.append(dict(base, kind="disc-fix", stable="partly-%d" % pm, tone="warn", usable=True,
+                                  title="%s · %d partly read file%s to add" % (did, pm, "" if pm == 1 else "s"),
+                                  why=(x["notes"] or x["state"])[:200], detail=x["notes"] or "", action="disc")); continue
             rp = _read_pct(did) if x["state"] == "error" and (x["kind"] or "").startswith("data") else None
             if rp:      # stopped part-way, but most of it was read: listing what was read is a job you can do here
                 items.append(dict(base, kind="disc-fix", stable=x["state"], tone="warn", usable=True,
