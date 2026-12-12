@@ -596,7 +596,9 @@ def cmd_plan(a):
         base = os.path.basename(rel)
         action, cat, dest, reason, conf = "copy", None, None, "", "high"
 
-        if k == "junk" and not is_done:
+        if rel in partly and partly[rel] is not None and partly[rel] < 1 and not is_done:
+            action, reason = "skip", "not read yet — none of it came off the disc; put the disc back in to read it"
+        elif k == "junk" and not is_done:
             action, reason = "skip", "system / torrent junk file"
         elif k == "incomplete" and not is_done:
             action, reason = "skip", "incomplete download (.part) — unreadable, left in source"
