@@ -2565,7 +2565,7 @@ def _review(qs):
         old = "%s:%s:%s" % (it["kind"], it["id"], hashlib.sha1((it.get("why") or "").encode()).hexdigest()[:8])
         st = it.pop("stable", None)
         it["key"] = "%s:%s:%s" % (it["kind"], it["id"], hashlib.sha1(("state:" + st).encode()).hexdigest()[:8]) if st else old
-        d = dis.get(it["key"]) or dis.get(old)
+        d = dis.get(it["key"]) if it.get("usable") else (dis.get(it["key"]) or dis.get(old))   # a new job on a kept disc shows again
         if d: cleared.append(dict(it, cleared=d)); continue
         shown.append(it)
     items = shown
