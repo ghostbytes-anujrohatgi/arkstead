@@ -14,11 +14,12 @@ songs are skipped. Only FLAC and MP3 are written for now; other formats are coun
 State: SYSTEM/replaygain.json  {rel: {"tg": track gain, "ag": album gain, "at": time, "by": "arkstead"}}.
 """
 import datetime as dt, json, math, os, re, shutil, subprocess, threading, time
+import tools
 
 from paths import SYSTEM, ARCHIVE
 
-FFMPEG = "/opt/homebrew/bin/ffmpeg"
-METAFLAC = "/opt/homebrew/bin/metaflac"
+FFMPEG = tools.path("ffmpeg")
+METAFLAC = tools.path("metaflac")
 STATE = os.path.join(SYSTEM, "replaygain.json")
 CFG = os.path.join(SYSTEM, "status", "_replaygain.json")
 REF = -18.0

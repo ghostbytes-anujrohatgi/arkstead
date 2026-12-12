@@ -20,6 +20,7 @@ pieces of the HLS stream are ready in a second or two. Each song's video goes in
 and when Arkstead starts. Apple TV pairings are kept in Arkstead's data folder (tv-pairings.json), never in the archive.
 """
 import json, math, os, re, secrets, shutil, socket, subprocess, tempfile, threading, time, urllib.parse, urllib.request
+import tools
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
 
@@ -29,7 +30,7 @@ ENV_PY = os.path.join(SYSTEM, "speakers-env", "bin", "python")
 HELPER = os.path.join(HERE, "tv_helper.py")
 FRAMES_JS = os.path.join(HERE, "tvframes.js")
 PAIRS = os.path.join(SYSTEM, "tv-pairings.json")
-FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+FFMPEG = tools.path("ffmpeg")
 W, H, STEP, SEG, FPS = 1280, 720, 0.2, 6, 5     # picture size, wipe step (s), HLS piece length (s), pictures a second
 DRAWERS = max(2, min(6, os.cpu_count() or 4))     # lyric-picture drawers side by side
 # Never a command for people to type: the owner sets the parts up with one button (helperenv.py); docs/TV.md has the by-hand way.

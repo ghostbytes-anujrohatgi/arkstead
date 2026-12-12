@@ -8,11 +8,12 @@ suggests one of three choices. Every choice is logged in Decisions and can be un
   both     the new one is copied next to it as "name (2).ext"
 """
 import datetime as dt, hashlib, json, os, re, shutil, sqlite3, subprocess, threading
+import tools
 
 from paths import ARCHIVE, SYSTEM
 
-FFPROBE = "/opt/homebrew/bin/ffprobe"
-FPCALC = "/opt/homebrew/bin/fpcalc"
+FFPROBE = tools.path("ffprobe")
+FPCALC = tools.path("fpcalc")
 LOSSLESS = {"flac", "alac", "wav", "pcm_s16le", "pcm_s24le", "pcm_s16be", "aiff", "ape", "wavpack"}
 CLASH_MSG = "destination exists with different content"
 SAME_MSG = "the same song is already in the archive under another name"

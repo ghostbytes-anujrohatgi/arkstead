@@ -16,11 +16,12 @@ import datetime as dt, json, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import tools  # noqa: E402  (where every outside program is found)
 import archiver  # noqa: E402
 import fingerprint  # noqa: E402
 
-FFMPEG = "/opt/homebrew/bin/ffmpeg"
-METAFLAC = "/opt/homebrew/bin/metaflac"
+FFMPEG = tools.path("ffmpeg")
+METAFLAC = tools.path("metaflac")
 FIELDS = [  # (planner/exif key, ffmpeg key, vorbis key)
     ("Title", "title", "TITLE"), ("Artist", "artist", "ARTIST"), ("AlbumArtist", "album_artist", "ALBUMARTIST"),
     ("Album", "album", "ALBUM"), ("Track", "track", "TRACKNUMBER"), ("PartOfSet", "disc", "DISCNUMBER"),

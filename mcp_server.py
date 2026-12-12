@@ -12,7 +12,7 @@ Never available to an assistant: approving or applying copy plans, changing rule
 deleting media, controlling the disc drive.
 
 Connect (Claude Code):
-  claude mcp add arkstead -- /opt/homebrew/bin/python3.12 -I "/path/to/arkstead/mcp_server.py"
+  claude mcp add arkstead -- python3 -I "/path/to/arkstead/mcp_server.py"
 """
 import datetime as dt, json, os, re, sys, urllib.error, urllib.parse, urllib.request
 

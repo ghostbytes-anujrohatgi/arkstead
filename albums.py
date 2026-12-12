@@ -13,6 +13,7 @@ ranks like a good MP3, not like real lossless.
 Only names and track lists are sent to MusicBrainz. Nothing here moves, changes or deletes music.
 """
 import cmath, datetime as dt, json, math, os, re, sqlite3, struct, subprocess, threading, time
+import tools
 
 from paths import SYSTEM, ARCHIVE
 import lost, onlinelookup
@@ -20,7 +21,7 @@ import lost, onlinelookup
 STORE = os.path.join(SYSTEM, "albums-complete.json")
 BURNED = os.path.join(SYSTEM, "status", "burned-check.json")
 IDX = os.path.join(SYSTEM, "index.db")
-FFMPEG = "/opt/homebrew/bin/ffmpeg"
+FFMPEG = tools.path("ffmpeg")
 LOSSLESS = {"flac", "alac", "wav", "aiff", "aif", "ape", "wv"}
 _lock = threading.Lock()
 job = {"state": "idle"}

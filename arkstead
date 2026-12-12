@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Arkstead from the command line.
+
+  arkstead serve [--port N] [--archive FOLDER] [--station]   run the server (the web page is the app)
+  arkstead status [--port N]                                 is it running, where's the archive, what's missing
+  arkstead tools                                             every program Arkstead uses: found or missing
+  arkstead version
+
+The server only listens on this computer (127.0.0.1) unless the network is turned on in Settings.
+"""
+import json, os, sys, urllib.request
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+MIN = (3, 10)
+
+
+def _newer_python():
+    """A Python 3.10+ to run with, when this one is older (macOS's own is 3.9)."""
+    sys.path.insert(0, HERE)
+    import tools
+    for v in ("3.14", "3.13", "3.12", "3.11", "3.10"):
+        p = tools.find("python" + v)
+        if p: return p
+    return ""
+
+
+if sys.version_info < MIN:
+    p = _newer_python()
+    if not p:
+        sys.exit("Arkstead needs Python 3.10 or newer (this is %d.%d). Install one (python.org, Homebrew or your "
+                 "Linux packages), then run this again." % sys.version_info[:2])
+    os.execv(p, [p, "-I", os.path.realpath(__file__)] + sys.argv[1:])
+
+sys.path.insert(0, HERE)
+import tools  # noqa: E402
+
+CORE_MISSING_HELP = {
+    "darwin": "brew install ffmpeg exiftool flac chromaprint lame sox libcdio-paranoia cdrdao ddrescue dvdbackup",
+    "linux": "sudo apt install ffmpeg libimage-exiftool-perl flac libchromaprint-tools lame sox cdparanoia cdrdao gddrescue dvdbackup libarchive-tools",
+}
+
+
+def _opt(args, name, default=None):
+    if name in args:
+        i = args.index(name)
+        if i + 1 < len(args):
+            v = args[i + 1]; del args[i:i + 2]; return v
+        sys.exit("%s needs a value" % name)
+    return default
+
+
+def _port(args):
+    return int(_opt(args, "--port", os.environ.get("PORT", "8787")))
+
+
+def cmd_serve(args):
+    port = _port(args)
+    archive = _opt(args, "--archive")
+    env = tools.env()
+    env["PORT"] = str(port)
+    if archive:
+        if not os.path.isdir(archive): sys.exit("No folder at %s" % archive)
+        env["ARKSTEAD_ARCHIVE"] = os.path.abspath(archive)
+    if "--station" in args:
+        args.remove("--station"); env["ARCHIVE_AUTOSTART_STATION"] = "1"
+    if args: sys.exit("Unknown: %s  (see: arkstead help)" % " ".join(args))
+    missing = [r["name"] for r in tools.report() if r["need"] == "core" and not r["path"]]
+    if missing:
+        print("Note: missing %s — some pages won't work until it's installed (see: arkstead tools)" % ", ".join(missing), flush=True)
+    py = tools.python()
+    os.chdir(HERE)
+    os.execve(py, [py, "-I", os.path.join(HERE, "server.py")], env)
+
+
+def _get(port, path, timeout=5):
+    with urllib.request.urlopen("http://127.0.0.1:%d%s" % (port, path), timeout=timeout) as r:
+        return json.loads(r.read().decode() or "{}")
+
+
+def cmd_status(args):
+    port = _port(args)
+    import paths
+    print("Code:     %s" % HERE)
+    print("Archive:  %s" % (paths.ARCHIVE or "not chosen yet (arkstead serve, then open the page)"))
+    if paths.CONFIGURED:
+        print("Data:     %s%s" % (paths.SYSTEM, "" if os.path.isdir(paths.SYSTEM) else "  (not there: drive unplugged?)"))
+    try:
+        h = _get(port, "/api/health")
+        print("Server:   running at http://127.0.0.1:%d" % port)
+        print("Station:  %s" % ((h.get("station_state") or "running") if h.get("station") else "off"))
+        if h.get("free_pct") is not None: print("Space:    %s%% free on the archive drive" % h["free_pct"])
+        if h.get("tools_missing"): print("Missing:  %s" % ", ".join(h["tools_missing"]))
+    except Exception as e:
+        reason = getattr(e, "reason", e)
+        print("Server:   not running on port %d (%s)" % (port, reason))
+        missing = [r["name"] for r in tools.report() if r["need"] == "core" and not r["path"]]
+        if missing: print("Missing:  %s" % ", ".join(missing))
+        return 1
+    return 0
+
+
+def cmd_tools(args):
+    rows = tools.report()
+    w = max(len(r["name"]) for r in rows)
+    for need in ("core", "discs", "extra", "mac"):
+        part = [r for r in rows if r["need"] == need]
+        if not part: continue
+        print({"core": "Needed", "discs": "Bring in (discs)", "extra": "One feature each", "mac": "macOS"}[need])
+        for r in part:
+            print("  %-*s  %-40s %s" % (w, r["name"], r["for"], r["path"] or "MISSING"))
+    if any(not r["path"] for r in rows if r["need"] != "mac"):
+        hint = CORE_MISSING_HELP.get(sys.platform)
+        if hint: print("\nTo install what's missing (all open source):\n  " + hint)
+        print("Or put the programs in a folder and set ARKSTEAD_TOOLS to it.")
+    return 0
+
+
+def cmd_version(args):
+    import subprocess
+    try:
+        v = subprocess.run(["git", "-C", HERE, "describe", "--always", "--dirty"], capture_output=True, text=True, timeout=5).stdout.strip()
+    except Exception:
+        v = ""
+    print("Arkstead %s (Python %d.%d.%d)" % ((v or "unknown",) + tuple(sys.version_info[:3])))
+    return 0
+
+
+def main(argv):
+    if not argv or argv[0] in ("help", "-h", "--help"):
+        print(__doc__.strip()); return 0
+    cmd, args = argv[0], list(argv[1:])
+    fn = {"serve": cmd_serve, "status": cmd_status, "tools": cmd_tools, "version": cmd_version}.get(cmd)
+    if not fn: sys.exit("Unknown command %r (see: arkstead help)" % cmd)
+    return fn(args) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

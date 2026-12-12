@@ -15,10 +15,11 @@ import sqlite3, subprocess, sys, unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 import sys as _sys; _h = os.path.dirname(os.path.abspath(__file__)); _sys.path.insert(0, _h) if _h not in _sys.path else None
+import tools  # noqa: E402  (where every outside program is found)
 from paths import ARCHIVE, SYSTEM  # noqa: E402  (one setting for every module)
 import ruleset  # where each kind of content goes (folders, names)
 DB_PATH = os.path.join(SYSTEM, "catalog.db")
-EXIFTOOL = shutil.which("exiftool") or "/opt/homebrew/bin/exiftool"
+EXIFTOOL = tools.path("exiftool")
 
 AUDIO = {"flac", "mp3", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav", "aiff", "aif", "wma", "ape", "alac", "dsf", "dff", "wv", "mka", "mpc", "caf"}
 LOSSLESS = {"flac", "wav", "aiff", "aif", "ape", "alac", "dsf", "dff", "wv"}

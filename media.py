@@ -17,12 +17,13 @@ import concurrent.futures as cf, datetime as dt, hashlib, json, os, re, shutil, 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import tools  # noqa: E402  (where every outside program is found)
 from paths import SYSTEM, ARCHIVE  # noqa: E402
 IDX = os.path.join(SYSTEM, "index.db")
 VIEWS_JSON = os.path.join(SYSTEM, "views.json")
 VIEWS_ROOT = os.path.join(os.path.dirname(ARCHIVE), "Views")          # e.g. <drive>/Views, beside the archive folder
 NSFW_VIEWS = os.path.join(ARCHIVE, __import__("ruleset").folder("nsfw"), "_Views")
-FFPROBE = shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe"
+FFPROBE = tools.path("ffprobe")
 import ruleset as _rs
 TOPS = tuple(_rs.folder(k) for k in ("music", "photos", "videos", "movies", "nsfw"))   # Movies/: video DVDs from the disc station
 _MUSIC, _PHOTOS, _NSFW = _rs.folder("music"), _rs.folder("photos"), _rs.folder("nsfw")

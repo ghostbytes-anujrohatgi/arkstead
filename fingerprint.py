@@ -18,10 +18,11 @@ import collections, json, os, subprocess, sys, time, urllib.error, urllib.parse,
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import tools  # noqa: E402  (where every outside program is found)
 import archiver  # noqa: E402
 
 KEY_FILE = os.path.join(archiver.SYSTEM, "config", "acoustid.key")
-FPCALC = "/opt/homebrew/bin/fpcalc"
+FPCALC = tools.path("fpcalc")
 UA = "Arkstead/1.0 ( personal media archive )"
 
 

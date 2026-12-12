@@ -1,6 +1,6 @@
 """Karaoke cheers: people who join to cheer (no song) can make the characters dance, pop a saying up, and more.
 
-Run:  /opt/homebrew/bin/python3.12 -m unittest tests.test_party_cheers -v
+Run:  python3 -m unittest tests.test_party_cheers -v
 Uses a throwaway archive folder; nothing else is touched.
 """
 import os, sys, tempfile, unittest

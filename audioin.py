@@ -13,11 +13,12 @@ that asked for "audio:record" (Studio, later the DJ workstation).
 - The meter stops by itself 20 s after nobody asked for levels (a page closed). A recording never stops by itself.
 """
 import array, json, math, os, re, shutil, signal, subprocess, threading, time
+import tools
 
 try: import audioop                  # fast levels (Python 3.12); without it the same sums run in plain Python
 except ImportError: audioop = None
 
-FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+FFMPEG = tools.path("ffmpeg")
 STEP = 0.05                          # levels every 50 ms
 MAX_INPUTS = 32
 _lock = threading.RLock()
