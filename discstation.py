@@ -982,12 +982,13 @@ def finish_image(c, disc_id, iso, target, mapf, size, bs, vol, rdev, disc_log, d
         set_status(state="scanning", note="Partly read (%.1f%%) — checking which files were read completely" % prog["pct"],
                    step="Checking every file for parts that weren't read…")
         skip = partialdisc.find_incomplete(mnt)
-        with open(skipf, "w") as f:      # read: how much of each such file came off the disc
+        got = {r: partialdisc.file_read_pct(os.path.join(mnt, r)) for r in skip}      # how much of each came off the disc
+        some = sum(1 for v in got.values() if v >= 1)
+        with open(skipf, "w") as f:
             json.dump({"checked": dt.datetime.now().isoformat(timespec="seconds"), "read_pct": prog["pct"],
-                       "unread_bytes": prog["unread"], "files": skip,
-                       "read": {r: partialdisc.file_read_pct(os.path.join(mnt, r)) for r in skip}}, f, indent=1)
-        log(disc_log, "%d file%s not complete yet (planned as “partly read” copies; the whole file is added when the disc reads fully)%s" % (
-            len(skip), "" if len(skip) == 1 else "s", (": " + ", ".join(skip[:8]) + (" …" if len(skip) > 8 else "")) if skip else ""))
+                       "unread_bytes": prog["unread"], "files": skip, "read": got}, f, indent=1)
+        log(disc_log, "%d file%s not complete yet: %d partly read (planned as “… (partly read)” copies), %d not read at all (wait for a re-read)%s" % (
+            len(skip), "" if len(skip) == 1 else "s", some, len(skip) - some, (": " + ", ".join(skip[:8]) + (" …" if len(skip) > 8 else "")) if skip else ""))
     elif os.path.exists(skipf):
         os.replace(skipf, skipf[:-5] + ".resolved-%s.json" % dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
     log(disc_log, "image mounted read-only at %s; scanning as source %s" % (mnt, disc_id))
@@ -1007,7 +1008,7 @@ def finish_image(c, disc_id, iso, target, mapf, size, bs, vol, rdev, disc_log, d
             "%.1f%% read (%s). %d file%s not complete yet%s. "
             "Clean the disc and re-insert it any time: only the missing parts are read, then the whole files are added." % (
                 prog["pct"], why, len(skip), "" if len(skip) == 1 else "s",
-                " (they can be copied now as “partly read”)" if skip else ""), disc_id))
+                " (%d can be copied now as “partly read”; %d weren't read at all)" % (some, len(skip) - some) if skip else ""), disc_id))
         c.commit()
         return "partial"
     return "review"
