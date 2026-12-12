@@ -1024,21 +1024,27 @@ def extract_damaged(iso, disc_id, disc_log):
     data). Copy its files out with bsdtar instead, without Rock Ridge if need be (the Joliet/plain names are
     used then). Returns the folder the files are in, or None."""
     out = os.path.join(MOUNTS, "_extracted", disc_id)       # outside the archive, like the opened images
-    if os.path.isdir(out) and os.path.getmtime(out) >= os.path.getmtime(iso) and any(fs for _, _, fs in os.walk(out)):
+    stamp = os.path.join(MOUNTS, "_extracted", ".%s.read" % disc_id)       # how much was read when it was taken out
+    try: rescued = str(partialdisc.summary(iso[:-4] + ".map")["rescued"])
+    except Exception: rescued = ""
+    try: same = rescued and open(stamp).read().strip() == rescued
+    except OSError: same = False
+    if same and os.path.isdir(out) and any(fs for _, _, fs in os.walk(out)):
         log(disc_log, "macOS couldn't open the image; using the files already taken out of it (%s)" % out)
         return out
     for opts in ([], ["--options", "iso9660:!rockridge"]):
         n = sum(1 for x in run(["bsdtar"] + opts + ["-tf", iso]).stdout.splitlines() if x and not x.endswith("/"))
         if not n: continue
         tmp = out + ".new"
-        if os.path.exists(tmp): os.replace(tmp, tmp + "-%s" % dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
+        if os.path.exists(tmp): shutil.rmtree(tmp)        # a take-out that didn't finish
         os.makedirs(tmp)
         set_status(state="working", note="macOS can't open this copy — taking its files out one by one", step="Copying files out of the disc image…", pct=None)
         r = run(["bsdtar"] + opts + ["-xf", iso, "-C", tmp])
         got = sum(len(fs) for _, _, fs in os.walk(tmp))
         if not got: continue
-        if os.path.exists(out): os.replace(out, out + ".old-%s" % dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
+        if os.path.exists(out): shutil.rmtree(out)        # an earlier take-out of the same image (the image itself is kept)
         os.replace(tmp, out)
+        with open(stamp, "w") as f: f.write(rescued)
         log(disc_log, "macOS couldn't open the image; took %d of %d files out with bsdtar%s%s" % (
             got, n, " (without the damaged long-name data, so names come from the disc's other file list)" if opts else "",
             " — some stopped at an unread part" if r.returncode else ""))
