@@ -4582,11 +4582,11 @@ document.addEventListener("click", async e => {
   if (e.target.id === "plSelClear") { state.plSel.clear(); document.querySelectorAll(".plSel").forEach(x => x.checked = false); return plSelSync(); }
   if (!b) return;
   const op = b.dataset.pled;
-  if (op === "keep") return openKeep();
+  if (op === "keep") return openPlanKeep();
   if (op === "nsfw" && !await ask("Mark these as NSFW?\n\nThey'll be filed under NSFW/ and kept out of media servers.")) return;
   plEdit(op);
 });
-async function openKeep() {
+async function openPlanKeep() {
   const paths = plPaths();
   const d = $("#keepDlg");
   $("#keepWhat").textContent = `${num(paths.length)} ${$("#plFolder").checked ? "folder" : "item"}${paths.length === 1 ? "" : "s"} from ${state.source}`;
@@ -12531,7 +12531,7 @@ async function rvDiscSongs(sj) {
     + sj.its.filter(x => !["disc-songs", "disc-name"].includes(x.kind)).map(it => `<div class="rvsteps2">${rvStep(it, false)}</div>`).join("");
   discMark();
 }
-function rvGuess(f) {          // what the file name says: "Artist - Title", "01 - Title", "Nena . 99 Red Balloons"
+function rvNameGuess(f) {          // what the file name says: "Artist - Title", "01 - Title", "Nena . 99 Red Balloons"
   let s = f.replace(/\.[^.]+$/, "").replace(/_+/g, " ").replace(/\s*\((?:\d+|[^)]*\d{4,}[^)]*)\)/g, " ").replace(/\s+/g, " ").trim();
   s = s.replace(/^\d{1,3}\s*[-.)]\s*|^0\d\s+/, "").replace(/[\s-]+$/, "").trim();
   if (!s || /^track\s*\d+$/i.test(s)) return null;
@@ -12549,7 +12549,7 @@ async function rvLibSongs(sj) {
   const all = items.map((x, i) => ({ x, i, f: x.path.split("/").pop() })), todo = all.filter(r => rvUnnamed(r.x)), named = all.length - todo.length;
   const lsIt = sj.its.find(x => x.kind === "lib-songs") || {};
   const pick = body._pick && body._pickFor === path ? body._pick : {};
-  todo.forEach(r => { r.h = heard[r.f] && heard[r.f].heard; r.g = rvGuess(r.f); if (!pick[r.f] && r.h && r.h.score >= 0.9) pick[r.f] = { how: "heard" }; });
+  todo.forEach(r => { r.h = heard[r.f] && heard[r.f].heard; r.g = rvNameGuess(r.f); if (!pick[r.f] && r.h && r.h.score >= 0.9) pick[r.f] = { how: "heard" }; });
   body._pick = pick; body._pickFor = path; body._rows = todo; body._key = lsIt.key; body._heardMap = heard;
   const nHeard = todo.filter(r => r.h).length, nGuess = todo.filter(r => r.g).length;
   let top;
