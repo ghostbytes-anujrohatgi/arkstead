@@ -495,7 +495,18 @@ def cmd_plan(a):
         except sqlite3.OperationalError:
             pass
         dc.close()
+    # a partly read disc: files that run through an unread part are still planned, named "(partly read)"
+    partly = {}
+    try:
+        with open(os.path.join(SYSTEM, "discs", a.name, "incomplete.json")) as f: inc_j = json.load(f)
+        partly = {x: (inc_j.get("read") or {}).get(x) for x in inc_j.get("files") or []}
+    except (OSError, ValueError):
+        pass
     c.execute("DELETE FROM plan WHERE source_id=? AND status!='done'", (sid,))
+    # a partly read copy whose file has since been read whole: plan the whole file (the partly read copy stays where it is)
+    for r in c.execute("SELECT p.id, f.relpath FROM plan p JOIN files f ON f.id=p.file_id WHERE p.source_id=? AND p.status='done' "
+                       "AND p.dest LIKE '%(partly read)%'", (sid,)).fetchall():
+        if r["relpath"] not in partly: c.execute("DELETE FROM plan WHERE id=?", (r["id"],))
     done_dest = {r["file_id"]: r["dest"] for r in c.execute("SELECT file_id, dest FROM plan WHERE source_id=?", (sid,))}
     done_ids = set(done_dest)
 
@@ -679,6 +690,12 @@ def cmd_plan(a):
             c.execute("UPDATE plan SET new_dest=? WHERE source_id=? AND file_id=?",
                       (final if final != cur else None, sid, r["id"]))
             continue
+        if action == "copy" and rel in partly:
+            stem, ext = os.path.splitext(dest)
+            dest = "%s (partly read)%s" % (stem, ext)
+            reason = "partly read%s — the whole file comes when the disc reads fully · %s" % (
+                " (%s%% of it)" % ("%g" % partly[rel]) if partly[rel] is not None else "", reason)
+            conf = "low"
         if action == "copy":
             # resolve name collisions with different content
             key = dest.lower()

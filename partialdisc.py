@@ -137,6 +137,21 @@ def file_has_hole(path):
     return False
 
 
+def file_read_pct(path):
+    """How much of a file came off the disc: the share of its 2048-byte sectors that aren't the unread marker."""
+    hole, size, bad = MARKER * 4, 0, 0
+    try:
+        size = os.path.getsize(path)
+        with open(path, "rb") as f:
+            while True:
+                b = f.read(2048)
+                if not b: break
+                if b == hole[:len(b)]: bad += len(b)
+    except OSError:
+        return 0.0
+    return round(100.0 * (1 - bad / size), 1) if size else 0.0
+
+
 def find_incomplete(root):
     """Relative paths of files under root that run through a part of the disc not read yet."""
     bad = []

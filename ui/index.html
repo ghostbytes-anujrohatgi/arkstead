@@ -4749,10 +4749,11 @@ $("#discAbort").onclick = async () => {
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-dfinish]"); if (!b) return;
   const id = b.dataset.dfinish;
-  if (!await ask(`List the files that were read from ${id}?\n\nFiles that were read completely are catalogued now; files with unread parts are left out. Re-insert the disc any time to read the rest — those files are added then.`)) return;
+  const lbl = b.textContent;
+  if (!await ask(`List the files that were read from ${id}?\n\nFiles with unread parts come out as “… (partly read)” copies. Nothing is copied until you press Copy. Re-insert the disc any time to read the rest.`)) return;
   b.disabled = true; b.textContent = "Started…";
   try { await tkStart("finish-disc", id, `${id}: list the files that were read`, { action: "finish", id, wait: true }); }
-  catch (err) { b.disabled = false; b.textContent = "List the files that were read"; }
+  catch (err) { b.disabled = false; b.textContent = lbl; }
 });
 document.addEventListener("click", async e => {      // Bring in: a disc you set aside went back in
   const b = e.target.closest("[data-dback]"); if (!b) return;
@@ -11896,8 +11897,8 @@ function rvStep(it, next) {
     acts = `<button data-planfor="${id}">Review</button><button class="${P}" data-run="approve-apply" data-src="${id}">Copy ${n ? n + " " : ""}into the archive</button>`; }
   else if (k === "plan-copy") { head = "Finish copying"; txt = it.why;
     acts = `<button data-planfor="${id}">Review</button><button class="${P}" data-run="apply" data-src="${id}">Copy into the archive</button>`; }
-  else if (k === "disc-fix" && it.usable) { head = "Stopped part-way"; txt = it.title.replace(/^\S+ · /, "");
-    acts = `<button class="${P}" data-dfinish="${id}">List the files that were read</button>`; }
+  else if (k === "disc-fix" && it.usable) { const add = /partly read file/.test(it.title); head = add ? "Partly read files" : "Stopped part-way"; txt = it.title.replace(/^\S+ · /, "");
+    acts = `<button class="${P}" data-dfinish="${id}">${add ? "Add them" : "List the files that were read"}</button>`; }
   else if (k === "disc-fix") { head = / partly read/.test(it.title) ? "Partly read" : /catalogued only/.test(it.title) ? "Catalogued only" : "Couldn't be read";
     acts = it.key ? `<button data-rvact="accept" data-rvid="${id}" data-rvkey="${esc(it.key)}" title="Accept that some files may be lost. Re-inserting the disc still retries the missing parts. Asks first; undo any time in Decisions.">Keep what was read…</button>` : ""; }
   else if (k === "lib-file") { const nn = +(it.title.match(/· (\d+) song/) || [])[1] || 0; head = "File them into their albums"; txt = it.why;
@@ -12497,7 +12498,8 @@ async function rvRenderDetail() {
     const chk = sj.its.find(x => x.kind === "disc-check" && x.key);              // read and checked by you: nothing to change
     const fine = chk ? `<button data-rvact="fine" data-rvid="${esc(id)}" data-rvkey="${esc(chk.key)}" title="Nothing to change: mark it done. Asks first; undo any time in Decisions.">It's fine…</button>` : "";
     const keep = fix ? `<button class="${canUse || pend ? "" : "primary"}" data-rvact="accept" data-rvid="${esc(id)}" data-rvkey="${esc(fix.key)}" title="Finish this disc with what was read. Re-inserting it later still reads the missing parts. Asks first; undo any time in Decisions.">Keep what was read…</button>` : "";
-    box.innerHTML = head + `<div class="rvacts">${canUse ? `<button class="primary" data-dfinish="${esc(id)}" title="Catalogue the files that were read completely (${d.read_pct}% of the disc was read). Re-inserting the disc later still reads the rest.">List the files that were read</button>` : ""}${keep}${fine}${d.kind === "video-dvd" ? "" : `<button class="" data-reject="${esc(id)}">Set aside…</button>`}${pend ? `<button data-planfor="${esc(id)}">Review</button><button class="${canUse ? "" : "primary"}" data-run="approve-apply" data-src="${esc(id)}">Copy ${num(pend)} into the archive</button>` : ""}${copyActs}</div>`
+    const addPartly = !canUse && d.partly_missing && d.state === "partial";
+    box.innerHTML = head + `<div class="rvacts">${canUse ? `<button class="primary" data-dfinish="${esc(id)}" title="Catalogue the files that were read completely (${d.read_pct}% of the disc was read). Re-inserting the disc later still reads the rest.">List the files that were read</button>` : ""}${addPartly ? `<button class="primary" data-dfinish="${esc(id)}" data-dpartly="1">Add the ${num(d.partly_missing)} partly read files</button>` : ""}${keep}${fine}${d.kind === "video-dvd" ? "" : `<button class="" data-reject="${esc(id)}">Set aside…</button>`}${pend ? `<button data-planfor="${esc(id)}">Review</button><button class="${canUse ? "" : "primary"}" data-run="approve-apply" data-src="${esc(id)}">Copy ${num(pend)} into the archive</button>` : ""}${copyActs}</div>`
       + sj.its.filter(x => !/^plan/.test(x.kind)).map(it => `<p class="small muted" style="margin:0">${esc(it.detail || it.why)}</p>`).join("")
       + (ferr && !job ? `<div class="rvfail small" data-for="${esc(id)}"></div>` : "")
       + (pc.clash && !job ? `<div class="rvclash" data-for="${esc(id)}"><p class="small muted" style="margin:6px 0">Comparing ${num(pc.clash)} file${pc.clash === 1 ? "" : "s"} with what's already in the archive (listening to both)…</p></div>` : "")
