@@ -87,6 +87,8 @@ def nice_artist(a, known):
 
 def song_home(tag_artist, tag_title, filename, known):
     """(artist, title, how) for a floating song, or None when no artist can be found."""
+    tag_artist = None if tag_artist is None else str(tag_artist)      # tags read as numbers ("1999", "311")
+    tag_title = None if tag_title is None else str(tag_title)
     stem = os.path.splitext(filename)[0]
     fa, ft = from_name(stem)
     if not fa and "," in stem:            # "Savage Garden, A Thousand Words": only when the part before the comma is a known artist
