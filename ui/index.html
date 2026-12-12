@@ -3124,7 +3124,7 @@ html[data-role=listener] .side [data-hubsub=library] a[data-route=played]{displa
       <div class="rvtop"><span id="rvSummary" class="small muted"></span><span style="flex:1"></span><input type="search" id="rvFind" placeholder="Find a disc, artist, file" aria-label="Find in Needs you"><button id="rvRefresh" class="small" title="Check again" aria-label="Check again">↻</button></div>
       <div class="rvchips" id="rvChips" role="group" aria-label="Show the items at this step"></div>
       <div id="rvTasks" class="rvtasks" hidden aria-live="polite"></div>
-      <div id="rvQueue" class="rvtable" role="table" aria-label="Waiting on you"></div>
+      <div id="rvQueue" class="rvtable" role="table" aria-label="Waiting on you"><p class="small muted" style="padding:14px;margin:0">Loading…</p></div>
       <div id="rvList" hidden></div>
     </div>
     <div class="rvdetail" id="rvDetail" aria-live="polite" hidden><p class="muted" style="padding:16px">Loading…</p></div>
@@ -12382,6 +12382,9 @@ function rvKindsOf(sj) {
 async function loadReview(retry) {
   const r0 = await loadReviewBadge(true);
   if (!r0 && !retry) { setTimeout(() => loadReview(true), 1500); return; }      // server busy for a moment: try again rather than show a short list
+  if (!r0 && !window._rvLoaded) {                                                  // still nothing: say so, and keep trying while the page is open
+    $("#rvQueue").innerHTML = `<p class="small muted" style="padding:14px;margin:0">Can't reach Arkstead right now · trying again…</p>`;
+    setTimeout(() => { if (curPage === "review") loadReview(true); }, 3000); return; }
   const r = r0 || { items: [] }; if (r0) window._rvLoaded = true;
   if (!retry && !(state.overview && (state.discs || window._discs))) setTimeout(() => loadReview(true), 1500);   // disc kinds and copy counts arrive with the overview
   const items = r.items.slice();
