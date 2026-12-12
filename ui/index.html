@@ -4065,7 +4065,9 @@ function discResultBanner(st, d) {
   if (!r || (!id && r !== "void")) return ready;
   if (r === "void") return ["ready", "Stopped before the disc was read — nothing copied.", "No number was used. It's read when the station starts again, or insert another disc."];
   if (r === "error") return ["fail", `✗ ${id} couldn't be read.`, `See its notes below. ${out}; put it back in to retry, or insert the next disc.`];
-  if (r === "already archived") return ["ready", `✓ ${id} is already copied — nothing to do.`, next];
+  if (r === "set aside" && ((d.discs || []).find(x => x.id === id) || {}).state === "rejected")
+    return ["ready", `${id} was set aside — not read again.`, next, `<button class="small primary" data-dback="${esc(id)}">Read it again</button>`];
+  if (r === "set aside" || r === "already archived") return ["ready", `✓ ${id} is already copied — nothing to do.`, next];
   if (r === "rechecked" || r === "renamed") return ["ready", `✓ ${id} is already copied — ${r === "renamed" ? "its name was corrected" : "its name was checked"}.`, next];
   if (r === "partial" && st.ejected === false) return ["ready", `${id} stopped part-way — what was read is kept.`, "It carries on when the station starts again, or put the disc back in later."];
   const extra = r === "partial" ? (audio ? " (some tracks unreadable — clean it and put it back in later)" : " (partly read — the files read completely are listed; put it back in later for the rest)")
@@ -4101,9 +4103,9 @@ function renderDiscs(d) {
   $("#discToggle").disabled = !!(stopping || starting);
   $("#discToggle").classList.toggle("primary", !on);
   $("#discToggle").dataset.on = on ? "1" : "";
-  const [bcls, btxt, bsub] = discBanner(st, on, d);
+  const [bcls, btxt, bsub, bact] = discBanner(st, on, d);
   $("#discBanner").className = "banner " + bcls;
-  const bhtml = `<b>${esc(btxt)}</b>${bsub ? `<small>${esc(bsub)}</small>` : ""}`;
+  const bhtml = `<b>${esc(btxt)}</b>${bsub ? `<small>${esc(bsub)}</small>` : ""}${bact || ""}`;
   if ($("#discBanner").innerHTML !== bhtml) $("#discBanner").innerHTML = bhtml;   // only re-animate on change
   $("#discBar").parentElement.classList.toggle("busy", bcls === "busy");
   $("#navDot").className = "dot" + (on ? " live" : "");
@@ -4751,6 +4753,14 @@ document.addEventListener("click", async e => {
   b.disabled = true; b.textContent = "Started…";
   try { await tkStart("finish-disc", id, `${id}: list the files that were read`, { action: "finish", id, wait: true }); }
   catch (err) { b.disabled = false; b.textContent = "List the files that were read"; }
+});
+document.addEventListener("click", async e => {      // Bring in: a disc you set aside went back in
+  const b = e.target.closest("[data-dback]"); if (!b) return;
+  const id = b.dataset.dback;
+  if (!await ask(`Bring ${id} back?\n\nIt stops being set aside. What was read is used again, and putting it back in reads the rest. Undo in Decisions.`)) return;
+  b.disabled = true;
+  try { const r = await post("/api/disc", { action: "bring-back", id }); toast(r.msg || `${id} is back`); refresh(); }
+  catch (err) { b.disabled = false; alert(err.message); }
 });
 $("#discEject").onclick = e => { const b = e.currentTarget; b.disabled = true; b.textContent = "Ejecting…";
   post("/api/disc", { action: "eject" }).then(() => toast("Ejecting — a busy drive can take a few seconds")).catch(err => alert(err.message))
@@ -11886,6 +11896,8 @@ function rvStep(it, next) {
     acts = `<button data-planfor="${id}">Review</button><button class="${P}" data-run="approve-apply" data-src="${id}">Copy ${n ? n + " " : ""}into the archive</button>`; }
   else if (k === "plan-copy") { head = "Finish copying"; txt = it.why;
     acts = `<button data-planfor="${id}">Review</button><button class="${P}" data-run="apply" data-src="${id}">Copy into the archive</button>`; }
+  else if (k === "disc-fix" && it.usable) { head = "Stopped part-way"; txt = it.title.replace(/^\S+ · /, "");
+    acts = `<button class="${P}" data-dfinish="${id}">List the files that were read</button>`; }
   else if (k === "disc-fix") { head = / partly read/.test(it.title) ? "Partly read" : /catalogued only/.test(it.title) ? "Catalogued only" : "Couldn't be read";
     acts = it.key ? `<button data-rvact="accept" data-rvid="${id}" data-rvkey="${esc(it.key)}" title="Accept that some files may be lost. Re-inserting the disc still retries the missing parts. Asks first; undo any time in Decisions.">Keep what was read…</button>` : ""; }
   else if (k === "lib-file") { const nn = +(it.title.match(/· (\d+) song/) || [])[1] || 0; head = "File them into their albums"; txt = it.why;
@@ -12322,7 +12334,7 @@ function rvSteps(sj) {
     return null;
   }
   const audio = d && /audio/.test(d.kind || ""), video = d && /video/.test(d.kind || "");
-  const fix = sj.its.find(i => i.kind === "disc-fix"), bad = fix && !/partly read|catalogued/.test(fix.title);
+  const fix = sj.its.find(i => i.kind === "disc-fix"), bad = fix && !fix.usable && !/partly read|catalogued/.test(fix.title);
   const read = fix ? (bad ? P("✗ Couldn't read", "bad") : P(d && d.read_pct ? `◐ ${d.read_pct}% read` : "◐ Partly read", "warn")) : P("✓ Full", "ok");
   let idf, copy;
   const src = (state.overview?.sources || []).find(s => s.name === sj.id), pc = src ? planCounts(src) : {};
@@ -12398,7 +12410,7 @@ async function loadReview(retry) {
     its.sort((a, b) => (RV_ORDER[a.kind] || 9) - (RV_ORDER[b.kind] || 9));
     let g = its.find(x => x.group === "discs") || /^(CD|DVD|BD)-\d+$/.test(id) ? "discs" : its[0].group;
     if (!RV_GRP.some(x => x[0] === g)) g = "other";
-    if (its.every(x => x.kind === "disc-fix")) g = "reinsert";     // only a re-read can finish it: kept apart so it doesn't look like a job you can do here
+    if (its.every(x => x.kind === "disc-fix" && !x.usable)) g = "reinsert";     // only a re-read can finish it: kept apart so it doesn't look like a job you can do here
     return { id, its, group: g, tone: its.some(x => x.tone === "bad") ? "bad" : its.some(x => x.tone === "warn") ? "warn" : "info" };
   });
   rvSubj.forEach(sj => { sj.kinds = rvKindsOf(sj); sj.stage = rvStageOf(sj); });
