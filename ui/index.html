@@ -12467,6 +12467,7 @@ async function rvRenderDetail() {
   const head = rvNav(sj, `<span class="${isDisc ? "mono" : ""}">${esc(sj.group === "library" ? id.split("/").pop() : sj.group === "archive" ? sj.its[0].title : id)}</span> ${chip}`) + `<div class="rvdbody"><div class="rvdh"><div style="min-width:0"><div class="small muted">${esc(what)}</div></div><span style="flex:1"></span>
     ${isDisc ? `<a class="btnlink small" href="#/history/${esc(id)}" data-dhgo="${esc(id)}">Disc history</a><button class="small" data-log="${esc(id)}">Log</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Hide these notices. Nothing is copied or deleted; bring them back any time in Decisions.">Hide notice</button>` : ""}</div>`;
   if (sj.its.some(x => x.kind === "disc-songs") || unidAudio) { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvDiscSongs(sj); }
+  if (audio && sj.its.some(x => x.kind === "disc-titles")) { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvDiscTitles(sj); }
   if (sj.its.some(x => x.kind === "lib-dups")) { box.innerHTML = head + `<div id="rvBody" data-for="dups"><p class="muted small">Loading…</p></div>`; return rvDups(); }
   if (sj.group === "library" && sj.its.some(x => x.kind === "lib-songs")) { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvLibSongs(sj); }
   if (isDisc && d && !audio) {
@@ -12496,6 +12497,112 @@ async function rvRenderDetail() {
   if (gcl) rvClash(id, box.querySelector(".rvclash"));
   if (isDisc && d) rvPeek(id, box.querySelector(".rvpk"));
 }
+// Audio CDs: one row per track — heard by sound, what the online look-up says, Type it…, or Unknown — and one save bar.
+// mode "titles": a filed disc with tracks that have no title; mode "name": a disc nothing knew as a whole.
+function rvTrackGrid(id, info, items, mode, busy) {
+  const body = $("#rvBody"); if (!body) return "";
+  const tr = info.tracks || [], heard = {}; (info.heard || []).forEach(t => heard[t.n] = t);
+  const look = (info.candidates || []).find(c => (c.tracks || []).length === tr.length) || null;
+  const pick = body._cdPick && body._cdFor === id ? body._cdPick : {};
+  const rows = tr.map((t, i) => ({ t, i, h: heard[t.n] && heard[t.n].heard, l: look && look.tracks[i] && look.tracks[i].title ? { title: look.tracks[i].title, artist: look.tracks[i].artist || look.artist } : null }))
+    .filter(r => mode === "name" || !String(r.t.title || "").trim());
+  rows.forEach(r => { if (!pick[r.t.n] && r.h && r.h.score >= 0.9) pick[r.t.n] = { how: "heard" }; });
+  Object.assign(body, { _cdPick: pick, _cdFor: id, _cdRows: rows, _cdMode: mode, _cdInfo: info, _cdLook: look, _cdItems: items, _cdBusy: busy });
+  const disc = (body._cdDisc && body._cdDiscFor === id) ? body._cdDisc : (() => {
+    const x = info.disc || {}, al = {}; rows.forEach(r => { if (r.h && r.h.album) { const k = (r.h.album_artist || r.h.artist || "") + "\u0001" + r.h.album + "\u0001" + (r.h.year || ""); al[k] = (al[k] || 0) + 1; } });
+    const top = Object.entries(al).sort((a, b) => b[1] - a[1])[0], one = top && top[1] >= Math.max(1, rows.length / 2) && Object.keys(al).length === 1;
+    if (x.artist) return { artist: x.artist, album: x.album || "", year: x.year || "" };
+    if (one) { const [a, b, y] = top[0].split("\u0001"); return { artist: a, album: b, year: y }; }
+    return { artist: "", album: "", year: "" }; })();
+  body._cdDisc = disc; body._cdDiscFor = id;
+  const G = "grid-template-columns:34px 70px minmax(170px,1.2fr) minmax(170px,1.2fr) 268px";
+  const cand = (r, how, c, extra) => c ? `<span style="min-width:0;line-height:17px;display:flex;gap:8px;align-items:center"><button class="small ${pick[r.t.n] && pick[r.t.n].how === how ? "primary" : ""}" data-cdpick="${r.t.n}" data-how="${how}">Use</button><span style="min-width:0"><b>${esc(c.title)}</b><br><span class="muted xs" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(c.artist || "")}">${esc(c.artist || "")}${extra || ""}</span></span></span>`
+    : `<span class="muted xs">${how === "heard" ? (busy && /^hear/.test(busy.kind) ? "listening…" : heard[r.t.n] ? "not recognised" : "not listened to yet") : look ? "—" : "no match online"}</span>`;
+  const row = r => { const p = pick[r.t.n] || {};
+    const typed = p.how === "type" ? `<span class="row" style="gap:6px;flex:1;min-width:0"><input class="small" data-cdtype="${r.t.n}" data-k="title" placeholder="Title" value="${esc(p.title || "")}" style="width:96px;flex:1">${mode === "name" ? `<input class="small" data-cdtype="${r.t.n}" data-k="artist" placeholder="Artist" value="${esc(p.artist || "")}" style="width:80px;flex:1">` : ""}</span>` : "";
+    return `<div class="rvgrid${p.how ? " picked" : ""}" style="${G}"><button class="plib" data-discplay="${esc(info.folder || "")}|${r.i}" aria-label="Play track ${r.t.n}" ${items[r.i] ? "" : "disabled"}>▶</button>
+      <span class="mono small">${String(r.t.n).padStart(2, "0")} <span class="muted">${dkT(r.t.seconds)}</span>${mode === "name" && r.t.title ? `<br><span class="muted xs">${esc(r.t.title)}</span>` : ""}</span>
+      ${cand(r, "heard", r.h, r.h ? ` · <span class="rvconf ${r.h.score >= 0.9 ? "hi" : "mid"}">${Math.round(r.h.score * 100)}%</span>${r.h.album ? " · " + esc(r.h.album) : ""}` : "")}${cand(r, "look", r.l, look ? ` · ${esc(look.source)}` : "")}
+      <span class="rvacts" style="flex-wrap:nowrap">${typed || `<button class="small" data-cdpick="${r.t.n}" data-how="type">Type it…</button>`}<button class="small ${p.how === "unk" ? "primary" : ""}" data-cdpick="${r.t.n}" data-how="unk">Unknown</button></span></div>`; };
+  const done = tr.length - rows.length;
+  const discRow = mode === "name" ? `<div class="row small" style="gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 8px"><b>The disc</b>
+      <input class="small" data-cddisc="artist" placeholder="Artist" value="${esc(disc.artist)}" style="width:170px"><input class="small" data-cddisc="album" placeholder="Album" value="${esc(disc.album)}" style="width:210px"><input class="small" data-cddisc="year" placeholder="Year" value="${esc(disc.year)}" style="width:64px">
+      <span class="muted xs">Leave both empty: the songs stay together as Unknown songs</span></div>`
+    : `<div class="row small" style="gap:8px;flex-wrap:wrap;align-items:center"><b>${num(rows.length)} track${rows.length === 1 ? "" : "s"} with no title</b><span class="muted">· ${esc(disc.artist)} — ${esc(disc.album)}${done ? ` · ${num(done)} already titled` : ""}</span><span style="flex:1"></span>
+      <button class="small" data-rvhear="${esc(id)}">${(info.heard || []).length ? "Listen again" : "Identify each song by sound"}</button><button class="small" data-dname="${esc(id)}">Change artist or album…</button></div>`;
+  return `<div id="cdGrid">` + discRow + (rows.length ? `<div class="rvgt"><div class="rvgrid h" style="${G}"><span></span><span>Track</span><span>Heard by sound</span><span>Online look-up</span><span>Or</span></div>${rows.map(row).join("")}</div><div id="rvPickBar" class="rvpickbar" data-cd="1"></div>` : `<p class="small muted">Every track has a title.</p>`) + `</div>`;
+}
+function rvCdBar() {
+  const body = $("#rvBody"), bar = $("#rvPickBar"); if (!body || !bar || !bar.dataset.cd) return;
+  const pick = body._cdPick || {}, rows = body._cdRows || [], d = body._cdDisc || {};
+  const nm = rows.filter(r => { const p = pick[r.t.n]; return p && (p.how === "heard" || p.how === "look" || (p.how === "type" && (p.title || "").trim())); }).length;
+  const unk = rows.filter(r => (pick[r.t.n] || {}).how === "unk").length, open = rows.length - nm - unk;
+  const album = body._cdMode === "name" && (d.artist || "").trim() && (d.album || "").trim(), half = body._cdMode === "name" && !album && ((d.artist || "").trim() || (d.album || "").trim());
+  const what = body._cdMode === "titles" ? (nm ? `Save ${num(nm)} title${nm === 1 ? "" : "s"}${unk && !open ? ` · ${num(unk)} Unknown` : ""}` : unk && !open ? `Keep ${num(unk)} untitled` : "Save")
+    : album ? `File as ${esc(d.album.trim())}` : "Keep as Unknown songs";
+  bar.innerHTML = `<span class="small"><b>${num(nm)}</b> to name · <b>${num(unk)}</b> Unknown · <span class="${open ? "" : "muted"}">${num(open)} left</span>${half ? ` · <span style="color:var(--warn)">type both artist and album, or neither</span>` : ""}</span><span style="flex:1"></span>
+    ${open ? `<button class="small" data-cdunkrest="1">Unknown for ${num(open)} left</button>` : ""}
+    <button class="small primary" data-cdsave="1" ${half || (body._cdMode === "titles" && !nm && !(unk && !open)) ? "disabled" : ""}>${what}</button>`;
+}
+async function rvDiscTitles(sj) {
+  const id = sj.id; let info;
+  try { info = await get("/api/discinfo?id=" + encodeURIComponent(id)); } catch (e) { const b = $("#rvBody"); if (b) b.innerHTML = `<p class="small" style="color:var(--bad)">${esc(e.message)}</p>`; return; }
+  const items = info.folder ? await discItems(info.folder).catch(() => []) : [];
+  const body = $("#rvBody"); if (!body || body.dataset.for !== id) return;
+  const busy = tkOf(id);
+  body.innerHTML = (busy ? rvBusyBox(busy, (info.tracks || []).length) : "") + rvTrackGrid(id, info, items, "titles", busy);
+  rvCdBar(); discMark();
+}
+function rvCdRedraw() { const body = $("#rvBody"), g = $("#cdGrid"); if (!body || !g) return;
+  g.outerHTML = rvTrackGrid(body.dataset.for, body._cdInfo, body._cdItems || [], body._cdMode, body._cdBusy); rvCdBar(); discMark(); }
+document.addEventListener("click", async e => {
+  const b = e.target.closest("#rvBody [data-cdpick]");
+  if (b) { const body = $("#rvBody"), n = +b.dataset.cdpick, how = b.dataset.how, pick = body._cdPick, cur = pick[n];
+    const r = (body._cdRows || []).find(x => x.t.n === n) || {};
+    if (cur && cur.how === how && how !== "type") delete pick[n];
+    else if (how === "type") { if (!cur || cur.how !== "type") { const c = (cur && cur.how === "heard" ? r.h : cur && cur.how === "look" ? r.l : r.h || r.l) || {}; pick[n] = { how, title: c.title || "", artist: c.artist || "" }; } }
+    else pick[n] = { how };
+    await rvCdRedraw();
+    if (how === "type") { const i = document.querySelector(`#rvBody [data-cdtype="${n}"][data-k="title"]`); if (i) { i.focus(); i.select(); } } return; }
+  if (e.target.closest("#rvBody [data-cdunkrest]")) { const body = $("#rvBody"); (body._cdRows || []).forEach(r => { if (!body._cdPick[r.t.n]) body._cdPick[r.t.n] = { how: "unk" }; }); return rvCdRedraw(); }
+  const sv = e.target.closest("#rvBody [data-cdsave]"); if (!sv) return;
+  const body = $("#rvBody"), id = body.dataset.for, pick = body._cdPick || {}, rows = body._cdRows || [], info = body._cdInfo, mode = body._cdMode, d = body._cdDisc || {};
+  const nameOf = r => { const p = pick[r.t.n]; if (!p) return null;
+    if (p.how === "heard" && r.h) return { title: r.h.title, artist: r.h.artist || "", from: r.h.album || "" };
+    if (p.how === "look" && r.l) return { title: r.l.title, artist: r.l.artist || "", from: "" };
+    if (p.how === "type" && (p.title || "").trim()) return { title: p.title.trim(), artist: (p.artist || "").trim(), from: "" };
+    return null; };
+  const named = new Map(rows.map(r => [r.t.n, nameOf(r)]).filter(x => x[1]));
+  const unk = rows.filter(r => (pick[r.t.n] || {}).how === "unk").length, open = rows.length - named.size - unk, rest = unk > 0 && !open;
+  const tracks = info.tracks.map(t => { const m = named.get(t.n); return { n: t.n, title: m ? m.title : (mode === "titles" ? t.title || "" : ""), artist: m ? m.artist : "", from: m ? m.from : "", composer: "" }; });
+  if (mode === "titles") {
+    if (!named.size) {
+      const key = (rvSubj.find(x => x.id === id) || { its: [] }).its.find(x => x.kind === "disc-titles");
+      if (!rest || !key || !key.key) return;
+      if (!await ask(`Keep ${num(unk)} track${unk === 1 ? "" : "s"} on ${id} untitled?\n\nNothing moves. They keep their Track NN names. Undo in Decisions.`)) return;
+      sv.disabled = true;
+      try { const r = await post("/api/review", { action: "unnamed", key: key.key }); toastUndo(`Done · ${id} kept untitled`, r.decisions || []); loadReview(); loadReviewBadge(true); } catch (er) { sv.disabled = false; alert(er.message); }
+      return; }
+    if (!await ask(`Save ${num(named.size)} title${named.size === 1 ? "" : "s"} on ${id}?\n\nThe titles go into the tags and file names in ${d.artist} — ${d.album}.${rest ? ` The other ${num(unk)} stay untitled.` : open ? ` ${num(open)} not decided stay in Needs you.` : ""}\n\nThe audio is checked unchanged. Undo in Decisions.`)) return;
+    body._cdPick = {};
+    return tkStart("file-disc", id, `${id}: save ${num(named.size)} title${named.size === 1 ? "" : "s"}`, { id, artist: d.artist, album: d.album, year: d.year || "", conductor: "", mix: false, tracks, rest_unknown: rest }, !open);
+  }
+  const ar = (d.artist || "").trim(), al = (d.album || "").trim();
+  if (ar && al) {
+    if (!await ask(`File ${id} as ${ar} — ${al}${d.year ? ` (${d.year})` : ""}?\n\n${num(named.size)} track${named.size === 1 ? "" : "s"} get titles.${open ? ` ${num(open)} not decided keep Track NN and stay in Needs you.` : unk ? ` ${num(unk)} stay untitled.` : ""}\n\nThe audio is checked unchanged. Undo in Decisions.`)) return;
+    body._cdPick = {}; body._cdDisc = null;
+    return tkStart("file-disc", id, `${id} → ${ar} — ${al}`, { id, artist: ar, album: al, year: d.year || "", conductor: "", mix: false, tracks: tracks.map(t => ({ n: t.n, title: t.title, composer: "" })), rest_unknown: rest });
+  }
+  if (!await ask(`Keep ${id}'s ${num(info.tracks.length)} songs as Unknown songs?\n\nThey stay together in Unknown album, listed in Library › Unknown songs.${named.size ? ` ${num(named.size)} keep the names you chose.` : ""} The audio is checked unchanged. Undo in Decisions.`)) return;
+  body._cdPick = {};
+  return tkStart("file-disc", id, `${id} → Unknown songs`, { id, loose: true, tracks });
+});
+document.addEventListener("input", e => {
+  const i = e.target.closest("#rvBody [data-cdtype]"), dd = e.target.closest("#rvBody [data-cddisc]"); if (!i && !dd) return;
+  const body = $("#rvBody");
+  if (dd) { body._cdDisc = Object.assign({}, body._cdDisc, { [dd.dataset.cddisc]: dd.value }); return rvCdBar(); }
+  const p = body._cdPick[+i.dataset.cdtype]; if (!p) return; p[i.dataset.k] = i.value; rvCdBar();
+});
 async function rvDiscSongs(sj) {
   const id = sj.id; let info;
   try { info = await get("/api/discinfo?id=" + encodeURIComponent(id)); } catch (e) { const b = $("#rvBody"); if (b) b.innerHTML = `<p class="small" style="color:var(--bad)">${esc(e.message)}</p>`; return; }
@@ -12513,22 +12620,18 @@ async function rvDiscSongs(sj) {
   else if (one) {
     const al = albums[0][0], h0 = got[0], art = artists[0][0], dest = `${SH("cd").folder}/${art}/${h0.year ? h0.year + " - " : ""}${al}`;
     ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>${part ? `${num(got.length)} of ${num(tr.length)} songs heard, all from one album` : `All ${num(tr.length)} songs are from one album`}</b><small>${esc(al)}${h0.year ? " (" + esc(h0.year) + ")" : ""} · ${esc(art)} · ${pct}, heard by AcoustID</small></div>
-      <div class="rvacts"><button data-rvmix="${esc(id)}">Name it as a mix…</button><button class="primary" data-rvfile="${esc(id)}">File as ${esc(al)}</button></div></div>
+      <div class="rvacts"><button data-rvmix="${esc(id)}">Name it as a mix…</button></div></div>
       <p class="xs muted" style="margin:0">Files to <span class="mono">${esc(dest)}</span>. The audio is checked unchanged afterwards.${part ? ` The album's full track list is looked up too: songs it has that this disc couldn't give (${tr.filter(t => !(heard[t.n] && heard[t.n].heard)).map(t => "track " + t.n).slice(0, 4).join(", ")}) show as ghost songs in Library › Complete your albums.` : ""} <button class="linkish" data-dname="${esc(id)}">Change artist or album…</button></p>`;
   } else if (got.length) ans = `<div class="rvans"><span class="rvai ok">✓</span><div class="rvat"><b>${num(got.length)} of ${num(tr.length)} songs recognised${albums.length > 1 ? `, from ${num(albums.length)} albums` : ""}</b><small>${albums.length > 1 ? "Looks like a mix or a disc burned from files." : "Some weren't recognised: listen and type those, or file the rest now."} ${pct}.</small></div>
       <div class="rvacts"><button data-rvhear="${esc(id)}">Listen again</button><button data-rvmix="${esc(id)}">Name it as a mix…</button><button class="primary" data-rvsongs="${esc(id)}">File ${part ? `the ${num(got.length)} identified songs` : `all ${num(got.length)} songs`}</button></div></div>
       <p class="small muted" style="margin:0">Each song goes into its own album folder${part ? `; the ${num(part)} not recognised go to Unknown album, to name later` : ""}. The disc is kept as a virtual CD, a list in burned order, not a folder. Undo any time in Decisions.</p>`;
-  else if ((info.heard || []).length) ans = `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>None of the songs were recognised</b><small>AcoustID doesn't know these recordings. Listen with ▶ and type the names from the sleeve, or keep them as Unknown songs and name them later.</small></div><div class="rvacts"><button data-rvloose="${esc(id)}">Keep as Unknown songs…</button><button class="primary" data-dname="${esc(id)}">Type the names…</button></div></div>`;
+  else if ((info.heard || []).length) ans = `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>None of the songs were recognised</b><small>Listen with ▶, type what you know below, or keep them as Unknown songs.</small></div><div class="rvacts"><button data-rvhear="${esc(id)}">Listen again</button></div></div>`;
   else ans = `<div class="rvans q"><span class="rvai">?</span><div class="rvat"><b>Nothing knew this disc as a whole</b><small>It may be a mix or a disc burned from files. Identify each song by its sound, or listen first.</small></div></div>
-    <div class="rvacts"><button class="primary" data-rvhear="${esc(id)}">Identify each song by sound</button>${folder ? `<button data-discplay="${esc(folder)}|0" data-whole="1">▶ Play the disc</button>` : ""}<button data-dname="${esc(id)}">Type it from the sleeve…</button></div>`;
-  const rows = tr.map((t, i) => { const h = heard[t.n] && heard[t.n].heard;
-    return `<tr><td><button class="plib" data-discplay="${esc(folder || "")}|${i}" aria-label="Play track ${t.n}" ${items[i] ? "" : "disabled"}>▶</button></td><td class="mono muted">${String(t.n).padStart(2, "0")}</td>
-    <td>${h ? `<b>${esc(h.title)}</b>` : `<span class="muted">${esc(busy && /^hear/.test(busy.kind) ? "listening…" : heard[t.n] ? "not recognised" : t.title || "Track " + t.n)}</span>`}</td><td class="muted">${h ? esc(h.artist || "") : ""}</td><td class="muted">${h ? esc((h.album || "") + (h.year ? ` (${h.year})` : "")) : ""}</td>
-    <td>${h ? `<span class="rvconf ${h.score >= 0.9 ? "hi" : "mid"}">${Math.round(h.score * 100)}%</span>` : ""}</td><td class="mono muted">${dkT(t.seconds)}</td></tr>`; }).join("");
+    <div class="rvacts"><button class="primary" data-rvhear="${esc(id)}">Identify each song by sound</button>${folder ? `<button data-discplay="${esc(folder)}|0" data-whole="1">▶ Play the disc</button>` : ""}</div>`;
   body._info = info;
-  body.innerHTML = `<div class="rvst"><span class="done">1 Listen</span><span class="${step === 2 ? "on" : "done"}">2 Identify by sound</span><span class="${step === 3 ? "on" : ""}">3 File it</span></div>` + ans
-    + `<div class="tablewrap rvtw"><table class="rvtt"><thead><tr><th></th><th>#</th><th>${got.length ? "Heard as" : "Track"}</th><th>Artist</th><th>From</th><th>Sure</th><th>Length</th></tr></thead><tbody>${rows}</tbody></table></div>`
+  body.innerHTML = ans + rvTrackGrid(id, info, items, "name", busy)
     + sj.its.filter(x => !["disc-songs", "disc-name"].includes(x.kind)).map(it => `<div class="rvsteps2">${rvStep(it, false)}</div>`).join("");
+  rvCdBar();
   discMark();
 }
 function rvNameGuess(f) {          // what the file name says: "Artist - Title", "01 - Title", "Nena . 99 Red Balloons"
@@ -13783,6 +13886,7 @@ function tkFinished(t) {
   if (t.state === "failed") toast(`${t.what} ${name} didn't work: ${t.error}`);
   else if (t.kind === "file-disc" && r.virtual) toastUndo(`${name}: ${num(r.moved || 0)} song${r.moved === 1 ? "" : "s"} filed into their albums${r.floating ? `, ${num(r.floating)} in Unknown album` : ""}${(r.failed || []).length ? `, ${num(r.failed.length)} couldn't be filed` : ""}. Kept as a virtual CD. Audio checked unchanged`, r.decisions || []);
   else if (t.kind === "dup-scan") { toast(`Duplicate check done: ${r.msg || "finished"}`); if (curPage === "review") { loadReview(); } }
+  else if (t.kind === "file-disc" && (r.decisions || []).length) toastUndo(`${name} saved; the tracks left keep no title`, r.decisions);
   else if (t.kind === "file-disc") toast(r.disc ? `${name} filed to ${r.disc.dest}. Audio checked unchanged` : `${name} filed`);
   else if (t.kind === "finish-disc") toast(`${name}: what was read is listed${r.waiting ? ` · ${num(r.waiting)} file${r.waiting === 1 ? "" : "s"} ready to copy, in Needs you` : r.copied ? ` · ${num(r.copied)} already in the archive` : ""}`);
   else if (t.kind === "save-names" && (r.decisions || []).length) toastUndo(`Names saved into ${num(r.applied || 0)} song${r.applied === 1 ? "" : "s"} in ${name}; the rest kept as Unknown songs`, r.decisions);

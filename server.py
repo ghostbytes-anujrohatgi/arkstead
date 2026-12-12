@@ -2569,7 +2569,7 @@ def api_review_post(body):
         it = cur.get(k)
         if not it: continue
         if a == "accept" and it["kind"] != "disc-fix": raise ValueError("only a disc that didn't finish can be accepted as it is")
-        if a == "unnamed" and it["kind"] != "lib-songs": raise ValueError("only songs with no name can be kept unnamed")
+        if a == "unnamed" and it["kind"] not in ("lib-songs", "disc-titles"): raise ValueError("only songs with no name can be kept unnamed")
         if a == "fine":
             if it["kind"] != "disc-check": raise ValueError("only a disc that's waiting for a check can be marked fine")
             row = _disc_row(it["id"]) or {}
@@ -2591,7 +2591,10 @@ def api_review_post(body):
             txt = ("%d file%s may be missing" % (pv["lost_n"], "" if pv["lost_n"] == 1 else "s") if pv["lost_n"] else "some parts may be missing") + " · still retried on re-insert"
             logged.append(D.log("keep-read", it["id"], "Kept what was read", txt, {"keys": [k]})["id"])
         elif a == "unnamed":
-            logged.append(D.log("keep-unnamed", it["id"], "Kept songs unnamed", "“%s” · they stay in Library › Unknown songs · nothing moved" % it["title"], {"keys": [k]})["id"])
+            if it["kind"] == "disc-titles":
+                logged.append(D.log("keep-unnamed", it["id"], "Kept tracks untitled", "“%s” · they keep their Track NN names · nothing moved" % it["title"], {"keys": [k]})["id"])
+            else:
+                logged.append(D.log("keep-unnamed", it["id"], "Kept songs unnamed", "“%s” · they stay in Library › Unknown songs · nothing moved" % it["title"], {"keys": [k]})["id"])
         else:
             logged.append(D.log("hide", it["id"], "Hid a notice", "“%s” hidden · nothing moved" % it["title"], {"keys": [k]})["id"])
         n += 1
@@ -2805,6 +2808,21 @@ GET.update({"/api/perf-stats": perfstats.stats, "/api/perf-runs": perfstats.runs
 POST.update({"/api/perf": perfstats.save})
 GET.update({"/api/discinfo": api_discinfo, "/api/disc-search": api_disc_search, "/api/review": api_review, "/api/unknown-songs": api_unknown_songs})
 POST.update({"/api/review": api_review_post, "/api/identify": api_identify})
+_disc_name_core = api_disc_name
+def api_disc_name(body):
+    """Name a disc (above); with rest_unknown the owner chose Unknown for every track left, so its titles card is finished too."""
+    r = _disc_name_core(body)
+    if body.get("rest_unknown"):
+        try:
+            for it in api_review({"fresh": ["1"]})["items"]:
+                if it["kind"] == "disc-titles" and it["id"] == body.get("id"):
+                    dd = api_review_post({"action": "unnamed", "key": it["key"]}).get("decisions") or []
+                    if isinstance(r, dict): r["decisions"] = (r.get("decisions") or []) + dd
+        except Exception as e:
+            if isinstance(r, dict): r["unknown_error"] = str(e)[:200]
+    return r
+
+
 POST.update({"/api/disc-name": api_disc_name})
 
 
