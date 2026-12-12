@@ -1022,8 +1022,11 @@ def finish_image(c, disc_id, iso, target, mapf, size, bs, vol, rdev, disc_log, d
 def extract_damaged(iso, disc_id, disc_log):
     """macOS won't open an image whose file list runs through an unread part (often the Rock Ridge long-name
     data). Copy its files out with bsdtar instead, without Rock Ridge if need be (the Joliet/plain names are
-    used then). Returns the folder the files are in, or None. The folder is outside the archive's own folders."""
-    out = os.path.join(SYSTEM, "extracted", disc_id)
+    used then). Returns the folder the files are in, or None."""
+    out = os.path.join(MOUNTS, "_extracted", disc_id)       # outside the archive, like the opened images
+    if os.path.isdir(out) and os.path.getmtime(out) >= os.path.getmtime(iso) and any(fs for _, _, fs in os.walk(out)):
+        log(disc_log, "macOS couldn't open the image; using the files already taken out of it (%s)" % out)
+        return out
     for opts in ([], ["--options", "iso9660:!rockridge"]):
         n = sum(1 for x in run(["bsdtar"] + opts + ["-tf", iso]).stdout.splitlines() if x and not x.endswith("/"))
         if not n: continue
