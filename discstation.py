@@ -970,6 +970,11 @@ def finish_image(c, disc_id, iso, target, mapf, size, bs, vol, rdev, disc_log, d
     set_status(state="working", note="Opening the copy read-only", step="Mounting the disc image…", pct=None)
     m = run(["hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", mnt, iso])
     if m.returncode != 0:
+        ext = extract_damaged(iso, disc_id, disc_log)
+        if ext:
+            mnt = ext
+            m = None
+    if m is not None and m.returncode != 0:
         log(disc_log, "could not mount image (%s); image is kept, files can be extracted later" % m.stderr.strip()[:200])
         if not complete:
             c.execute("UPDATE discs SET notes=? WHERE id=?", ("%.1f%% read — the part holding the file list wasn't read yet, "
@@ -1012,6 +1017,30 @@ def finish_image(c, disc_id, iso, target, mapf, size, bs, vol, rdev, disc_log, d
         c.commit()
         return "partial"
     return "review"
+
+
+def extract_damaged(iso, disc_id, disc_log):
+    """macOS won't open an image whose file list runs through an unread part (often the Rock Ridge long-name
+    data). Copy its files out with bsdtar instead, without Rock Ridge if need be (the Joliet/plain names are
+    used then). Returns the folder the files are in, or None. The folder is outside the archive's own folders."""
+    out = os.path.join(SYSTEM, "extracted", disc_id)
+    for opts in ([], ["--options", "iso9660:!rockridge"]):
+        n = sum(1 for x in run(["bsdtar"] + opts + ["-tf", iso]).stdout.splitlines() if x and not x.endswith("/"))
+        if not n: continue
+        tmp = out + ".new"
+        if os.path.exists(tmp): os.replace(tmp, tmp + "-%s" % dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
+        os.makedirs(tmp)
+        set_status(state="working", note="macOS can't open this copy — taking its files out one by one", step="Copying files out of the disc image…", pct=None)
+        r = run(["bsdtar"] + opts + ["-xf", iso, "-C", tmp])
+        got = sum(len(fs) for _, _, fs in os.walk(tmp))
+        if not got: continue
+        if os.path.exists(out): os.replace(out, out + ".old-%s" % dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
+        os.replace(tmp, out)
+        log(disc_log, "macOS couldn't open the image; took %d of %d files out with bsdtar%s%s" % (
+            got, n, " (without the damaged long-name data, so names come from the disc's other file list)" if opts else "",
+            " — some stopped at an unread part" if r.returncode else ""))
+        return out
+    return None
 
 
 def fmt_bytes(n):
