@@ -721,6 +721,19 @@ def api_discs(_):
     return cached("discs", 2, _discs)
 
 
+def _read_pct(did):
+    """How much of a data disc's saved copy was read (from ddrescue's map), or None when nothing was."""
+    try:
+        import partialdisc
+        m = sorted(n for n in os.listdir(os.path.join(ARCHIVE, "_Disc Images")) if n.endswith(".map") and (n.startswith(did + " - ") or n == did + ".map"))
+        if m:
+            sm = partialdisc.summary(os.path.join(ARCHIVE, "_Disc Images", m[-1]))
+            if sm["rescued"]: return sm["pct"]
+    except Exception:
+        pass
+    return None
+
+
 def _discs():
     try:
         with open(os.path.join(SYSTEM, "status", "_disc.json")) as f:
@@ -801,6 +814,22 @@ def api_disc(body):
         import archiver as _arch
         _arch.audit_file("staging-cleared", source=did, path=path, bytes=size, by="owner (web UI)")
         return {"ok": True, "bytes": size}
+    if act == "bring-back":  # a disc you set aside: not set aside any more, so what was read can be used and a re-insert reads it
+        did = str(body.get("id") or "")
+        if not DISC_RX.match(did): raise ValueError("bad disc id")
+        row = _disc_row(did) or {}
+        if row.get("state") != "rejected": raise ValueError("%s isn't set aside" % did)
+        import decisions as D
+        dec = next((x for x in reversed(D._load(D.DEC_FILE, [])) if x["kind"] == "set-aside" and x["item"] == did and not x["undone_at"]), None)
+        if dec: return {"ok": True, "msg": api_decisions_post({"action": "undo", "id": dec["id"]}).get("msg") or "%s is no longer set aside" % did}
+        note = "brought back by you: list what was read, or put it back in to read the rest"
+        with sqlite3.connect(DISCS_DB) as dc:
+            dc.execute("UPDATE discs SET state='error', notes=? WHERE id=? AND state='rejected'", (note, did))
+        D.log("disc-back", did, "Brought back a set-aside disc", "%s is no longer set aside · nothing copied yet" % did,
+              {"prev_notes": row.get("notes")})
+        media.audit("disc-brought-back", id=did, reason=note)
+        _cache.pop("discs", None)
+        return {"ok": True, "msg": "%s is back in Needs you" % did}
     if act == "finish":      # use what was read from a stopped/damaged data disc (works from the saved copy)
         did = str(body.get("id") or "")
         if not DISC_RX.match(did): raise ValueError("bad disc id")
@@ -2360,6 +2389,11 @@ def _review(qs):
             if not pv["lost_n"] and not pv["waiting"] and "no files could be listed" not in (x["notes"] or "") and _copied_n(did): continue
         if x["state"] == "needs-makemkv": continue      # catalogued only: nothing you can do here (it's in History)
         if x["state"] in ("error", "partial"):
+            rp = _read_pct(did) if x["state"] == "error" and (x["kind"] or "").startswith("data") else None
+            if rp:      # stopped part-way, but most of it was read: listing what was read is a job you can do here
+                items.append(dict(base, kind="disc-fix", stable=x["state"], tone="warn", usable=True,
+                                  title="%s · %s%% read — list the files that were read" % (did, ("%.1f" % rp).rstrip("0").rstrip(".")),
+                                  why=(x["notes"] or x["state"])[:200], detail=x["notes"] or "", action="disc")); continue
             items.append(dict(base, kind="disc-fix", stable=x["state"], tone="bad", title={"partial": "%s partly read — put it back in to read the rest", "needs-makemkv": "%s catalogued only (Blu-ray needs MakeMKV)"}.get(x["state"], "%s couldn't be read") % did,
                               why=(x["notes"] or x["state"])[:200], detail=x["notes"] or "", action="disc")); continue
         if x["kind"] == "audio-cd" and x["dest"] and not x["artist"]:
@@ -4585,6 +4619,12 @@ def api_decisions_post(b):
         msg = recorder.undo_file(e)
     elif e["kind"] == "disc-file":
         msg = _undo_disc_file(e)
+    elif e["kind"] == "disc-back":
+        with sqlite3.connect(DISCS_DB) as dc:
+            n = dc.execute("UPDATE discs SET state='rejected', notes=? WHERE id=? AND state='error'", (e["undo"].get("prev_notes"), e["item"])).rowcount
+        _cache.pop("discs", None)
+        if not n: raise ValueError("%s has been used since, so it can't simply be set aside again" % e["item"])
+        msg = "%s is set aside again" % e["item"]
     elif e["kind"] == "vcd-edit":
         msg = _undo_vcd_edit(e)
     elif e["kind"] == "people":

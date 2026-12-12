@@ -830,6 +830,10 @@ SKIP_MAX_JUMP = 512 * 2**20
 SKIP_MAX_RESTARTS = 60
 
 
+class ReadFailed(RuntimeError):
+    """ddrescue itself gave up (not a stop by you)."""
+
+
 def read_with_skips(rdev, target, mapf, size, bs, disc_log, giveup_s, skip_s=None):
     """Read a data disc with ddrescue without letting one scratched spot end the read.
     1. Forward, copying only what reads easily (-n). If the drive hangs on a spot, stop and carry on
@@ -871,7 +875,7 @@ def read_with_skips(rdev, target, mapf, size, bs, disc_log, giveup_s, skip_s=Non
             except Exception:
                 pass
         err = p.stderr.read()
-        if p.returncode != 0: raise RuntimeError("ddrescue failed: %s" % err[-300:])
+        if p.returncode != 0: raise ReadFailed("ddrescue failed: %s" % err[-300:])
         return "done"
 
     def passes(reverse):
@@ -882,13 +886,17 @@ def read_with_skips(rdev, target, mapf, size, bs, disc_log, giveup_s, skip_s=Non
             if reverse: args = ["-R", "-n"] + (["-s", str(end)] if end is not None else (["-s", str(size)] if size else []))
             else: args = ["-n"] + (["-i", str(start)] if start is not None else []) + (["-s", str(size - start) if start is not None else str(size)] if size else [])
             label = "reading backwards from the end" if reverse else ("skipping past bad spots" if skipped else "")
-            r = one(args, skip_s, label)
+            try:
+                r = one(args, skip_s, label)
+            except ReadFailed as e:      # a quick pass failing mustn't lose the disc: keep what's read, go on to the next pass
+                log(disc_log, "this quick pass ended early (%s) — keeping what was read and going on" % str(e).strip().splitlines()[-1][:160])
+                return "done"
             if r != "stuck": return r
             pos = (map_pos(mapf) or (0, ""))[0]
             restarts += 1; skipped += 1
             if restarts > SKIP_MAX_RESTARTS: return "done"
             if reverse:
-                end = max(0, pos - jump)
+                end = max(0, (pos - jump) // bs * bs)      # whole sectors: ddrescue refuses a position mid-sector
                 log(disc_log, "stuck at %s reading backwards — jumping %d MB further back" % (fmt_bytes(pos), jump >> 20))
                 if end <= 0: return "done"
             else:
@@ -906,7 +914,12 @@ def read_with_skips(rdev, target, mapf, size, bs, disc_log, giveup_s, skip_s=Non
         sm = partialdisc.summary(mapf, size)
         log(disc_log, "quick passes done: %.1f%% read (%d stuck spot%s skipped); now retrying the bad spots"
             % (sm["pct"], skipped, "" if skipped == 1 else "s"))
-    r = one(["-r", "3"] + (["-s", str(size)] if size else []), giveup_s, "retrying the bad spots" if skipped else "")
+    try:
+        r = one(["-r", "3"] + (["-s", str(size)] if size else []), giveup_s, "retrying the bad spots" if skipped else "")
+    except ReadFailed as e:
+        if not os.path.exists(mapf): raise
+        log(disc_log, "the retry pass ended early (%s) — keeping everything read so far" % str(e).strip().splitlines()[-1][:160])
+        return True, "the drive gave up on the bad spots"
     if r == "abort":
         log(disc_log, "stopped by you — keeping everything read so far and processing it")
         return True, "stopped by you"
@@ -1101,11 +1114,11 @@ def recheck_known_data(c, row):
     ddir = os.path.join(SYSTEM, "discs", disc_id); os.makedirs(ddir, exist_ok=True)
     disc_log = os.path.join(ddir, "rip.log")
     aside = row["state"] == "rejected"
-    log(disc_log, ("re-inserted %s, which you set aside — not reading it again (bring it back in Decisions to read it)" % disc_id) if aside
+    log(disc_log, ("re-inserted %s, which you set aside — not reading it again (Read it again on Bring in brings it back)" % disc_id) if aside
                   else "re-inserted %s, already fully copied (%s) — not reading it again" % (disc_id, row["image"]))
     archiver.audit_file("disc-inserted", source=disc_id, kind=row["kind"], volume=row["volume"], media="recheck", src_drive=DRIVE_NAME)
     ej = eject_disc()
-    set_status(state="idle", disc=None, last=disc_id, last_result="already archived", ejected=ej, pct=None, step=None,
+    set_status(state="idle", disc=None, last=disc_id, last_result="set aside" if aside else "already archived", ejected=ej, pct=None, step=None,
                note="%s %s — nothing to do. %s" % (disc_id, "was set aside earlier" if aside else "is already fully copied",
                                                   "Ejected; insert the next disc." if ej else "Take it out, then insert the next disc."))
     notify_done(disc_id, "already archived", row)
