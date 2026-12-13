@@ -27,7 +27,7 @@ FFPROBE = tools.path("ffprobe")
 import ruleset as _rs
 TOPS = tuple(_rs.folder(k) for k in ("music", "photos", "videos", "movies", "nsfw"))   # Movies/: video DVDs from the disc station
 _MUSIC, _PHOTOS, _NSFW = _rs.folder("music"), _rs.folder("photos"), _rs.folder("nsfw")
-AUDIO = {"mp3", "flac", "aiff", "aif", "wav", "m4a", "m4b", "aac", "alac", "ogg", "oga", "opus", "wma", "ape", "wv", "dsf", "dff", "mka", "mpc", "ac3", "dts", "caf", "amr"}
+AUDIO = {"mp3", "flac", "aiff", "aif", "wav", "m4a", "m4b", "aac", "alac", "ogg", "oga", "opus", "wma", "ape", "wv", "dsf", "dff", "mka", "mpc", "ac3", "dts", "caf", "amr", "mp2", "mp1", "mpa", "au", "ra"}
 LOSSLESS = {"flac", "alac", "ape", "wavpack", "tta", "mlp", "truehd", "wmalossless"}
 IMAGE = {"jpg", "jpeg", "png", "heic", "heif", "hif", "avif", "webp", "jxl", "bmp", "tif", "tiff", "gif", "psd", "orf", "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "dng", "raf", "rw2", "pef", "srw", "x3f", "3fr", "iiq", "erf", "kdc", "mos", "mrw"}
 VIDEO = {"mov", "mp4", "m4v", "mkv", "avi", "webm", "mts", "m2ts", "3gp", "3g2", "wmv", "asf", "mpg", "mpeg", "m2v", "vob", "flv", "f4v", "ogv", "divx", "xvid", "mxf", "dv", "hevc", "insv", "lrv"}

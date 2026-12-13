@@ -2331,6 +2331,18 @@ def api_disc_search(qs):
 _review_cache = {"t": 0, "v": None}
 
 
+def _heard_counts(did=None, folder=None):
+    """How many songs were already recognised by sound, so Needs you can say so instead of "unidentified"."""
+    try:
+        if did:
+            h = json.load(open(os.path.join(SYSTEM, "discs", did, "tracks-heard.json")))
+        else:
+            h = json.load(open(_ident_cache(folder))).get("tracks") or []
+        return {"heard": sum(1 for t in h if t.get("heard")), "tried": len(h)}
+    except Exception:
+        return {}
+
+
 def api_review(qs):
     """Everything waiting on the owner, one list: discs to name or fix, untitled tracks, look-alikes to pick,
     lost-disc tracks to check, copies waiting for approval. Cached for 10 s (the sidebar badge polls it)."""
@@ -2387,7 +2399,7 @@ def _review(qs):
                 items.append(dict(base, kind="disc-songs", tone="info", title="%s · songs not identified" % did,
                                   why="No release matched as a whole. Identify each song by its sound", action="songs", key_set=_acoustid_key_set()))
             items.append(dict(base, kind="disc-name", tone="warn", title="%s · %s tracks, unidentified" % (did, x["tracks"] or "?"),
-                              why="Name it from what you hear, the sleeve, or the songs identified", action="name", matches=len(cands), close=len(close)))
+                              why="Name it from what you hear, the sleeve, or the songs identified", action="name", matches=len(cands), close=len(close), **_heard_counts(did)))
         if x["state"] == "partial" and x["kind"] != "audio-cd":
             pv = _decision_preview(did)
             # every file it lists was read whole: the unreadable spots held nothing, so nothing is missing and it's finished
@@ -2423,7 +2435,7 @@ def _review(qs):
             why = ("%d possible match%s found online — pick one" % (len(cands), "es" if len(cands) != 1 else "")) if cands \
                 else "No ID service knew it — search by name, or type it from the sleeve"
             items.append(dict(base, kind="disc-name", tone="warn", title="%s · %s tracks, unidentified" % (did, x["tracks"] or "?"),
-                              why=why, action="name", matches=len(cands), close=len(close))); continue
+                              why=why, action="name", matches=len(cands), close=len(close), **_heard_counts(did))); continue
         if x["state"] == "review":
             if x["kind"] == "audio-cd":
                 rp = re.search(r"read problems on track\(s\) ([\d, ]+)", x["notes"] or "")
@@ -2471,7 +2483,7 @@ def _review(qs):
             base = {"id": a["path"], "group": "library", "tone": "info", "when": a.get("added"), "disc": disc}
             name = a["path"].split("/")[-1]
             if left:
-                items.append(dict(base, kind="lib-songs", action="lib", key_set=_acoustid_key_set(),
+                items.append(dict(base, kind="lib-songs", action="lib", key_set=_acoustid_key_set(), **_heard_counts(folder=a["path"]),
                                   title="%s · %s with no name" % (name, ("%d of %d songs" % (left, total)) if left < total else "%d song%s" % (total, "" if total == 1 else "s")),
                                   why="In the library under %s. Identify each song by its sound, then apply the names" % "/".join(a["path"].split("/")[:-1])))
             named = [r for r in songs if r not in unnamed]
@@ -2658,7 +2670,7 @@ def api_review_post(body):
     return {"n": n, "decisions": logged}
 
 
-AUDIO_EXT = (".flac", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".aiff", ".aif", ".wma")
+AUDIO_EXT = (".flac", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".aiff", ".aif", ".wma", ".mp2", ".mpa")
 IDENT_DIR = os.path.join(SYSTEM, "status", "identify")
 
 

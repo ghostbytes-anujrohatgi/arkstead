@@ -21,7 +21,10 @@ import ruleset  # where each kind of content goes (folders, names)
 DB_PATH = os.path.join(SYSTEM, "catalog.db")
 EXIFTOOL = tools.path("exiftool")
 
-AUDIO = {"flac", "mp3", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav", "aiff", "aif", "wma", "ape", "alac", "dsf", "dff", "wv", "mka", "mpc", "caf"}
+AUDIO = {"flac", "mp3", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav", "aiff", "aif", "wma", "ape", "alac", "dsf", "dff", "wv", "mka", "mpc", "caf",
+         "mp2", "mp1", "mpa", "ac3", "dts", "amr", "au", "ra"}
+# Music written as notes, not sound (MIDI, karaoke MIDI, tracker modules): kept, never converted
+SYNTH = {"mid", "midi", "kar", "rmi", "mod", "xm", "s3m", "it"}
 LOSSLESS = {"flac", "wav", "aiff", "aif", "ape", "alac", "dsf", "dff", "wv"}
 RAW = {"orf", "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "dng", "raf", "rw2", "pef", "srw", "x3f", "3fr", "iiq", "erf", "kdc", "mos", "mrw"}
 IMAGE = {"jpg", "jpeg", "png", "gif", "heic", "heif", "hif", "avif", "jxl", "tif", "tiff", "webp", "bmp"} | RAW
@@ -159,6 +162,7 @@ def kind_of(p):
     if e in ("part", "crdownload", "!ut", "partial", "download"):
         return "incomplete"
     if e in AUDIO: return "audio"
+    if e in SYNTH: return "synth"
     if e in IMAGE: return "image"
     if e in VIDEO: return "video"
     if e in DOCS: return "doc"
@@ -651,6 +655,12 @@ def cmd_plan(a):
             cat = "music-sidecar"
             dest = "/".join(x for x in (alb["dest"], sub if sub != "." else "", clean(base, 150)) if x)
             reason = "album artwork/log/cue"
+        elif k == "synth":      # MIDI and tracker music: beside its album if it's in one, else under Music/MIDI/<source>
+            alb, sub = album_for(rel)
+            cat, conf = "music-midi", "high"
+            dest = "/".join(x for x in (alb["dest"], sub if sub != "." else "", clean(base, 150)) if x) if alb and alb.get("ok") \
+                else "%s/MIDI/%s/%s" % (ruleset.folder("music"), clean(a.name), "/".join(clean(x, 150) for x in rel.split("/")))
+            reason = "MIDI / tracker music, kept as it is"
         elif k in ("image", "video") and not is_done and not RS["on"]["photos" if k == "image" else "videos"]:
             action, reason = "skip", "your ruleset leaves new %s in the source" % ("photos" if k == "image" else "home videos")
         elif k == "image":
