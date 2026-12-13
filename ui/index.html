@@ -6696,8 +6696,8 @@ async function renderRecent() {
   $("#libQ").placeholder = "Search what came in (name, artist, disc)";
   $("#libMode").hidden = true; $("#libSelect").hidden = true;
   $("#libGrid").classList.add("tableview");
-  $("#libShelves").innerHTML = [[7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 3 months"], [365, "Last year"]].map(([d, t]) => `<button class="chip ${recentDays === d ? "on" : ""}" data-rdays="${d}">${t}</button>`).join("") +
-    `<span style="width:1px;align-self:stretch;background:var(--line);margin:0 4px"></span>` + RK.map(([k, t]) => `<button class="chip ${recentKind === k ? "on" : ""}" data-rkind="${k}" aria-pressed="${recentKind === k}">${t}</button>`).join("");
+  $("#libShelves").innerHTML = `<span class="fsec">Added</span>` + [[7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 3 months"], [365, "Last year"]].map(([d, t]) => `<button class="chip ${recentDays === d ? "on" : ""}" data-rdays="${d}"${d === 30 ? " data-def" : ""}>${t}</button>`).join("") +
+    `<span class="fsec">Kind</span>` + RK.map(([k, t]) => `<button class="chip ${recentKind === k ? "on" : ""}" data-rkind="${k}" aria-pressed="${recentKind === k}">${t}</button>`).join("");
   if (!recent || recent.days !== recentDays || Date.now() - recentAt > 20000) {      // always fresh: new rips and copies show up
     recentAt = Date.now();
     $("#libGrid").innerHTML = `<p class="muted">Loading…</p>`;
@@ -8071,7 +8071,11 @@ function foldChips(host, label, max = 5) {
     host.classList.toggle("fold", chips.length > max);
     if (chips.length <= max) { secs.forEach(x => x.remove()); return; }
     busy = true;
-    const def = chips[0], on = chips.filter(c => c !== def && c.classList.contains("on"));
+    // each section (<span class="fsec">) has its own default: the chip marked data-def, else its first chip
+    const defOf = new Map(); let grp = [];
+    const close = () => { const d = grp.find(c => c.hasAttribute("data-def")) || grp[0]; grp.forEach(c => defOf.set(c, d)); grp = []; };
+    [...host.children].forEach(c => { if (c.matches(".fsec")) close(); else if (c.matches("button.chip")) grp.push(c); }); close();
+    const on = chips.filter(c => c.classList.contains("on") && (c.hasAttribute("data-tog") || defOf.get(c) !== c));
     const btn = document.createElement("button"); btn.type = "button"; btn.className = "fbtn small";
     btn.setAttribute("aria-haspopup", "menu"); btn.setAttribute("aria-expanded", String(open));
     btn.innerHTML = `${ico}<span>${label}</span>${on.length ? `<b class="fn">${on.length}</b>` : ""}`;
@@ -8087,7 +8091,7 @@ function foldChips(host, label, max = 5) {
     const tokText = c => c.querySelector("span")?.textContent || c.textContent;
     const toks = on.map(c => { const t = document.createElement("span"); t.className = "ftok";
       t.innerHTML = `${esc(tokText(c))}<button type="button" aria-label="Remove ${esc(tokText(c))}">×</button>`;
-      t.querySelector("button").onclick = () => c.hasAttribute("data-tog") ? c.click() : def.click(); return t; });
+      t.querySelector("button").onclick = () => c.hasAttribute("data-tog") ? c.click() : defOf.get(c).click(); return t; });
     const set = v => { open = v; pop.hidden = !v; btn.setAttribute("aria-expanded", String(v)); if (v) (pop.querySelector(".fitem.on") || pop.querySelector(".fitem")).focus(); };
     btn.onclick = () => set(!open);
     pop.addEventListener("click", e => { const it = e.target.closest(".fitem"); if (!it) return;
