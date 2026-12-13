@@ -3,7 +3,7 @@
   "productName": "Arkstead Control",
   "version": "0.1.0",
   "identifier": "app.arkstead.control",
-  "build": { "frontendDist": "dist" },
+  "build": { "frontendDist": "page" },
   "app": {
     "windows": [],
     "security": { "csp": null }
