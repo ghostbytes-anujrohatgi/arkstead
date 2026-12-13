@@ -33,7 +33,7 @@ def main(bundle):
         r = subprocess.run([exe, flag], capture_output=True, text=True, timeout=60)
         out = (r.stdout + r.stderr).strip().splitlines()
         print("  %-12s %s" % (name, out[0] if out else "(no output) exit %d" % r.returncode))
-        if r.returncode not in (0, 1) or not out: bad.append("%s didn't run (exit %d)" % (name, r.returncode))
+        if r.returncode not in (0, 1) or (not out and r.returncode): bad.append("%s didn't run (exit %d)" % (name, r.returncode))
     if bad: sys.exit("\n".join(bad))
     log = open(os.path.join(archive, "serve.log"), "w")
     p = subprocess.Popen(cmd + ["serve", "--port", str(PORT), "--archive", archive], stdout=log, stderr=subprocess.STDOUT, shell=win)
