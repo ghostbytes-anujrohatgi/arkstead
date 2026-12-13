@@ -27,10 +27,14 @@ AUDIO = {"flac", "mp3", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav", "aiff"
 SYNTH = {"mid", "midi", "kar", "rmi", "mod", "xm", "s3m", "it"}
 LOSSLESS = {"flac", "wav", "aiff", "aif", "ape", "alac", "dsf", "dff", "wv"}
 RAW = {"orf", "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "dng", "raf", "rw2", "pef", "srw", "x3f", "3fr", "iiq", "erf", "kdc", "mos", "mrw"}
-IMAGE = {"jpg", "jpeg", "png", "gif", "heic", "heif", "hif", "avif", "jxl", "tif", "tiff", "webp", "bmp"} | RAW
-VIDEO = {"mp4", "m4v", "mov", "avi", "mkv", "webm", "wmv", "asf", "mpg", "mpeg", "m2v", "3gp", "3g2", "mts", "m2ts", "vob", "flv", "f4v", "ogv", "divx", "mxf", "dv", "insv", "lrv"}
+IMAGE = {"jpg", "jpeg", "png", "gif", "heic", "heif", "hif", "avif", "jxl", "tif", "tiff", "webp", "bmp", "psd"} | RAW
+VIDEO = {"mp4", "m4v", "mov", "avi", "mkv", "webm", "wmv", "asf", "mpg", "mpeg", "m2v", "m1v", "mpe", "qt", "rm", "rmvb", "3gp", "3g2", "mts", "m2ts",
+         "vob", "flv", "f4v", "ogv", "divx", "xvid", "hevc", "mxf", "dv", "insv", "lrv"}
 DOCS = {"pdf", "txt", "epub", "cbz", "cbr", "doc", "docx"}
 SIDECAR = {"cue", "log", "nfo", "m3u", "m3u8", "accurip", "sfv", "md5", "ffp"} | {"jpg", "jpeg", "png", "gif", "pdf", "txt"}
+# A picture is an album's artwork only beside the songs or in a scans/artwork folder of the album. A whole
+# "My Pictures" folder under a folder that happens to hold a few MP3s is photos, not cover art.
+ART_DIR = re.compile(r"^(scans?|artwork|art|covers?|booklet|inlay|cd ?art|images?|pics?)$", re.I)
 JUNK = {".ds_store", "thumbs.db", "desktop.ini", ".localized"}
 
 
@@ -586,6 +590,15 @@ def cmd_plan(a):
             p = os.path.dirname(p)
         return None, None
 
+    def sidecar_of(rel, ext):
+        """The album this file is an extra of (cover, log, cue), or None. Pictures count only beside the songs or in
+        an artwork folder of the album, so a folder of photos near a few songs stays photos."""
+        if ext not in SIDECAR: return None
+        alb, sub = album_for(rel)
+        if not alb: return None
+        if ext in IMAGE and sub != "." and not all(ART_DIR.match(x) for x in sub.split("/")): return None
+        return alb
+
     plan, used = [], {}
     seen_hash = {}
     RS = ruleset.active()   # module imported at the top; a local import here made "ruleset" unbound earlier in this function
@@ -648,9 +661,9 @@ def cmd_plan(a):
                     name, conf = clean(base, 150), "low"
                     reason = "no artist/album tags -> needs fingerprint ID"
             dest = ("%s/%s/%s/%s" % (alb["q"]["top"], clean(hh[0]), tidy.LOOSE, name)) if not alb["ok"] and hh else alb["dest"] + "/" + name
-        elif album_for(rel)[0] and r["ext"] in SIDECAR and not RS["sidecars"] and not is_done:
+        elif sidecar_of(rel, r["ext"]) and not RS["sidecars"] and not is_done:
             action, reason = "skip", "album extra (cover, log, cue): your ruleset leaves these in the source"
-        elif album_for(rel)[0] and r["ext"] in SIDECAR:
+        elif sidecar_of(rel, r["ext"]):
             alb, sub = album_for(rel)
             cat = "music-sidecar"
             dest = "/".join(x for x in (alb["dest"], sub if sub != "." else "", clean(base, 150)) if x)

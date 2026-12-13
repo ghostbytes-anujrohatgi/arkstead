@@ -5396,7 +5396,10 @@ async function loadHomeAdded() {
     if (items.length && ovKind !== "songs") { const x = items[0], vid = x.kind === "video";
       cards.push(`<a class="hadd" href="#/recent" data-ovrecent="1"><span class="art"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}"><em>${vid ? "▶ Video" : "▦ Photos"}</em><u>${num(items.length)}</u></span><b>${esc(g.title)}</b><small>${esc(g.source)} · ${ago(g.when)}</small></a>`); }
   });
-  $("#ovAdded").innerHTML = cards.slice(0, 12).join("") || `<p class="muted small" style="margin:0">Nothing new in the last 30 days${ovKind ? " of that kind" : ""}.</p>`;
+  // newest first, but photos and videos always get a card: a month of CD rips must not push them off the row
+  const media = cards.filter(c => c.includes("data-ovrecent")), top = cards.slice(0, 12);
+  media.filter(c => !top.includes(c)).slice(0, 3).forEach(c => { const i = top.map(x => x.includes("data-ovrecent")).lastIndexOf(false); if (i >= 0) top.splice(i, 1); top.push(c); });
+  $("#ovAdded").innerHTML = top.join("") || `<p class="muted small" style="margin:0">Nothing new in the last 30 days${ovKind ? " of that kind" : ""}.</p>`;
 }
 document.addEventListener("click", e => {
   const k = e.target.closest("[data-ovk]"); if (k) { ovKind = k.dataset.ovk; $("#ovAddK").querySelectorAll("button").forEach(b => b.classList.toggle("on", b === k)); return loadHomeAdded(); }
@@ -6717,7 +6720,7 @@ async function renderRecent() {
     const tiles = g.items.length ? `<div class="rtiles">${g.items.map((x, i) => `<button class="gtile" data-rlb="${gi}:${i}" aria-label="${esc(x.name)}"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(x.path)}">${x.kind === "video" ? `<span class="gdur">▶</span>` : ""}</button>`).join("")}</div>` : "";
     const total = Object.values(g.counts).reduce((a, b) => a + b, 0), shown = g.items.length + g.albums.length;
     return `<div class="rgrp"><div class="rhead"><b>${esc(g.title)}</b><span class="chip">${g.how === "ripped" ? "ripped from CD" : "copied in"}</span>${g.vcd ? `<button class="small" data-vcd="${esc(g.vcd)}" title="The disc itself, kept as a list in burned order: its name and track list">Virtual CD</button>` : ""}${g.partial ? `<a class="chip warn" href="#/history/${esc(g.source)}" data-dhgo="${esc(g.source)}" title="Some tracks couldn't be read yet">partly read</a>` : ""}<span class="small muted">${esc(ago(g.when))} · ${cnt(g.counts)}${recentKind ? "" : " · " + fmt(g.bytes)}</span></div>${albs}${tiles}
-      ${g.items.length >= 48 ? `<span class="small muted">Showing the first 48 photos and videos of ${num(total)} items.</span>` : ""}</div>`;
+      ${g.items.length && g.items.length < (g.counts.photos || 0) + (g.counts.videos || 0) ? `<span class="small muted">Showing ${num(g.items.length)} of ${num((g.counts.photos || 0) + (g.counts.videos || 0))} photos and videos.</span>` : ""}</div>`;
   }).join("");
   const n = recent.nsfw.files ? `<p class="small" style="color:#c9a3ff">Plus ${num(recent.nsfw.files)} NSFW item${recent.nsfw.files === 1 ? "" : "s"}${recent.nsfw.bytes ? " (" + fmt(recent.nsfw.bytes) + ")" : ""}, not shown here. They're in the NSFW tab.</p>` : "";
   $("#libGrid").innerHTML = (gs.length ? `<div style="display:flex;flex-direction:column;gap:12px">${body}</div>` : `<p class="muted">${q ? "Nothing matches." : recentKind ? "Nothing of that kind came in during this time." : "Nothing came in during this time."}</p>`) + n;
