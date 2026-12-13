@@ -20,10 +20,7 @@ PROGRAMS = {
     "flac":         ("core",  "makes and checks FLAC files"),
     "metaflac":     ("core",  "reads and writes FLAC tags"),
     "fpcalc":       ("extra", "song fingerprints (AcoustID)"),
-    "lame":         ("extra", "MP3 copies for players"),
-    "sox":          ("extra", "Recorder clean-up"),
     "cd-paranoia":  ("discs", "reads audio CDs"),
-    "cdrdao":       ("discs", "reads a CD's track layout"),
     "ddrescue":     ("discs", "reads damaged data discs"),
     "dvdbackup":    ("discs", "copies video DVDs"),
     "bsdtar":       ("discs", "takes files out of a damaged disc copy"),
@@ -53,16 +50,26 @@ def path(name):
     return find(name) or name
 
 
+def _lib_fallback():
+    """macOS: where a bundled dvdbackup finds libdvdcss (for encrypted DVDs) when it's installed. Never bundled."""
+    if sys.platform != "darwin": return ""
+    have = os.environ.get("DYLD_FALLBACK_LIBRARY_PATH", "")
+    extra = [d for d in ("/opt/homebrew/lib", "/usr/local/lib", "/opt/local/lib") if d not in have.split(":")]
+    return ":".join([x for x in [have] + extra if x])
+
+
 def env(base=None):
     """An environment for child processes whose PATH finds every program the same way."""
     e = dict(os.environ if base is None else base)
     e["PATH"] = search_path()
+    if _lib_fallback(): e["DYLD_FALLBACK_LIBRARY_PATH"] = _lib_fallback()
     return e
 
 
 def use_everywhere():
     """Make this process's own PATH the search path (for modules that run programs by bare name)."""
     os.environ["PATH"] = search_path()
+    if _lib_fallback(): os.environ["DYLD_FALLBACK_LIBRARY_PATH"] = _lib_fallback()
 
 
 def python():

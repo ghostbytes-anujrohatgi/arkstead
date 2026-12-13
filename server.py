@@ -23,8 +23,7 @@ LOGS = os.path.join(SYSTEM, "logs")
 PORT = int(os.environ.get("PORT", 8787))
 PY = tools.python()
 ENV = tools.env()
-TOOLS = ["ffmpeg", "ffprobe", "exiftool", "flac", "metaflac", "lame", "fpcalc", "cd-paranoia",
-         "cdrdao", "ddrescue", "HandBrakeCLI", "sox"]
+TOOLS = ["ffmpeg", "ffprobe", "exiftool", "flac", "metaflac", "fpcalc", "cd-paranoia", "ddrescue", "HandBrakeCLI"]
 
 jobs = {}           # id -> {cmd, source, proc, log, started}
 _cache = {}         # key -> (timestamp, value)

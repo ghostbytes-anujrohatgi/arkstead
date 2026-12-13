@@ -35,8 +35,8 @@ sys.path.insert(0, HERE)
 import tools  # noqa: E402
 
 CORE_MISSING_HELP = {
-    "darwin": "brew install ffmpeg exiftool flac chromaprint lame sox libcdio-paranoia cdrdao ddrescue dvdbackup",
-    "linux": "sudo apt install ffmpeg libimage-exiftool-perl flac libchromaprint-tools lame sox libarchive-tools   (reading discs needs macOS for now)",
+    "darwin": "brew install ffmpeg exiftool flac chromaprint libcdio-paranoia ddrescue dvdbackup",
+    "linux": "sudo apt install ffmpeg libimage-exiftool-perl flac libchromaprint-tools libarchive-tools   (reading discs needs macOS for now)",
 }
 
 

@@ -9,8 +9,9 @@ The bundle is one folder (and a .tar.gz, or a .zip for Windows):
     python/                               a private Python (python-build-standalone, open source); nothing to install
     app/                                  Arkstead's code, pages and plugins; app/bin holds bundled helper programs
 
-The outside programs (ffmpeg, flac, cd-paranoia, ...) aren't bundled yet: `arkstead tools` lists what's missing and
-how to install it. Nothing here needs network access except the one Python download (cached in --cache).
+The outside programs (ffmpeg, flac, exiftool, fpcalc; on macOS also cd-paranoia, ddrescue, dvdbackup) go in app/bin
+with their licences in app/licenses: see programs.py. --no-programs leaves them out (quicker, for testing).
+Downloads are cached in --cache and checked against pinned SHA-256s.
 """
 import argparse, hashlib, os, shutil, subprocess, sys, tarfile, urllib.request
 
@@ -101,6 +102,8 @@ def main():
     ap.add_argument("--target", required=True, choices=sorted(TARGETS))
     ap.add_argument("--out", default=os.path.join(ROOT, "dist"))
     ap.add_argument("--cache", default=os.path.join(ROOT, "dist", "cache"))
+    ap.add_argument("--no-programs", action="store_true")
+    ap.add_argument("--sources", help="also write the programs' sources to this .tar")
     a = ap.parse_args()
 
     name = "arkstead-" + a.target
@@ -119,6 +122,14 @@ def main():
 
     copy_code(os.path.join(stage, "app"))
     build_swift(a.target, os.path.join(stage, "app", "bin"))
+    if not a.no_programs:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import programs
+        work = os.path.join(a.out, "_work-" + a.target)
+        if os.path.exists(work): shutil.rmtree(work)
+        programs.install(a.target, os.path.join(stage, "app", "bin"), os.path.join(stage, "app", "licenses"), a.cache, work)
+        shutil.rmtree(work)
+        if a.sources: programs.sources(a.cache, a.sources)
     with open(os.path.join(stage, "app", "VERSION"), "w") as f: f.write(version() + "\n")
 
     win = a.target.startswith("windows")

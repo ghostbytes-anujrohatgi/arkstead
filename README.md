@@ -44,8 +44,10 @@ tar xzf arkstead-macos-arm64.tar.gz && cd arkstead-macos-arm64
 
 On Windows, unzip it and run `arkstead.cmd serve`. On macOS, a file downloaded with a browser is blocked the
 first time; run `xattr -dr com.apple.quarantine arkstead-macos-arm64` once (or download it with `curl -LO`).
-The programs Arkstead uses (ffmpeg, flac, ...) aren't inside yet: `./arkstead tools` lists what's missing and how to
-install it. Reading discs needs macOS for now.
+The programs Arkstead uses come inside: ffmpeg, ffprobe, flac, metaflac, exiftool and fpcalc everywhere, and on macOS
+also cd-paranoia, ddrescue and dvdbackup for reading discs (which needs macOS for now). Their licences are in
+`app/licenses`; each release also carries their sources. Encrypted DVDs need libdvdcss installed separately
+(`brew install libdvdcss`); it's never bundled.
 
 With Docker (Linux), the archive is a folder you mount:
 
