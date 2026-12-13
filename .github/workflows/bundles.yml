@@ -31,8 +31,12 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
+      - name: Build tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install pkgconf lzip
       - name: Build
-        run: python packaging/build_bundle.py --target ${{ matrix.target }}
+        shell: bash
+        run: python packaging/build_bundle.py --target ${{ matrix.target }} ${{ matrix.target == 'macos-arm64' && '--sources dist/arkstead-program-sources.tar' || '' }}
       - name: Rosetta (to test the Intel build on Apple silicon)
         if: matrix.rosetta
         run: /usr/sbin/softwareupdate --install-rosetta --agree-to-license || true
@@ -42,6 +46,13 @@ jobs:
         with:
           name: arkstead-${{ matrix.target }}
           path: dist/arkstead-${{ matrix.target }}.${{ matrix.ext }}
+          retention-days: 14
+      - name: Keep the programs' sources (one copy, for the release)
+        if: matrix.target == 'macos-arm64'
+        uses: actions/upload-artifact@v7
+        with:
+          name: arkstead-program-sources
+          path: dist/arkstead-program-sources.tar
           retention-days: 14
 
   docker:
