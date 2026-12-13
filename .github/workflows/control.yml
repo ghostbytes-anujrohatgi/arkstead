@@ -1,0 +1,51 @@
+# Arkstead Control (the menu-bar / tray app in control/): build it on Mac, Windows and Linux.
+# Pull requests and manual runs: build only, kept 14 days as workflow artifacts. Installers come in step 4 (docs/PACKAGING.md).
+name: Control
+
+on:
+  pull_request:
+    paths: ["control/**", ".github/workflows/control.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  control:
+    name: control-${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: macos-arm64, os: macos-latest, bundle: app }
+          - { target: windows-x64, os: windows-latest, bundle: "" }
+          - { target: linux-x64, os: ubuntu-22.04, bundle: "" }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run: { shell: bash, working-directory: control }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: control }
+      - name: Linux libraries (web view, tray)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+      - name: Build
+        run: cargo build --release --locked
+      - name: Mac app
+        if: matrix.bundle == 'app'
+        run: |
+          cargo install tauri-cli --version "^2" --locked
+          cargo tauri build --bundles app
+          cd target/release/bundle/macos && ditto -c -k --keepParent "Arkstead Control.app" ../../../../arkstead-control-${{ matrix.target }}.zip
+      - name: Collect
+        if: matrix.bundle == ''
+        run: |
+          mkdir -p out && cp target/release/arkstead-control${{ runner.os == 'Windows' && '.exe' || '' }} out/
+          cd out && 7z a ../arkstead-control-${{ matrix.target }}.zip . >/dev/null
+      - uses: actions/upload-artifact@v7
+        with:
+          name: control-${{ matrix.target }}
+          path: control/arkstead-control-${{ matrix.target }}.zip
+          retention-days: 14

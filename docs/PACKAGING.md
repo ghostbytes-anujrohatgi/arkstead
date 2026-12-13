@@ -1,6 +1,6 @@
 # Installing Arkstead on Mac, Windows and Linux: plan
 
-Status: plan, nothing built yet.
+Status: steps 1 and 2 done, step 3 started.
 
 ## The shape
 
@@ -93,8 +93,9 @@ Each needs a Linux and Windows stand-in, or the feature says "not on this comput
    checkout. (Python, small PRs.)
 2. **Build the server per system.** *(Done: Python and the outside programs bundled, see packaging/programs.py.)* GitHub Actions makes a standalone server (python-build-standalone + the tools) for
    Mac arm64/x86, Windows x64, Linux x64/arm64. Plus a Docker image.
-3. **Arkstead Control (Tauri).** Menu-bar/tray app: start/stop, crash restart, log-in start, Open Arkstead, status.
-   Then the settings list above. Replaces the hand-made launch agent on the owner's Mac.
+3. **Arkstead Control (Tauri).** *(First part done: `control/`. Start/stop, crash restart, log-in start, Open Arkstead in
+   the browser or its own window, status, server log.)* Menu-bar/tray app: start/stop, crash restart, log-in start, Open Arkstead, status.
+   Then the settings list above. Replaces the hand-made launch agent on the owner's Mac (switching over is the owner's choice).
 4. **Installers and updates.** `.dmg` / `.msi` / AppImage / `.deb` from the same workflow, signed with our own keys;
    the download page with the first-open steps; Homebrew tap, winget, Scoop.
 5. **Other systems' disc reading** (Windows and Linux readers, insert events).
