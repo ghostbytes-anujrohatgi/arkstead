@@ -43,3 +43,11 @@ here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons")
 for n, name in ((32, "32x32.png"), (128, "128x128.png"), (256, "128x128@2x.png"), (512, "icon.png")):
     png(os.path.join(here, name), n, [245, 241, 230], [38, 70, 83])
 png(os.path.join(here, "tray.png"), 44, [0, 0, 0])
+
+# Windows icon: an .ico holding PNG images (Windows Vista and later read these)
+sizes = [(32, "32x32.png"), (128, "128x128.png"), (256, "128x128@2x.png")]
+blobs = [open(os.path.join(here, f), "rb").read() for _, f in sizes]
+head = struct.pack("<HHH", 0, 1, len(sizes)); off = 6 + 16 * len(sizes); ents = b""
+for (n, _), b in zip(sizes, blobs):
+    ents += struct.pack("<BBBBHHII", n % 256, n % 256, 0, 0, 1, 32, len(b), off); off += len(b)
+with open(os.path.join(here, "icon.ico"), "wb") as f: f.write(head + ents + b"".join(blobs))
