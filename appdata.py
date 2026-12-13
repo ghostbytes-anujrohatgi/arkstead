@@ -7,6 +7,7 @@ Databases are copied with SQLite's backup API (a consistent copy even while in u
 SHA-256 in arkstead-data.json, and the copy is re-read and checked before it can be used.
 """
 import datetime as dt, hashlib, json, os, shutil, sqlite3, subprocess, sys, threading, time
+import tools
 
 import paths
 import media
@@ -90,8 +91,7 @@ def info():
     try: free = shutil.disk_usage(SYSTEM).free
     except OSError: free = None
     vols = []
-    for v in sorted(os.listdir("/Volumes")):
-        mp = os.path.join("/Volumes", v)
+    for v, mp in tools.drive_folders():
         if os.path.ismount(mp) and os.access(mp, os.W_OK) and not os.path.islink(mp):
             try: vols.append({"name": v, "path": mp, "free": shutil.disk_usage(mp).free})
             except OSError: pass

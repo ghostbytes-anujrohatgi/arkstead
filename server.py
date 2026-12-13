@@ -84,9 +84,8 @@ def tail(path, n=40):
 
 def drives():
     out = []
-    for v in sorted(os.listdir("/Volumes")):
+    for v, p in tools.drive_folders():
         if v in ("Recovery", "Preboot", "VM", "Update"): continue
-        p = os.path.join("/Volumes", v)
         try:
             du = shutil.disk_usage(p)
         except Exception:
@@ -1862,7 +1861,7 @@ def api_health(_):
     except Exception: st = {}
     try: age = time.time() - os.path.getmtime(os.path.join(SYSTEM, "status", "_disc.json"))
     except OSError: age = None
-    station = subprocess.run(["pgrep", "-f", "discstation.py"], capture_output=True).returncode == 0
+    station = bool(station_pid()) or tools.running("discstation.py")
     a = next((d for d in drives() if d["archive"]), None)
     try:
         import mirror
@@ -3491,8 +3490,7 @@ def setup_suggestions():
     """Folders worth offering on the first-run page: drives that are plugged in, plus a folder in your home."""
     out = []
     try:
-        for v in sorted(os.listdir("/Volumes")):
-            full = os.path.join("/Volumes", v)
+        for v, full in tools.drive_folders():
             if v.startswith(".") or v in ("Recovery", "Preboot", "VM", "Update", "xarts", "iSCPreboot", "Hardware") or os.path.realpath(full) == "/" \
                     or not os.path.isdir(full) or not os.access(full, os.W_OK): continue
             sub = os.path.join(full, "Media Archive")

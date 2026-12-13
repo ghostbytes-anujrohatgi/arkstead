@@ -14,6 +14,7 @@ def get(path):
 
 def main(bundle):
     win = os.name == "nt"
+    bundle = os.path.abspath(bundle)
     cmd = [os.path.join(bundle, "arkstead.cmd" if win else "arkstead")]
     archive = tempfile.mkdtemp(prefix="arkstead-smoke-")
     run = lambda *a, **k: subprocess.run(cmd + list(a), capture_output=True, text=True, timeout=60, shell=win, **k)
