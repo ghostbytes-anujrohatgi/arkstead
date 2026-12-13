@@ -91,7 +91,7 @@ Each needs a Linux and Windows stand-in, or the feature says "not on this comput
 1. **Self-contained server.** *(Done.)* One place (`tools.py`) finds every outside program: inside the bundle, then the
    system. Remove the Homebrew paths. Add `arkstead serve` / `arkstead status` commands. Works the same from a git
    checkout. (Python, small PRs.)
-2. **Build the server per system.** GitHub Actions makes a standalone server (python-build-standalone + the tools) for
+2. **Build the server per system.** *(Done: Python bundled; the outside programs aren't yet.)* GitHub Actions makes a standalone server (python-build-standalone + the tools) for
    Mac arm64/x86, Windows x64, Linux x64/arm64. Plus a Docker image.
 3. **Arkstead Control (Tauri).** Menu-bar/tray app: start/stop, crash restart, log-in start, Open Arkstead, status.
    Then the settings list above. Replaces the hand-made launch agent on the owner's Mac.
