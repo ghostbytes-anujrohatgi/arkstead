@@ -1,0 +1,9 @@
+.git
+.github
+dist
+docs
+tests
+tools
+__pycache__
+*.pyc
+data-location.json

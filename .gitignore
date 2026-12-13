@@ -25,3 +25,4 @@ __pycache__/
 # backups made while editing
 *.before-*
 *.bak
+dist/
