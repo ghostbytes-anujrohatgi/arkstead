@@ -12329,7 +12329,8 @@ function rvSteps(sj) {
   const d = rvDisc(sj.id), K = new Set(sj.its.map(i => i.kind)), isDisc = /^(CD|DVD|BD)-\d+$/.test(sj.id);
   const P = (t, st) => ({ t, st });
   if (!isDisc) {
-    if (sj.group === "library") return [P("—", "none"), K.has("lib-songs") ? P("Songs to name", "you") : P("✓ Named", "ok"), K.has("lib-file") ? P("To file", "you") : P("Waits", "wait")];
+    const ls = sj.its.find(i => i.kind === "lib-songs");
+    if (sj.group === "library") return [P("—", "none"), ls ? P(ls.heard ? `${num(ls.heard)} heard · save names` : "Songs to name", "you") : P("✓ Named", "ok"), K.has("lib-file") ? P("To file", "you") : P("Waits", "wait")];
     if (sj.group === "plan") { const src = (state.overview?.sources || []).find(s => s.name === sj.id), pc = src ? planCounts(src) : {};
       return [P("—", "none"), P("—", "none"), rvCopyPill(sj.id, pc)]; }
     return null;
@@ -12340,7 +12341,8 @@ function rvSteps(sj) {
   let idf, copy;
   const src = (state.overview?.sources || []).find(s => s.name === sj.id), pc = src ? planCounts(src) : {};
   if (audio) {
-    idf = K.has("disc-songs") ? P("Identify songs", "you") : K.has("disc-name") ? P("Name it", "you") : K.has("disc-check") ? P("Check name", "you") : K.has("disc-titles") ? P("Titles missing", "you")
+    const dn = sj.its.find(i => i.kind === "disc-name");
+    idf = K.has("disc-songs") ? P("Identify songs", "you") : dn ? P(dn.heard ? `${num(dn.heard)} of ${num(dn.tried)} heard · name it` : dn.tried ? "None heard · name it" : "Name it", "you") : K.has("disc-check") ? P("Check name", "you") : K.has("disc-titles") ? P("Titles missing", "you")
       : bad || fix ? P("Waits", "wait") : d && d.artist && !/^unknown album$/i.test(d.artist) ? P("✓ Named", "ok") : P("Waits", "wait");
     copy = bad || idf.st !== "ok" ? P("Waits", "wait") : P("✓ Saved", "ok");
     if (fix && !bad) copy = P("Waits", "wait");
@@ -12479,7 +12481,8 @@ async function rvRenderDetail() {
   const what = d ? [RV_KNAME[d.kind] || (d.kind || "").replace(/-/g, " "), d.tracks ? `${num(d.tracks)} tracks` : "", d.artist && d.album ? `${d.artist} — ${d.album}` : d.volume || ""].filter(Boolean).join(" · ")
     : sj.group === "library" ? `In the library: ${id}` : sj.group === "plan" ? "Copied-in folder" : sj.group === "lost" ? "Lost or damaged disc" : sj.group === "plugins" ? "A plugin that comes with Arkstead" : sj.group === "people" ? "Settings › People" : "";
   const unidAudio = audio && !d.artist && d.dest;
-  const chip = sj.kinds.has("songs") || unidAudio ? `<span class="chip warn">unidentified</span>` : sj.kinds.has("data") ? `<span class="chip">${d && d.kind === "video-dvd" ? "video DVD" : "data disc"}</span>` : sj.tone === "bad" ? `<span class="chip bad">needs attention</span>` : "";
+  const hd = sj.its.find(x => x.heard);
+  const chip = hd ? `<span class="chip ok">${num(hd.heard)} song${hd.heard === 1 ? "" : "s"} heard · not saved yet</span>` : sj.kinds.has("songs") || unidAudio ? `<span class="chip warn">unidentified</span>` : sj.kinds.has("data") ? `<span class="chip">${d && d.kind === "video-dvd" ? "video DVD" : "data disc"}</span>` : sj.tone === "bad" ? `<span class="chip bad">needs attention</span>` : "";
   const head = rvNav(sj, `<span class="${isDisc ? "mono" : ""}">${esc(sj.group === "library" ? id.split("/").pop() : sj.group === "archive" ? sj.its[0].title : id)}</span> ${chip}`) + `<div class="rvdbody"><div class="rvdh"><div style="min-width:0"><div class="small muted">${esc(what)}</div></div><span style="flex:1"></span>
     ${isDisc ? `<a class="btnlink small" href="#/history/${esc(id)}" data-dhgo="${esc(id)}">Disc history</a><button class="small" data-log="${esc(id)}">Log</button>` : ""}${keys.length ? `<button class="small" data-rvact="clear" data-rvkey="${esc(keys.join("\u0001"))}" title="Hide these notices. Nothing is copied or deleted; bring them back any time in Decisions.">Hide notice</button>` : ""}</div>`;
   if (sj.its.some(x => x.kind === "disc-songs") || unidAudio) { box.innerHTML = head + `<div id="rvBody" data-for="${esc(id)}"><p class="muted small">Loading…</p></div>`; return rvDiscSongs(sj); }
@@ -12735,7 +12738,7 @@ document.addEventListener("input", e => {
 });
 function rvHear(id) {
   const lib = id.includes("/");
-  return tkStart(lib ? "hear-folder" : "hear-disc", id, `${lib ? id.split("/").pop() : id}: identify each song by sound`, lib ? { path: id } : { action: "identify-tracks", id });
+  return tkStart(lib ? "hear-folder" : "hear-disc", id, `${lib ? id.split("/").pop() : id}: identify each song by sound`, lib ? { path: id } : { action: "identify-tracks", id }, false);   // stay on it: the results show here
 }
 document.addEventListener("click", async e => {
   const s = e.target.closest("[data-rvsel]");
@@ -13910,7 +13913,14 @@ function tkFinished(t) {
   else if (t.kind === "save-names") toast(`Names saved into ${num(r.applied || 0)} song${r.applied === 1 ? "" : "s"} in ${name}${(r.failed || []).length ? `; ${num(r.failed.length)} couldn't be changed: ${r.failed[0].error}` : ""}`);
   else if (r.state === "no-key") { toast("Identifying by sound needs a free AcoustID application key"); rvSubj.forEach(x => x.its.forEach(i => i.key_set = false)); }
   else if (r.state === "bad-key") toast("AcoustID says the saved key isn't valid. It needs an application key, not your user key (acoustid.org/new-application).");
-  else toast(`${name}: recognised ${num(r.heard || 0)} of ${num(r.total || 0)} songs`);
+  else { toast(`${name}: recognised ${num(r.heard || 0)} of ${num(r.total || 0)} songs`); toastOpen(t.subject); }
+}
+function toastOpen(sub) {      // jump straight back to the item whose songs were just identified
+  const p = $("#toastPop"); if (!p || (curPage === "review" && rvDOpen && rvSel === sub)) return;
+  const b = document.createElement("button"); b.className = "small tundo"; b.textContent = "Open";
+  b.onclick = ev => { ev.stopPropagation(); p.hidden = true; rvSel = sub; rvDOpen = true; rvSet("rvSel", sub); rvSet("rvOpen", "1");
+    if (curPage === "review") { rvRenderSide(); rvRenderDetail(); } else location.hash = "#/review"; };
+  p.append(b);
 }
 async function tkLoad() {
   clearTimeout(tkTimer);
@@ -13930,7 +13940,7 @@ function rvRenderTasks() {
   box.hidden = !live.length && !done.length; if (box.hidden) return;
   const row = t => { const icon = t.state === "running" ? `<span class="rvai spin tki" aria-hidden="true"></span>` : t.state === "queued" ? `<span class="tki wait" aria-hidden="true"></span>` : t.state === "done" ? `<span class="tki ok">✓</span>` : `<span class="tki bad">!</span>`;
     const sub = t.state === "running" ? (t.step ? `${t.what}: ${t.step}` : `${t.what}…`) : t.state === "queued" ? `waiting${t.ahead ? ` · ${num(t.ahead)} ahead` : ""}` : t.state === "done" ? `done at ${new Date(t.t2 * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : (t.error || "failed");
-    return `<div class="tkr ${t.state}">${icon}<span class="tkt">${esc(t.label)}<br><small>${esc(sub)}</small></span>${t.state === "queued" ? `<button class="small" data-tkcancel="${esc(t.id)}" title="Take it out of the line">Take back</button>` : t.state !== "running" && t.state !== "done" && rvSubj.some(x => x.id === t.subject) ? `<button class="small" data-rvsel="${esc(t.subject)}">Open</button>` : ""}</div>`; };
+    return `<div class="tkr ${t.state}">${icon}<span class="tkt">${esc(t.label)}<br><small>${esc(sub)}</small></span>${t.state === "queued" ? `<button class="small" data-tkcancel="${esc(t.id)}" title="Take it out of the line">Take back</button>` : t.state !== "running" && rvSubj.some(x => x.id === t.subject) ? `<button class="small" data-rvsel="${esc(t.subject)}">Open</button>` : ""}</div>`; };
   box.innerHTML = `<div class="tkh">In the background${live.length ? ` · ${num(live.length)} going` : ""}<span style="flex:1"></span><a class="xs" href="#/jobs">Running now</a></div>` + live.concat(done).map(row).join("");
 }
 document.addEventListener("click", async e => {
