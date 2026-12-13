@@ -12,7 +12,8 @@ It never shows music or discs itself: the web pages are the whole app.
 | Keep the server running when Control quits | On by default |
 | Show the server log | The server's output, kept beside Control's settings |
 
-If the server stops by itself, Control starts it again after 2, 4, 8, 16 s. After 5 crashes in 10 minutes it stops trying
+If a server Control didn't start goes away (a launch agent restarting it, say), Control waits a minute for it to
+come back before starting its own. If the server Control started stops by itself, Control starts it again after 2, 4, 8, 16 s. After 5 crashes in 10 minutes it stops trying
 and says so.
 
 **Settings** are in `control.json`. Choose "Show Control's settings file" from the menu to find it.

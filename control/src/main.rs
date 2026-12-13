@@ -147,6 +147,7 @@ struct Watch {
     started_at: Option<Instant>,
     last: String,
     shown: String,
+    outside_seen: Option<Instant>, // last time a server Control didn't start was answering
 }
 type Shared = Arc<Mutex<Watch>>;
 
@@ -186,8 +187,12 @@ fn tick(app: &AppHandle, w: &Shared, items: &Items) {
             let _ = OpenOptions::new().append(true).open(log_file(app)).map(|mut f| writeln!(f, "--- server stopped ({st}) ---"));
         }
     }
+    if g.child.is_none() && h != Health::Down { g.outside_seen = Some(now); }
+    // A server started some other way (a launch agent, a terminal) that just went away is usually coming straight
+    // back: give it a minute before starting a second one that would fight it for the port.
+    let outside_wait = g.outside_seen.map_or(false, |t| now.duration_since(t) < Duration::from_secs(60));
     // Start it when wanted, not running anywhere, and the wait after a crash is over.
-    if g.want && g.child.is_none() && h == Health::Down && g.next_try.map_or(true, |t| now >= t) {
+    if g.want && g.child.is_none() && h == Health::Down && !outside_wait && g.next_try.map_or(true, |t| now >= t) {
         let s = g.settings.clone();
         match find_server(app, &s) {
             Some(l) => match spawn_server(app, &s, &l) {
@@ -209,6 +214,7 @@ fn tick(app: &AppHandle, w: &Shared, items: &Items) {
         }
         Health::Busy => ("● Running · busy".into(), format!("127.0.0.1:{port} · slow to answer")),
         Health::Down if starting => ("◌ Starting…".into(), format!("127.0.0.1:{port}")),
+        Health::Down if outside_wait && g.want => ("◌ Waiting for the server to come back".into(), "it was started outside Control".into()),
         Health::Down if g.gave_up => ("✕ Crashed 5 times · stopped trying".into(), "Open the server log to see why".into()),
         Health::Down if g.want && !g.crashes.is_empty() => {
             let secs = g.next_try.map(|t| t.saturating_duration_since(now).as_secs()).unwrap_or(0);
@@ -263,7 +269,7 @@ fn main() {
             save_settings(&h, &settings); // writes the defaults the first time, so they can be found and changed
             let w: Shared = Arc::new(Mutex::new(Watch {
                 want: settings.start_server, settings: settings.clone(), child: None, crashes: Vec::new(),
-                next_try: None, gave_up: false, started_at: None, last: String::new(), shown: String::new(),
+                next_try: None, gave_up: false, started_at: None, last: String::new(), shown: String::new(), outside_seen: None,
             }));
             app.manage(w.clone());
 
