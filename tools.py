@@ -76,3 +76,31 @@ def report():
     if sys.platform == "darwin":
         rows += [{"name": n, "need": "mac", "for": "comes with macOS", "path": find(n)} for n in MAC_ONLY]
     return rows
+
+
+def drive_folders():
+    """(name, folder) for every drive that's plugged in: /Volumes on macOS; /media, /run/media and /mnt on Linux;
+    drive letters on Windows. Missing places are simply empty."""
+    if sys.platform == "darwin":
+        roots = ["/Volumes"]
+    elif os.name == "nt":
+        return [(d + ":", d + ":\\") for d in "DEFGHIJKLMNOPQRSTUVWXYZ" if os.path.isdir(d + ":\\")]
+    else:
+        user = os.environ.get("USER") or ""
+        roots = [os.path.join("/media", user), os.path.join("/run/media", user), "/media", "/mnt"] if user else ["/media", "/mnt"]
+    out, seen = [], set()
+    for r in roots:
+        try: names = sorted(os.listdir(r))
+        except OSError: continue
+        for n in names:
+            p = os.path.join(r, n)
+            if p in seen or (sys.platform != "darwin" and not os.path.ismount(p)): continue
+            seen.add(p); out.append((n, p))
+    return out
+
+
+def running(pattern):
+    """Is a process whose command line contains pattern running? False when that can't be asked (no pgrep)."""
+    import subprocess
+    try: return subprocess.run(["pgrep", "-f", pattern], capture_output=True, timeout=5).returncode == 0
+    except Exception: return False

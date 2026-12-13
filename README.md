@@ -32,7 +32,28 @@ It never deletes or moves your originals. It only ever copies, and every action 
   | `fpcalc` | Identifying loose tracks by sound (AcoustID) |
   | `mkvpropedit`, `exiftool` | Video and photo tags |
 
-## Run it
+## Download and run
+
+Each release has a ready-to-run folder for macOS (Apple silicon or Intel), Linux (x64 or arm64) and Windows (x64),
+with its own Python inside, so there's nothing to install first:
+
+```bash
+tar xzf arkstead-macos-arm64.tar.gz && cd arkstead-macos-arm64
+./arkstead serve
+```
+
+On Windows, unzip it and run `arkstead.cmd serve`. On macOS, a file downloaded with a browser is blocked the
+first time; run `xattr -dr com.apple.quarantine arkstead-macos-arm64` once (or download it with `curl -LO`).
+The programs Arkstead uses (ffmpeg, flac, ...) aren't inside yet: `./arkstead tools` lists what's missing and how to
+install it. Reading discs needs macOS for now.
+
+With Docker (Linux), the archive is a folder you mount:
+
+```bash
+docker run -d --name arkstead --network host -v "/path/to/Media Archive:/archive" ghcr.io/ghostbytes-anujrohatgi/arkstead
+```
+
+## Run it from the code
 
 ```bash
 git clone https://github.com/ghostbytes-anujrohatgi/arkstead.git

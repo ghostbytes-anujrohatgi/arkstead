@@ -11,6 +11,7 @@ Safety:
     the archive are checked with sha256. Every copy is written to the audit log.
 """
 import datetime as dt, json, os, plistlib, re, shutil, sqlite3, subprocess, threading, time
+import tools
 
 import media
 
@@ -164,8 +165,7 @@ def protected_uuids():
 def volumes():
     prot = protected_uuids()
     out = []
-    for n in sorted(os.listdir("/Volumes")):
-        m = os.path.join("/Volumes", n)
+    for n, m in tools.drive_folders():
         if not os.path.ismount(m) or os.path.realpath(m) == "/" or n in ("Recovery", "Preboot", "VM", "Update"): continue
         i = vol_info(m)
         if not i or i["internal"] and not i["removable"]: continue

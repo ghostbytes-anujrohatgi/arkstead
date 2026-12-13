@@ -36,7 +36,7 @@ import tools  # noqa: E402
 
 CORE_MISSING_HELP = {
     "darwin": "brew install ffmpeg exiftool flac chromaprint lame sox libcdio-paranoia cdrdao ddrescue dvdbackup",
-    "linux": "sudo apt install ffmpeg libimage-exiftool-perl flac libchromaprint-tools lame sox cdparanoia cdrdao gddrescue dvdbackup libarchive-tools",
+    "linux": "sudo apt install ffmpeg libimage-exiftool-perl flac libchromaprint-tools lame sox libarchive-tools   (reading discs needs macOS for now)",
 }
 
 
@@ -118,7 +118,10 @@ def cmd_tools(args):
 def cmd_version(args):
     import subprocess
     try:
-        v = subprocess.run(["git", "-C", HERE, "describe", "--always", "--dirty"], capture_output=True, text=True, timeout=5).stdout.strip()
+        with open(os.path.join(HERE, "VERSION")) as f: v = f.read().strip()     # a bundle says which build it is
+    except OSError: v = ""
+    try:
+        v = v or subprocess.run(["git", "-C", HERE, "describe", "--always", "--dirty"], capture_output=True, text=True, timeout=5).stdout.strip()
     except Exception:
         v = ""
     print("Arkstead %s (Python %d.%d.%d)" % ((v or "unknown",) + tuple(sys.version_info[:3])))
