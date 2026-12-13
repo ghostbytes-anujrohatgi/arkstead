@@ -348,13 +348,17 @@ def _recent(days):
                                          "album": parts[-1], "year": "", "songs": 0}
                 g["albums"].append(a)
             a["songs"] += 1
-        elif r["kind"] in ("image", "video") and len(g["items"]) < 48:
+        elif r["kind"] in ("image", "video") and g["_n"] < 96 and g.setdefault("_k", {}).get(r["kind"], 0) < 48:
+            # up to 48 photos and 48 videos each, so a run's late videos don't push all its photos out of the preview
+            g["_n"] += 1
+            if not os.path.isfile(os.path.join(ARCHIVE, dest)): continue      # removed since (by you, or moved away)
+            g["_k"][r["kind"]] = g["_k"].get(r["kind"], 0) + 1
             name = os.path.basename(dest); ext = os.path.splitext(name)[1].lstrip(".").lower()
             m = re.search(r"/(\d{4}-\d{2}-\d{2})/", dest)
             g["items"].append({"path": dest, "name": name, "ext": ext, "kind": "video" if r["kind"] == "video" else "photo",
                                "size": r["size"], "date": m.group(1) if m else "", "folder": os.path.dirname(dest)})
     for g in by.values():
-        g.pop("_alb"); g.pop("_n")
+        g.pop("_alb"); g.pop("_n"); g.pop("_k", None)
         g["albums"].sort(key=lambda a: (a["path"].split("/")[-1] in ("Unknown album", "Floating songs") or "/_Unidentified/" in a["path"], -a["songs"]))
         groups.append(g)
     groups.sort(key=lambda g: g["when"] or "", reverse=True)
